@@ -80,7 +80,7 @@ internal data class MockEditorDraft(
                 ActionKind.FAIL -> MockRule.Action.Fail(failure, failureMessage.trim().ifEmpty { null })
                 ActionKind.PASSTHROUGH -> MockRule.Action.Passthrough
             },
-            delayMs = delayMs ?: 0,
+            delayMs = (delayMs ?: 0).coerceAtMost(MockRule.MAX_DELAY_MS),
         )
     }
 

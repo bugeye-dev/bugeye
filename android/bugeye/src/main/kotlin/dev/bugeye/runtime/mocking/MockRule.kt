@@ -95,7 +95,11 @@ internal data class MockRule(
         data object Passthrough : Action
     }
 
-    /** Compiled once per rule; null when the value is not a valid regex. */
+    /**
+     * Compiled once per rule, on first use, and reused for every request (a rule is immutable, so
+     * an edited rule is a new object with its own compile). Null when the value is not a valid
+     * regex. `lazy` is thread-safe and nothing here holds a lock while matching.
+     */
     private val compiledRegex: Regex? by lazy {
         if (match.url.type != MockMatchType.REGEX) {
             null
@@ -229,6 +233,9 @@ internal data class MockRule(
     }
 
     companion object {
+        /** Longest delay a rule may carry. Readers clamp to it; so does the editor. */
+        const val MAX_DELAY_MS = 60_000L
+
         private val RULE_KEYS = setOf("id", "name", "enabled", "match", "action", "delayMs")
         private val MATCH_KEYS = setOf("method", "url", "query", "headers")
         private val URL_KEYS = setOf("type", "value", "caseSensitive")
@@ -267,7 +274,7 @@ internal data class MockRule(
                     headers = conditionsOf(matchJson, "headers", notes),
                 ),
                 action = actionOf(SpecJson.requiredObject(json, "action"), notes),
-                delayMs = SpecJson.duration(json, "delayMs", default = 0),
+                delayMs = minOf(SpecJson.duration(json, "delayMs", default = 0), MAX_DELAY_MS),
             )
         }
 
@@ -295,6 +302,11 @@ internal data class MockRule(
                 } else {
                     MockBodyEncoding.fromSpecName(encodingName) ?: throw UnknownContentException("unknown encoding")
                 }
+                val body = SpecJson.string(json, "body")
+                // Serving it would otherwise produce an empty body without saying why: a bad record.
+                if (encoding == MockBodyEncoding.BASE64 && Base64Codec.decode(body) == null) {
+                    throw SpecFormatException("body is not valid base64")
+                }
                 Action.Respond(
                     status = status.toInt(),
                     headers = SpecJson.objects(SpecJson.requiredArray(json, "headers")).map {
@@ -304,7 +316,7 @@ internal data class MockRule(
                             value = SpecJson.string(it, "value"),
                         )
                     },
-                    body = SpecJson.string(json, "body"),
+                    body = body,
                     bodyEncoding = encoding,
                 )
             }
@@ -324,11 +336,11 @@ internal data class MockRule(
 
         /** The URL's query as percent-decoded name/value pairs, in order, repeats kept. `+` stays `+`. */
         fun queryItems(url: String): List<Pair<String, String>> {
-            val mark = url.indexOf('?')
+            // Cut the fragment first: a `?` inside it (`https://x/#/a?b=1`) is not a query.
+            val withoutFragment = url.substringBefore('#')
+            val mark = withoutFragment.indexOf('?')
             if (mark < 0) return emptyList()
-            var query = url.substring(mark + 1)
-            val hash = query.indexOf('#')
-            if (hash >= 0) query = query.substring(0, hash)
+            val query = withoutFragment.substring(mark + 1)
             return query.split('&').filter { it.isNotEmpty() }.map { pair ->
                 val equals = pair.indexOf('=')
                 val name = if (equals < 0) pair else pair.substring(0, equals)

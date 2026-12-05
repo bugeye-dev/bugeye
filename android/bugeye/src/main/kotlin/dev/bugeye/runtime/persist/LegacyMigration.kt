@@ -155,7 +155,7 @@ internal object LegacyMigration {
                 ),
             ),
             action = action,
-            delayMs = maxOf(0L, old.optLong("delayMillis", 0L)),
+            delayMs = old.optLong("delayMillis", 0L).coerceIn(0L, MockRule.MAX_DELAY_MS),
         )
     }
 

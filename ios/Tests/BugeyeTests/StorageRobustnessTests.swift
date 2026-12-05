@@ -377,19 +377,32 @@ final class StorageRobustnessTests: XCTestCase {
         }
     }
 
-    func testANonBooleanOverrideOrAnUnknownKeyMakesFlagsReadOnly() throws {
-        for text in [#"{"format":"bugeye/flags","version":1,"overrides":{"a":true,"b":"yes"}}"#,
-                     #"{"format":"bugeye/flags","version":1,"overrides":{"a":true},"extra":1}"#] {
-            let url = makeTempDirectory().appendingPathComponent("flags.json")
-            try write(text, to: url)
-            let board = FlagBoard(fileURL: url)
-            settle()
-            XCTAssertTrue(board.isEnabled("a"))
-            XCTAssertEqual(board.readOnlyReason, .notUnderstood)
-            board.set("c", enabled: true)
-            settle()
-            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
-        }
+    func testAnUnknownKeyMakesFlagsReadOnly() throws {
+        let text = #"{"format":"bugeye/flags","version":1,"overrides":{"a":true},"extra":1}"#
+        let url = makeTempDirectory().appendingPathComponent("flags.json")
+        try write(text, to: url)
+        let board = FlagBoard(fileURL: url)
+        settle()
+        XCTAssertTrue(board.isEnabled("a"))
+        XCTAssertEqual(board.readOnlyReason, .notUnderstood)
+        board.set("c", enabled: true)
+        settle()
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+    }
+
+    func testANonBooleanOverrideIsABadRecordSkippedAndDroppedOnTheNextWrite() throws {
+        let url = makeTempDirectory().appendingPathComponent("flags.json")
+        try write(#"{"format":"bugeye/flags","version":1,"overrides":{"a":true,"b":"yes","n":1,"z":null}}"#, to: url)
+        let board = FlagBoard(fileURL: url)
+        settle()
+        XCTAssertNil(board.readOnlyReason)
+        XCTAssertTrue(board.isEnabled("a"))
+        XCTAssertFalse(board.isEnabled("b"))
+        board.set("c", enabled: true)
+        settle()
+        let written = try String(contentsOf: url, encoding: .utf8)
+        let overrides = try XCTUnwrap((try JSONSerialization.jsonObject(with: Data(written.utf8)) as? [String: Any])?["overrides"] as? [String: Bool])
+        XCTAssertEqual(overrides, ["a": true, "c": true])
     }
 
     func testAnUnknownNavigationPhaseMakesTheWebTrailReadOnly() throws {

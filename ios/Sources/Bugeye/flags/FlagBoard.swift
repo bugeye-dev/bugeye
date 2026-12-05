@@ -4,7 +4,8 @@ import Combine
 /// The `flags.json` body: persisted overrides only. Flag definitions come from code.
 struct FlagsDocument: Codable, ReportsUnderstanding {
     var overrides: [String: Bool]
-    /// False when the file held a non-boolean override (skipped) or a key this build does not know.
+    /// False when the file has a key this build does not know. A non-boolean override is a bad
+    /// record: skipped, and gone from the file on the next write.
     private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case overrides }
@@ -13,10 +14,10 @@ struct FlagsDocument: Codable, ReportsUnderstanding {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        var understood = !decoder.hasUnknownKey(besides: ["overrides"])
+        let understood = !decoder.hasUnknownKey(besides: ["overrides"])
         var kept: [String: Bool] = [:]
         for (key, value) in try c.decode([String: JSONValue].self, forKey: .overrides) {
-            if case .bool(let flag) = value { kept[key] = flag } else { understood = false }
+            if case .bool(let flag) = value { kept[key] = flag }
         }
         overrides = kept
         isFullyUnderstood = understood

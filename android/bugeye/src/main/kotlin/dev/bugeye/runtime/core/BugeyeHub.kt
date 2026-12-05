@@ -10,6 +10,7 @@ import dev.bugeye.events.EventEntry
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.crashes.CrashLog
+import dev.bugeye.runtime.export.ExportLifecycle
 import dev.bugeye.runtime.events.EventLog
 import dev.bugeye.runtime.events.GlobalProperties
 import dev.bugeye.runtime.flags.FlagBoard
@@ -56,6 +57,7 @@ internal class BugeyeHub(private val application: Application, private val state
         instance = this
         config.accent?.let { BugeyeTheme.accent = Color(it) }
         entryPoints.start(config)
+        ExportLifecycle.onStart(application)
     }
 
     /** Applies the settings that can change while running: the accent and every entry point. */
@@ -70,6 +72,7 @@ internal class BugeyeHub(private val application: Application, private val state
 
     override fun open(context: Context?) {
         val host = context ?: application
+        ExportLifecycle.onToolsOpening(application)
         host.startActivity(
             Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )

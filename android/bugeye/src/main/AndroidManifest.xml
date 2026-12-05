@@ -24,6 +24,18 @@
                 android:value="androidx.startup" />
         </provider>
 
+        <!-- Shares session bundles, HARs and mock rules from cacheDir/bugeye-exports/. Merges into
+             debug builds only, like the rest of this manifest. -->
+        <provider
+            android:name="dev.bugeye.runtime.export.BugeyeFileProvider"
+            android:authorities="${applicationId}.bugeye.exports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bugeye_export_paths" />
+        </provider>
+
     </application>
 
 </manifest>

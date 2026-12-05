@@ -67,8 +67,8 @@ enum ExportFixtures {
                 deliveries: [
                     EventDelivery(destination: "analytics"),
                     EventDelivery(
-                        destination: "ads", status: .notSent, notes: ["consent off"],
-                        droppedKeys: ["plan"])
+                        destination: "ads", status: .notSent, droppedKeys: ["plan"],
+                        notes: ["consent off"])
                 ]),
             EventEntry(name: "Home", category: "screen", timestamp: base, properties: [:], deliveries: [])
         ]

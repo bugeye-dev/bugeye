@@ -135,8 +135,8 @@ final class EventValueTests: XCTestCase {
             EventDelivery(
                 destination: raw["destination"] as? String ?? "",
                 status: EventDelivery.Status(rawValue: raw["status"] as? String ?? "") ?? .sent,
-                notes: raw["notes"] as? [String] ?? [], droppedKeys: raw["droppedKeys"] as? [String] ?? [],
-                sentName: raw["sentName"] as? String, sentProperties: raw["sentProperties"] as? [String: Any])
+                sentName: raw["sentName"] as? String, sentProperties: raw["sentProperties"] as? [String: Any],
+                droppedKeys: raw["droppedKeys"] as? [String] ?? [], notes: raw["notes"] as? [String] ?? [])
         }
         return EventEntry(
             id: try XCTUnwrap(UUID(uuidString: record["id"] as? String ?? "")),

@@ -1,8 +1,8 @@
 import Foundation
 
 /// How one destination handled an event.
-public struct EventDelivery: Equatable {
-    public enum Status: String {
+public struct EventDelivery: Equatable, Sendable {
+    public enum Status: String, Sendable {
         case sent
         case sentWithChanges
         case notSent
@@ -10,22 +10,22 @@ public struct EventDelivery: Equatable {
 
     public var destination: String
     public var status: Status
-    public var notes: [String]
-    public var droppedKeys: [String]
     public var sentName: String?
     /// Everything the destination received, when it differs from the declared properties.
     var sentProperties: [String: EventValue]?
+    public var droppedKeys: [String]
+    public var notes: [String]
 
     public init(
-        destination: String, status: Status = .sent, notes: [String] = [], droppedKeys: [String] = [],
-        sentName: String? = nil, sentProperties: [String: Any]? = nil
+        destination: String, status: Status = .sent, sentName: String? = nil,
+        sentProperties: [String: Any]? = nil, droppedKeys: [String] = [], notes: [String] = []
     ) {
         self.destination = destination
         self.status = status
-        self.notes = notes
-        self.droppedKeys = droppedKeys
         self.sentName = sentName
         self.sentProperties = sentProperties.map { EventValue.properties(from: $0) }
+        self.droppedKeys = droppedKeys
+        self.notes = notes
     }
 }
 

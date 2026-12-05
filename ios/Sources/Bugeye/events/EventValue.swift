@@ -1,7 +1,7 @@
 import Foundation
 
 /// A property value with its JSON type kept. See "Property values" in the spec.
-enum EventValue: Equatable {
+enum EventValue: Equatable, Sendable {
     case null
     case bool(Bool)
     case int(Int64)

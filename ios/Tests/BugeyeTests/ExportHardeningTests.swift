@@ -179,7 +179,7 @@ final class ExportHardeningTests: XCTestCase {
         let entry = EventEntry(
             name: "login", category: "screen", timestamp: ExportFixtures.base,
             properties: ["authToken": "t-1", "plan": "pro"],
-            deliveries: [EventDelivery(destination: "ads", status: .notSent, notes: ["consent"], droppedKeys: ["plan"])]
+            deliveries: [EventDelivery(destination: "ads", status: .notSent, droppedKeys: ["plan"], notes: ["consent"])]
         )
         let copied = try jsonObject(Data(entry.json.utf8))
         let expected = EventsExporter(masked: true).record(for: entry)

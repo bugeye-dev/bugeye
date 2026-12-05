@@ -363,4 +363,46 @@ final class WebViewTrackingTests: XCTestCase {
             Set(store.sessions[0].navigations.map(\.url)),
             [server.url("/a").absoluteString, server.url("/c").absoluteString])
     }
+
+    func testAWebViewRecordsAgainAfterItsVisitIsCleared() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        _ = track(webView)
+        webView.load(URLRequest(url: server.url("/a")))
+        waitForFinish(of: server.url("/a"))
+
+        store.clear()
+        webView.load(URLRequest(url: server.url("/b")))
+        waitForFinish(of: server.url("/b"))
+
+        XCTAssertEqual(store.sessions.count, 1)
+        XCTAssertEqual(store.sessions[0].requestedURL, server.url("/b").absoluteString)
+        XCTAssertEqual(store.sessions[0].navigations.map(\.phase), [.started, .committed, .finished])
+    }
+
+    func testAWebViewRecordsAgainAfterItsVisitIsEvicted() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        _ = track(webView)
+        webView.load(URLRequest(url: server.url("/a")))
+        waitForFinish(of: server.url("/a"))
+        let first = try XCTUnwrap(store.sessions.first?.id)
+
+        for index in 0..<WebTrail.maxSessions {
+            _ = store.startSession(requestedURL: server.url("/h\(index)"), authToken: nil)
+        }
+        XCTAssertFalse(store.contains(first))
+        webView.load(URLRequest(url: server.url("/h3")))
+        let done = expectation(
+            for: NSPredicate { _, _ in
+                self.visit(requestedPath: "/h3", server: server)?.navigations.last?.phase == .finished
+            }, evaluatedWith: nil)
+        wait(for: [done], timeout: 60)
+
+        let claimed = try XCTUnwrap(visit(requestedPath: "/h3", server: server))
+        XCTAssertEqual(claimed.navigations.map(\.phase), [.started, .committed, .finished])
+        XCTAssertEqual(store.sessions.count, WebTrail.maxSessions)
+    }
 }

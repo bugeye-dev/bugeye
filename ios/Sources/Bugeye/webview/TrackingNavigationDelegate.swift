@@ -6,8 +6,9 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
     // WKWebView holds its delegate weakly, so an associated object keeps the proxy alive.
     private static var retainKey: UInt8 = 0
 
-    /// The visit this web view owns; set on its first main-frame load.
-    private(set) var visitId: UUID?
+    private var claimedId: UUID?
+    /// The visit this web view owns, unless Clear or the trim removed it.
+    var visitId: UUID? { claimedId.flatMap { store.contains($0) ? $0 : nil } }
     private weak var host: WKNavigationDelegate?
     private let store: WebTrail
 
@@ -41,7 +42,7 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
     private func record(_ url: URL?, _ phase: NavigationPhase, opens: Bool = true) {
         guard let url else { return }
         if opens, visitId == nil || phase == .started {
-            visitId = store.claimOrOpen(requestedURL: url, current: visitId, isStart: phase == .started)
+            claimedId = store.claimOrOpen(requestedURL: url, current: visitId, isStart: phase == .started)
         }
         guard let visitId else { return }
         store.navigation(url.absoluteString, phase: phase, for: visitId)

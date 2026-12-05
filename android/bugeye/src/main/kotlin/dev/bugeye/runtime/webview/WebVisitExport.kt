@@ -1,7 +1,6 @@
 package dev.bugeye.runtime.webview
 
 import dev.bugeye.runtime.privacy.Redactor
-import dev.bugeye.webview.WebVisit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -13,7 +12,7 @@ import org.json.JSONObject
  * the token, payload, sensitive keys and URL parameters (also in the navigation list) are replaced by
  * a mask.
  */
-internal fun WebVisit.toShareableJson(masked: Boolean): String {
+internal fun WebSession.toShareableJson(masked: Boolean): String {
     val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
     fun url(value: String) = if (masked) Redactor.maskUrl(value) else value
@@ -49,11 +48,11 @@ internal fun WebVisit.toShareableJson(masked: Boolean): String {
             JSONObject().apply {
                 localStorage.forEach { entry ->
                     put(
-                        entry.key,
+                        entry.label,
                         when {
-                            !masked -> entry.value
-                            Redactor.isSensitiveName(entry.key) -> Redactor.MASK
-                            else -> Redactor.maskStorageValue(entry.value, entry.key)
+                            !masked -> entry.text
+                            Redactor.isSensitiveName(entry.label) -> Redactor.MASK
+                            else -> Redactor.maskStorageValue(entry.text, entry.key)
                         },
                     )
                 }
@@ -63,7 +62,7 @@ internal fun WebVisit.toShareableJson(masked: Boolean): String {
             "navigations",
             JSONArray().apply {
                 navigations.forEach {
-                    put("${timeFormat.format(Date(it.timestampMillis))} ${it.phase.name} ${url(it.url)}")
+                    put("${timeFormat.format(Date(it.timestampMillis))} ${it.phase.specName} ${url(it.url)}")
                 }
             }
         )

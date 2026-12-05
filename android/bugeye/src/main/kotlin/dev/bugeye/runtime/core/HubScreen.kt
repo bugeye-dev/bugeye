@@ -67,7 +67,7 @@ internal fun HubScreen() {
 
     var selectedLogId by rememberSaveable { mutableStateOf(-1L) }
     var selectedCrashId by rememberSaveable { mutableStateOf("") }
-    var selectedWebVisitId by rememberSaveable { mutableStateOf(-1L) }
+    var selectedWebVisitId by rememberSaveable { mutableStateOf("") }
 
     BackHandler(enabled = route != ROUTE_HOME) {
         route = when (route) {

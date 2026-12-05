@@ -16,7 +16,7 @@
 | HAR field | From exchange |
 |---|---|
 | `startedDateTime` | `startedAt` as ISO 8601 UTC with milliseconds, e.g. `2026-12-05T10:40:00.000Z` |
-| `time` | `durationMs`; `0` while `inFlight` |
+| `time` | `durationMs`; `0` while `inFlight`. A call whose response headers arrived but whose body is still streaming is still `inFlight` in a HAR (status `0`, no `response` content). |
 | `request.method` | `request.method` |
 | `request.url` | `request.url` |
 | `request.httpVersion` | `"unknown"` (not captured) |

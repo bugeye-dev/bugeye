@@ -22,7 +22,7 @@
 | `request.httpVersion` | `"unknown"` (not captured) |
 | `request.headers` | `request.headers` as-is (`name`, `value`, order and duplicates kept) |
 | `request.cookies` | parsed from every `Cookie` header: `name=value` pairs split on `;` |
-| `request.queryString` | parsed from the query of `request.url`: `[{name, value}]` in order, percent-decoded; `[]` if none |
+| `request.queryString` | parsed from the query of `request.url`: `[{name, value}]` in order, percent-decoded (`+` stays `+`, as in mock-rule matching); `[]` if none |
 | `request.postData` | present unless the request body state is `absent`, `pending`, `tooLarge` or `notReadable`: `{"mimeType": <Content-Type header or "">, "text": <body.text>}`; for `binary` without text it is omitted. When `encoding` is `base64` the text is the base64 string and `"_encoding": "base64"` is added. |
 | `request.headersSize` | `-1` |
 | `request.bodySize` | `body.byteCount` if present, else the UTF-8 length of `text`, else `-1` (`0` for `absent`) |
@@ -36,10 +36,14 @@
 | `response.content.text` | `body.text` when present |
 | `response.content.encoding` | `"base64"` only when `body.encoding` is `base64` |
 | `response.redirectURL` | `Location` response header, else `""` |
-| `response.headersSize`, `response.bodySize` | `-1`, and `byteCount` like the request when known |
+| `response.headersSize`, `response.bodySize` | `headersSize` is `-1`. `bodySize` is `byteCount` when known, `0` when the response has no body, and `-1` when there is no response (failed call) |
 | `response._error` | `error` when `failed` (Chrome DevTools convention) |
 | `cache` | `{}` |
 | `timings` | `{"blocked": -1, "dns": -1, "connect": -1, "ssl": -1, "send": 0, "wait": durationMs, "receive": 0}`; all three of `send`, `wait`, `receive` are `0` while in flight. Unknown phases are `-1`. `time` equals the sum of the non-negative phases. |
+
+## Masked exports
+
+When an export is masked, every `Cookie` and `Set-Cookie` value in `cookies` is `••••` (the headers are sensitive as a whole), alongside the header, URL and body masking from the README.
 
 ## `_bugeye` (custom, ignored by other tools)
 
@@ -63,3 +67,5 @@
 ## Import (HAR to exchange)
 
 Used by agents and tests. `id` from `_bugeye.id` or a new UUID; `startedAt` parsed from `startedDateTime`; `durationMs` from `time` when `>= 0`; `state` from `_bugeye.state`, else `failed` when `response.status` is `0` with `_error`, else `completed`; body state from `_bugeye.*BodyState` merged with `postData`/`content`, else `captured` when text exists, else `absent`.
+
+Notes on `_bugeye`: the `requestBodyState`/`responseBodyState` objects may carry `byteCount` (and `reason`) whenever known, in every state. `mock.ruleId` is written whenever the rule is known. `mock.action` is the action that was applied; a platform that does not record it may derive it (passthrough if the call reached the network, fail if it failed, else respond).

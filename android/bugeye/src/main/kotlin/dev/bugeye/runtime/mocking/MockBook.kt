@@ -121,7 +121,28 @@ internal class MockBook(
         return renumbered
     }
 
-    fun delete(id: String) = change { list -> list.filterNot { it.id == id } }
+    /** A rule taken out of the list and where it was, so [restore] can put it back. */
+    data class Deleted(val rule: MockRule, val index: Int)
+
+    /** Removes the rule with [id]. Returns what was removed, or null when there was no such rule. */
+    fun delete(id: String): Deleted? {
+        var removed: Deleted? = null
+        change { list ->
+            val index = list.indexOfFirst { it.id == id }
+            removed = if (index >= 0) Deleted(list[index], index) else null
+            if (index >= 0) list.toMutableList().also { it.removeAt(index) } else list
+        }
+        return removed
+    }
+
+    /** Puts a [delete]d rule back at its old position (or the end, if the list is now shorter). */
+    fun restore(deleted: Deleted) = change { list ->
+        if (list.any { it.id == deleted.rule.id }) {
+            list
+        } else {
+            list.toMutableList().also { it.add(deleted.index.coerceIn(0, it.size), deleted.rule) }
+        }
+    }
 
     fun setEnabled(id: String, enabled: Boolean) =
         change { list -> list.map { if (it.id == id) it.copy(enabled = enabled) else it } }

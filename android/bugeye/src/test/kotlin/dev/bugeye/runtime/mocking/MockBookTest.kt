@@ -130,6 +130,27 @@ class MockBookTest {
     }
 
     @Test
+    fun aDeletedRuleComesBackAtTheSamePosition() {
+        writeRules(ruleJson(1), ruleJson(2), ruleJson(3))
+        val book = book()
+        settle()
+        val deleted = book.delete(id(2))!!
+        assertEquals(listOf(id(1), id(3)), book.rules.value.map { it.id })
+        assertNull(book.delete(id(2)))
+        book.restore(deleted)
+        assertEquals(listOf(id(1), id(2), id(3)), book.rules.value.map { it.id })
+        // Restoring twice never duplicates, and a shorter list puts it last.
+        book.restore(deleted)
+        assertEquals(3, book.rules.value.size)
+        val last = book.delete(id(3))!!
+        book.delete(id(1))
+        book.restore(last)
+        assertEquals(listOf(id(2), id(3)), book.rules.value.map { it.id })
+        settle()
+        assertEquals(listOf(id(2), id(3)), idsOnDisk())
+    }
+
+    @Test
     fun aCorruptRuleIsStillSkippedAndDroppedOnTheNextWrite() {
         writeRules(ruleJson(1), """{"id":"${id(2)}","name":"broken"}""")
         val book = book()

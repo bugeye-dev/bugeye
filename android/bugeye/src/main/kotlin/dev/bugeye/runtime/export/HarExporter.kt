@@ -245,7 +245,10 @@ internal class HarExporter(
             is BodyCapture.Incomplete -> JSONObject().put("state", "incomplete").put("byteCount", body.byteCount)
                 .put("reason", "the body ended before it was fully read")
             is BodyCapture.Binary -> JSONObject().put("state", "binary").put("byteCount", body.byteCount).also {
-                if (body.base64 == null) it.put("reason", "binary body larger than the capture limit, not kept")
+                when {
+                    body.reason != null -> it.put("reason", body.reason)
+                    body.base64 == null -> it.put("reason", "binary body larger than the capture limit, not kept")
+                }
             }
             is BodyCapture.TooLarge -> JSONObject().put("state", "tooLarge").put("byteCount", body.byteCount)
                 .put("reason", "larger than the capture limit")

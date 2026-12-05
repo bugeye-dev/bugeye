@@ -16,7 +16,6 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.ByteString.Companion.decodeBase64
-import okio.ByteString.Companion.toByteString
 import okio.buffer
 
 /**
@@ -27,8 +26,8 @@ import okio.buffer
  * `OkHttpClient.Builder().addInterceptor(BugeyeInterceptor()).build()`.
  *
  * The response body is never read by the interceptor. The app receives it untouched, as it
- * arrives, while a copy of up to 1 MiB of text, or of binary as base64, is kept on the side; the recorded call is updated
- * when the app finishes reading or closes the body. A text request body is copied while OkHttp
+ * arrives, while a copy of up to 1 MiB, as text or as base64 when it is binary, is kept on the side;
+ * the recorded call is updated when the app finishes reading or closes the body. A text request body is copied while OkHttp
  * writes it, so it is written exactly once; binary bodies up to 1 MiB are copied the same way and
  * kept as base64; one-shot, duplex and multipart bodies are only described.
  *
@@ -116,13 +115,10 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
             val mediaType = outcome.headers.firstOrNull { it.first.equals("Content-Type", ignoreCase = true) }
                 ?.second?.toMediaTypeOrNull()
             val mockResponse = builder.body(bytes.toResponseBody(mediaType)).build()
-            val capture = when {
-                bytes.isEmpty() -> BodyCapture.Captured("", 0)
-                mediaType.bodyKind() == BodyKind.BINARY -> BodyCapture.Binary(
-                    bytes.size.toLong(),
-                    if (bytes.size <= MAX_CAPTURED_BODY_BYTES) bytes.toByteString().base64() else null,
-                )
-                else -> BodyCapture.Captured(String(bytes, mediaType.charsetOrUtf8()), bytes.size.toLong())
+            val capture = if (bytes.isEmpty()) {
+                BodyCapture.Captured("", 0)
+            } else {
+                captureBody(bytes, bytes.size.toLong(), true, mediaType, mockResponse.header("Content-Encoding"))
             }
             runCatching {
                 host.record(
@@ -199,8 +195,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val tee = if (!response.hasBody()) {
             null
         } else {
-            val kind = if (response.isEncoded()) BodyKind.BINARY else body.contentType().bodyKind()
-            TeeResponseBody(body, kind) { capture, failure ->
+            TeeResponseBody(body, response.header("Content-Encoding")) { capture, failure ->
                 val total = elapsedMillis(ownNanos)
                 host.update(id) {
                     it.copy(
@@ -339,9 +334,9 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
     }
 
     /**
-     * Decides how to record the request body. Bodies that must not be touched (one-shot, duplex),
-     * multipart and binary ones are only described. Text is copied by a [TeeRequestBody] while
-     * OkHttp writes it.
+     * Decides how to record the request body. Bodies that must not be touched (one-shot, duplex)
+     * and multipart ones are only described. Any other body is copied by a [TeeRequestBody] while
+     * OkHttp writes it, and told apart as text or binary once it is whole.
      */
     private fun planRequestBody(request: Request): BodyPlan {
         val body = request.body ?: return BodyPlan(BodyCapture.Absent)
@@ -350,23 +345,11 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         if (body is MultipartBody) {
             return BodyPlan(BodyCapture.NotReadable("multipart, ${body.parts.size} parts, ${sizeLabel(length)}"))
         }
-        if (body.contentType().bodyKind() == BodyKind.BINARY) {
-            // Over the cap only the size is kept, so the body is not copied at all.
-            if (length > MAX_CAPTURED_BODY_BYTES) return BodyPlan(BodyCapture.Binary(length))
-            val unsent = if (length >= 0) BodyCapture.Binary(length) else BodyCapture.NotReadable("binary, unknown length")
-            return BodyPlan(unsent, TeeRequestBody(body, BodyKind.BINARY, unsent))
-        }
-        if (length > MAX_CAPTURED_BODY_BYTES) return BodyPlan(BodyCapture.TooLarge(length))
-        return BodyPlan(BodyCapture.NotReadable("not sent"), TeeRequestBody(body))
+        if (length > MAX_CAPTURED_BODY_BYTES && body.contentType().isTextType()) return BodyPlan(BodyCapture.TooLarge(length))
+        return BodyPlan(BodyCapture.NotReadable("not sent"), TeeRequestBody(body, request.header("Content-Encoding")))
     }
 
     private fun sizeLabel(length: Long) = if (length >= 0) "$length bytes" else "unknown size"
-
-    /** True when the body still carries a `Content-Encoding` OkHttp did not undo. */
-    private fun Response.isEncoded(): Boolean {
-        val encoding = header("Content-Encoding") ?: return false
-        return !encoding.equals("identity", ignoreCase = true)
-    }
 
     /**
      * Headers are captured verbatim, tokens included, in wire order and with duplicates kept — the

@@ -99,10 +99,11 @@ public data class HttpExchange(
 
         /**
          * A non-text body. [base64] holds its bytes when they were kept (up to 1 MiB); null when it
-         * was larger, in which case only the size is known.
+         * was larger, in which case only the size is known. [reason] is set when the bytes are in a
+         * content encoding that was not undone (`encoded: br`); [base64] then holds the encoded bytes.
          */
         @BugeyeInternalApi
-        public data class Binary(val byteCount: Long, val base64: String? = null) : BodyCapture
+        public data class Binary(val byteCount: Long, val base64: String? = null, val reason: String? = null) : BodyCapture
 
         /** The body exceeded the capture limit and was not kept. */
         @BugeyeInternalApi

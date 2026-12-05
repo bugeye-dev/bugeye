@@ -60,6 +60,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: `markFullyDrawn` does nothing without the runtime, so release builds no longer report full display to Play Console on the app's behalf.
 - iOS: web view tracking stays off in App Store builds: `attach` adds no script and `started` records nothing.
 - iOS: `WebViewTracker.attach(to:)` no longer crashes when it runs twice on one content controller; it returns the same tracker.
+- iOS: a web view records again after Clear or the 20-visit trim removed its visit.
 - Android: the tools activity is no longer exported.
 - Android: `lintDebug` passes.
 - iOS: secrets are masked in exports, and web tokens are kept off disk.

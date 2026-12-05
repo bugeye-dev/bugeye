@@ -71,7 +71,7 @@ internal fun ExchangeDetailScreen(
     val shareBinary: (String, ByteArray) -> Unit = { label, bytes ->
         scope.launch {
             val name = label.lowercase(Locale.ROOT).replace(' ', '-') + ".bin"
-            ExportSharing.share(context, name, bytes, "application/octet-stream")?.let {
+            ExportSharing.share(context, name, bytes, "application/octet-stream", masked = false)?.let {
                 Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             }
         }

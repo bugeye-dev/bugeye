@@ -15,14 +15,22 @@ import java.util.UUID
  *
  * Each export lives in a folder of its own (`<uuid>/<name>`), so one export never deletes the file
  * another share is still sending. Android has no reliable "share finished" callback, so leftovers
- * are swept by age whenever the tools open, and the whole directory is emptied when Bugeye starts.
+ * are swept by age: when Bugeye starts, when the tools open, when an activity of the app stops, and
+ * a little after each share. Only files past their age go, so a file another app is still reading
+ * survives a relaunch. An export with secrets in it is kept for a shorter time than a masked one.
  */
 internal object ExportFiles {
 
     const val DIRECTORY_NAME = "bugeye-exports"
 
-    /** Exports older than this are deleted whenever the tools open. */
+    /** A masked export older than this is deleted by the next sweep. */
     const val MAX_AGE_MS = 10L * 60 * 1000
+
+    /** An export that carries secrets is deleted sooner: this long after it was shared. */
+    const val UNMASKED_MAX_AGE_MS = 2L * 60 * 1000
+
+    /** Folders of exports with secrets end in this, so a sweep after a restart still knows. */
+    private const val UNMASKED_SUFFIX = "-secrets"
 
     /** The FileProvider authority for the host app: `<applicationId>.bugeye.exports`. */
     fun authority(context: Context): String = "${context.packageName}.bugeye.exports"
@@ -42,16 +50,22 @@ internal object ExportFiles {
         return "${cleaned.ifEmpty { "session" }}-$stamp.$extension"
     }
 
-    /** Creates the folder for one export and returns where its file goes (the file is not created). */
-    fun makeSlot(name: String, directory: File): File {
-        val folder = File(directory, UUID.randomUUID().toString())
+    /** How long the export in [folder] may stay: [UNMASKED_MAX_AGE_MS] when it carries secrets, else [MAX_AGE_MS]. */
+    fun maxAgeMs(folder: File): Long = if (folder.name.endsWith(UNMASKED_SUFFIX)) UNMASKED_MAX_AGE_MS else MAX_AGE_MS
+
+    /**
+     * Creates the folder for one export and returns where its file goes (the file is not created).
+     * [masked] false marks it as holding secrets, which shortens its life.
+     */
+    fun makeSlot(name: String, directory: File, masked: Boolean = true): File {
+        val folder = File(directory, UUID.randomUUID().toString() + if (masked) "" else UNMASKED_SUFFIX)
         if (!folder.mkdirs() && !folder.isDirectory) throw java.io.IOException("could not create ${folder.name}")
         return File(folder, name)
     }
 
     /** Writes [bytes] as `<directory>/<uuid>/<name>`. */
-    fun write(bytes: ByteArray, name: String, directory: File): File {
-        val file = makeSlot(name, directory)
+    fun write(bytes: ByteArray, name: String, directory: File, masked: Boolean = true): File {
+        val file = makeSlot(name, directory, masked)
         try {
             file.writeBytes(bytes)
         } catch (error: java.io.IOException) {
@@ -71,15 +85,13 @@ internal object ExportFiles {
         folder.deleteRecursively()
     }
 
-    /** Deletes everything in [directory]: what an earlier run left behind. */
-    fun sweepAll(directory: File) {
-        directory.listFiles()?.forEach { it.deleteRecursively() }
-    }
-
-    /** Deletes the export folders in [directory] last modified more than [maxAgeMs] before [now]. */
-    fun sweepOlder(directory: File, now: Long = System.currentTimeMillis(), maxAgeMs: Long = MAX_AGE_MS) {
+    /**
+     * Deletes the export folders in [directory] that are past their age at [now]: two minutes for an
+     * export with secrets, ten for a masked one. Newer ones stay, whoever is still reading them.
+     */
+    fun sweep(directory: File, now: Long = System.currentTimeMillis()) {
         directory.listFiles()?.forEach { folder ->
-            if (now - folder.lastModified() > maxAgeMs) folder.deleteRecursively()
+            if (now - folder.lastModified() > maxAgeMs(folder)) folder.deleteRecursively()
         }
     }
 

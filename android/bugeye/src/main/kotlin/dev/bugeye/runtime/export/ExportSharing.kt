@@ -18,12 +18,13 @@ internal object ExportSharing {
 
     /**
      * Writes [bytes] as [name] in an export folder of its own, then starts the chooser. Returns null
-     * on success, or the sentence to show when it failed. The file stays until the age sweep.
+     * on success, or the sentence to show when it failed. The file stays until the age sweep;
+     * [masked] false (secrets inside) makes that sooner.
      */
-    suspend fun share(context: Context, name: String, bytes: ByteArray, mimeType: String): String? {
+    suspend fun share(context: Context, name: String, bytes: ByteArray, mimeType: String, masked: Boolean = true): String? {
         val directory = ExportFiles.directory(context)
         val file: File = try {
-            withContext(Dispatchers.IO) { ExportFiles.write(bytes, name, directory) }
+            withContext(Dispatchers.IO) { ExportFiles.write(bytes, name, directory, masked) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: OutOfMemoryError) {
@@ -37,6 +38,7 @@ internal object ExportSharing {
     /** Starts the chooser for [file]; the sentence to show on failure, else null. */
     fun start(context: Context, file: File, mimeType: String): String? = try {
         context.startActivity(ExportFiles.shareIntent(context, file, mimeType))
+        ExportLifecycle.onShared(context, file)
         null
     } catch (_: ActivityNotFoundException) {
         "No app can receive the file."
@@ -98,6 +100,6 @@ internal object ExportActions {
         } catch (error: Exception) {
             return "Could not write the rules file: ${error.message ?: error::class.java.simpleName}."
         }
-        return ExportSharing.share(context, "mock-rules.json", bytes, "application/json")
+        return ExportSharing.share(context, "mock-rules.json", bytes, "application/json", masked)
     }
 }

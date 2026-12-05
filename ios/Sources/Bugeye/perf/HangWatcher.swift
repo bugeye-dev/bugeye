@@ -16,13 +16,12 @@ final class HangWatcher {
     private var thread: Thread?
     private var observers: [NSObjectProtocol] = []
 
-    /// Called on the watchdog thread once it has captured the stack of a freeze, while the main
-    /// thread is still stuck. Lets a test hold the freeze until the watchdog has really seen it.
-    var onFreezeCaptured: (() -> Void)? {
+    /// Test hook: called on the watchdog thread with each captured freeze stack, while main is still stuck.
+    var onFreezeCaptured: (([StackFrame]) -> Void)? {
         get { locked { freezeHook } }
         set { locked { freezeHook = newValue } }
     }
-    private var freezeHook: (() -> Void)?
+    private var freezeHook: (([StackFrame]) -> Void)?
 
     init(store: CrashLog, threshold: TimeInterval = HangWatcher.defaultThreshold) {
         self.store = store
@@ -70,7 +69,7 @@ final class HangWatcher {
             let stack = MachStats.mainThreadBacktrace()
             let threads = MachStats.threads()
             let footprint = MachStats.memoryFootprint()
-            onFreezeCaptured?()
+            onFreezeCaptured?(stack)
             while !ping.isAnswered, locked({ running }) {
                 Thread.sleep(forTimeInterval: 0.05)
             }

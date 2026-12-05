@@ -9,14 +9,15 @@ import dev.bugeye.BugeyeConfig
 import dev.bugeye.runtime.core.BugeyeHub
 
 /**
- * Every way into the tools besides calling `Bugeye.open`: the notification, the launcher shortcut and shake. Each follows its
- * flag in [BugeyeConfig] and can be switched on or off while the app runs. Foreground tracking
- * uses plain activity lifecycle callbacks.
+ * Every way into the tools besides calling `Bugeye.open`: the notification, the launcher shortcut,
+ * shake and the floating bubble. Each follows its flag in [BugeyeConfig] and can be switched on or
+ * off while the app runs. Foreground tracking uses plain activity lifecycle callbacks.
  */
 internal class EntryPoints(private val application: Application) : Application.ActivityLifecycleCallbacks {
 
     private val main = Handler(Looper.getMainLooper())
     private val shake = ShakeTrigger(application, ::onShake)
+    private val bubble = FloatingBubble(application, onOpen = { open(it) })
 
     private var config = BugeyeConfig()
     private var startedCount = 0
@@ -52,6 +53,8 @@ internal class EntryPoints(private val application: Application) : Application.A
 
         if (updated.openOnShake && startedCount > 0) shake.start() else shake.stop()
 
+        val front = resumed
+        if (updated.showBubble && front != null) bubble.show(front) else bubble.hide()
     }
 
     private fun onShake() {
@@ -85,10 +88,12 @@ internal class EntryPoints(private val application: Application) : Application.A
 
     override fun onActivityResumed(activity: Activity) {
         resumed = activity
+        if (config.showBubble) bubble.show(activity)
     }
 
     override fun onActivityPaused(activity: Activity) {
         if (resumed === activity) resumed = null
+        bubble.hide(activity)
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit

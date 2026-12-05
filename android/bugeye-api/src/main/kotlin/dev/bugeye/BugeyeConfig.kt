@@ -16,6 +16,8 @@ import androidx.annotation.ColorInt
  * It is never added if the app already uses every dynamic shortcut slot.
  * @property openOnShake When true, shaking the device opens the tools while the app is in the
  * foreground.
+ * @property showBubble When true, a small draggable bubble floats over the app's activities and
+ * opens the tools when tapped. Long-pressing it hides it until the process restarts.
  */
 public data class BugeyeConfig(
     @param:ColorInt @get:ColorInt val accent: Int? = null,
@@ -24,4 +26,5 @@ public data class BugeyeConfig(
     val showNotification: Boolean = true,
     val addAppShortcut: Boolean = true,
     val openOnShake: Boolean = true,
+    val showBubble: Boolean = true,
 )

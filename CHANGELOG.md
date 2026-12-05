@@ -63,6 +63,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: a web view records again after Clear or the 20-visit trim removed its visit.
 - iOS: `WebViewTracker.started(url:authToken:attributes:webView:)` binds the visit to a web view, and visits match by normalised URL.
 - iOS: web visits show the page title again.
+- iOS: `WebViewTracker` is `@MainActor`, so `started` no longer touches main-only state from another thread.
 - Android: the tools activity is no longer exported.
 - Android: `lintDebug` passes.
 - iOS: secrets are masked in exports, and web tokens are kept off disk.

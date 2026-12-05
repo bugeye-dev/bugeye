@@ -3,6 +3,7 @@ import Combine
 import WebKit
 
 /// Feeds a web view's visits and localStorage writes to the web history.
+@MainActor
 public final class WebViewTracker: NSObject, WKScriptMessageHandler {
     static let messageName = "bugeyeStorage"
     private static var controllerKey: UInt8 = 0

@@ -209,6 +209,7 @@ final class WebTrailTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testAttachingTwiceToOneControllerReusesTheTracker() {
         let store = WebTrail(fileURL: fileURL)
         let controller = WKUserContentController()
@@ -218,6 +219,7 @@ final class WebTrailTests: XCTestCase {
         XCTAssertEqual(controller.userScripts.count, 1)
     }
 
+    @MainActor
     func testStartedOpensAVisitWithAttributes() {
         let store = WebTrail(fileURL: fileURL)
         let tracker = WebViewTracker.attach(to: WKUserContentController(), store: store)
@@ -228,6 +230,7 @@ final class WebTrailTests: XCTestCase {
     }
 
     // Cold simulator: WebContent can take ages to launch, so wait on didFinish, never a delay.
+    @MainActor
     func testInjectedScriptReportsLocalStorageWritesFromARealPage() {
         let store = WebTrail(fileURL: fileURL)
         settle()

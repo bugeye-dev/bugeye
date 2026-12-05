@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     let onClose: () -> Void
+    @State private var sharingSession = false
 
     var body: some View {
         NavigationView {
@@ -77,6 +78,17 @@ struct RootView: View {
                     }
                     .accessibilityLabel("Close Bugeye")
                 }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button { sharingSession = true } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundColor(BugeyeTheme.accent)
+                    }
+                    .accessibilityLabel("Share session")
+                    .accessibilityIdentifier("bugeye.shareSession")
+                }
+            }
+            .sheet(isPresented: $sharingSession) {
+                ShareSessionView { sharingSession = false }
             }
         }
         .navigationViewStyle(.stack)

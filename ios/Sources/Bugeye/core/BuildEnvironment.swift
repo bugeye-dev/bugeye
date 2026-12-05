@@ -21,7 +21,7 @@ struct BuildEnvironment: Equatable {
         )
     }
 
-    // `appStoreReceiptURL` is deprecated in iOS 18, but nothing synchronous replaces it.
+    // Deprecated in iOS 18, but TestFlight strips the profile too, so only the receipt tells them apart.
     @available(iOS, deprecated: 18.0)
     private static func receiptURLFileName() -> String? {
         Bundle.main.appStoreReceiptURL?.lastPathComponent

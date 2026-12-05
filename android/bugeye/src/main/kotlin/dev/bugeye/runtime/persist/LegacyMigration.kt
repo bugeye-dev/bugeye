@@ -58,6 +58,7 @@ internal class SharedPreferencesLegacy(private val context: Context, private val
  * Each `migrate...` runs on the I/O thread at the start of its store's first load. It converts only
  * when the new file does not exist yet and the old store does, writes the new file atomically, and
  * only then deletes the old store. If anything fails the old store stays where it is, untouched.
+ * Mock rules that could not be converted are never deleted: the old list stays when any one failed.
  * Running it again is a no-op.
  */
 internal object LegacyMigration {
@@ -124,7 +125,9 @@ internal object LegacyMigration {
         }
         if (array.length() > 0 && rules.isEmpty()) return
         if (!to.writeDocument(MockBook.documentOf(rules))) return
-        legacy.clear()
+        // A rule that failed conversion exists nowhere else: keep the legacy list so it is not lost.
+        // The new file exists now, so this migration does not run again.
+        if (rules.size == array.length()) legacy.clear()
     }
 
     private fun mockRuleOf(old: JSONObject): MockRule {

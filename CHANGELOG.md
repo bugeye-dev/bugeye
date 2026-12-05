@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: undo after deleting a mock rule.
 - A notice when changes could not be saved.
 - `setFlag`, `close`, `isInstalled` and `version` on Android, and `addFlagsListener`, `isInstalled` and `version` on iOS.
+- iOS: `WebViewTracker.track(_:navigationDelegate:)` records page starts, redirects, commits, loads and blocked navigations, and forwards every call to the app's own delegate.
 
 ### Changed
 
@@ -36,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `Flag(key, title, summary, defaultEnabled)` and `DevLink(title, url)` match on both platforms.
   - Internal record types, `Palette`, `PrefsSource` and the low-level web view calls are no longer public.
   - Navigation phases use the spec names.
+  - iOS sets dev links with `Bugeye.setLinks(_:)` at any time, as on Android, instead of a config field.
 - Android: the preferences screen reads all of the app's SharedPreferences files. Values stay hidden until revealed.
 
 ### Fixed

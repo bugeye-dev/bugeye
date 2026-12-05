@@ -152,10 +152,10 @@ final class WebTrailTests: XCTestCase {
     func testRepeatedNavigationInTheSamePhaseIsDeduplicated() {
         let store = WebTrail(fileURL: fileURL)
         let id = store.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)
-        store.navigation("https://a.test", phase: .requested, for: id)
-        store.navigation("https://a.test", phase: .requested, for: id)
+        store.navigation("https://a.test", phase: .started, for: id)
+        store.navigation("https://a.test", phase: .started, for: id)
         store.navigation("https://a.test", phase: .finished, for: id)
-        XCTAssertEqual(store.sessions.first?.navigations.map(\.phase), [.requested, .finished])
+        XCTAssertEqual(store.sessions.first?.navigations.map(\.phase), [.started, .finished])
     }
 
     func testEntriesPerSessionAreCapped() {

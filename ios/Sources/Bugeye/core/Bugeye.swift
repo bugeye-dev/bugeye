@@ -87,45 +87,26 @@ public enum Bugeye {
 
     // MARK: - Events
 
-    /// Records an analytics-style event in Logs → Events.
+    /// Records an event in Logs → Events. Events with a `source` other than `app` also appear in Live events.
+    ///
+    /// Values keep their JSON types; containers nest four levels, deeper ones become JSON text.
     public static func logEvent(_ name: String,
                                 properties: [String: Any] = [:],
-                                kind: String = "event",
+                                category: String? = nil,
+                                source: String = "app",
+                                meta: [String: Any] = [:],
                                 deliveries: [EventDelivery] = []) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
-        EventLog.shared.insert(EventEntry(name: name, kind: kind, timestamp: Date(),
-                                          properties: EventValue.properties(from: properties),
-                                          deliveries: deliveries))
+        let entry = EventEntry(name: name, category: category, source: source, timestamp: Date(),
+                               properties: EventValue.properties(from: properties),
+                               meta: EventValue.properties(from: meta), deliveries: deliveries)
+        if entry.isFromApp { EventLog.shared.insert(entry) } else { SdkEventLog.shared.insert(entry) }
     }
 
     /// Reports the properties the host merges onto every event. Shown under Logs → Global properties.
     public static func setGlobalProperties(_ properties: [String: Any]) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         GlobalProperties.shared.set(EventValue.properties(from: properties))
-    }
-
-    /// Records an event as an analytics SDK queued it, in Live events. `properties` are grouped
-    /// by section title, e.g. `["Event properties": [...], "Super properties": [...]]`.
-    public static func logSdkEvent(sdk: String,
-                                   name: String,
-                                   properties: [String: [String: Any]] = [:],
-                                   distinctId: String? = nil,
-                                   uuid: String? = nil,
-                                   isAutomatic: Bool = false) {
-        guard BugeyeHub.isAllowedInThisBuild else { return }
-        var flat: [SdkEvent.Property] = []
-        var remaining = FieldCap.propertyMap
-        for group in properties.keys.sorted() {
-            for (key, value) in (properties[group] ?? [:]).sorted(by: { $0.key < $1.key }) {
-                // The whole map of one event stays within 64 KiB.
-                guard remaining > key.utf8.count else { continue }
-                let text = FieldCap.truncate("\(value)", toBytes: remaining - key.utf8.count)
-                remaining -= key.utf8.count + text.utf8.count
-                flat.append(.init(key: key, value: text, group: group))
-            }
-        }
-        SdkEventLog.shared.insert(SdkEvent(sdk: sdk, name: name, timestamp: Date(), distinctId: distinctId,
-                                           uuid: uuid, isAutomatic: isAutomatic, properties: flat))
     }
 
     // MARK: - Crashes and logs

@@ -75,7 +75,7 @@ struct SessionExporter {
     /// (``export(_:options:)`` streams that one).
     func documents(for snapshot: SessionSnapshot, masked: Bool) throws -> [String: Data] {
         var files: [String: Data] = [:]
-        files["events.json"] = try EventsExporter(masked: masked).data(events: snapshot.events, sdkEvents: snapshot.sdkEvents)
+        files["events.json"] = try EventsExporter(masked: masked).data(events: snapshot.events)
         let encoder = SpecJSON.makeEncoder()
         files["crashes.jsonl"] = SpecFile.encodeLines(format: "bugeye/crash-log",
                                                       lines: snapshot.crashes.reversed().compactMap { try? encoder.encode($0.capped()) })

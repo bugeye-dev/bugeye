@@ -78,6 +78,8 @@ final class ExitWatch: ObservableObject {
     static func classify(_ previous: ExitMarker?, records: [CrashEntry]) -> PreviousRun {
         guard let previous else { return .unknown }
         guard previous.inForeground, !previous.cleanExit else { return .clean }
+        // Only `.uncaught` counts: it is written solely by the exception handler. Errors the app
+        // logs itself (`.handledError`) say nothing about how the run ended.
         if let exception = records.first(where: { $0.kind == .uncaught && $0.timestamp >= previous.startedAt }) {
             return .crashed(type: exception.type)
         }

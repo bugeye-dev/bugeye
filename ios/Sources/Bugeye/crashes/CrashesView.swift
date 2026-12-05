@@ -222,7 +222,7 @@ extension BugeyeTheme {
         switch kind {
         case .uncaught, .crash, .abnormalExit: return error
         case .hang: return burst
-        case .diagnostic: return warning
+        case .handledError, .diagnostic: return warning
         case .breadcrumb: return textSecondary
         }
     }

@@ -106,10 +106,10 @@ public enum Bugeye {
 
     // MARK: - Crashes and logs
 
-    /// Records a handled or fatal error in Logs → Crashes.
+    /// Records an error the app handled in Logs → Crashes, labelled as a handled error (not a crash).
     public static func logCrash(_ error: Error, message: String? = nil) {
         let nsError = error as NSError
-        CrashLog.shared.record(CrashEntry(kind: .uncaught,
+        CrashLog.shared.record(CrashEntry(kind: .handledError,
                                           type: "\(type(of: error))",
                                           message: message ?? nsError.localizedDescription,
                                           stackTrace: Thread.callStackSymbols.joined(separator: "\n"),
@@ -117,9 +117,9 @@ public enum Bugeye {
                                           timestamp: Date()))
     }
 
-    /// Records a crash-like problem described by plain strings.
+    /// Records a handled problem described by plain strings (labelled as a handled error, not a crash).
     public static func logCrash(type: String, message: String?, stackTrace: String? = nil) {
-        CrashLog.shared.record(CrashEntry(kind: .uncaught,
+        CrashLog.shared.record(CrashEntry(kind: .handledError,
                                           type: type,
                                           message: message,
                                           stackTrace: stackTrace,

@@ -135,4 +135,31 @@ class ReaderRulesTest {
         assertNull(spec.readOnlyReason)
         assertTrue(spec.writeDocument(MockBook.documentOf(read.value)))
     }
+
+    // ---- Hygiene ----
+
+    @Test
+    fun leftoverTempFilesOlderThanADayGoAndNewerOnesStay() {
+        write("data.json", valid)
+        val day = 24L * 60 * 60 * 1000
+        val old = write(".data.json.tmp-old", "x").also { it.setLastModified(5_000L + day * 2) }
+        // The clock below says "now" is 5_000 + 3 days, so `old` is a day and more behind it.
+        val fresh = write(".data.json.tmp-fresh", "x").also { it.setLastModified(5_000L + day * 3 - 1_000) }
+        val other = write(".other.json.tmp-old", "x").also { it.setLastModified(0L) }
+        val spec = spec(clock = { 5_000L + day * 3 + 5_000 })
+        spec.readDocument { root, _ -> root }
+        assertFalse(old.exists())
+        assertTrue(fresh.exists())
+        assertTrue("another store's temp file is not ours to delete", other.exists())
+    }
+
+    @Test
+    fun onlyTheNewestThreeUnreadableFilesAreKept() {
+        write("data.json", "not json at all")
+        (1L..5L).forEach { write("data.json.unreadable-${it * 100}", "old $it") }
+        // Reading the broken file sets it aside as .unreadable-<clock>, the newest of all.
+        spec(clock = { 9_000L }).readDocument { root, _ -> root }
+        val left = folder.root.list().orEmpty().filter { it.startsWith("data.json.unreadable-") }.sorted()
+        assertEquals(listOf("data.json.unreadable-400", "data.json.unreadable-500", "data.json.unreadable-9000"), left)
+    }
 }

@@ -53,6 +53,7 @@ internal object LiveFileOps : FileOps {
     override fun writeTemp(data: ByteArray, temp: File) {
         FileOutputStream(temp).use { out ->
             out.write(data)
+            // fsync before the rename, so a power loss cannot keep the rename without the data.
             out.fd.sync()
         }
     }
@@ -72,6 +73,8 @@ internal object LiveFileOps : FileOps {
  * - A file that does not parse is renamed to `<name>.unreadable-<epochMs>` and the store starts empty.
  * - Writes go to a temp file in the same directory, then an atomic rename.
  * - JSON Lines files may be appended to; any rewrite uses the temp-and-rename path.
+ * - At the first read, leftover temp files older than a day go and only the newest
+ *   [KEEP_UNREADABLE] `.unreadable-*` files stay.
  *
  * Not thread-safe: use it from [BugeyeStorage]'s single I/O thread.
  */
@@ -110,6 +113,7 @@ internal class SpecFile(
     val isReadOnly: Boolean get() = readOnlyReason != null
 
     private var versionChecked = false
+    private var swept = false
 
     private fun markReadOnly(reason: ReadOnlyReason) {
         if (readOnlyReason == null) readOnlyReason = reason
@@ -124,6 +128,12 @@ internal class SpecFile(
      * the whole file unreadable; dropping single bad records is the parser's job.
      */
     fun <T> readDocument(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> {
+        val result = readDocumentOnce(parse)
+        sweepOnce()
+        return result
+    }
+
+    private fun <T> readDocumentOnce(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> {
         val text = when (val raw = readRaw()) {
             Raw.Missing -> return DocumentRead.Missing
             Raw.Failed -> return DocumentRead.ReadError
@@ -159,6 +169,12 @@ internal class SpecFile(
      * unreadable; a bad record line is the caller's to skip.
      */
     fun readLines(): LinesRead {
+        val result = readLinesOnce()
+        sweepOnce()
+        return result
+    }
+
+    private fun readLinesOnce(): LinesRead {
         val text = when (val raw = readRaw()) {
             Raw.Missing -> return LinesRead.Missing
             Raw.Failed -> return LinesRead.ReadError
@@ -283,6 +299,30 @@ internal class SpecFile(
         if (version != null && version > SUPPORTED_VERSION) markReadOnly(ReadOnlyReason.NEWER_VERSION)
     }
 
+    /**
+     * Once per run, after the first read: removes temp files a crash left behind (older than a
+     * day) and all but the newest [KEEP_UNREADABLE] `.unreadable-*` files.
+     */
+    private fun sweepOnce() {
+        if (swept) return
+        swept = true
+        try {
+            val siblings = file.parentFile?.listFiles().orEmpty()
+            val cutoff = clock() - DAY_MS
+            siblings
+                .filter { it.name.startsWith(".${file.name}.tmp") && it.lastModified() < cutoff }
+                .forEach { it.delete() }
+            val prefix = "${file.name}.unreadable-"
+            siblings
+                .filter { it.name.startsWith(prefix) }
+                .sortedByDescending { it.name.removePrefix(prefix).toLongOrNull() ?: it.lastModified() }
+                .drop(KEEP_UNREADABLE)
+                .forEach { it.delete() }
+        } catch (_: Exception) {
+            // Housekeeping only.
+        }
+    }
+
     /** Renames an unparseable file out of the way, so the next write cannot destroy what was there. */
     private fun moveAside() {
         val aside = File(file.parentFile, "${file.name}.unreadable-${clock()}")
@@ -302,6 +342,8 @@ internal class SpecFile(
 
     companion object {
         const val SUPPORTED_VERSION = 1
+        const val KEEP_UNREADABLE = 3
+        private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val NEWLINE = '\n'.code
 
         /** The bytes [writeDocument] would write for [body], as text. */

@@ -1,15 +1,11 @@
 import Foundation
 import Combine
 
-/// The mock rules (`mock-rules.json`). `state` is the source of truth, readable from any thread;
-/// `rules` is its main-actor mirror for the UI. The file is read and written on the I/O queue only.
+// `state` is the source of truth for any thread; `rules` mirrors it on main for the UI. File I/O stays on the I/O queue.
 final class MockBook: ObservableObject {
     static let shared = MockBook.makeShared()
 
-    /// UI-test launches (`-bugeyeUITest`) keep their rules in a separate directory and start empty:
-    /// the smoke test saves a rule for whatever call is first in the list, and those rules must not
-    /// stay enabled on the simulator and keep answering real API calls in normal use. The old file is
-    /// removed on the I/O queue, never on the main thread.
+    /// UI-test launches use their own directory and start empty, so smoke-test rules never answer real calls on the simulator.
     private static func makeShared() -> MockBook {
         if BugeyeHub.isUITestRun {
             return MockBook(fileURL: BugeyeStorage.uiTestDirectory?.appendingPathComponent("mock-rules.json"),
@@ -20,16 +16,13 @@ final class MockBook: ObservableObject {
     }
 
     @Published private(set) var rules: [MockRule] = []
-    /// Why changes are not being saved, if they are not. Published on main after the load.
     @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let state = StoreState<[MockRule]>([])
     private let file: SpecFile?
     private var observer: NSObjectProtocol?
 
-    /// Tests pass their own file and defaults; loading starts at once, off the main thread.
     /// `legacyDefaults` is searched for the pre-spec `bugeye.mockRules` key to migrate.
-    /// `startsEmpty` deletes the file first (UI tests).
     init(fileURL: URL?, legacyDefaults: UserDefaults? = nil, startsEmpty: Bool = false) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
         file?.onNoticeChange = { [weak self] in self?.publishReadOnly() }
@@ -39,11 +32,9 @@ final class MockBook: ObservableObject {
 
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
 
-    /// Waits for pending I/O. Tests only.
     func flush() { BugeyeStorage.flush() }
 
-    /// Thread-safe; called by NetworkCapture off the main thread. The first enabled rule in list
-    /// order that matches wins.
+    /// The first enabled matching rule in list order wins; safe off the main thread.
     func firstMatch(method: String, url: String, headers: [HeaderPair] = []) -> MockRule? {
         state.read().first { $0.matches(method: method, url: url, headers: headers) }
     }
@@ -58,9 +49,7 @@ final class MockBook: ObservableObject {
         }
     }
 
-    /// Adds `incoming` after the existing rules; nothing is replaced or removed. A rule whose id is
-    /// already taken (by an existing rule or an earlier one in `incoming`) gets a new id.
-    /// - Returns: how many rules were given a new id.
+    /// A colliding id gets a new one; returns how many did.
     @discardableResult
     func append(_ incoming: [MockRule]) -> Int {
         var renumbered = 0
@@ -75,7 +64,7 @@ final class MockBook: ObservableObject {
                 list.append(rule)
             }
         }
-        // Still queued behind the first load: wait for it, so the count is real.
+        // Still queued behind the first load; wait so the count is real.
         if !appliedAtOnce { BugeyeStorage.sync {} }
         return renumbered
     }
@@ -93,8 +82,7 @@ final class MockBook: ObservableObject {
         }
     }
 
-    /// Applies `edit` to the rules and saves them. Never lost to a slow load (see `StoreState`).
-    /// - Returns: true when the edit was applied before this call returned.
+    /// Never lost to a slow load (see `StoreState`).
     @discardableResult
     private func change(_ edit: @escaping (inout [MockRule]) -> Void) -> Bool {
         state.edit(edit) { [self] in
@@ -103,7 +91,6 @@ final class MockBook: ObservableObject {
         }
     }
 
-    /// On the I/O queue: writes the latest rules.
     private func persist() {
         file?.writeDocument(MockRulesDocument(rules: state.current))
     }
@@ -119,7 +106,7 @@ final class MockBook: ObservableObject {
         publishReadOnly()
     }
 
-    /// Protected data became available: read again if the first read failed.
+    /// Retries when protected data becomes available after a failed first read.
     private func retryLoad() {
         guard let file, state.isWaitingForRetry else { return }
         var base: [MockRule] = []

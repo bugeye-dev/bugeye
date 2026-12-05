@@ -25,7 +25,6 @@ struct MockEditorView: View {
     private let wasEnabled: Bool
     private let onSave: (MockRule) -> Void
 
-    /// One editable name/value line of a list editor.
     struct PairRow: Identifiable, Equatable {
         let id = UUID()
         var name = ""
@@ -66,7 +65,7 @@ struct MockEditorView: View {
         case .fail(let error, let message):
             _actionKind = State(initialValue: .fail)
             _statusCode = State(initialValue: "200")
-            // No implicit Content-Type: a new response starts with an explicit one to edit.
+            // No implicit Content-Type, so a new response starts with an explicit one.
             _responseHeaders = State(initialValue: [PairRow(name: "Content-Type", value: "application/json")])
             _bodyEncoding = State(initialValue: .utf8)
             _mockBody = State(initialValue: "")
@@ -83,7 +82,7 @@ struct MockEditorView: View {
         }
     }
 
-    /// A `base64` body that is not valid base64 would be served as nothing, so it cannot be saved.
+    /// Invalid base64 would be served as nothing, so it can't be saved.
     private var bodyIsValid: Bool {
         actionKind != .respond || bodyEncoding.accepts(mockBody)
     }
@@ -97,7 +96,6 @@ struct MockEditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Pinned action bar — always visible regardless of how long the fields below grow.
             HStack {
                 Button("Cancel") { dismiss() }
                     .foregroundColor(BugeyeTheme.textSecondary)
@@ -229,8 +227,7 @@ struct MockEditorView: View {
         }
     }
 
-    /// "Valid JSON" / "Not JSON", so a hand-edited body is checked before it is served — a typo
-    /// otherwise surfaces as a decoding error that looks like an app bug — and the way into the editor.
+    /// Checks a hand-edited body before it is served; a typo would otherwise look like an app decoding bug.
     @ViewBuilder
     private var bodyTools: some View {
         let isBlank = mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -246,9 +243,7 @@ struct MockEditorView: View {
             .accessibilityIdentifier("bugeye.mock.editBody")
     }
 
-    /// A read-only, coloured glimpse: an editable field nested in this form's scroll
-    /// would fight it, so editing happens full screen. Only the first slice is coloured, so the
-    /// cost stays fixed however large the captured response.
+    /// Read-only, since an editable field nested in this form's scroll would fight it; only the first slice is coloured.
     private var bodyPreview: some View {
         Button { editingBody = true } label: {
             Group {
@@ -271,7 +266,6 @@ struct MockEditorView: View {
 
     private static let previewCharacters = 1_200
 
-    /// A minimal list editor: one name/value line per entry, with remove and add.
     private func pairEditor(_ rows: Binding<[PairRow]>, addLabel: String,
                             namePlaceholder: String, valuePlaceholder: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -344,8 +338,7 @@ struct MockEditorView: View {
                         delayMs: Self.clampedDelay(delayMs))
     }
 
-    /// The typed delay in milliseconds, kept within 0...``MockRule/maxDelayMs``. Digits too long for an
-    /// `Int` count as the maximum.
+    /// Digits too long for an `Int` count as the maximum.
     static func clampedDelay(_ text: String) -> Int {
         let digits = text.trimmingCharacters(in: .whitespaces)
         if let value = Int(digits) { return min(max(0, value), MockRule.maxDelayMs) }

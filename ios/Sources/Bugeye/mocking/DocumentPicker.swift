@@ -2,8 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-/// The system file picker for one `.json` file. The file is copied into the app first, so no
-/// security-scoped access has to be managed.
+// The file is copied into the app first, so no security-scoped access has to be managed.
 struct JSONDocumentPicker: UIViewControllerRepresentable {
     let onPick: (URL?) -> Void
 

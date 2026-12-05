@@ -106,7 +106,6 @@ struct MockListView: View {
         }
     }
 
-    /// The picker's copy is read and deleted off the main thread, within the size limit.
     private func importFile(_ url: URL) {
         runImport { try MockRulesTransfer.readPickedCopy(at: url) }
     }
@@ -122,7 +121,7 @@ struct MockListView: View {
         }
     }
 
-    /// `load` and the parse run off the main thread; the answer comes back on it.
+    /// Runs off the main thread and answers on it.
     private func runImport(_ load: @escaping () throws -> Data) {
         isImporting = true
         let store = store
@@ -132,7 +131,6 @@ struct MockListView: View {
                 isImporting = false
                 switch result {
                 case .success(let summary):
-                    // A clean import of a few rules is a toast; anything with names to read, skips or new ids is an alert.
                     if summary.skipped > 0 || summary.renumbered > 0 || summary.added > 1 {
                         importMessage = summary.detail
                     } else {

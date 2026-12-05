@@ -1,8 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// Regex rules can come from an imported file, so matching is bounded; and "not understood"
-/// content is classified by the typed `UnknownContentError`, not by message text.
 final class MockRegexGuardTests: XCTestCase {
 
     private func regexRule(_ pattern: String) -> MockRule {

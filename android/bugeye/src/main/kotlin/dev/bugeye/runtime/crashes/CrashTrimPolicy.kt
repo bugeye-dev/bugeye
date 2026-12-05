@@ -15,11 +15,14 @@ internal object CrashTrimPolicy {
      * not stop new breadcrumbs and handled errors from being recorded. The protected entries go
      * last, oldest first. Order is preserved.
      */
-    fun trim(newestFirst: List<CrashRecord>, cap: Int): List<CrashRecord> {
+    fun trim(newestFirst: List<CrashRecord>, cap: Int): List<CrashRecord> = trim(newestFirst, cap) { it.isFatal }
+
+    /** [trim] for any entry type, [isFatal] telling which entries are the protected kind. */
+    fun <T> trim(newestFirst: List<T>, cap: Int, isFatal: (T) -> Boolean): List<T> {
         var excess = newestFirst.size - cap
         if (excess <= 0) return newestFirst
 
-        val fatalIndices = newestFirst.indices.filter { newestFirst[it].isFatal }
+        val fatalIndices = newestFirst.indices.filter { isFatal(newestFirst[it]) }
         val protected = fatalIndices.take(PROTECTED_FATALS).toSet()
         val evictionOrder = newestFirst.indices.reversed().let { oldestFirst ->
             oldestFirst.filter { it !in protected } + oldestFirst.filter { it in protected }

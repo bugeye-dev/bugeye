@@ -6,6 +6,9 @@ import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.LegacyMigration
 import dev.bugeye.runtime.persist.LegacyPrefs
 import dev.bugeye.runtime.persist.LoadGate
+import dev.bugeye.runtime.persist.ReadNotes
+import dev.bugeye.runtime.persist.ReadOnlyReason
+import dev.bugeye.runtime.persist.ReadOnlyState
 import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
@@ -47,6 +50,11 @@ internal class MockBook(
 
     private val _rules = MutableStateFlow<List<MockRule>>(emptyList())
     val rules: StateFlow<List<MockRule>> = _rules.asStateFlow()
+
+    private val readOnly = ReadOnlyState()
+
+    /** Why changes are not saved, or null. Shown on the Mocks screen. */
+    val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
     /** Guarded by [lock]: edits made before the first load finished, in order. */
     private val beforeLoad = ArrayList<(List<MockRule>) -> List<MockRule>>()
@@ -93,7 +101,7 @@ internal class MockBook(
         var onDisk: List<MockRule> = emptyList()
         try {
             legacyPrefs?.invoke()?.let { LegacyMigration.migrateMockRules(it, file) }
-            val read = file.readDocument { parse(it) }
+            val read = file.readDocument { root, notes -> parse(root, notes) }
             if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
         } finally {
             synchronized(lock) {
@@ -101,6 +109,7 @@ internal class MockBook(
                 beforeLoad.clear()
                 loaded = true
             }
+            readOnly.update(file)
             gate.open()
         }
     }
@@ -111,8 +120,16 @@ internal class MockBook(
         const val LEGACY_PREFS = "bugeye_mocks"
         const val LEGACY_KEY = "rules"
 
-        /** The rules of a `mock-rules.json` document. A bad rule is skipped; a missing `rules` array is an error. */
-        fun parse(root: JSONObject): List<MockRule> = SpecJson.lossy(SpecJson.requiredArray(root, "rules"), MockRule::fromJson)
+        private val ROOT_KEYS = setOf("format", "version", "rules")
+
+        /**
+         * The rules of a `mock-rules.json` document. A bad rule is skipped; a missing `rules` array
+         * is an error. Anything not understood is recorded in [notes].
+         */
+        fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): List<MockRule> {
+            SpecJson.checkKeys(root, ROOT_KEYS, notes)
+            return SpecJson.lossy(SpecJson.requiredArray(root, "rules"), notes) { MockRule.fromJson(it, notes) }
+        }
 
         /** The `mock-rules.json` body (without the envelope) for [rules]. */
         fun documentOf(rules: List<MockRule>): JSONObject =

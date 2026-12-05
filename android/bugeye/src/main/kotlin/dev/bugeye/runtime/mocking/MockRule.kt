@@ -3,7 +3,9 @@ package dev.bugeye.runtime.mocking
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.runtime.persist.Base64Codec
+import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.SpecFormatException
+import dev.bugeye.runtime.persist.UnknownContentException
 import dev.bugeye.runtime.persist.SpecJson
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -227,14 +229,29 @@ internal data class MockRule(
     }
 
     companion object {
-        /** Spec v1 rule. A rule that fails any check here is skipped by the reader. */
-        fun fromJson(json: JSONObject): MockRule {
+        private val RULE_KEYS = setOf("id", "name", "enabled", "match", "action", "delayMs")
+        private val MATCH_KEYS = setOf("method", "url", "query", "headers")
+        private val URL_KEYS = setOf("type", "value", "caseSensitive")
+        private val NAME_VALUE_KEYS = setOf("name", "value")
+        private val RESPOND_KEYS = setOf("type", "status", "headers", "body", "bodyEncoding")
+        private val FAIL_KEYS = setOf("type", "error", "message")
+        private val PASSTHROUGH_KEYS = setOf("type")
+
+        /**
+         * Spec v1 rule. A rule that fails any check here is skipped by the reader. An unknown enum
+         * value or `type` throws [UnknownContentException] (the rule is skipped and the file is
+         * left alone); an unknown key is recorded in [notes] and the rule is still read.
+         */
+        fun fromJson(json: JSONObject, notes: ReadNotes = ReadNotes()): MockRule {
+            SpecJson.checkKeys(json, RULE_KEYS, notes)
             val matchJson = SpecJson.requiredObject(json, "match")
+            SpecJson.checkKeys(matchJson, MATCH_KEYS, notes)
             val urlJson = SpecJson.requiredObject(matchJson, "url")
+            SpecJson.checkKeys(urlJson, URL_KEYS, notes)
             val method = SpecJson.optString(matchJson, "method")
             if (method != null && !METHOD.matches(method)) throw SpecFormatException("method must be uppercase letters")
             val type = MockMatchType.fromSpecName(SpecJson.string(urlJson, "type"))
-                ?: throw SpecFormatException("unknown match type")
+                ?: throw UnknownContentException("unknown match type")
             return MockRule(
                 id = SpecJson.id(json, "id"),
                 name = SpecJson.string(json, "name"),
@@ -246,19 +263,20 @@ internal data class MockRule(
                         value = SpecJson.string(urlJson, "value"),
                         caseSensitive = SpecJson.boolean(urlJson, "caseSensitive", false),
                     ),
-                    query = conditionsOf(matchJson, "query"),
-                    headers = conditionsOf(matchJson, "headers"),
+                    query = conditionsOf(matchJson, "query", notes),
+                    headers = conditionsOf(matchJson, "headers", notes),
                 ),
-                action = actionOf(SpecJson.requiredObject(json, "action")),
+                action = actionOf(SpecJson.requiredObject(json, "action"), notes),
                 delayMs = SpecJson.duration(json, "delayMs", default = 0),
             )
         }
 
         private val METHOD = Regex("^[A-Z]+$")
 
-        private fun conditionsOf(json: JSONObject, key: String): List<MockCondition> {
+        private fun conditionsOf(json: JSONObject, key: String, notes: ReadNotes): List<MockCondition> {
             val array = SpecJson.array(json, key) ?: return emptyList()
             return SpecJson.objects(array).map { entry ->
+                SpecJson.checkKeys(entry, NAME_VALUE_KEYS, notes)
                 MockCondition(
                     name = SpecJson.string(entry, "name").also { if (it.isEmpty()) throw SpecFormatException("empty name") },
                     value = SpecJson.optString(entry, "value"),
@@ -266,19 +284,21 @@ internal data class MockRule(
             }
         }
 
-        private fun actionOf(json: JSONObject): Action = when (SpecJson.string(json, "type")) {
+        private fun actionOf(json: JSONObject, notes: ReadNotes): Action = when (SpecJson.string(json, "type")) {
             "respond" -> {
+                SpecJson.checkKeys(json, RESPOND_KEYS, notes)
                 val status = SpecJson.long(json, "status")
                 if (status !in 100..599) throw SpecFormatException("status out of range")
                 val encodingName = SpecJson.optString(json, "bodyEncoding")
                 val encoding = if (encodingName == null) {
                     MockBodyEncoding.UTF8
                 } else {
-                    MockBodyEncoding.fromSpecName(encodingName) ?: throw SpecFormatException("unknown encoding")
+                    MockBodyEncoding.fromSpecName(encodingName) ?: throw UnknownContentException("unknown encoding")
                 }
                 Action.Respond(
                     status = status.toInt(),
                     headers = SpecJson.objects(SpecJson.requiredArray(json, "headers")).map {
+                        SpecJson.checkKeys(it, NAME_VALUE_KEYS, notes)
                         MockHeader(
                             name = SpecJson.string(it, "name").also { name -> if (name.isEmpty()) throw SpecFormatException("empty name") },
                             value = SpecJson.string(it, "value"),
@@ -289,13 +309,17 @@ internal data class MockRule(
                 )
             }
             "fail" -> {
-                val error = FailKind.fromSpecName(SpecJson.string(json, "error")) ?: throw SpecFormatException("unknown error")
+                SpecJson.checkKeys(json, FAIL_KEYS, notes)
+                val error = FailKind.fromSpecName(SpecJson.string(json, "error")) ?: throw UnknownContentException("unknown error")
                 val message = SpecJson.optString(json, "message")
                 if (error == FailKind.CUSTOM && message == null) throw SpecFormatException("custom needs a message")
                 Action.Fail(error, message)
             }
-            "passthrough" -> Action.Passthrough
-            else -> throw SpecFormatException("unknown action")
+            "passthrough" -> {
+                SpecJson.checkKeys(json, PASSTHROUGH_KEYS, notes)
+                Action.Passthrough
+            }
+            else -> throw UnknownContentException("unknown action type")
         }
 
         /** The URL's query as percent-decoded name/value pairs, in order, repeats kept. `+` stays `+`. */

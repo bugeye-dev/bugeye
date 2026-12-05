@@ -1,7 +1,9 @@
 package dev.bugeye.runtime.webview
 
+import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.SpecFormatException
 import dev.bugeye.runtime.persist.SpecJson
+import dev.bugeye.runtime.persist.UnknownContentException
 import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
@@ -130,17 +132,24 @@ internal data class WebSession(
         const val CLEAR_LABEL = "localStorage.clear()"
 
         /** Spec v1 visit. Any bad navigation or storage entry makes the whole visit invalid. */
-        fun fromJson(json: JSONObject): WebSession {
+        private val VISIT_KEYS = setOf("id", "startedAt", "title", "requestedUrl", "attributes", "navigations", "storage")
+        private val NAVIGATION_KEYS = setOf("phase", "timestamp", "url")
+        private val STORAGE_KEYS = setOf("key", "op", "timestamp", "value")
+
+        fun fromJson(json: JSONObject, notes: ReadNotes = ReadNotes()): WebSession {
+            SpecJson.checkKeys(json, VISIT_KEYS, notes)
             val requestedUrl = SpecJson.string(json, "requestedUrl")
             val navigations = SpecJson.objects(SpecJson.requiredArray(json, "navigations")).map {
+                SpecJson.checkKeys(it, NAVIGATION_KEYS, notes)
                 Navigation(
                     url = SpecJson.string(it, "url"),
-                    phase = WebPhase.fromSpecName(SpecJson.string(it, "phase")) ?: throw SpecFormatException("unknown phase"),
+                    phase = WebPhase.fromSpecName(SpecJson.string(it, "phase")) ?: throw UnknownContentException("unknown phase"),
                     timestampMillis = SpecJson.instant(it, "timestamp"),
                 )
             }
             val storage = SpecJson.objects(SpecJson.requiredArray(json, "storage")).map {
-                val op = StorageOp.fromSpecName(SpecJson.string(it, "op")) ?: throw SpecFormatException("unknown op")
+                SpecJson.checkKeys(it, STORAGE_KEYS, notes)
+                val op = StorageOp.fromSpecName(SpecJson.string(it, "op")) ?: throw UnknownContentException("unknown op")
                 val key = SpecJson.optString(it, "key")
                 val value = SpecJson.optString(it, "value")
                 when (op) {

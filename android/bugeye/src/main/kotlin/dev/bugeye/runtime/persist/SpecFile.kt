@@ -7,6 +7,29 @@ import java.io.RandomAccessFile
 import java.util.UUID
 import org.json.JSONObject
 
+/** Why a store refuses to write for the rest of the run. */
+internal enum class ReadOnlyReason {
+    /** The file's `version` is newer than this build understands (reader rule 1). */
+    NEWER_VERSION,
+
+    /** The file holds content this build does not understand (reader rule 5). */
+    UNKNOWN_CONTENT,
+}
+
+/**
+ * What a document parser noticed besides the records it kept. Content the parser did not
+ * understand (an unknown key, or a record skipped for an unknown enum value or `type`) is not
+ * corruption: the file may have been written by a newer build, so it must never be rewritten.
+ */
+internal class ReadNotes {
+    /** True once anything not understood was seen (reader rule 5). */
+    @Volatile
+    var unknownContent: Boolean = false
+}
+
+/** A record that is well formed but uses an enum value or `type` this build does not know. */
+internal class UnknownContentException(message: String) : SpecFormatException(message)
+
 /**
  * The file operations [SpecFile] writes with. Injectable so a test can see that every write goes
  * through a temp file and a rename, and can make either step fail.
@@ -37,6 +60,7 @@ internal object LiveFileOps : FileOps {
  * One spec data file: reads and writes by the rules in `spec/README.md`.
  *
  * - A `version` newer than supported is read-only: nothing loads and the file is never overwritten.
+ * - A document whose parser reports content it does not understand is read-only (rule 5).
  * - A file that does not parse is renamed to `<name>.unreadable-<epochMs>` and the store starts empty.
  * - Writes go to a temp file in the same directory, then an atomic rename.
  * - JSON Lines files may be appended to; any rewrite uses the temp-and-rename path.
@@ -65,10 +89,19 @@ internal class SpecFile(
         data class Loaded(val lines: List<String>) : LinesRead
     }
 
-    /** True once the file's version is known to be newer than supported; every write is refused. */
-    var isReadOnly: Boolean = false
+    /** Why every write is refused, or null while writing is allowed. Set once and kept for the run. */
+    @Volatile
+    var readOnlyReason: ReadOnlyReason? = null
         private set
+
+    /** True once the file is known to be newer, unreadable or not understood; every write is refused. */
+    val isReadOnly: Boolean get() = readOnlyReason != null
+
     private var versionChecked = false
+
+    private fun markReadOnly(reason: ReadOnlyReason) {
+        if (readOnlyReason == null) readOnlyReason = reason
+    }
 
     val exists: Boolean get() = file.exists()
 
@@ -78,21 +111,25 @@ internal class SpecFile(
      * Reads `{format, version, ...}` and hands the object to [parse]. A [parse] that throws makes
      * the whole file unreadable; dropping single bad records is the parser's job.
      */
-    fun <T> readDocument(parse: (JSONObject) -> T): DocumentRead<T> {
+    fun <T> readDocument(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> {
         val text = readText() ?: return DocumentRead.Missing
         versionChecked = true
         val root = parseObject(text)
         val version = root?.let { versionOf(it) }
         if (root == null || root.opt("format") != format || version == null) return setAside()
         if (version > SUPPORTED_VERSION) {
-            isReadOnly = true
+            markReadOnly(ReadOnlyReason.NEWER_VERSION)
             return DocumentRead.NewerVersion
         }
+        val notes = ReadNotes()
         val value = try {
-            parse(root)
+            parse(root, notes)
         } catch (_: Exception) {
             return setAside()
         }
+        // The parser used what it understood. The file stays as it is, so a build that knows
+        // more can still read all of it.
+        if (notes.unknownContent) markReadOnly(ReadOnlyReason.UNKNOWN_CONTENT)
         return DocumentRead.Loaded(value)
     }
 
@@ -108,12 +145,13 @@ internal class SpecFile(
     fun readLines(): LinesRead {
         val text = readText() ?: return LinesRead.Missing
         versionChecked = true
-        val lines = text.split('\n').map { it.trimEnd('\r') }.filter { it.isNotBlank() }
+        // Lines are kept exactly as they are on disk (no trimming), so a rewrite can copy them byte for byte.
+        val lines = text.split('\n').filter { it.isNotBlank() }
         val header = lines.firstOrNull()?.let { parseObject(it) }
         val version = header?.let { versionOf(it) }
         if (header == null || header.opt("format") != format || version == null) return setAsideLines()
         if (version > SUPPORTED_VERSION) {
-            isReadOnly = true
+            markReadOnly(ReadOnlyReason.NEWER_VERSION)
             return LinesRead.NewerVersion
         }
         return LinesRead.Loaded(lines.drop(1))
@@ -195,7 +233,7 @@ internal class SpecFile(
         val first = text.substringBefore('\n')
         val root = parseObject(first) ?: parseObject(text)
         val version = root?.let { versionOf(it) }
-        if (version != null && version > SUPPORTED_VERSION) isReadOnly = true
+        if (version != null && version > SUPPORTED_VERSION) markReadOnly(ReadOnlyReason.NEWER_VERSION)
     }
 
     /** Renames an unparseable file out of the way, so the next write cannot destroy what was there. */

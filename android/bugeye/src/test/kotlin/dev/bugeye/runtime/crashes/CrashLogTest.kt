@@ -168,4 +168,39 @@ class CrashLogTest {
         assertEquals(1, log.records.value.size)
         assertTrue(file.readText().contains("not json"))
     }
+
+    // ---- Not understood, critical lane, read errors ----
+
+    private fun unknownKind(id: String, at: Long) =
+        """{"id":"$id","timestamp":$at,"kind":"anr","type":"T","message":"from a newer build","region":"eu"}"""
+
+    @Test
+    fun aRewriteCopiesKeptLinesByteForByteAndStillDropsCorruptOnes() {
+        val future = unknownKind(id2, 2)
+        // Unknown key on a known kind, odd spacing: all must come back exactly as written.
+        val spaced = """{ "id": "$id1", "timestamp": 1, "kind": "handledError", "type": "T", "extra": [1, 2] }"""
+        file.writeText("$header\n$spaced\n$future\nnot json\n${line(id3, 3)}\n")
+        val log = log()
+        settle()
+        // Only what is understood is shown.
+        assertEquals(listOf(id3, id1), log.records.value.map { it.id })
+        log.record(record(message = "fresh"))
+        settle()
+        val lines = file.readLines()
+        assertEquals(listOf(header, spaced, future, line(id3, 3)), lines.take(4))
+        assertEquals("fresh", JSONObject(lines[4]).getString("message"))
+        assertEquals(5, lines.size)
+    }
+
+    @Test
+    fun unknownLinesAgeOutLikeAnyOtherNonFatalWhenTheLogIsFull() {
+        val future = unknownKind(id1, 1)
+        file.writeText("$header\n$future\n")
+        val log = log()
+        settle()
+        repeat(200) { log.record(record(message = "b$it", at = 10L + it)) }
+        settle()
+        assertFalse(file.readText().contains("from a newer build"))
+        assertEquals(201, file.readLines().size)
+    }
 }

@@ -246,6 +246,37 @@ class WebTrailTest {
     }
 
     @Test
+    fun aWebViewClaimsAgainAfterItsVisitIsEvicted() {
+        val trail = trail()
+        val view = Any()
+        trail.addNavigation("https://x.test/first", NavigationPhase.STARTED, view)
+        repeat(WebTrail.MAX_SESSIONS) { trail.addNavigation("https://x.test/filler$it", NavigationPhase.STARTED, Any()) }
+        assertTrue(trail.sessions.value.none { it.requestedUrl == "https://x.test/first" })
+
+        trail.addNavigation("https://x.test/second", NavigationPhase.STARTED, view)
+        trail.addNavigation("https://x.test/second", NavigationPhase.FINISHED, view)
+        trail.addLocalStorage("k", "v", view)
+
+        val second = trail.sessions.value.first { it.requestedUrl == "https://x.test/second" }
+        assertEquals(2, second.navigations.size)
+        assertEquals(listOf("k"), second.localStorage.map { it.key })
+    }
+
+    @Test
+    fun aWebViewClaimsAgainAfterClear() {
+        val trail = trail()
+        val view = Any()
+        trail.addNavigation("https://x.test/first", NavigationPhase.STARTED, view)
+        trail.clear()
+        trail.addNavigation("https://x.test/second", NavigationPhase.STARTED, view)
+        trail.addNavigation("https://x.test/second", NavigationPhase.FINISHED, view)
+
+        val only = trail.sessions.value.single()
+        assertEquals("https://x.test/second", only.requestedUrl)
+        assertEquals(2, only.navigations.size)
+    }
+
+    @Test
     fun aWebViewWithNoLoadYetDropsItsWrites() {
         val trail = trail()
         trail.open(visit())

@@ -145,6 +145,7 @@ internal class WebTrail(
         val live = _sessions.value.mapTo(HashSet()) { it.id }
         openedThisRun.retainAll(live)
         claimed.retainAll(live)
+        ownerVisit.values.retainAll(live)
     }
 
     private fun attach(owner: Any, url: String) {
@@ -153,7 +154,7 @@ internal class WebTrail(
             val hostOpened = current.filter { it.id in openedThisRun && it.id !in claimed }
             // A reused web view moves to the visit the host opened for this exact URL.
             val match = hostOpened.firstOrNull { it.loadedUrl == url }
-                ?: if (ownerVisit.containsKey(owner)) return else hostOpened.firstOrNull()
+                ?: if (current.any { it.id == ownerVisit[owner] }) return else hostOpened.firstOrNull()
             if (match != null) {
                 claimed += match.id
                 ownerVisit[owner] = match.id

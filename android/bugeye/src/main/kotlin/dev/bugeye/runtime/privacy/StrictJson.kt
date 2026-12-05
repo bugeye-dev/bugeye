@@ -72,7 +72,7 @@ internal object StrictJson {
                             index++
                             expect = if (inObject) Expect.KEY else Expect.VALUE
                         }
-                        c == '}' && inObject || c == ']' && !inObject -> {
+                        (c == '}' && inObject) || (c == ']' && !inObject) -> {
                             depth--
                             index++
                         }

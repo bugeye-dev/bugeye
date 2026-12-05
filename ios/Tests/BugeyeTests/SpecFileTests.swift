@@ -6,6 +6,16 @@ final class SpecFileTests: XCTestCase {
 
     private struct Body: Codable, Equatable { var items: [String] }
 
+    override func setUp() {
+        super.setUp()
+        BugeyeHub.resetForTesting()
+    }
+
+    override func tearDown() {
+        BugeyeHub.resetForTesting()
+        super.tearDown()
+    }
+
     private func makeFile(_ name: String = "x.json", in directory: URL? = nil, fileSystem: SpecFileSystem = .live) -> SpecFile {
         SpecFile(url: (directory ?? makeTempDirectory()).appendingPathComponent(name), format: "bugeye/test", fileSystem: fileSystem,
                  clock: { Date(timeIntervalSince1970: 1_800_000_000) })
@@ -162,9 +172,10 @@ final class SpecFileTests: XCTestCase {
     }
 
     func testTheDefaultFilesAreTheSpecNamesUnderApplicationSupportBugeye() throws {
-        let directory = try XCTUnwrap(BugeyeStorage.defaultDirectory)
+        let directory = try XCTUnwrap(BugeyeStorage.liveApplicationSupport?.appendingPathComponent("Bugeye", isDirectory: true))
         XCTAssertEqual(directory.lastPathComponent, "Bugeye")
         XCTAssertEqual(directory.deletingLastPathComponent().lastPathComponent, "Application Support")
+        XCTAssertNotEqual(BugeyeStorage.defaultDirectory, directory, "a unit-test host never uses the simulator's real folder")
         for name in ["mock-rules.json", "crashes.jsonl", "web-trail.json", "launch-stats.json", "flags.json", "session-state.json"] {
             XCTAssertEqual(BugeyeStorage.fileURL(name)?.lastPathComponent, name)
         }

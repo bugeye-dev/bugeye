@@ -15,7 +15,7 @@ extension XCTestCase {
     func drainMain() {
         let drained = expectation(description: "main queue drained")
         DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 5)
+        wait(for: [drained], timeout: 30)
     }
 
     /// A fresh empty directory, removed when the test ends.

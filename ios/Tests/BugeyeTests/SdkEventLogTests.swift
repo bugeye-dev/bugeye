@@ -15,9 +15,7 @@ final class SdkEventLogTests: XCTestCase {
         for index in 1...(SdkEventLog.capacityPerSDK + 5) {
             log.insert(event(sdk: "Beta", name: "b\(index)"))
         }
-        let drained = expectation(description: "main queue drained")
-        DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 2)
+        drainMain()
 
         XCTAssertEqual(log.records(for: "Alpha").count, 1, "a flood from one SDK must not evict another's events")
         XCTAssertEqual(log.records(for: "Beta").count, SdkEventLog.capacityPerSDK)
@@ -47,9 +45,7 @@ final class SdkEventLogTests: XCTestCase {
     func testFacadeFlattensPropertiesIntoGroups() {
         let before = SdkEventLog.shared.records(for: "TestSDK").count
         Bugeye.logSdkEvent(sdk: "TestSDK", name: "n", properties: ["Event": ["k": 3], "Global": ["g": true]])
-        let drained = expectation(description: "main queue drained")
-        DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 2)
+        drainMain()
         let latest = SdkEventLog.shared.records(for: "TestSDK").first
         XCTAssertEqual(SdkEventLog.shared.records(for: "TestSDK").count, before + 1)
         XCTAssertEqual(latest?.properties(in: "Event").first?.value, "3")

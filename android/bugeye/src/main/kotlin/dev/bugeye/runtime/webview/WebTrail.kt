@@ -148,7 +148,7 @@ internal class WebTrail(
         // stay, older than everything in memory.
         val known = masked.mapTo(HashSet()) { it.id }
         onDisk = (masked + onDisk.filter { it.id !in known }).take(MAX_SESSIONS)
-        file.writeDocument(documentOf(onDisk.asReversed()))
+        file.writeDocument(documentOf(capped(onDisk.asReversed())))
         readOnly.update(file)
     }
 
@@ -181,6 +181,46 @@ internal class WebTrail(
         const val LEGACY_FILE_NAME = "bugeye_web_trail.json"
         const val MAX_SESSIONS = 20
         const val MAX_ENTRIES_PER_SESSION = 200
+
+        /** The file holds at most this much encoded JSON (8 MiB). Only what is persisted is capped. */
+        const val MAX_FILE_BYTES = 8 * 1024 * 1024
+
+        private fun encodedBytes(visits: List<WebSession>): Int =
+            SpecFile.encodeDocument(FORMAT, documentOf(visits)).toByteArray(Charsets.UTF_8).size
+
+        /**
+         * [oldestFirst] cut to fit [limit] bytes of encoded JSON: the oldest visits go first. When the
+         * newest visit alone is still over, its oldest storage entries and navigations (by time) go first.
+         */
+        fun capped(oldestFirst: List<WebSession>, limit: Int = MAX_FILE_BYTES): List<WebSession> {
+            var visits = oldestFirst
+            var size = encodedBytes(visits)
+            while (size > limit && visits.size > 1) {
+                visits = visits.drop(1)
+                size = encodedBytes(visits)
+            }
+            if (size <= limit || visits.isEmpty()) return visits
+            val newest = visits.last()
+            var storage = newest.localStorage
+            var navigations = newest.navigations
+            var over = size - limit
+            // Drop by an estimate of each entry's encoded size, then check the real size once and go on if needed.
+            while (storage.isNotEmpty() || navigations.isNotEmpty()) {
+                if (over <= 0) {
+                    val candidate = visits.dropLast(1) + newest.copy(localStorage = storage, navigations = navigations)
+                    over = encodedBytes(candidate) - limit
+                    if (over <= 0) return candidate
+                }
+                val dropStorage = navigations.isEmpty() ||
+                    (storage.isNotEmpty() && storage.first().timestampMillis <= navigations.first().timestampMillis)
+                over -= 1 + if (dropStorage) {
+                    (60 + storage.first().key.orEmpty().length + storage.first().value.orEmpty().length).also { storage = storage.drop(1) }
+                } else {
+                    (70 + navigations.first().url.length).also { navigations = navigations.drop(1) }
+                }
+            }
+            return visits.dropLast(1) + newest.copy(localStorage = storage, navigations = navigations)
+        }
 
         /** Changes within this window go out as one write. */
         const val COALESCE_MS = 1_000L

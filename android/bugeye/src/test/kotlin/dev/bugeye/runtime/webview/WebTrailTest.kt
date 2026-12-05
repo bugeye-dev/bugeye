@@ -203,4 +203,62 @@ class WebTrailTest {
         assertEquals(text, file.readText())
         assertEquals(2, trail.sessions.value.size)
     }
+
+    // ---- Total size cap ----
+
+    private fun session(n: Int, entries: Int = 0, valueSize: Int = 0, at: Long = n.toLong()) = WebSession(
+        title = "v$n", requestedUrl = "https://v$n.test/", loadedUrl = "https://v$n.test/",
+        localStorage = List(entries) { WebSession.StorageWrite(StorageOp.SET, "k$it", "x".repeat(valueSize), at * 1000 + it) },
+        navigations = List(entries) { WebSession.Navigation("https://v$n.test/p$it", WebPhase.STARTED, at * 1000 + it) },
+        id = "%08d-0000-4000-8000-%012d".format(n, n), timestampMillis = at,
+    )
+
+    private fun bytes(visits: List<WebSession>) =
+        SpecFile.encodeDocument(WebTrail.FORMAT, WebTrail.documentOf(visits)).toByteArray().size
+
+    @Test
+    fun aTrailUnderTheCapIsWrittenAsItIs() {
+        val visits = listOf(session(1, 3, 10), session(2, 3, 10))
+        assertEquals(visits, WebTrail.capped(visits))
+    }
+
+    @Test
+    fun theOldestVisitsAreEvictedFirstToFitTheCap() {
+        val visits = (1..6).map { session(it, 10, 2_000) }
+        val limit = bytes(visits.takeLast(3)) + 10
+        val kept = WebTrail.capped(visits, limit)
+        assertEquals(listOf(4, 5, 6).map { "v$it" }, kept.map { it.title })
+        assertTrue(bytes(kept) <= limit)
+    }
+
+    @Test
+    fun aNewestVisitThatIsAloneOverTheCapShedsItsOldestEntriesFirst() {
+        val visits = listOf(session(1, 5, 100), session(2, 40, 1_000))
+        val limit = bytes(listOf(session(2, 20, 1_000)))
+        val kept = WebTrail.capped(visits, limit)
+        assertEquals(listOf("v2"), kept.map { it.title })
+        val newest = kept.single()
+        assertTrue(bytes(kept) <= limit)
+        assertTrue(newest.localStorage.size in 1..39)
+        // The newest entries stay.
+        assertEquals("k39", newest.localStorage.last().key)
+        assertEquals("https://v2.test/p39", newest.navigations.last().url)
+        assertEquals(newest.localStorage.first().key, "k${40 - newest.localStorage.size}")
+    }
+
+    @Test
+    fun theFileOnDiskStaysUnderEightMiBAndMemoryIsUntouched() {
+        val trail = trail()
+        repeat(3) { n ->
+            trail.open(visit("https://big$n.test/"))
+            repeat(190) { trail.addLocalStorage("k$n-$it", "y".repeat(32 * 1024 - 20)) }
+        }
+        trail.flush()
+        settle()
+        assertTrue(file.length() <= WebTrail.MAX_FILE_BYTES)
+        val onDisk = JSONObject(file.readText()).getJSONArray("visits")
+        assertTrue(onDisk.length() in 1..2)
+        assertEquals(3, trail.sessions.value.size)
+        assertEquals(190, trail.sessions.value.first().localStorage.size)
+    }
 }

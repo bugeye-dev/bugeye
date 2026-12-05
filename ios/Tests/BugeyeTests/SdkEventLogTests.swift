@@ -29,7 +29,7 @@ final class SdkEventLogTests: XCTestCase {
             .init(key: "b", value: "2", group: "Global properties")])
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sdkEvent.json.utf8)) as? [String: Any])
         XCTAssertEqual(json["properties"] as? [String: String], ["a": "1", "b": "2"])
-        XCTAssertEqual(json["distinct_id"] as? String, "42")
+        XCTAssertEqual((json["meta"] as? [String: Any])?["distinctId"] as? String, "42")
         XCTAssertEqual(sdkEvent.groups, ["Event properties", "Global properties"])
         XCTAssertEqual(sdkEvent.properties(in: "Global properties").map(\.key), ["b"])
     }

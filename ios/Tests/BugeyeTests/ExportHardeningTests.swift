@@ -162,4 +162,31 @@ final class ExportHardeningTests: XCTestCase {
         presenter.discardScreenshot()
         XCTAssertNil(presenter.appScreenshot)
     }
+
+    // MARK: M2-12
+
+    func testCopyJSONIsTheMaskedExportRecord() throws {
+        let entry = EventEntry(name: "login", kind: "screen", timestamp: ExportFixtures.base,
+                               properties: ["authToken": "t-1", "plan": "pro"],
+                               deliveries: [EventDelivery(destination: "ads", status: .notSent, notes: ["consent"], droppedKeys: ["plan"])])
+        let copied = try jsonObject(Data(entry.json.utf8))
+        let expected = EventsExporter(masked: true).record(for: entry)
+        XCTAssertEqual(copied["properties"] as? [String: String], ["authToken": Redactor.mask, "plan": "pro"])
+        XCTAssertEqual(copied["category"] as? String, "screen")
+        XCTAssertNil(copied["kind"], "the old key is gone")
+        XCTAssertNil(copied["when"])
+        XCTAssertEqual(copied["timestamp"] as? Int64, SpecJSON.milliseconds(entry.timestamp))
+        XCTAssertEqual(NSDictionary(dictionary: copied), NSDictionary(dictionary: expected))
+    }
+
+    func testSdkEventCopyJSONUsesTheSameShapeAndMasks() throws {
+        let event = SdkEvent(sdk: "mixpanel", name: "Tap", timestamp: ExportFixtures.base, distinctId: "u-9",
+                             uuid: nil, isAutomatic: false,
+                             properties: [.init(key: "password", value: "hunter2", group: "Event"), .init(key: "button", value: "buy", group: "Event")])
+        let copied = try jsonObject(Data(event.json.utf8))
+        XCTAssertEqual(copied["source"] as? String, "mixpanel")
+        XCTAssertEqual(copied["properties"] as? [String: String], ["password": Redactor.mask, "button": "buy"])
+        XCTAssertEqual((copied["meta"] as? [String: Any])?["distinctId"] as? String, "u-9")
+        XCTAssertNil(copied["distinct_id"])
+    }
 }

@@ -24,7 +24,9 @@ import org.json.JSONObject
  * default.
  *
  * The overrides load first on the I/O thread. [isEnabled] by key waits on a bounded gate for that
- * load, so an early read returns the persisted override instead of the default.
+ * load, so an early read returns the persisted override instead of the default. A [set] never
+ * waits: it changes memory at once, and the file is written from memory after the load, with the
+ * loaded overrides underneath the early ones, so nothing is lost.
  */
 internal class FlagBoard(
     private val dir: StorageDir,
@@ -77,9 +79,8 @@ internal class FlagBoard(
     }
 
     fun set(flag: Flag, isEnabled: Boolean) {
-        gate.await()
         val updated = synchronized(this) { (_overrides.value + (flag.key to isEnabled)).also { _overrides.value = it } }
-        BugeyeStorage.post { file.writeDocument(documentOf(updated)) }
+        BugeyeStorage.post { file.writeDocument(documentOf(_overrides.value)) }
         val enabledKeys = _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
         listeners.forEach { it.onFlagsChanged(enabledKeys) }
     }
@@ -90,14 +91,16 @@ internal class FlagBoard(
     }
 
     private fun load() {
+        var onDisk: Map<String, Boolean> = emptyMap()
         try {
             legacyPrefs?.invoke()?.let { LegacyMigration.migrateFlags(it, file) }
             val read = file.readDocument { parse(it) }
-            if (read is SpecFile.DocumentRead.Loaded) {
-                // Anything set before the load finished (a gate timeout) wins over what was on disk.
-                synchronized(this) { _overrides.value = read.value + _overrides.value }
-            }
+            if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
         } finally {
+            // Anything set before the load finished wins over what was on disk, key by key.
+            synchronized(this) {
+                _overrides.value = onDisk + _overrides.value
+            }
             gate.open()
         }
     }

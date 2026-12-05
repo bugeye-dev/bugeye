@@ -92,7 +92,8 @@ internal object BugeyeStorage {
 /**
  * Opens once a store has finished its first load. Readers that cannot work from an empty store
  * (flag values, mock rules matched on a network thread) wait here, bounded, instead of reading
- * the disk themselves.
+ * the disk themselves. Only reads use it: an edit never waits and never depends on the timeout,
+ * because edits are replayed over the loaded data and written after the load.
  */
 internal class LoadGate {
     private val latch = CountDownLatch(1)

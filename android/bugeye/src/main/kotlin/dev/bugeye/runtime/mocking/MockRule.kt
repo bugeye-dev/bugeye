@@ -104,6 +104,7 @@ internal data class MockRule(
         if (match.url.type != MockMatchType.REGEX) {
             null
         } else {
+            if (match.url.value.length > MAX_PATTERN_LENGTH) return@lazy null
             try {
                 Regex(match.url.value, if (match.url.caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE))
             } catch (_: Exception) {
@@ -111,6 +112,14 @@ internal data class MockRule(
             }
         }
     }
+
+    /**
+     * Set once a regex match ran past [REGEX_BUDGET_MS]: the rule is skipped for the rest of the run
+     * (in memory only; an edited rule is a new object and starts fresh).
+     */
+    @Volatile
+    var isRegexTooSlow: Boolean = false
+        private set
 
     // ---- Matching ----
 
@@ -147,7 +156,19 @@ internal data class MockRule(
             MockMatchType.EXACT -> url.equals(rule.value, ignoreCase)
             MockMatchType.PREFIX -> url.startsWith(rule.value, ignoreCase)
             // An invalid regex must not break real traffic; treat it as "no match".
-            MockMatchType.REGEX -> compiledRegex?.containsMatchIn(url) ?: false
+            MockMatchType.REGEX -> regexMatches(url)
+        }
+    }
+
+    /** Bounded by time: a match that runs out of it is "no match" and marks the rule too slow. */
+    private fun regexMatches(url: String): Boolean {
+        val regex = compiledRegex ?: return false
+        if (isRegexTooSlow) return false
+        return try {
+            regex.containsMatchIn(DeadlineCharSequence(url, System.nanoTime() + REGEX_BUDGET_MS * 1_000_000))
+        } catch (_: RegexTimeout) {
+            isRegexTooSlow = true
+            false
         }
     }
 
@@ -235,6 +256,12 @@ internal data class MockRule(
     companion object {
         /** Longest delay a rule may carry. Readers clamp to it; so does the editor. */
         const val MAX_DELAY_MS = 60_000L
+
+        /** Longest regex pattern; a longer one is invalid and never matches. */
+        const val MAX_PATTERN_LENGTH = 1_000
+
+        /** Longest one regex match may run, per rule per request. */
+        const val REGEX_BUDGET_MS = 50L
 
         private val RULE_KEYS = setOf("id", "name", "enabled", "match", "action", "delayMs")
         private val MATCH_KEYS = setOf("method", "url", "query", "headers")
@@ -370,4 +397,28 @@ internal data class MockRule(
             return String(out.toByteArray(), Charsets.UTF_8)
         }
     }
+}
+
+private class RegexTimeout : RuntimeException() {
+    override fun fillInStackTrace(): Throwable = this
+}
+
+/** Reads of the input check the deadline, so a backtracking regex cannot run past it. */
+private class DeadlineCharSequence(
+    private val text: CharSequence,
+    private val deadlineNanos: Long,
+    private val start: Int = 0,
+    override val length: Int = text.length,
+) : CharSequence {
+    private var reads = 0
+
+    override fun get(index: Int): Char {
+        if ((++reads and 0xFF) == 0 && System.nanoTime() - deadlineNanos > 0) throw RegexTimeout()
+        return text[start + index]
+    }
+
+    override fun subSequence(startIndex: Int, endIndex: Int): CharSequence =
+        DeadlineCharSequence(text, deadlineNanos, start + startIndex, endIndex - startIndex)
+
+    override fun toString(): String = text.subSequence(start, start + length).toString()
 }

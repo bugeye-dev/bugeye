@@ -21,6 +21,7 @@ struct MockEditorView: View {
     @State private var editingBody = false
 
     private let ruleId: UUID
+    private let original: MockRule
     private let wasEnabled: Bool
     private let onSave: (MockRule) -> Void
 
@@ -42,6 +43,7 @@ struct MockEditorView: View {
 
     init(rule: MockRule, onSave: @escaping (MockRule) -> Void) {
         self.ruleId = rule.id
+        self.original = rule
         self.wasEnabled = rule.enabled
         self.onSave = onSave
         _name = State(initialValue: rule.name)
@@ -133,6 +135,11 @@ struct MockEditorView: View {
                             }
                             .pickerStyle(.segmented)
                             textField("e.g. /api/v1/config", text: $pattern)
+                            if urlType == .regex, original.isRegexTooSlow, pattern.trimmingCharacters(in: .whitespaces) == original.match.url.value {
+                                Text("This pattern is too slow and is ignored.")
+                                    .font(.footnote)
+                                    .foregroundColor(BugeyeTheme.textSecondary)
+                            }
                             Toggle(isOn: $caseSensitive) {
                                 Text("Case sensitive")
                                     .font(.footnote)

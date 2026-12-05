@@ -112,6 +112,7 @@ Semantics:
 - `method` is uppercase; absent matches any method.
 - `url.value` is compared with the **full URL** (scheme, host, path, query). `contains` is a substring test; `exact` is equality; `prefix` is starts-with; `regex` is an unanchored find. Matching is case-insensitive unless `caseSensitive` is true.
 - An empty `url.value` never matches. An invalid regex never matches.
+- Implementations bound regex matching (pattern ≤ 1,000 characters, about 50 ms per match); a pattern that exceeds the bound never matches for the rest of the run.
 - `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). Names and values are compared **percent-decoded and case-sensitively**; `+` is not turned into a space. An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value. Header conditions see the request **as the app sends it** at the capture point, after the app's own interceptors (auth, user agent) have run. Headers the HTTP stack adds later (OkHttp's default `User-Agent`, `Accept-Encoding`, `Host`, cookie-jar cookies; URLSession's equivalents) are not visible. An empty `value` (`""`) means present and empty; editors may only offer "any value" and an exact value.
 - `delayMs` is applied before the outcome is produced. Readers clamp it to at most `60000`.
 

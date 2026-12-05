@@ -54,7 +54,15 @@ class CrashLogTest {
 
     @Test
     fun aBadLineAndATornLastLineAreSkippedAndTheRestIsKept() {
-        file.writeText("$header\n${line(id1, 1)}\nnot json\n{\"id\":\"$id2\",\"timestamp\":2,\"kind\":\"nope\",\"type\":\"T\"}\n${line(id3, 3)}\n{\"id\":\"x\",\"time")
+        val lines = listOf(
+            header,
+            line(id1, 1),
+            "not json",
+            """{"id":"$id2","timestamp":2,"kind":"nope","type":"T"}""",
+            line(id3, 3),
+            """{"id":"x","time""",
+        )
+        file.writeText(lines.joinToString("\n"))
         val log = log()
         settle()
         assertEquals(listOf(id3, id1), log.records.value.map { it.id })

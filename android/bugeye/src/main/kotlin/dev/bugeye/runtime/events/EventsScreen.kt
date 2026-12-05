@@ -143,7 +143,10 @@ private fun EventRow(event: EventEntry, onClick: () -> Unit) {
         CaptionText(
             text = buildString {
                 append(logTimeFormat.format(Date(event.timestampMillis)))
-                if (event.deliveries.isNotEmpty()) append("  →  ${event.deliveries.joinToString(", ") { it.destination }}")
+                if (event.deliveries.isNotEmpty()) {
+                    val destinations = event.deliveries.joinToString(", ") { it.destination }
+                    append("  →  $destinations")
+                }
                 append("  ·  ${event.properties.size} props")
                 if (event.droppedKeys.isNotEmpty()) append("  ·  ${event.droppedKeys.size} dropped")
             },

@@ -265,7 +265,7 @@ final class NetworkCaptureTests: XCTestCase {
 
     func testBinaryOverOneMiBKeepsOnlyTheSize() throws {
         let size = NetworkCapture.bodyCap + 1
-        let record = try capture(.init(contentType: "application/octet-stream", body: Data(repeating: 7, count: size)))
+        let record = try capture(.init(contentType: "application/octet-stream", body: Data(repeating: 0, count: size)))
         XCTAssertEqual(record.responseBody, .binary(bytes: size, base64: nil))
         XCTAssertEqual(record.responseBody.heldBytes, 0)
         let content = try XCTUnwrap((try harEntry(record)["response"] as? [String: Any])?["content"] as? [String: Any])
@@ -275,22 +275,98 @@ final class NetworkCaptureTests: XCTestCase {
     }
 
     func testBinaryExactlyOneMiBIsStillKept() {
-        let state = NetworkCapture.payloadState(of: Data(repeating: 1, count: NetworkCapture.bodyCap),
+        let state = NetworkCapture.payloadState(of: Data(repeating: 0, count: NetworkCapture.bodyCap),
                                                 totalBytes: NetworkCapture.bodyCap, contentType: "application/zip")
-        guard case .binary(_, let base64?) = state else { return XCTFail("\(state)") }
+        guard case .binary(_, let base64?, _) = state else { return XCTFail("\(state)") }
         XCTAssertEqual(Data(base64Encoded: base64)?.count, NetworkCapture.bodyCap)
     }
 
-    func testTextTypesStayTextAndOtherTypesAreBinary() {
+    func testTextTypesAreTextAndOtherTypesAreSniffed() {
         for type in ["text/html; charset=utf-8", "application/json", "application/problem+json", "application/xml",
-                     "image/svg+xml", "application/x-www-form-urlencoded", "application/javascript", "TEXT/Plain"] {
+                     "image/svg+xml", "application/x-www-form-urlencoded", "application/javascript", "TEXT/Plain",
+                     "application/x-amz-json-1.1", "application/jwt", "application/graphql", "application/x-ndjson",
+                     "text/event-stream", "application/vnd.api+json"] {
             XCTAssertEqual(NetworkCapture.bodyKind(contentType: type), .text, type)
         }
         for type in ["image/png", "application/octet-stream", "application/pdf", "video/mp4"] {
-            XCTAssertEqual(NetworkCapture.bodyKind(contentType: type), .binary, type)
+            XCTAssertEqual(NetworkCapture.bodyKind(contentType: type), .sniff, type)
         }
-        XCTAssertEqual(NetworkCapture.bodyKind(contentType: nil), .unknown)
-        XCTAssertEqual(NetworkCapture.bodyKind(contentType: " "), .unknown)
+        XCTAssertEqual(NetworkCapture.bodyKind(contentType: nil), .sniff)
+        XCTAssertEqual(NetworkCapture.bodyKind(contentType: " "), .sniff)
+    }
+
+    func testJsonUnderAnOctetStreamTypeIsText() {
+        let json = Data(#"{"token":"abc"}"#.utf8)
+        for type in ["application/octet-stream", "application/x-amz-json-1.1", "application/jwt", nil] as [String?] {
+            XCTAssertEqual(NetworkCapture.payloadState(of: json, totalBytes: json.count, contentType: type),
+                           .captured(text: #"{"token":"abc"}"#, bytes: json.count), type ?? "none")
+        }
+    }
+
+    func testPngBytesStayBinaryWhateverTheType() {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D])
+        for type in ["image/png", "application/octet-stream", nil] as [String?] {
+            XCTAssertEqual(NetworkCapture.payloadState(of: png, totalBytes: png.count, contentType: type),
+                           .binary(bytes: png.count, base64: png.base64EncodedString()), type ?? "none")
+        }
+    }
+
+    func testNulByteMakesAnUnknownTypeBinary() {
+        let data = Data("abc".utf8) + [0] + Data("def".utf8)
+        guard case .binary = NetworkCapture.payloadState(of: data, totalBytes: data.count, contentType: nil) else {
+            return XCTFail("expected binary")
+        }
+    }
+
+    func testSniffLooksOnlyAtTheFirst8KiBAndForgivesACutCharacter() {
+        // 8191 ASCII bytes then the 2-byte "é" cut after its first byte at the 8 KiB boundary.
+        let cut = Data(repeating: 0x61, count: 8_191) + Data("é".utf8) + Data("tail".utf8)
+        XCTAssertTrue(NetworkCapture.looksLikeText(cut))
+        // A NUL after the first 8 KiB is not seen.
+        XCTAssertTrue(NetworkCapture.looksLikeText(Data(repeating: 0x61, count: 8_192) + [0]))
+        XCTAssertFalse(NetworkCapture.looksLikeText(Data([0xFF, 0xFE, 0x41])))
+    }
+
+    func testTextBodyOverTheCapIsTooLargeEvenUnderAnOctetStreamType() {
+        let head = Data(repeating: 0x61, count: NetworkCapture.bodyCap)
+        XCTAssertEqual(NetworkCapture.payloadState(of: head, totalBytes: head.count + 9, contentType: "application/octet-stream"),
+                       .tooLarge(bytes: head.count + 9))
+    }
+
+    func testStillEncodedBodiesAreBinaryWithTheEncodingAsTheReason() {
+        let bytes = Data([0x28, 0xb5, 0x2f, 0xfd, 0x01, 0x02])
+        XCTAssertEqual(NetworkCapture.payloadState(of: bytes, totalBytes: bytes.count, contentType: "application/json",
+                                                   contentEncoding: "zstd"),
+                       .binary(bytes: bytes.count, base64: bytes.base64EncodedString(), reason: "encoded: zstd"))
+        let gzip = Data([0x1f, 0x8b, 0x08, 0x00])
+        XCTAssertEqual(NetworkCapture.remainingEncoding(header: "gzip", data: gzip), "gzip")
+        XCTAssertEqual(NetworkCapture.remainingEncoding(header: "compress", data: Data("x".utf8)), "compress")
+        // Decoded by URLSession: the header stays, the bytes are plain.
+        XCTAssertNil(NetworkCapture.remainingEncoding(header: "gzip", data: Data("{}".utf8)))
+        XCTAssertNil(NetworkCapture.remainingEncoding(header: "br", data: Data("{}".utf8)))
+        XCTAssertNil(NetworkCapture.remainingEncoding(header: "identity", data: Data("{}".utf8)))
+    }
+
+    func testUrlSessionDecodesGzipAndBrotliBeforeTheCaptureSeesThem() throws {
+        let gzip = Data([0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0x02, 0xff, 0xab, 0x56, 0x4a, 0x54, 0xb2, 0x32, 0xac, 0x05, 0x00,
+                         0xaf, 0xac, 0x1b, 0x56, 0x07, 0, 0, 0])
+        let record = try capture(.init(contentType: "application/octet-stream", extraHeaders: ["Content-Encoding: gzip"], body: gzip))
+        XCTAssertEqual(record.responseBody, .captured(text: #"{"a":1}"#, bytes: 7))
+        // A brotli stream holding the same text in one uncompressed meta-block.
+        let raw = Array(#"{"a":1}"#.utf8)
+        let head = ((raw.count - 1) << 4) | (1 << 20)
+        let brotli = Data([UInt8(head & 255), UInt8((head >> 8) & 255), UInt8((head >> 16) & 255)] + raw + [0x03])
+        let decoded = try capture(.init(contentType: "application/json", extraHeaders: ["Content-Encoding: br"], body: brotli))
+        XCTAssertEqual(decoded.responseBody, .captured(text: #"{"a":1}"#, bytes: 7))
+    }
+
+    func testAnEncodingURLSessionCannotUndoIsRecordedAsEncoded() throws {
+        let zstd = Data([0x28, 0xb5, 0x2f, 0xfd, 0x01, 0x02, 0x03])
+        let record = try capture(.init(contentType: "application/json", extraHeaders: ["Content-Encoding: zstd"], body: zstd))
+        // iOS versions that decode zstd hand over plain bytes instead; both are acceptable.
+        if case .binary(_, _, let reason) = record.responseBody {
+            XCTAssertEqual(reason, "encoded: zstd")
+        }
     }
 
     func testTextOverOneMiBIsTooLarge() {

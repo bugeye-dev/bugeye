@@ -71,7 +71,7 @@ struct HarExporter {
             return nil
         case .captured(let text, _):
             return ["mimeType": contentType ?? "", "text": shown(text, contentType: contentType)]
-        case .binary(_, let base64):
+        case .binary(_, let base64, _):
             guard let base64 else { return nil }
             return ["mimeType": contentType ?? "", "text": base64, "_encoding": "base64"]
         }
@@ -101,7 +101,7 @@ struct HarExporter {
         switch exchange.responseBody {
         case .captured(let text, _):
             content["text"] = shown(text, contentType: contentType)
-        case .binary(_, let base64?):
+        case .binary(_, let base64?, _):
             content["text"] = base64
             content["encoding"] = "base64"
         default:
@@ -208,9 +208,10 @@ struct HarExporter {
             return ["state": "tooLarge", "byteCount": bytes, "reason": "larger than the capture limit"]
         case .notReadable(let reason):
             return ["state": "notReadable", "reason": reason]
-        case .binary(let bytes, let base64):
+        case .binary(let bytes, let base64, let encodedReason):
             var state: [String: Any] = ["state": "binary", "byteCount": bytes]
-            if base64 == nil { state["reason"] = "binary body larger than the capture limit, not kept" }
+            if let encodedReason { state["reason"] = encodedReason }
+            else if base64 == nil { state["reason"] = "binary body larger than the capture limit, not kept" }
             return state
         }
     }
@@ -240,7 +241,7 @@ struct HarExporter {
         case .absent: return 0
         case .captured(_, let bytes): return bytes
         case .tooLarge(let bytes): return bytes
-        case .binary(let bytes, _): return bytes
+        case .binary(let bytes, _, _): return bytes
         case .notReadable: return -1
         }
     }

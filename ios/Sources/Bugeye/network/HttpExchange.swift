@@ -6,7 +6,8 @@ enum PayloadState: Equatable {
     case tooLarge(bytes: Int)
     case notReadable(reason: String)
     /// Not text. `base64` holds the bytes when they were kept; the size is always known.
-    case binary(bytes: Int, base64: String?)
+    /// `reason` is `encoded: <name>` when the bytes are still content-encoded (`zstd`, ...).
+    case binary(bytes: Int, base64: String?, reason: String? = nil)
 
     var byteCount: Int {
         switch self {
@@ -14,7 +15,7 @@ enum PayloadState: Equatable {
         case .captured(_, let bytes): return bytes
         case .tooLarge(let bytes): return bytes
         case .notReadable: return 0
-        case .binary(let bytes, _): return bytes
+        case .binary(let bytes, _, _): return bytes
         }
     }
 
@@ -24,7 +25,7 @@ enum PayloadState: Equatable {
         case .captured(_, let bytes): return HttpExchange.formatBytes(bytes)
         case .tooLarge(let bytes): return "Too large to display (\(HttpExchange.formatBytes(bytes)))"
         case .notReadable(let reason): return "Not captured: \(reason)"
-        case .binary(let bytes, _): return "Binary, \(bytes) bytes"
+        case .binary(let bytes, _, _): return "Binary, \(bytes) bytes"
         }
     }
 
@@ -35,7 +36,7 @@ enum PayloadState: Equatable {
 
     /// The bytes of a binary body that was kept, decoded from its base64.
     var binaryData: Data? {
-        if case .binary(_, let base64?) = self { return Data(base64Encoded: base64) }
+        if case .binary(_, let base64?, _) = self { return Data(base64Encoded: base64) }
         return nil
     }
 
@@ -43,7 +44,7 @@ enum PayloadState: Equatable {
     var heldBytes: Int {
         switch self {
         case .captured(let text, _): return text.utf8.count
-        case .binary(_, let base64): return base64?.utf8.count ?? 0
+        case .binary(_, let base64, _): return base64?.utf8.count ?? 0
         case .absent, .tooLarge, .notReadable: return 0
         }
     }

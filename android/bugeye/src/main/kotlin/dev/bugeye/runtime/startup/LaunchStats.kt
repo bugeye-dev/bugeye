@@ -149,14 +149,16 @@ internal class LaunchStats(
     }
 
     private fun load() {
-        legacyFile?.invoke()?.let { LegacyMigration.migrateLaunchStats(it, file) }
-        val read = file.readDocument { root, notes -> parse(root, notes) }
-        readOnly.update(file)
-        if (read is SpecFile.DocumentRead.Loaded) {
-            // Samples taken before the load finished are already in `onDisk`, after the loaded ones.
-            onDisk = trimmed(read.value + onDisk)
-            _samples.value = viewOf(onDisk)
+        file.guardedLoad {
+            legacyFile?.invoke()?.let { LegacyMigration.migrateLaunchStats(it, file) }
+            val read = file.readDocument { root, notes -> parse(root, notes) }
+            if (read is SpecFile.DocumentRead.Loaded) {
+                // Samples taken before the load finished are already in `onDisk`, after the loaded ones.
+                onDisk = trimmed(read.value + onDisk)
+                _samples.value = viewOf(onDisk)
+            }
         }
+        readOnly.update(file)
     }
 
     companion object {

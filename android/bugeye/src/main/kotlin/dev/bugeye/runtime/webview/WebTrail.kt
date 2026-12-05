@@ -153,17 +153,20 @@ internal class WebTrail(
     }
 
     private fun load() {
-        legacyFile?.invoke()?.let { LegacyMigration.migrateWebTrail(it, file) }
-        val read = file.readDocument { root, notes -> parse(root, notes) }
-        readOnly.update(file)
-        if (read !is SpecFile.DocumentRead.Loaded) return
-        // On disk oldest first; held newest first. Re-masked, in case another writer left something behind.
-        val loaded = read.value.map { it.persistable() }.asReversed().take(MAX_SESSIONS)
-        onDisk = loaded
-        synchronized(lock) {
-            val known = _sessions.value.mapTo(HashSet()) { it.id }
-            _sessions.value = (_sessions.value + loaded.filter { it.id !in known }).take(MAX_SESSIONS)
+        file.guardedLoad {
+            legacyFile?.invoke()?.let { LegacyMigration.migrateWebTrail(it, file) }
+            val read = file.readDocument { root, notes -> parse(root, notes) }
+            if (read is SpecFile.DocumentRead.Loaded) {
+                // On disk oldest first; held newest first. Re-masked, in case another writer left something behind.
+                val loaded = read.value.map { it.persistable() }.asReversed().take(MAX_SESSIONS)
+                onDisk = loaded
+                synchronized(lock) {
+                    val known = _sessions.value.mapTo(HashSet()) { it.id }
+                    _sessions.value = (_sessions.value + loaded.filter { it.id !in known }).take(MAX_SESSIONS)
+                }
+            }
         }
+        readOnly.update(file)
     }
 
     private fun WebVisit.LocalStorageEntry.toWrite(): WebSession.StorageWrite = if (key == WebVisit.CLEAR_KEY) {

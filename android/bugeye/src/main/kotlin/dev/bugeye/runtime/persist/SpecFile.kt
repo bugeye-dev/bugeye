@@ -133,7 +133,16 @@ internal class SpecFile(
         return result
     }
 
-    private fun <T> readDocumentOnce(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> {
+    private fun <T> readDocumentOnce(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> = try {
+        readDocumentUnguarded(parse)
+    } catch (error: Throwable) {
+        // An Error (out of memory, a stack overflow in a recursive parser) is not a bad file. Read
+        // nothing and write nothing, or the next edit would replace what could not be read.
+        loadFailed(error)
+        DocumentRead.ReadError
+    }
+
+    private fun <T> readDocumentUnguarded(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> {
         val text = when (val raw = readRaw()) {
             Raw.Missing -> return DocumentRead.Missing
             Raw.Failed -> return DocumentRead.ReadError
@@ -174,7 +183,14 @@ internal class SpecFile(
         return result
     }
 
-    private fun readLinesOnce(): LinesRead {
+    private fun readLinesOnce(): LinesRead = try {
+        readLinesUnguarded()
+    } catch (error: Throwable) {
+        loadFailed(error)
+        LinesRead.ReadError
+    }
+
+    private fun readLinesUnguarded(): LinesRead {
         val text = when (val raw = readRaw()) {
             Raw.Missing -> return LinesRead.Missing
             Raw.Failed -> return LinesRead.ReadError
@@ -252,12 +268,31 @@ internal class SpecFile(
         failedRead(error)
     } catch (error: SecurityException) {
         failedRead(error)
+    } catch (error: Throwable) {
+        failedRead(error)
     }
 
-    private fun failedRead(error: Exception): Raw {
+    private fun failedRead(error: Throwable): Raw {
+        loadFailed(error)
+        return Raw.Failed
+    }
+
+    /** A load that died: the store is read-only for this run, so nothing overwrites what could not be read. */
+    private fun loadFailed(error: Throwable) {
         markReadOnly(ReadOnlyReason.READ_ERROR)
         BugeyeStorage.warn("could not read ${file.name}: $error")
-        return Raw.Failed
+    }
+
+    /**
+     * Runs the whole of a store's load, the steps around the read included. Anything thrown, an
+     * [Error] too, makes the store read-only for this run (reader rule 6) and is not rethrown;
+     * [work]'s result is null then.
+     */
+    fun <T> guardedLoad(work: () -> T): T? = try {
+        work()
+    } catch (error: Throwable) {
+        loadFailed(error)
+        null
     }
 
     private fun permissionDenied(error: Exception): Boolean {

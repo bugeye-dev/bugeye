@@ -121,9 +121,11 @@ internal class FlagBoard(
     private fun load() {
         var onDisk: Map<String, Boolean> = emptyMap()
         try {
-            legacyPrefs?.invoke()?.let { LegacyMigration.migrateFlags(it, file) }
-            val read = file.readDocument { root, notes -> parse(root, notes) }
-            if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
+            file.guardedLoad {
+                legacyPrefs?.invoke()?.let { LegacyMigration.migrateFlags(it, file) }
+                val read = file.readDocument { root, notes -> parse(root, notes) }
+                if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
+            }
         } finally {
             // Anything set before the load finished wins over what was on disk, key by key.
             synchronized(lock) {

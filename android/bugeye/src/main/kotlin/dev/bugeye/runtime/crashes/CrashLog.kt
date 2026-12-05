@@ -96,27 +96,29 @@ internal class CrashLog(
     fun findById(id: String): CrashRecord? = _records.value.firstOrNull { it.id == id }
 
     private fun load() {
-        legacyFile?.invoke()?.let { LegacyMigration.migrateCrashes(it, file) }
-        when (val read = file.readLines()) {
-            is SpecFile.LinesRead.Loaded -> {
-                var corrupt = 0
-                val decoded = read.lines.mapNotNull { line ->
-                    try {
-                        Line(CrashRecord.fromJson(JSONObject(line)).capped(), line)
-                    } catch (_: UnknownContentException) {
-                        Line(null, line)
-                    } catch (_: Exception) {
-                        // A torn last line (the process died mid-write) or any other bad line is dropped.
-                        corrupt++
-                        null
+        file.guardedLoad {
+            legacyFile?.invoke()?.let { LegacyMigration.migrateCrashes(it, file) }
+            when (val read = file.readLines()) {
+                is SpecFile.LinesRead.Loaded -> {
+                    var corrupt = 0
+                    val decoded = read.lines.mapNotNull { line ->
+                        try {
+                            Line(CrashRecord.fromJson(JSONObject(line)).capped(), line)
+                        } catch (_: UnknownContentException) {
+                            Line(null, line)
+                        } catch (_: Exception) {
+                            // A torn last line (the process died mid-write) or any other bad line is dropped.
+                            corrupt++
+                            null
+                        }
                     }
+                    needsRewrite = corrupt > 0 || decoded.size > CAPACITY
+                    val loaded = trim(decoded.asReversed())
+                    // Anything recorded before the load finished is already in `persisted`, newest first.
+                    persisted = trim(persisted + loaded)
                 }
-                needsRewrite = corrupt > 0 || decoded.size > CAPACITY
-                val loaded = trim(decoded.asReversed())
-                // Anything recorded before the load finished is already in `persisted`, newest first.
-                persisted = trim(persisted + loaded)
+                else -> Unit
             }
-            else -> Unit
         }
         publish()
     }

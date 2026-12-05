@@ -5,6 +5,27 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 
+/**
+ * Holds the stores' bulk I/O lane until the latch it returns is counted down. The latch is also kept
+ * in [blockers], which a test class releases in an `@After`, so a failing assertion can never leave
+ * the lane blocked for the tests that run after it.
+ */
+internal fun blockStorage(blockers: MutableList<java.util.concurrent.CountDownLatch>): java.util.concurrent.CountDownLatch {
+    val release = java.util.concurrent.CountDownLatch(1)
+    blockers += release
+    BugeyeStorage.post { release.await(30, java.util.concurrent.TimeUnit.SECONDS) }
+    return release
+}
+
+/** Polls [condition] until it holds; fails after [timeoutMs]. Replaces a fixed sleep that hopes it was long enough. */
+internal fun waitUntil(timeoutMs: Long = 10_000, message: String = "condition", condition: () -> Boolean) {
+    val deadline = System.nanoTime() + timeoutMs * 1_000_000
+    while (!condition()) {
+        if (System.nanoTime() > deadline) throw AssertionError("timed out waiting for $message")
+        Thread.sleep(5)
+    }
+}
+
 /** Waits for everything the stores have queued on the I/O thread. */
 internal fun settle() = BugeyeStorage.flush()
 

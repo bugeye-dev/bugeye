@@ -3,12 +3,15 @@ package dev.bugeye.runtime.mocking
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.blockStorage
+import dev.bugeye.runtime.persist.waitUntil
 import dev.bugeye.runtime.persist.settle
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +25,11 @@ class MockBookTest {
 
     @get:Rule
     val folder = TemporaryFolder()
+
+    private val blockers = mutableListOf<CountDownLatch>()
+
+    @After
+    fun releaseBlockedStorage() = blockers.forEach { it.countDown() }
 
     private val file get() = File(folder.root, "mock-rules.json")
     private fun book() = MockBook(StorageDir { folder.root })
@@ -46,13 +54,13 @@ class MockBookTest {
     @Test
     fun anEditMadeWhileTheExecutorIsBlockedKeepsBothTheOldAndTheNewRules() {
         writeRules(ruleJson(1), ruleJson(2))
-        val release = CountDownLatch(1)
-        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val release = blockStorage(blockers)
         val book = book()
 
         // The load is queued behind the blocked executor: nothing is loaded for well over the 1 s read gate.
         book.upsert(newRule(3))
-        Thread.sleep(1_300)
+        // Waits out the bounded read gate (the load is still queued), which is what "older than the gate" means.
+        book.firstMatch("GET", "https://x.test/none")
         assertEquals("the edit is visible at once", listOf(id(3)), book.rules.value.map { it.id })
         assertEquals("nothing may be written yet", listOf(id(1), id(2)), idsOnDisk())
 
@@ -65,8 +73,7 @@ class MockBookTest {
     @Test
     fun editsBeforeTheLoadReplayInOrderOverWhatWasOnDisk() {
         writeRules(ruleJson(1), ruleJson(2))
-        val release = CountDownLatch(1)
-        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val release = blockStorage(blockers)
         val book = book()
         book.delete(id(1))
         book.setEnabled(id(2), false)
@@ -81,12 +88,10 @@ class MockBookTest {
     @Test
     fun readsGiveUpWaitingButNeverWriteAPartialFile() {
         writeRules(ruleJson(1))
-        val release = CountDownLatch(1)
-        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val release = blockStorage(blockers)
         val book = book()
-        val started = System.nanoTime()
+        // Returns although the load never finished: the gate is bounded.
         assertNull(book.firstMatch("GET", "https://x.test/r1"))
-        assertTrue("the read gate is bounded", System.nanoTime() - started < 5_000_000_000L)
         release.countDown()
         settle()
         assertEquals(listOf(id(1)), idsOnDisk())

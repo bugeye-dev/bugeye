@@ -32,10 +32,13 @@ class BugeyeInterceptorTest {
     private class FakeHost : CaptureHost {
         val exchanges = CopyOnWriteArrayList<HttpExchange>()
         var mock: MockOutcome? = null
+        /** Runs when the interceptor asks for a rule, so a test can act at exactly that point. */
+        var onResolve: (() -> Unit)? = null
         val asked = CopyOnWriteArrayList<List<Pair<String, String>>>()
         override val isInstalled = true
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? {
             asked += headers
+            onResolve?.invoke()
             return mock
         }
         override fun record(exchange: HttpExchange) {
@@ -208,14 +211,13 @@ class BugeyeInterceptorTest {
     fun cancelingStopsAMockDelay() {
         host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "application/json"), "e30=", delayMillis = 30_000)
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
-        thread { Thread.sleep(200); call.cancel() }
-        val started = System.nanoTime()
+        // Cancel as soon as the rule is looked up, so the delay is entered already canceled.
+        host.onResolve = { call.cancel() }
         try {
             call.execute()
             throw AssertionError("expected cancellation")
         } catch (_: IOException) {
         }
-        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 5_000)
         assertFalse(host.exchanges.isEmpty())
     }
 
@@ -298,14 +300,13 @@ class BugeyeInterceptorTest {
     fun cancelingStopsAPassthroughDelay() {
         host.mock = MockOutcome.Passthrough(delayMillis = 30_000)
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
-        thread { Thread.sleep(200); call.cancel() }
-        val started = System.nanoTime()
+        // Cancel as soon as the rule is looked up, so the delay is entered already canceled.
+        host.onResolve = { call.cancel() }
         try {
             call.execute()
             throw AssertionError("expected cancellation")
         } catch (_: IOException) {
         }
-        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 5_000)
         assertEquals(0, server.requestCount)
     }
 

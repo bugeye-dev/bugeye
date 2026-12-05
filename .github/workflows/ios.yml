@@ -13,6 +13,24 @@ permissions:
   contents: read
 
 jobs:
+  format:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select the latest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $latest"
+          sudo xcode-select -s "$latest/Contents/Developer"
+          swift format --version
+
+      - name: Lint Swift formatting
+        run: swift format lint --strict --recursive ios Package.swift
+
   test:
     runs-on: macos-26
     timeout-minutes: 45

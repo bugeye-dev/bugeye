@@ -199,22 +199,17 @@ final class CrashLogTests: XCTestCase {
         settle()
     }
 
-    func testErrorOutcomesMapToKinds() {
+    func testSuppressedOutcomeIsNotedInDetails() {
         CrashLog.shared.clear()
         settle()
         Bugeye.logError(type: "A", message: "reported")
         Bugeye.logError(type: "B", message: "suppressed", outcome: .suppressed)
-        Bugeye.logError(type: "C", message: "none", outcome: .none)
-        Bugeye.logError(type: "D", message: "fatal", outcome: .fatal)
         settle()
         let byType = Dictionary(uniqueKeysWithValues: CrashLog.shared.records.map { ($0.type, $0) })
         XCTAssertEqual(byType["A"]?.kind, .handledError)
         XCTAssertEqual(byType["A"]?.details, [:])
         XCTAssertEqual(byType["B"]?.kind, .handledError)
         XCTAssertEqual(byType["B"]?.details, ["outcome": "suppressed"])
-        XCTAssertEqual(byType["C"]?.details, ["outcome": "none"])
-        XCTAssertEqual(byType["D"]?.kind, .crash)
-        XCTAssertEqual(byType["D"]?.isFatal, true)
         CrashLog.shared.clear()
         settle()
     }

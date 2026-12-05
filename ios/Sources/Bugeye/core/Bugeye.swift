@@ -127,11 +127,10 @@ public enum Bugeye {
     }
 
     private static func record(type: String, message: String?, stackTrace: String?, outcome: ErrorOutcome) {
-        CrashLog.shared.record(CrashEntry(kind: outcome.crashKind, type: type, message: message,
+        CrashLog.shared.record(CrashEntry(kind: .handledError, type: type, message: message,
                                           stackTrace: stackTrace, threadName: CrashLog.currentThreadName,
                                           timestamp: Date(),
-                                          details: outcome == .reported ? [:] : ["outcome": outcome.rawValue]),
-                               synchronous: outcome == .fatal)
+                                          details: outcome == .reported ? [:] : ["outcome": outcome.rawValue]))
     }
 
     /// Adds a breadcrumb line to Logs → Crashes.

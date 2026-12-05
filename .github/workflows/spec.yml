@@ -28,3 +28,6 @@ jobs:
       - run: pip install jsonschema
 
       - run: python3 spec/tools/validate.py
+
+      - name: Check iOS and Android versions match
+        run: bash .github/scripts/check-version.sh

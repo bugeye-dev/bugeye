@@ -43,16 +43,22 @@ internal object Redactor {
         val result = mutableListOf<String>()
         val current = StringBuilder()
         var previous: Char? = null
-        for (character in name) {
+        for ((offset, character) in name.withIndex()) {
             if (!character.isLetterOrDigit()) {
                 if (current.isNotEmpty()) result += current.toString()
                 current.clear()
                 previous = null
                 continue
             }
-            if (previous != null && previous.isLowerCase() && character.isUpperCase()) {
-                result += current.toString()
-                current.clear()
+            if (previous != null && current.isNotEmpty()) {
+                val camel = previous.isLowerCase() && character.isUpperCase()
+                // Last capital of an acronym followed by a lowercase letter: `OTPCode` gives `OTP`, `Code`.
+                val acronym = previous.isUpperCase() && character.isUpperCase() &&
+                    offset + 1 < name.length && name[offset + 1].isLowerCase()
+                if (camel || acronym) {
+                    result += current.toString()
+                    current.clear()
+                }
             }
             current.append(character)
             previous = character
@@ -70,7 +76,18 @@ internal object Redactor {
 
     /** Same headers, in the same order, with the value of every sensitive one replaced by the mask. */
     fun maskHeaders(headers: List<Pair<String, String>>): List<Pair<String, String>> =
-        headers.map { (name, value) -> name to if (isSensitiveName(name)) MASK else value }
+        headers.map { (name, value) -> name to maskHeaderValue(name, value) }
+
+    /**
+     * The mask for a sensitive header name; otherwise the value, run through the URL rule when it is
+     * an absolute `http(s)` URL (`Location`, `Referer`, `Content-Location`).
+     */
+    fun maskHeaderValue(name: String, value: String): String = when {
+        isSensitiveName(name) -> MASK
+        value.startsWith("http://", ignoreCase = true) || value.startsWith("https://", ignoreCase = true) ->
+            maskUrl(value)
+        else -> value
+    }
 
     // endregion
 
@@ -160,7 +177,30 @@ internal object Redactor {
     fun maskJsonOrNull(body: String): String? =
         if (body.length <= MAX_PARSED_BODY_CHARS && isJsonContainer(body)) JsonKeyScanner.mask(body) else null
 
-    private fun isJsonContainer(text: String): Boolean {
+    /** Deeper nesting than this is not handed to the recursive `org.json` parser. */
+    private const val MAX_PARSE_DEPTH = 256
+
+    /** Whether brackets outside strings nest deeper than [limit]; one iterative pass. */
+    private fun nestsDeeperThan(text: String, limit: Int): Boolean {
+        var depth = 0
+        var i = 0
+        while (i < text.length) {
+            when (text[i]) {
+                '"' -> {
+                    val end = quotedEnd(text, i + 1)
+                    if (end < 0) return false
+                    i = end
+                }
+                '{', '[' -> if (++depth > limit) return true
+                '}', ']' -> depth--
+            }
+            i++
+        }
+        return false
+    }
+
+    internal fun isJsonContainer(text: String): Boolean {
+        if (text.length > MAX_PARSED_BODY_CHARS || nestsDeeperThan(text, MAX_PARSE_DEPTH)) return false
         val trimmed = text.trim()
         return try {
             when (trimmed.firstOrNull()) {
@@ -174,25 +214,54 @@ internal object Redactor {
         }
     }
 
-    /** `"name" : "value"` with an optional missing closing quote when the text was cut. */
-    private val stringPair = Regex(
-        "\"([^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+)\"(\\s*:\\s*)\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+(\"|\\z)",
-        RegexOption.DOT_MATCHES_ALL,
-    )
-
+    /**
+     * Best-effort `"name" : "value"` masking in one linear pass (no regex, no recursion). At each
+     * quote: a name string (backslash escapes the next character), optional whitespace, `:`,
+     * optional whitespace, then a quoted value. A match is consumed whole, sensitive or not. When
+     * the name is sensitive the value's contents become the mask; a value cut off at the end of the
+     * text is masked to the end. An attempt that does not match moves on one character. A name with
+     * no closing quote ends the scan, since nothing after it can be told apart from its content.
+     */
     private fun maskStringPairs(text: String): String {
         val output = StringBuilder()
         var cursor = 0
-        for (match in stringPair.findAll(text)) {
-            val name = match.groups[1]!!
-            val colon = match.groups[2]!!
-            if (!isSensitiveName(jsonUnescaped(name.value))) continue
-            val closed = match.groups[3]!!.value.isNotEmpty()
-            output.append(text, cursor, colon.range.last + 1).append('"').append(MASK)
-            if (closed) output.append('"')
-            cursor = match.range.last + 1
+        var index = text.indexOf('"')
+        while (index in 0 until text.length) {
+            val nameEnd = quotedEnd(text, index + 1)
+            if (nameEnd < 0) break
+            var at = skipWhitespace(text, nameEnd + 1)
+            if (at < text.length && text[at] == ':') at = skipWhitespace(text, at + 1) else at = -1
+            if (at < 0 || at >= text.length || text[at] != '"') {
+                index = text.indexOf('"', index + 1)
+                continue
+            }
+            val valueEnd = quotedEnd(text, at + 1)
+            val closed = valueEnd >= 0
+            val next = if (closed) valueEnd + 1 else text.length
+            if (isSensitiveName(jsonUnescaped(text.substring(index + 1, nameEnd)))) {
+                output.append(text, cursor, at).append('"').append(MASK)
+                if (closed) output.append('"')
+                cursor = next
+            }
+            index = text.indexOf('"', next)
         }
         return output.append(text, cursor, text.length).toString()
+    }
+
+    /** Index of the closing quote of a string whose contents start at [from]; -1 when there is none. */
+    private fun quotedEnd(text: String, from: Int): Int {
+        var i = from
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '\\') i += 2 else if (c == '"') return i else i++
+        }
+        return -1
+    }
+
+    private fun skipWhitespace(text: String, from: Int): Int {
+        var i = from
+        while (i < text.length && text[i] in " \t\n\r\u000B\u000C") i++
+        return i
     }
 
     internal fun jsonUnescaped(raw: String): String {
@@ -237,10 +306,12 @@ private object JsonKeyScanner {
     private const val BACKSLASH = '\\'
     private const val COLON = ':'
     private val space = setOf(' ', '\t', '\n', '\r')
+    /** A string value that is itself JSON is masked inside this many levels at most. */
+    private const val MAX_EMBEDDED_LEVELS = 3
     private val opening = setOf('{', '[')
     private val closing = setOf('}', ']')
 
-    fun mask(text: String): String {
+    fun mask(text: String, level: Int = 0): String {
         val replacement = "$QUOTE${Redactor.MASK}$QUOTE"
         val output = StringBuilder(text.length)
         var index = 0
@@ -252,11 +323,19 @@ private object JsonKeyScanner {
             }
             val start = index
             val end = stringEnd(text, start)
-            output.append(text, start, end)
             index = end
             // A string followed by a colon is a key.
             val colonIndex = skipSpace(text, end)
-            if (colonIndex >= text.length || text[colonIndex] != COLON) continue
+            val isKey = colonIndex < text.length && text[colonIndex] == COLON
+            if (!isKey && level < MAX_EMBEDDED_LEVELS) {
+                val embedded = maskedEmbedded(text.substring(start, end), level)
+                if (embedded != null) {
+                    output.append(embedded)
+                    continue
+                }
+            }
+            output.append(text, start, end)
+            if (!isKey) continue
             val key = text.substring(start + 1, maxOf(start + 1, end - 1))
             if (!Redactor.isSensitiveName(Redactor.jsonUnescaped(key))) continue
             val valueStart = skipSpace(text, colonIndex + 1)
@@ -264,6 +343,55 @@ private object JsonKeyScanner {
             index = valueEnd(text, valueStart)
         }
         return output.toString()
+    }
+
+    /**
+     * A string value holding a JSON object or array: the quoted compact masked JSON when something
+     * inside was masked, null when it is not JSON or nothing was masked.
+     */
+    private fun maskedEmbedded(literal: String, level: Int): String? {
+        if (literal.length <= 2 || !literal.endsWith(QUOTE)) return null
+        val text = Redactor.jsonUnescaped(literal.substring(1, literal.length - 1))
+        val first = text.firstOrNull { it !in space } ?: return null
+        val last = text.last { it !in space }
+        if (first !in opening || last !in closing || !Redactor.isJsonContainer(text)) return null
+        val masked = mask(text, level + 1)
+        if (masked == text) return null
+        val output = StringBuilder().append(QUOTE)
+        var inString = false
+        var index = 0
+        while (index < masked.length) {
+            val c = masked[index]
+            if (inString) {
+                if (c == BACKSLASH && index + 1 < masked.length) {
+                    appendEscaped(output, c)
+                    appendEscaped(output, masked[++index])
+                    index++
+                    continue
+                }
+                if (c == QUOTE) inString = false
+            } else if (c == QUOTE) {
+                inString = true
+            } else if (c in space) {
+                index++
+                continue
+            }
+            appendEscaped(output, c)
+            index++
+        }
+        return output.append(QUOTE).toString()
+    }
+
+    private fun appendEscaped(output: StringBuilder, c: Char) {
+        when {
+            c == QUOTE -> output.append("\\\"")
+            c == BACKSLASH -> output.append("\\\\")
+            c == '\n' -> output.append("\\n")
+            c == '\r' -> output.append("\\r")
+            c == '\t' -> output.append("\\t")
+            c < ' ' -> output.append("\\u%04x".format(c.code))
+            else -> output.append(c)
+        }
     }
 
     /** One past the closing quote of the string starting at [start]. */

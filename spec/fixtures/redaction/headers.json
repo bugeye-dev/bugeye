@@ -1,0 +1,42 @@
+[
+ {
+  "name": "Location",
+  "value": "https://example.com/cb?access_token=abc&x=1#id_token=zzz&a=b",
+  "expected": "https://example.com/cb?access_token=••••&x=1#id_token=••••&a=b"
+ },
+ {
+  "name": "Referer",
+  "value": "http://user:pw@host:8080/p?code=1&session_id=s",
+  "expected": "http://user:••••@host:8080/p?code=1&session_id=••••"
+ },
+ {
+  "name": "Content-Location",
+  "value": "HTTPS://h/x?q=1",
+  "expected": "HTTPS://h/x?q=1"
+ },
+ {
+  "name": "Location",
+  "value": "/relative?token=abc",
+  "expected": "/relative?token=abc"
+ },
+ {
+  "name": "X-Next",
+  "value": "see https://h/?token=abc",
+  "expected": "see https://h/?token=abc"
+ },
+ {
+  "name": "Authorization",
+  "value": "Bearer abc",
+  "expected": "••••"
+ },
+ {
+  "name": "Set-Cookie",
+  "value": "https://h/?a=b",
+  "expected": "••••"
+ },
+ {
+  "name": "Content-Type",
+  "value": "application/json",
+  "expected": "application/json"
+ }
+]

@@ -5,6 +5,7 @@ import XCTest
 /// Android suite loads, so "both platforms mask alike" is enforced rather than claimed.
 final class RedactorVectorTests: XCTestCase {
     private struct NameCase: Decodable { let name: String; let sensitive: Bool }
+    private struct HeaderCase: Decodable { let name: String; let value: String; let expected: String }
     private struct TextCase: Decodable { let input: String; let contentType: String?; let expected: String }
 
     private static let root = URL(fileURLWithPath: #filePath)
@@ -50,6 +51,16 @@ final class RedactorVectorTests: XCTestCase {
             } else {
                 XCTAssertEqual(actual, item.expected, item.input)
             }
+        }
+    }
+
+    func testHeaderVectors() throws {
+        let cases = try load("headers.json", as: [HeaderCase].self)
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            XCTAssertEqual(Redactor.maskHeaderValue(name: item.name, value: item.value), item.expected, item.name)
+            let masked = Redactor.maskHeaders([HeaderPair(name: item.name, value: item.value)])
+            XCTAssertEqual(masked.first?.value, item.expected, item.name)
         }
     }
 }

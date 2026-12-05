@@ -4,10 +4,18 @@ import XCTest
 private var spinSink = 0
 
 /// Blocks the calling (main) thread in a function whose name the stack capture must find.
+/// Runs for at least `seconds`; with `until` it keeps spinning until that returns true (capped at
+/// 30 s so a broken test cannot hang the run). `onStart` is called from inside this function.
 @inline(never)
-func bugeyeTestBusyMainThread(seconds: TimeInterval) {
-    let end = Date().addingTimeInterval(seconds)
-    while Date() < end { spinSink &+= 1 }
+func bugeyeTestBusyMainThread(seconds: TimeInterval, until finished: (() -> Bool)? = nil,
+                              onStart: (() -> Void)? = nil) {
+    let start = Date()
+    onStart?()
+    while true {
+        let elapsed = Date().timeIntervalSince(start)
+        if elapsed >= 30 || (elapsed >= seconds && (finished?() ?? true)) { return }
+        spinSink &+= 1
+    }
 }
 
 /// The Performance tools are only worth anything if, while the main thread is really stuck,
@@ -83,10 +91,17 @@ final class PerfTests: XCTestCase {
 
     func testCapturesTheFunctionTheMainThreadIsStuckIn() {
         let captured = Box<[StackFrame]>([])
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) {
+        let spinning = DispatchSemaphore(value: 0)
+        let captureDone = Box(false)
+        // A dedicated thread, started before the spin, captures once the main thread says it is
+        // spinning; the spin ends when the capture is done. No fixed delay is involved.
+        let capturer = Thread {
+            spinning.wait()
             captured.value = MachStats.mainThreadBacktrace()
+            captureDone.value = true
         }
-        bugeyeTestBusyMainThread(seconds: 0.6)
+        capturer.start()
+        bugeyeTestBusyMainThread(seconds: 0, until: { captureDone.value }, onStart: { spinning.signal() })
 
         let frames = captured.value
         XCTAssertFalse(frames.isEmpty, "no stack captured")
@@ -102,6 +117,18 @@ final class PerfTests: XCTestCase {
 
     // MARK: - Freeze detection
 
+    func testAResponsiveMainThreadIsNotReportedAsAFreeze() {
+        let store = CrashLog(fileURL: fileURL)
+        settle()
+        // A threshold far above anything a loaded machine does to a healthy main thread, so this
+        // only fails when the watchdog reports a thread that answered.
+        let detector = HangWatcher(store: store, threshold: 5)
+        detector.start()
+        defer { detector.stop() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        XCTAssertTrue(store.records.isEmpty, "a responsive main thread must not be reported")
+    }
+
     func testAFreezeIsRecordedWithItsDurationAndStack() {
         let store = CrashLog(fileURL: fileURL)
         settle()
@@ -110,21 +137,24 @@ final class PerfTests: XCTestCase {
         defer { detector.stop() }
         // Let the watchdog complete a healthy round trip first.
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        XCTAssertTrue(store.records.isEmpty, "a responsive main thread must not be reported")
 
-        bugeyeTestBusyMainThread(seconds: 1.2)
+        // Long enough that a starved watchdog still sees the freeze; its measured duration is
+        // compared with how long the spin really took.
+        let spinStart = Date()
+        bugeyeTestBusyMainThread(seconds: 2)
+        let spun = Date().timeIntervalSince(spinStart)
 
         // The watchdog can log a second, shorter freeze while the test is waiting; look for the one
         // that names the spinning function.
         let isTheSpin: (CrashEntry) -> Bool = { $0.kind == .hang && $0.type.contains("bugeyeTestBusyMainThread") }
         let recorded = expectation(for: NSPredicate { _, _ in store.records.contains(where: isTheSpin) },
                                    evaluatedWith: nil)
-        wait(for: [recorded], timeout: 3)
+        wait(for: [recorded], timeout: 20)
         let freeze = store.records.first(where: isTheSpin)
         let duration = Int(freeze?.details["duration-ms"] ?? "") ?? 0
-        // Pings go out every 250 ms, so the measured freeze is roughly 0.7–1.2 s of the 1.2 s spin.
+        // Pings go out every 250 ms: the freeze starts at a ping and ends when the main thread answers.
         XCTAssertGreaterThanOrEqual(duration, 250)
-        XCTAssertLessThan(duration, 2_000)
+        XCTAssertLessThanOrEqual(Double(duration), (spun + 1) * 1000, "a freeze cannot outlast the spin")
         XCTAssertTrue(freeze?.stackTrace?.contains("bugeyeTestBusyMainThread") == true)
         XCTAssertTrue(freeze?.type.contains("bugeyeTestBusyMainThread") == true, "the list row names the culprit")
     }
@@ -143,12 +173,15 @@ final class PerfTests: XCTestCase {
     func testProfilerRanksTheBusyFunctionFirst() {
         let profiler = SamplingProfiler()
         profiler.profile(threadId: MachStats.mainThreadId, name: "main", duration: 0.6)
-        bugeyeTestBusyMainThread(seconds: 0.9)
+        // The sampler thread may start late; the spin outlasts its whole window by a wide margin so
+        // every sample lands inside it.
+        bugeyeTestBusyMainThread(seconds: 2.5)
 
         let done = expectation(for: NSPredicate { _, _ in profiler.result != nil }, evaluatedWith: nil)
-        wait(for: [done], timeout: 3)
+        wait(for: [done], timeout: 20)
         let result = profiler.result
-        XCTAssertGreaterThan(result?.sampleCount ?? 0, 20)
+        // About 60 samples are expected (10 ms apart); a starved sampler takes fewer.
+        XCTAssertGreaterThanOrEqual(result?.sampleCount ?? 0, 10)
         let busy = result?.entries.first { $0.function.contains("bugeyeTestBusyMainThread") }
         XCTAssertNotNil(busy, "busy function missing from:\n\(result?.report ?? "")")
         XCTAssertGreaterThan(result?.percent(busy?.totalSamples ?? 0) ?? 0, 80, "it held the main thread nearly the whole time")

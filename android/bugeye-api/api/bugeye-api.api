@@ -1,24 +1,28 @@
 public final class dev/bugeye/Bugeye {
 	public static final field INSTANCE Ldev/bugeye/Bugeye;
-	public final fun addFlagsListener (Ldev/bugeye/FlagsListener;)Ljava/lang/AutoCloseable;
-	public final fun configure (Ldev/bugeye/BugeyeConfig;)V
-	public final fun configure (Lkotlin/jvm/functions/Function1;)V
-	public final fun isEnabled (Ldev/bugeye/flags/Flag;)Z
-	public final fun isEnabled (Ljava/lang/String;)Z
-	public final fun isInstalled ()Z
-	public final fun leaveBreadcrumb (Ljava/lang/String;)V
-	public final fun logCrash (Ldev/bugeye/crashes/CrashEntry;)V
-	public final fun logCrash (Ljava/lang/Throwable;Ldev/bugeye/crashes/CrashEntry$Outcome;)V
-	public static synthetic fun logCrash$default (Ldev/bugeye/Bugeye;Ljava/lang/Throwable;Ldev/bugeye/crashes/CrashEntry$Outcome;ILjava/lang/Object;)V
-	public final fun logEvent (Ldev/bugeye/events/EventEntry;)V
-	public final fun logEvent (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)V
-	public static synthetic fun logEvent$default (Ldev/bugeye/Bugeye;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)V
-	public final fun open (Landroid/content/Context;)V
-	public static synthetic fun open$default (Ldev/bugeye/Bugeye;Landroid/content/Context;ILjava/lang/Object;)V
-	public final fun registerFlags ([Ldev/bugeye/flags/Flag;)V
-	public final fun setGlobalProperties (Ljava/util/Map;)V
-	public final fun setLinks (Ljava/util/List;)V
-	public final fun setPrefsSource (Ldev/bugeye/storage/PrefsSource;)V
+	public static final fun addFlagsListener (Ldev/bugeye/FlagsListener;)Ljava/lang/AutoCloseable;
+	public static final fun configure (Ldev/bugeye/BugeyeConfig;)V
+	public static final synthetic fun configure (Lkotlin/jvm/functions/Function1;)V
+	public static final fun isEnabled (Ldev/bugeye/flags/Flag;)Z
+	public static final fun isEnabled (Ljava/lang/String;)Z
+	public static final fun isInstalled ()Z
+	public static final fun leaveBreadcrumb (Ljava/lang/String;)V
+	public static final fun logCrash (Ldev/bugeye/crashes/CrashEntry;)V
+	public static final fun logCrash (Ljava/lang/Throwable;)V
+	public static final fun logCrash (Ljava/lang/Throwable;Ldev/bugeye/crashes/CrashEntry$Outcome;)V
+	public static synthetic fun logCrash$default (Ljava/lang/Throwable;Ldev/bugeye/crashes/CrashEntry$Outcome;ILjava/lang/Object;)V
+	public static final fun logEvent (Ldev/bugeye/events/EventEntry;)V
+	public static final fun logEvent (Ljava/lang/String;)V
+	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;)V
+	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)V
+	public static synthetic fun logEvent$default (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)V
+	public static final fun open ()V
+	public static final fun open (Landroid/content/Context;)V
+	public static synthetic fun open$default (Landroid/content/Context;ILjava/lang/Object;)V
+	public static final fun registerFlags ([Ldev/bugeye/flags/Flag;)V
+	public static final fun setGlobalProperties (Ljava/util/Map;)V
+	public static final fun setLinks (Ljava/util/List;)V
+	public static final fun setPrefsSource (Ldev/bugeye/storage/PrefsSource;)V
 }
 
 public final class dev/bugeye/BugeyeConfig {

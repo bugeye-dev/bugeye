@@ -1,0 +1,84 @@
+name: Bug report
+description: Something in Bugeye does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Do not paste real tokens, passwords or personal data into this form.
+        Security problems go through the [security policy](https://github.com/bugeye-dev/bugeye/security/policy), not here.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Android, iOS, Both]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Bugeye version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS version
+      placeholder: Android 15 / iOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device or simulator
+      placeholder: Pixel 8, iPhone 17 Pro simulator
+    validations:
+      required: true
+  - type: dropdown
+    id: networking
+    attributes:
+      label: Host app networking stack
+      options: [OkHttp, URLSession, Alamofire, Other, Not related to networking]
+    validations:
+      required: true
+  - type: dropdown
+    id: release
+    attributes:
+      label: Release build?
+      description: Bugeye is meant for debug builds. Say so if you enabled it in a release or App Store build.
+      options: ["No, debug build", "Yes, release build with opt-in"]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or stack trace
+      description: Logcat, Xcode console or crash report. Remove secrets first.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Host app AGP/Kotlin or Xcode/Swift versions, sample project, screenshots.

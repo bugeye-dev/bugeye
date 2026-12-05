@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/bugeye-dev/bugeye/discussions
+    about: Ask how to use Bugeye or float an idea before opening an issue.
+  - name: Report a security vulnerability
+    url: https://github.com/bugeye-dev/bugeye/security/policy
+    about: Do not open a public issue. Follow the security policy.

@@ -65,13 +65,12 @@ public object LaunchTimer {
                     onFrame()
                     return true
                 }
-            }
+            },
         )
     }
 
-    private class TrackerCallbacks(
-        private val launcherActivity: Class<out Activity>,
-    ) : Application.ActivityLifecycleCallbacks {
+    private class TrackerCallbacks(private val launcherActivity: Class<out Activity>) :
+        Application.ActivityLifecycleCallbacks {
 
         private fun Activity.isLauncher() = launcherActivity.isInstance(this)
 

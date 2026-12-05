@@ -15,7 +15,8 @@ internal enum class WebPhase(val specName: String, val label: String) {
     REDIRECTED("redirected", "redirect"),
     BLOCKED("blocked", "blocked"),
     HISTORY_UPDATED("historyUpdated", "history"),
-    OPENED_EXTERNALLY("openedExternally", "opened outside");
+    OPENED_EXTERNALLY("openedExternally", "opened outside"),
+    ;
 
     companion object {
         fun fromSpecName(name: String): WebPhase? = entries.firstOrNull { it.specName == name }
@@ -25,7 +26,8 @@ internal enum class WebPhase(val specName: String, val label: String) {
 internal enum class StorageOp(val specName: String) {
     SET("set"),
     REMOVE("remove"),
-    CLEAR("clear");
+    CLEAR("clear"),
+    ;
 
     companion object {
         fun fromSpecName(name: String): StorageOp? = entries.firstOrNull { it.specName == name }
@@ -56,11 +58,7 @@ internal data class WebSession(
         val text: String get() = value.orEmpty()
     }
 
-    data class Navigation(
-        val url: String,
-        val phase: WebPhase,
-        val timestampMillis: Long = System.currentTimeMillis(),
-    )
+    data class Navigation(val url: String, val phase: WebPhase, val timestampMillis: Long = System.currentTimeMillis())
 
     /** No token or payload, and URLs, attributes and storage values masked. */
     fun persistable(): WebSession = copy(
@@ -68,7 +66,9 @@ internal data class WebSession(
         payload = null,
         requestedUrl = Redactor.maskUrl(requestedUrl),
         loadedUrl = Redactor.maskUrl(loadedUrl),
-        attributes = attributes.mapValues { (key, value) -> if (Redactor.isSensitiveName(key)) Redactor.MASK else value },
+        attributes = attributes.mapValues { (key, value) ->
+            if (Redactor.isSensitiveName(key)) Redactor.MASK else value
+        },
         localStorage = localStorage.map { write ->
             if (write.op == StorageOp.SET && write.value != null) {
                 write.copy(value = Redactor.maskStorageValue(write.value, write.key.orEmpty()))
@@ -89,7 +89,12 @@ internal data class WebSession(
             "navigations",
             JSONArray().also { array ->
                 navigations.forEach {
-                    array.put(JSONObject().put("url", it.url).put("phase", it.phase.specName).put("timestamp", it.timestampMillis))
+                    array.put(
+                        JSONObject().put(
+                            "url",
+                            it.url,
+                        ).put("phase", it.phase.specName).put("timestamp", it.timestampMillis),
+                    )
                 }
             },
         )
@@ -115,7 +120,8 @@ internal data class WebSession(
         const val CLEAR_LABEL = "localStorage.clear()"
 
         /** Any bad navigation or storage entry makes the whole visit invalid. */
-        private val VISIT_KEYS = setOf("id", "startedAt", "title", "requestedUrl", "attributes", "navigations", "storage")
+        private val VISIT_KEYS =
+            setOf("id", "startedAt", "title", "requestedUrl", "attributes", "navigations", "storage")
         private val NAVIGATION_KEYS = setOf("phase", "timestamp", "url")
         private val STORAGE_KEYS = setOf("key", "op", "timestamp", "value")
 
@@ -126,19 +132,32 @@ internal data class WebSession(
                 SpecJson.checkKeys(it, NAVIGATION_KEYS, notes)
                 Navigation(
                     url = SpecJson.string(it, "url"),
-                    phase = WebPhase.fromSpecName(SpecJson.string(it, "phase")) ?: throw UnknownContentException("unknown phase"),
+                    phase =
+                        WebPhase.fromSpecName(SpecJson.string(it, "phase"))
+                            ?: throw UnknownContentException("unknown phase"),
                     timestampMillis = SpecJson.instant(it, "timestamp"),
                 )
             }
             val storage = SpecJson.objects(SpecJson.requiredArray(json, "storage")).map {
                 SpecJson.checkKeys(it, STORAGE_KEYS, notes)
-                val op = StorageOp.fromSpecName(SpecJson.string(it, "op")) ?: throw UnknownContentException("unknown op")
+                val op =
+                    StorageOp.fromSpecName(SpecJson.string(it, "op")) ?: throw UnknownContentException("unknown op")
                 val key = SpecJson.optString(it, "key")
                 val value = SpecJson.optString(it, "value")
                 when (op) {
                     StorageOp.SET -> if (key == null) throw SpecFormatException("set needs a key")
-                    StorageOp.REMOVE -> if (key == null || value != null) throw SpecFormatException("remove needs a key and no value")
-                    StorageOp.CLEAR -> if (key != null || value != null) throw SpecFormatException("clear takes no key or value")
+
+                    StorageOp.REMOVE -> if (key == null ||
+                        value != null
+                    ) {
+                        throw SpecFormatException("remove needs a key and no value")
+                    }
+
+                    StorageOp.CLEAR -> if (key != null ||
+                        value != null
+                    ) {
+                        throw SpecFormatException("clear takes no key or value")
+                    }
                 }
                 StorageWrite(op, key, value, SpecJson.instant(it, "timestamp"))
             }

@@ -92,11 +92,13 @@ public data class HttpExchange(
          * With a [reason] such as `encoded: br`, [base64] holds the undecoded bytes.
          */
         @BugeyeInternalApi
-        public data class Binary(val byteCount: Long, val base64: String? = null, val reason: String? = null) : BodyCapture
+        public data class Binary(val byteCount: Long, val base64: String? = null, val reason: String? = null) :
+            BodyCapture
 
         /** The body exceeded the capture limit and was not kept. */
         @BugeyeInternalApi
         public data class TooLarge(val byteCount: Long) : BodyCapture
+
         /** The body could not be read, for the given [reason]. */
         @BugeyeInternalApi
         public data class NotReadable(val reason: String) : BodyCapture

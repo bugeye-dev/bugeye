@@ -32,7 +32,7 @@ internal object AppShortcut {
                 .setIntent(
                     Intent(context, BugeyeHostActivity::class.java)
                         .setAction(Intent.ACTION_VIEW)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
                 .build()
             ShortcutManagerCompat.pushDynamicShortcut(context, info)

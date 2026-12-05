@@ -4,8 +4,8 @@ import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
 import dev.bugeye.mocking.FailKind
-import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.crashes.CrashKind
+import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.crashes.CrashRecord
 import dev.bugeye.runtime.crashes.CrashTrimPolicy
 import dev.bugeye.runtime.flags.FlagBoard
@@ -159,7 +159,9 @@ internal object LegacyMigration {
         val method = text("method")?.trim()?.uppercase(Locale.ROOT)?.takeIf { Regex("^[A-Z]+$").matches(it) }
         val oldId = text("id")?.lowercase(Locale.ROOT)
         return MockRule(
-            id = oldId?.takeIf { Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").matches(it) } ?: SpecJson.newId(),
+            id =
+                oldId?.takeIf { Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").matches(it) }
+                    ?: SpecJson.newId(),
             name = text("label").orEmpty(),
             enabled = old.optBoolean("enabled", true),
             match = MockRule.Match(
@@ -251,7 +253,10 @@ internal object LegacyMigration {
                     WebSession.StorageWrite(StorageOp.CLEAR, null, null, stamp)
                 } else {
                     WebSession.StorageWrite(
-                        StorageOp.SET, key, FieldCap.truncate(entry.optString("value"), FieldCap.STORAGE_VALUE), stamp,
+                        StorageOp.SET,
+                        key,
+                        FieldCap.truncate(entry.optString("value"), FieldCap.STORAGE_VALUE),
+                        stamp,
                     )
                 }
             },

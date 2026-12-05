@@ -1,13 +1,13 @@
 package dev.bugeye.runtime.core
 
-import dev.bugeye.webview.NavigationPhase
 import android.content.Context
+import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.JsonValue
-import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
+import dev.bugeye.webview.NavigationPhase
 
 /** A seam so the buffering can be tested without Android. */
 internal interface RuntimeHub {

@@ -26,8 +26,8 @@ internal fun WebSession.toShareableJson(masked: Boolean): String {
                     }
                 } else {
                     attributes
-                }
-            )
+                },
+            ),
         )
         put("authToken", if (masked && authToken.isNotBlank()) Redactor.MASK else authToken)
         val payload = payload
@@ -52,7 +52,7 @@ internal fun WebSession.toShareableJson(masked: Boolean): String {
                         },
                     )
                 }
-            }
+            },
         )
         put(
             "navigations",
@@ -60,7 +60,7 @@ internal fun WebSession.toShareableJson(masked: Boolean): String {
                 navigations.forEach {
                     put("${timeFormat.format(Date(it.timestampMillis))} ${it.phase.specName} ${url(it.url)}")
                 }
-            }
+            },
         )
     }.toString(2)
 }

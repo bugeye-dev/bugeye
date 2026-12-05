@@ -31,10 +31,7 @@ import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeTheme
 
 /** Never attached to [BugeyeHostActivity], which is what hides the bubble while the tools are open. */
-internal class FloatingBubble(
-    private val context: Context,
-    private val onOpen: (Activity) -> Unit,
-) {
+internal class FloatingBubble(private val context: Context, private val onOpen: (Activity) -> Unit) {
     private val preferences = BugeyeStorage.uiPreferences(context)
 
     private val attached = LinkedHashMap<Activity, BubbleView>()
@@ -144,12 +141,15 @@ internal class BubbleView(
             }
         }
         // TalkBack announces the role; a plain View has none.
-        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = Button::class.java.name
-            }
-        })
+        ViewCompat.setAccessibilityDelegate(
+            this,
+            object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
+                }
+            },
+        )
         ViewCompat.addAccessibilityAction(this, "Hide Bugeye bubble until restart") { _, _ ->
             onLongPressed()
             true

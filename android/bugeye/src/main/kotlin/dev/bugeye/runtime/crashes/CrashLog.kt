@@ -98,6 +98,7 @@ internal class CrashLog(
                     // Anything recorded before the load finished is already in `persisted`, newest first.
                     persisted = trim(persisted + loaded)
                 }
+
                 else -> Unit
             }
         }

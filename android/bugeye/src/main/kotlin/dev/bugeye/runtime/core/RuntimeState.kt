@@ -11,11 +11,7 @@ import dev.bugeye.runtime.storage.PrefsSource
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What must exist before [BugeyeHub], including the crash log for `Application.onCreate` crashes. */
-internal class RuntimeState(
-    val flagBoard: FlagBoard,
-    val mockBook: MockBook,
-    val crashLog: CrashLog,
-) {
+internal class RuntimeState(val flagBoard: FlagBoard, val mockBook: MockBook, val crashLog: CrashLog) {
     // Order matters: stores queue their first load on one I/O thread, so flags and mock rules go first.
     constructor(application: Application) : this(
         FlagBoard(application),

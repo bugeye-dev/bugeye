@@ -37,7 +37,13 @@ internal data class SessionManifest(
                     null
                 }
                 val build = info?.let {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.longVersionCode.toString() else it.versionCode.toString()
+                    if (Build.VERSION.SDK_INT >=
+                        Build.VERSION_CODES.P
+                    ) {
+                        it.longVersionCode.toString()
+                    } else {
+                        it.versionCode.toString()
+                    }
                 }
                 return App(
                     id = context.packageName.ifEmpty { "unknown" },
@@ -56,10 +62,11 @@ internal data class SessionManifest(
         val timeZone: String? = null,
         val platform: String = "android",
     ) {
-        fun toJson(): JSONObject = JSONObject().put("platform", platform).put("osVersion", osVersion).put("model", model).apply {
-            locale?.let { put("locale", it) }
-            timeZone?.let { put("timeZone", it) }
-        }
+        fun toJson(): JSONObject =
+            JSONObject().put("platform", platform).put("osVersion", osVersion).put("model", model).apply {
+                locale?.let { put("locale", it) }
+                timeZone?.let { put("timeZone", it) }
+            }
 
         companion object {
             fun current(): Device = Device(

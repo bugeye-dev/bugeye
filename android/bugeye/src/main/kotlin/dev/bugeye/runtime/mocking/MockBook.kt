@@ -9,11 +9,11 @@ import dev.bugeye.runtime.persist.LoadGate
 import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.ReadOnlyState
-import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.WriteCoalescer
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,7 +65,9 @@ internal class MockBook(
 
     fun firstMatch(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockRule? {
         gate.await()
-        return _rules.value.firstOrNull { rule -> runCatching { rule.matches(method, url, headers) }.getOrDefault(false) }
+        return _rules.value.firstOrNull { rule ->
+            runCatching { rule.matches(method, url, headers) }.getOrDefault(false)
+        }
     }
 
     private fun MockOutcome.identifiedAs(rule: MockRule): MockOutcome = when (this) {

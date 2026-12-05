@@ -10,7 +10,13 @@ internal fun MockRule.masked(): MockRule {
         condition.copy(value = Redactor.maskHeaderValue(condition.name, value))
     }
     val maskedQuery = match.query.map { condition ->
-        if (condition.value != null && Redactor.isSensitiveName(condition.name)) condition.copy(value = Redactor.MASK) else condition
+        if (condition.value != null &&
+            Redactor.isSensitiveName(condition.name)
+        ) {
+            condition.copy(value = Redactor.MASK)
+        } else {
+            condition
+        }
     }
     val url = match.url.value
     val absolute = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
@@ -23,13 +29,18 @@ internal fun MockRule.masked(): MockRule {
                 body = maskedBody(current.body, current.bodyEncoding, contentType),
             )
         }
+
         else -> current
     }
-    return copy(match = match.copy(url = maskedUrl, query = maskedQuery, headers = maskedHeaders), action = maskedAction)
+    return copy(
+        match = match.copy(url = maskedUrl, query = maskedQuery, headers = maskedHeaders),
+        action = maskedAction,
+    )
 }
 
 private fun maskedBody(body: String, encoding: MockBodyEncoding, contentType: String?): String = when (encoding) {
     MockBodyEncoding.UTF8 -> Redactor.maskBody(body, contentType)
+
     MockBodyEncoding.BASE64 -> {
         val text = Base64Codec.decode(body)?.let(::strictUtf8)
         if (text == null) {

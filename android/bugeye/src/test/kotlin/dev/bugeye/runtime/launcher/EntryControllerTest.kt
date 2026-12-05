@@ -9,15 +9,33 @@ class EntryControllerTest {
 
     private class Recorder : EntryActions<String> {
         val log = mutableListOf<String>()
-        override fun postNotification() { log += "notify" }
-        override fun cancelNotification() { log += "cancel" }
-        override fun repostNotificationIfMissing() { log += "repost" }
-        override fun addShortcut() { log += "shortcut+" }
-        override fun removeShortcut() { log += "shortcut-" }
-        override fun startShake() { log += "shake+" }
-        override fun stopShake() { log += "shake-" }
-        override fun showBubble(activity: String) { log += "bubble+$activity" }
-        override fun hideBubble(activity: String?) { log += "bubble-${activity ?: "*"}" }
+        override fun postNotification() {
+            log += "notify"
+        }
+        override fun cancelNotification() {
+            log += "cancel"
+        }
+        override fun repostNotificationIfMissing() {
+            log += "repost"
+        }
+        override fun addShortcut() {
+            log += "shortcut+"
+        }
+        override fun removeShortcut() {
+            log += "shortcut-"
+        }
+        override fun startShake() {
+            log += "shake+"
+        }
+        override fun stopShake() {
+            log += "shake-"
+        }
+        override fun showBubble(activity: String) {
+            log += "bubble+$activity"
+        }
+        override fun hideBubble(activity: String?) {
+            log += "bubble-${activity ?: "*"}"
+        }
     }
 
     private fun config(

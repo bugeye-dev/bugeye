@@ -18,7 +18,9 @@ class SessionExporterTest {
 
     private val out get() = File(folder.root, "out")
 
-    private fun exporter() = SessionExporter(ExportFixtures.app, ExportFixtures.device, out, clock = { ExportFixtures.BASE })
+    private fun exporter() = SessionExporter(ExportFixtures.app, ExportFixtures.device, out, clock = {
+        ExportFixtures.BASE
+    })
 
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
 
@@ -59,7 +61,15 @@ class SessionExporterTest {
         assertEquals("login hangs", manifest.getString("notes"))
         val files = manifest.getJSONArray("files")
         assertEquals(
-            listOf("crashes.jsonl", "events.json", "flags.json", "launch-stats.json", "mock-rules.json", "network.har", "web-trail.json"),
+            listOf(
+                "crashes.jsonl",
+                "events.json",
+                "flags.json",
+                "launch-stats.json",
+                "mock-rules.json",
+                "network.har",
+                "web-trail.json",
+            ),
             (0 until files.length()).map { files.getString(it) },
         )
     }
@@ -67,7 +77,9 @@ class SessionExporterTest {
     @Test
     fun notesAndScreenshotAreOptional() {
         val manifest = ExportFixtures.json(
-            ExportFixtures.entries(exporter().export(ExportFixtures.snapshot(), SessionExportOptions(notes = "   "))).second.getValue("manifest.json"),
+            ExportFixtures.entries(
+                exporter().export(ExportFixtures.snapshot(), SessionExportOptions(notes = "   ")),
+            ).second.getValue("manifest.json"),
         )
         assertFalse(manifest.has("notes"))
         assertFalse(manifest.getJSONArray("files").toString().contains("screenshot"))
@@ -83,9 +95,13 @@ class SessionExporterTest {
             assertFalse(secret, String(masked.getValue("mock-rules.json")).contains(secret))
         }
         val rules = ExportFixtures.json(masked.getValue("mock-rules.json")).getJSONArray("rules")
-        assertTrue(rules.getJSONObject(0).getJSONObject("action").getString("body").contains("\"access_token\":\"••••\""))
+        assertTrue(
+            rules.getJSONObject(0).getJSONObject("action").getString("body").contains("\"access_token\":\"••••\""),
+        )
 
-        val open = ExportFixtures.entries(exporter().export(ExportFixtures.snapshot(), SessionExportOptions(includeSecrets = true))).second
+        val open = ExportFixtures.entries(
+            exporter().export(ExportFixtures.snapshot(), SessionExportOptions(includeSecrets = true)),
+        ).second
         assertFalse(ExportFixtures.json(open.getValue("manifest.json")).getBoolean("masked"))
         assertTrue(String(open.getValue("network.har")).contains("hunter2"))
         assertTrue(String(open.getValue("events.json")).contains("tok-1"))
@@ -94,7 +110,9 @@ class SessionExporterTest {
 
     @Test
     fun theWebTrailNeverCarriesTokensEvenWithSecretsOn() {
-        val open = ExportFixtures.entries(exporter().export(ExportFixtures.snapshot(), SessionExportOptions(includeSecrets = true))).second
+        val open = ExportFixtures.entries(
+            exporter().export(ExportFixtures.snapshot(), SessionExportOptions(includeSecrets = true)),
+        ).second
         val trail = String(open.getValue("web-trail.json"))
         assertFalse(trail.contains("SECRET-TOKEN"))
         assertFalse(trail.contains("4111"))
@@ -104,18 +122,34 @@ class SessionExporterTest {
 
     @Test
     fun crashesAreTheRawStoredLinesOldestFirstWithAHeader() {
-        val lines = String(ExportFixtures.entries(exporter().export(ExportFixtures.snapshot(), SessionExportOptions())).second.getValue("crashes.jsonl"))
+        val lines = String(
+            ExportFixtures.entries(
+                exporter().export(ExportFixtures.snapshot(), SessionExportOptions()),
+            ).second.getValue("crashes.jsonl"),
+        )
             .trim().split('\n')
-        assertEquals("""{"format":"bugeye/crash-log","version":1}""", lines.first().let { JSONObject(it) }.let { """{"format":"${it.getString("format")}","version":${it.getInt("version")}}""" })
+        assertEquals(
+            """{"format":"bugeye/crash-log","version":1}""",
+            lines.first().let {
+                JSONObject(it)
+            }.let { """{"format":"${it.getString("format")}","version":${it.getInt("version")}}""" },
+        )
         assertEquals(ExportFixtures.crashLines(), lines.drop(1))
     }
 
     @Test
     fun eventsAreOldestFirst() {
         val events = ExportFixtures.json(
-            ExportFixtures.entries(exporter().export(ExportFixtures.snapshot(), SessionExportOptions())).second.getValue("events.json"),
+            ExportFixtures.entries(
+                exporter().export(ExportFixtures.snapshot(), SessionExportOptions()),
+            ).second.getValue("events.json"),
         ).getJSONArray("events")
-        assertEquals(listOf("open", "login"), (0 until events.length()).map { events.getJSONObject(it).getString("name") })
+        assertEquals(
+            listOf("open", "login"),
+            (0 until events.length()).map {
+                events.getJSONObject(it).getString("name")
+            },
+        )
     }
 
     @Test
@@ -124,7 +158,10 @@ class SessionExporterTest {
         assertTrue(file.name, file.name.matches(Regex("Shop-\\d{8}-\\d{6}\\.bugeye")))
         assertEquals(out.canonicalPath, file.parentFile!!.parentFile!!.canonicalPath)
         assertEquals("Shop-20261205-104000.bugeye".length, file.name.length)
-        assertEquals("my-app-20261205-104000.bugeye".length, ExportFiles.name("my app", "x", ExportFixtures.BASE, "bugeye").length)
+        assertEquals(
+            "my-app-20261205-104000.bugeye".length,
+            ExportFiles.name("my app", "x", ExportFixtures.BASE, "bugeye").length,
+        )
         assertTrue(ExportFiles.name(null, "com.example.shop", 0, "har").startsWith("com.example.shop-"))
         assertTrue(ExportFiles.name("///", "x", 0, "har").startsWith("session-"))
     }
@@ -150,8 +187,14 @@ class SessionExporterTest {
 
     @Test
     fun failureTextCarriesTheRealReason() {
-        assertEquals("Could not build the session file: disk full.", java.io.IOException("disk full").exportFailureText())
-        assertEquals("Could not build the session file: the file could not be written.", java.io.IOException().exportFailureText())
+        assertEquals(
+            "Could not build the session file: disk full.",
+            java.io.IOException("disk full").exportFailureText(),
+        )
+        assertEquals(
+            "Could not build the session file: the file could not be written.",
+            java.io.IOException().exportFailureText(),
+        )
     }
 
     @Test
@@ -161,7 +204,10 @@ class SessionExporterTest {
             exporter().export(ExportFixtures.snapshot(), SessionExportOptions(), isCancelled = { throw error })
             fail("expected the error")
         } catch (caught: OutOfMemoryError) {
-            assertEquals("Not enough memory to export. Clear the network log and try again.", caught.exportFailureText())
+            assertEquals(
+                "Not enough memory to export. Clear the network log and try again.",
+                caught.exportFailureText(),
+            )
         }
         assertEquals(0, out.walkTopDown().count { it.isFile })
 

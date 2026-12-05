@@ -109,8 +109,11 @@ public object Bugeye {
     @BugeyeInternalApi
     @JvmStatic
     @JvmOverloads
-    public fun resolveMock(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockOutcome? =
-        runtime?.resolveMock(method, url, headers)
+    public fun resolveMock(
+        method: String,
+        url: String,
+        headers: List<Pair<String, String>> = emptyList(),
+    ): MockOutcome? = runtime?.resolveMock(method, url, headers)
 
     /**
      * Records an event. Unsupported value types are stored as their `toString()`.
@@ -138,11 +141,7 @@ public object Bugeye {
     /** Records a handled error. Uncaught exceptions are recorded for you, so don't pass them. */
     @JvmStatic
     @JvmOverloads
-    public fun logError(
-        throwable: Throwable,
-        outcome: ErrorOutcome = ErrorOutcome.REPORTED,
-        message: String? = null,
-    ) {
+    public fun logError(throwable: Throwable, outcome: ErrorOutcome = ErrorOutcome.REPORTED, message: String? = null) {
         runtime?.logError(throwable, outcome, message)
     }
 

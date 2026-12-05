@@ -37,10 +37,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.bugeye.runtime.crashes.CrashDetailScreen
 import dev.bugeye.runtime.crashes.CrashesList
-import dev.bugeye.runtime.export.ShareSessionScreen
 import dev.bugeye.runtime.events.EventDetailScreen
 import dev.bugeye.runtime.events.EventsList
 import dev.bugeye.runtime.events.GlobalPropertiesScreen
+import dev.bugeye.runtime.export.ShareSessionScreen
 import dev.bugeye.runtime.flags.FlagsScreen
 import dev.bugeye.runtime.launcher.LauncherNotification
 import dev.bugeye.runtime.links.LinkLauncherScreen
@@ -51,8 +51,8 @@ import dev.bugeye.runtime.network.TrafficListScreen
 import dev.bugeye.runtime.startup.LaunchStatsScreen
 import dev.bugeye.runtime.storage.PrefsEditorScreen
 import dev.bugeye.runtime.theme.BodyText
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HeadlineText
 import dev.bugeye.runtime.theme.PillTabRow
 import dev.bugeye.runtime.theme.TitleText
@@ -88,14 +88,14 @@ internal fun HubScreen() {
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .imePadding()
+                .imePadding(),
         ) {
             when (route) {
                 ROUTE_NETWORK -> TrafficListScreen(
                     onSelect = { id ->
                         selectedExchangeId = id
                         route = ROUTE_NETWORK_DETAIL
-                    }
+                    },
                 )
 
                 ROUTE_NETWORK_DETAIL -> ExchangeDetailScreen(
@@ -112,7 +112,7 @@ internal fun HubScreen() {
                         editingRuleId = id
                         prefillExchangeId = -1L
                         route = ROUTE_MOCK_EDIT
-                    }
+                    },
                 )
 
                 ROUTE_MOCK_EDIT -> MockEditorScreen(
@@ -143,7 +143,7 @@ internal fun HubScreen() {
                     onSelect = { id ->
                         selectedWebVisitId = id
                         route = ROUTE_WEB_DETAIL
-                    }
+                    },
                 )
 
                 ROUTE_WEB_DETAIL -> WebVisitDetailScreen(selectedWebVisitId)
@@ -190,7 +190,7 @@ private fun HomeContent(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp)
+            .padding(horizontal = 20.dp, vertical = 24.dp),
     ) {
         HeadlineText(text = "Bugeye", color = OnSurfaceColor)
         VGap.H4()
@@ -300,7 +300,7 @@ private fun NotificationPermissionRow() {
             if (denied) {
                 context.startActivity(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                 )
             } else {
                 launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -311,12 +311,7 @@ private fun NotificationPermissionRow() {
 }
 
 @Composable
-private fun ToolEntry(
-    title: String,
-    subtitle: String,
-    status: String?,
-    onClick: (() -> Unit)? = null,
-) {
+private fun ToolEntry(title: String, subtitle: String, status: String?, onClick: (() -> Unit)? = null) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -327,7 +322,7 @@ private fun ToolEntry(
         Column(
             modifier = Modifier
                 .background(CardColor)
-                .padding(16.dp)
+                .padding(16.dp),
         ) {
             TitleText(text = title, color = OnSurfaceColor)
             VGap.H4()
@@ -362,6 +357,7 @@ private val CardColor: Color get() = BugeyeTheme.surfaceRaised
 private val OnSurfaceColor: Color get() = BugeyeTheme.textPrimary
 private val OnSurfaceMutedColor: Color get() = BugeyeTheme.textSecondary
 private val PendingColor: Color get() = BugeyeTheme.accent
+
 @Composable
 private fun ActivityScreen(
     onSelectEvent: (Long) -> Unit,

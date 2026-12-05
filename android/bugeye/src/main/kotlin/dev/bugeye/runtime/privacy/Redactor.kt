@@ -67,8 +67,10 @@ internal object Redactor {
 
     fun maskHeaderValue(name: String, value: String): String = when {
         isSensitiveName(name) -> MASK
+
         value.startsWith("http://", ignoreCase = true) || value.startsWith("https://", ignoreCase = true) ->
             maskUrl(value)
+
         else -> value
     }
 
@@ -201,7 +203,13 @@ internal object Redactor {
         var i = from
         while (i < text.length) {
             val c = text[i]
-            if (c == '\\') i += 2 else if (c == quote) return i else i++
+            if (c == '\\') {
+                i += 2
+            } else if (c == quote) {
+                return i
+            } else {
+                i++
+            }
         }
         return -1
     }
@@ -225,12 +233,11 @@ internal object Redactor {
         responseBody = maskCapture(exchange.responseBody, exchange.responseHeader("content-type")),
     )
 
-    private fun decode(value: String): String =
-        try {
-            URLDecoder.decode(value, "UTF-8")
-        } catch (_: IllegalArgumentException) {
-            value
-        }
+    private fun decode(value: String): String = try {
+        URLDecoder.decode(value, "UTF-8")
+    } catch (_: IllegalArgumentException) {
+        value
+    }
 }
 
 internal fun strictUtf8(bytes: ByteArray): String? = try {
@@ -249,6 +256,7 @@ private object JsonKeyScanner {
     private const val BACKSLASH = '\\'
     private const val COLON = ':'
     private val space = setOf(' ', '\t', '\n', '\r')
+
     /** A string value that is itself JSON is masked inside this many levels at most. */
     private const val MAX_EMBEDDED_LEVELS = 3
     private val opening = setOf('{', '[')

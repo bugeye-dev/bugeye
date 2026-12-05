@@ -19,9 +19,9 @@ import dev.bugeye.Bugeye
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.okhttp.BugeyeInterceptor
 import dev.bugeye.startup.LaunchTimer
+import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
 

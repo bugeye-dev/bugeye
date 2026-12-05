@@ -20,7 +20,11 @@ class MockRuleMaskingTest {
     fun theBodyTokenAndSensitiveResponseHeaderValuesAreMasked() {
         val rule = respond(
             "{\"access_token\":\"eyJ\",\"name\":\"Ann\"}",
-            listOf(MockHeader("Content-Type", "application/json"), MockHeader("Set-Cookie", "sid=1"), MockHeader("X-Trace", "t")),
+            listOf(
+                MockHeader("Content-Type", "application/json"),
+                MockHeader("Set-Cookie", "sid=1"),
+                MockHeader("X-Trace", "t"),
+            ),
         )
         val masked = rule.masked().respondAction()
         assertTrue(masked.body.contains("\"access_token\":\"••••\""))
@@ -59,7 +63,12 @@ class MockRuleMaskingTest {
         val masked = respond("{}", match = match).masked().match
         assertEquals("https://u:••••@api.test/x?api_key=••••&a=1", masked.url.value)
         assertEquals(listOf("••••", "2", null), masked.query.map { it.value })
-        assertEquals(listOf("••••", "https://a.test/p?access_token=••••", "json", null), masked.headers.map { it.value })
+        assertEquals(
+            listOf("••••", "https://a.test/p?access_token=••••", "json", null),
+            masked.headers.map {
+                it.value
+            },
+        )
         assertEquals(listOf("api_key", "page", "token"), masked.query.map { it.name })
     }
 
@@ -89,7 +98,12 @@ class MockRuleMaskingTest {
 
     @Test
     fun failAndPassthroughRulesKeepTheirActions() {
-        val fail = MockRule(name = "f", match = MockRule.Match(url = MockRule.UrlMatch(value = "/x")), action = MockRule.Action.Passthrough)
+        val fail =
+            MockRule(
+                name = "f",
+                match = MockRule.Match(url = MockRule.UrlMatch(value = "/x")),
+                action = MockRule.Action.Passthrough,
+            )
         assertEquals(fail, fail.masked())
     }
 }

@@ -1,32 +1,32 @@
 package dev.bugeye.runtime.core
 
-import dev.bugeye.webview.NavigationPhase
 import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import dev.bugeye.BugeyeConfig
-import dev.bugeye.runtime.crashes.CrashEntry
-import dev.bugeye.runtime.events.EventEntry
-import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.crashes.CrashLog
-import dev.bugeye.runtime.export.ExportLifecycle
+import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.EventLog
 import dev.bugeye.runtime.events.GlobalProperties
+import dev.bugeye.runtime.events.JsonValue
+import dev.bugeye.runtime.export.ExportLifecycle
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.launcher.EntryPoints
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
+import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.startup.LaunchStats
+import dev.bugeye.runtime.storage.PrefsSource
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.webview.WebTrail
-import dev.bugeye.runtime.startup.LaunchSample
-import dev.bugeye.runtime.storage.PrefsSource
 import dev.bugeye.runtime.webview.WebVisit
+import dev.bugeye.webview.NavigationPhase
 import kotlinx.coroutines.flow.StateFlow
 
 internal class BugeyeHub(private val application: Application, private val state: RuntimeState) : RuntimeHub {
@@ -78,7 +78,7 @@ internal class BugeyeHub(private val application: Application, private val state
         val host = context ?: application
         ExportLifecycle.onToolsOpening(application, host as? Activity ?: entryPoints.hostActivity)
         host.startActivity(
-            Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 

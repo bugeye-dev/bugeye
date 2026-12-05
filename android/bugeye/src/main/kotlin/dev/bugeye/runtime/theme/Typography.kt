@@ -436,4 +436,3 @@ internal fun MicroText(
         style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
     )
 }
-

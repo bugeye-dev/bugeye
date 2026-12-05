@@ -102,7 +102,11 @@ class MockEditorDraftTest {
         assertEquals(listOf(MockCondition("q", "shoes"), MockCondition("debug", null)), rule.match.query)
         assertEquals(listOf(MockCondition("X-Test", "1")), rule.match.headers)
         assertEquals(
-            MockRule.Action.Respond(201, listOf(MockHeader("Set-Cookie", "a=1"), MockHeader("Set-Cookie", "b=2")), "{}"),
+            MockRule.Action.Respond(
+                201,
+                listOf(MockHeader("Set-Cookie", "a=1"), MockHeader("Set-Cookie", "b=2")),
+                "{}",
+            ),
             rule.action,
         )
         assertEquals(40L, rule.delayMs)
@@ -164,7 +168,9 @@ class MockEditorDraftTest {
             delayMs = 7,
         )
         assertEquals(original, MockEditorDraft.from(original, null).toRule(original.id, true))
-        val respond = original.copy(action = MockRule.Action.Respond(404, listOf(MockHeader("A", "b")), "aGk=", MockBodyEncoding.BASE64))
+        val respond = original.copy(
+            action = MockRule.Action.Respond(404, listOf(MockHeader("A", "b")), "aGk=", MockBodyEncoding.BASE64),
+        )
         assertEquals(respond, MockEditorDraft.from(respond, null).toRule(respond.id, true))
         val pass = original.copy(action = MockRule.Action.Passthrough)
         assertEquals(pass, MockEditorDraft.from(pass, null).toRule(pass.id, true))

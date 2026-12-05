@@ -6,8 +6,8 @@ import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.blockStorage
-import dev.bugeye.runtime.persist.waitUntil
 import dev.bugeye.runtime.persist.settle
+import dev.bugeye.runtime.persist.waitUntil
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -137,7 +137,12 @@ class FlagBoardTest {
 
         board.set(banner, false)
         board.isEnabled("checkout")
-        assertEquals(setOf("checkout", "old"), JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").keys().asSequence().toSet())
+        assertEquals(
+            setOf("checkout", "old"),
+            JSONObject(
+                File(folder.root, "flags.json").readText(),
+            ).getJSONObject("overrides").keys().asSequence().toSet(),
+        )
 
         release.countDown()
         settle()
@@ -150,14 +155,19 @@ class FlagBoardTest {
 
     @Test
     fun anEditBeatsTheSameKeyOnDisk() {
-        SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT).writeDocument(FlagBoard.documentOf(mapOf("checkout" to true)))
+        SpecFile(
+            File(folder.root, "flags.json"),
+            FlagBoard.FORMAT,
+        ).writeDocument(FlagBoard.documentOf(mapOf("checkout" to true)))
         val release = blockStorage(blockers)
         val board = board()
         board.set(checkout, false)
         release.countDown()
         settle()
         assertEquals(mapOf("checkout" to false), board.overrides.value)
-        assertFalse(JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").getBoolean("checkout"))
+        assertFalse(
+            JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").getBoolean("checkout"),
+        )
     }
 
     @Test
@@ -178,7 +188,9 @@ class FlagBoardTest {
     @Test
     fun aNonBooleanOverrideIsSkippedAndTheRestAreKept() {
         val file = File(folder.root, "flags.json")
-        file.writeText("""{"format":"bugeye/flags","version":1,"overrides":{"checkout":true,"banner":"variant-b","other":false}}""")
+        file.writeText(
+            """{"format":"bugeye/flags","version":1,"overrides":{"checkout":true,"banner":"variant-b","other":false}}""",
+        )
         val board = board()
         board.register(listOf(checkout, banner))
         assertTrue(board.isEnabled("checkout"))

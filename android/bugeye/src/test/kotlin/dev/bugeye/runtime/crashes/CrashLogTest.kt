@@ -25,8 +25,11 @@ class CrashLogTest {
     private val file get() = File(folder.root, "crashes.jsonl")
     private fun log() = CrashLog(StorageDir { folder.root })
 
-    private fun record(kind: CrashKind = CrashKind.HANDLED_ERROR, message: String = "m", at: Long = System.currentTimeMillis()) =
-        CrashRecord(kind, "T", message, null, "main", timestampMillis = at)
+    private fun record(
+        kind: CrashKind = CrashKind.HANDLED_ERROR,
+        message: String = "m",
+        at: Long = System.currentTimeMillis(),
+    ) = CrashRecord(kind, "T", message, null, "main", timestampMillis = at)
 
     private val header = """{"format":"bugeye/crash-log","version":1}"""
     private fun line(id: String, at: Long, kind: String = "handledError") =

@@ -33,7 +33,10 @@ internal object EventJson {
                 "deliveries",
                 JSONArray().also { array ->
                     for (d in entry.deliveries) {
-                        val delivery = JSONObject().put("destination", d.destination).put("status", statusName(d.status))
+                        val delivery = JSONObject().put(
+                            "destination",
+                            d.destination,
+                        ).put("status", statusName(d.status))
                         d.sentName?.let { delivery.put("sentName", it) }
                         d.sentProperties?.let { delivery.put("sentProperties", properties(it)) }
                         if (d.droppedKeys.isNotEmpty()) delivery.put("droppedKeys", JSONArray(d.droppedKeys))
@@ -52,8 +55,15 @@ internal object EventJson {
         EventDelivery.Status.NOT_SENT -> "notSent"
     }
 
-    fun document(entries: List<EventEntry>, masked: Boolean): String =
-        SpecFile.encodeDocument(FORMAT, JSONObject().put("events", JSONArray().also { array -> entries.forEach { array.put(event(it, masked)) } }))
+    fun document(entries: List<EventEntry>, masked: Boolean): String = SpecFile.encodeDocument(
+        FORMAT,
+        JSONObject().put(
+            "events",
+            JSONArray().also { array ->
+                entries.forEach { array.put(event(it, masked)) }
+            },
+        ),
+    )
 }
 
 internal fun EventEntry.toSpecJson(masked: Boolean = true): JSONObject = EventJson.event(this, masked)

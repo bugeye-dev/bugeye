@@ -1,29 +1,27 @@
 package dev.bugeye.runtime.core
 
-import dev.bugeye.webview.NavigationPhase
 import android.app.Application
 import android.content.Context
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.BugeyeRuntime
-import dev.bugeye.crashes.ErrorOutcome
-import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.FlagsListener
-import dev.bugeye.runtime.crashes.CrashEntry
+import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.EventValues
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
+import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.webview.NavigationPhase
 
 /** Buffers calls until [start] builds the hub, dropping the oldest past a count and size cap. */
-internal class DefaultRuntime(
-    val state: RuntimeState,
-    private val hubFactory: (RuntimeState) -> RuntimeHub,
-) : BugeyeRuntime {
+internal class DefaultRuntime(val state: RuntimeState, private val hubFactory: (RuntimeState) -> RuntimeHub) :
+    BugeyeRuntime {
 
     constructor(application: Application) : this(RuntimeState(application), { BugeyeHub(application, it) })
 
@@ -78,7 +76,7 @@ internal class DefaultRuntime(
                             stackTrace = throwable.stackTraceToString(),
                             threadName = thread.name,
                             outcome = CrashEntry.Outcome.FATAL,
-                        )
+                        ),
                     )
                 }
             }
@@ -119,8 +117,7 @@ internal class DefaultRuntime(
         hub?.close()
     }
 
-    override fun recordExchange(exchange: HttpExchange) =
-        dispatch(weightOf(exchange)) { it.recordExchange(exchange) }
+    override fun recordExchange(exchange: HttpExchange) = dispatch(weightOf(exchange)) { it.recordExchange(exchange) }
 
     override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) =
         dispatch { it.updateExchange(id, transform) }
@@ -180,8 +177,7 @@ internal class DefaultRuntime(
 
     override fun setFlag(key: String, enabled: Boolean) = state.flagBoard.set(key, enabled)
 
-    override fun addFlagsListener(listener: FlagsListener): AutoCloseable =
-        state.flagBoard.addListener(listener)
+    override fun addFlagsListener(listener: FlagsListener): AutoCloseable = state.flagBoard.addListener(listener)
 
     override fun setLinks(links: List<DevLink>) {
         state.links.value = links
@@ -199,11 +195,9 @@ internal class DefaultRuntime(
         dispatch { it.recordWebVisit(visit) }
     }
 
-    override fun recordWebStorage(key: String, value: String) =
-        dispatch { it.recordWebStorage(key, value) }
+    override fun recordWebStorage(key: String, value: String) = dispatch { it.recordWebStorage(key, value) }
 
-    override fun recordWebStorageCleared() =
-        dispatch { it.recordWebStorage(WebVisit.CLEAR_KEY, "cleared") }
+    override fun recordWebStorageCleared() = dispatch { it.recordWebStorage(WebVisit.CLEAR_KEY, "cleared") }
 
     override fun recordWebNavigation(url: String, phase: NavigationPhase) =
         dispatch { it.recordWebNavigation(url, phase) }

@@ -17,6 +17,5 @@ public class Flag @JvmOverloads constructor(
 
     override fun hashCode(): Int = listOf(key, title, summary, defaultEnabled).hashCode()
 
-    override fun toString(): String =
-        "Flag(key=$key, title=$title, summary=$summary, defaultEnabled=$defaultEnabled)"
+    override fun toString(): String = "Flag(key=$key, title=$title, summary=$summary, defaultEnabled=$defaultEnabled)"
 }

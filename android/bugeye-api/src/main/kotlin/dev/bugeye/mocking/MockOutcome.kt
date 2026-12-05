@@ -71,7 +71,8 @@ public enum class FailKind(public val specName: String) {
     DNS_FAILURE("dnsFailure"),
     TLS("tls"),
     CANCELLED("cancelled"),
-    CUSTOM("custom");
+    CUSTOM("custom"),
+    ;
 
     @BugeyeInternalApi
     public companion object {

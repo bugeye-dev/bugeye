@@ -9,10 +9,8 @@ import dev.bugeye.BugeyeConfig
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportLifecycle
 
-internal class EntryPoints(
-    private val application: Application,
-    onBackground: () -> Unit = {},
-) : Application.ActivityLifecycleCallbacks {
+internal class EntryPoints(private val application: Application, onBackground: () -> Unit = {}) :
+    Application.ActivityLifecycleCallbacks {
 
     private val main = Handler(Looper.getMainLooper())
     private val shake = ShakeTrigger(application, ::onShake)
@@ -28,7 +26,9 @@ internal class EntryPoints(
             }
 
             override fun cancelNotification() = EntryIo.run { LauncherNotification.cancel(application) }
-            override fun repostNotificationIfMissing() = EntryIo.run { LauncherNotification.repostIfMissing(application) }
+            override fun repostNotificationIfMissing() = EntryIo.run {
+                LauncherNotification.repostIfMissing(application)
+            }
             override fun addShortcut() = EntryIo.run { AppShortcut.add(application) }
             override fun removeShortcut() = EntryIo.run { AppShortcut.remove(application) }
             override fun startShake() = shake.start()

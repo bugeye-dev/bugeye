@@ -22,6 +22,5 @@ internal object BugeyeCaptureHost : CaptureHost {
 
     override fun record(exchange: HttpExchange) = Bugeye.recordExchange(exchange)
 
-    override fun update(id: Long, transform: (HttpExchange) -> HttpExchange) =
-        Bugeye.updateExchange(id, transform)
+    override fun update(id: Long, transform: (HttpExchange) -> HttpExchange) = Bugeye.updateExchange(id, transform)
 }

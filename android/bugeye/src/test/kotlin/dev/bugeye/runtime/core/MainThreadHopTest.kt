@@ -9,7 +9,9 @@ import org.junit.Test
 
 class MainThreadHopTest {
 
-    private val main = Executors.newSingleThreadExecutor { task -> Thread(task, "fake-main").also { it.isDaemon = true } }
+    private val main = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "fake-main").also { it.isDaemon = true }
+    }
     private var mainThread: Thread? = null
 
     init {

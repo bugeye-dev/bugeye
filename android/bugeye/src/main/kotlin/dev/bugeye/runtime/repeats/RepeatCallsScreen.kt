@@ -25,8 +25,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.theme.BodyText
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.VGap
@@ -35,10 +35,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-internal fun RepeatCallsContent(
-    exchanges: List<HttpExchange>,
-    onSelect: (Long) -> Unit,
-) {
+internal fun RepeatCallsContent(exchanges: List<HttpExchange>, onSelect: (Long) -> Unit) {
     val groups = remember(exchanges) { exchanges.findRepeatGroups() }
 
     if (groups.isEmpty()) {

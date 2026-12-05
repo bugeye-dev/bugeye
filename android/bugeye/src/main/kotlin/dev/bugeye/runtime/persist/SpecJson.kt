@@ -36,15 +36,31 @@ internal object SpecJson {
 
     fun optLong(json: JSONObject, key: String): Long? = when (val value = raw(json, key)) {
         null -> null
+
         is Int -> value.toLong()
+
         is Long -> value
-        is Double -> if (value == Math.rint(value) && !value.isInfinite()) value.toLong() else throw SpecFormatException("$key is not an integer")
+
+        is Double -> if (value == Math.rint(value) &&
+            !value.isInfinite()
+        ) {
+            value.toLong()
+        } else {
+            throw SpecFormatException("$key is not an integer")
+        }
+
         else -> throw SpecFormatException("$key is not an integer")
     }
 
     fun long(json: JSONObject, key: String): Long = optLong(json, key) ?: throw SpecFormatException("$key missing")
 
-    fun instant(json: JSONObject, key: String): Long = long(json, key).also { if (it < 0) throw SpecFormatException("$key is negative") }
+    fun instant(json: JSONObject, key: String): Long = long(json, key).also {
+        if (it <
+            0
+        ) {
+            throw SpecFormatException("$key is negative")
+        }
+    }
 
     fun duration(json: JSONObject, key: String, default: Long? = null): Long {
         val value = optLong(json, key) ?: default ?: throw SpecFormatException("$key missing")
@@ -64,7 +80,8 @@ internal object SpecJson {
         else -> throw SpecFormatException("$key is not an array")
     }
 
-    fun requiredArray(json: JSONObject, key: String): JSONArray = array(json, key) ?: throw SpecFormatException("$key missing")
+    fun requiredArray(json: JSONObject, key: String): JSONArray =
+        array(json, key) ?: throw SpecFormatException("$key missing")
 
     fun obj(json: JSONObject, key: String): JSONObject? = when (val value = raw(json, key)) {
         null -> null
@@ -72,7 +89,8 @@ internal object SpecJson {
         else -> throw SpecFormatException("$key is not an object")
     }
 
-    fun requiredObject(json: JSONObject, key: String): JSONObject = obj(json, key) ?: throw SpecFormatException("$key missing")
+    fun requiredObject(json: JSONObject, key: String): JSONObject =
+        obj(json, key) ?: throw SpecFormatException("$key missing")
 
     fun stringMap(json: JSONObject, key: String): Map<String, String> {
         val map = obj(json, key) ?: return emptyMap()
@@ -83,8 +101,10 @@ internal object SpecJson {
         return out
     }
 
-    fun objects(array: JSONArray): List<JSONObject> =
-        List(array.length()) { array.opt(it) as? JSONObject ?: throw SpecFormatException("array element is not an object") }
+    fun objects(array: JSONArray): List<JSONObject> = List(array.length()) {
+        array.opt(it) as? JSONObject
+            ?: throw SpecFormatException("array element is not an object")
+    }
 
     /** A skipped unknown enum or type is noted in [notes], so the file is not rewritten. */
     fun <T : Any> lossy(array: JSONArray, notes: ReadNotes, decode: (JSONObject) -> T): List<T> =
@@ -108,7 +128,9 @@ internal object SpecJson {
         }
     }
 
-    fun jsonStringMap(map: Map<String, String>): JSONObject = JSONObject().also { out -> map.forEach { (k, v) -> out.put(k, v) } }
+    fun jsonStringMap(map: Map<String, String>): JSONObject = JSONObject().also { out ->
+        map.forEach { (k, v) -> out.put(k, v) }
+    }
 }
 
 internal object FieldCap {

@@ -3,6 +3,7 @@ package dev.bugeye.runtime.storage
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.bugeye.runtime.storage.PrefsSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -15,11 +16,16 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import dev.bugeye.runtime.storage.PrefsSource
 
 internal enum class PrefType(val label: String) {
-    INT("Int"), LONG("Long"), BOOLEAN("Boolean"), FLOAT("Float"), DOUBLE("Double"),
-    STRING("String"), STRING_SET("String set"), UNSUPPORTED("Bytes"),
+    INT("Int"),
+    LONG("Long"),
+    BOOLEAN("Boolean"),
+    FLOAT("Float"),
+    DOUBLE("Double"),
+    STRING("String"),
+    STRING_SET("String set"),
+    UNSUPPORTED("Bytes"),
 }
 
 internal data class PrefEntry(val key: String, val type: PrefType, val value: Any) {
@@ -82,24 +88,33 @@ internal class PrefsEditorViewModel(private val source: PrefsSource) : ViewModel
     private suspend fun reduce(intent: PrefsEditorIntent) {
         when (intent) {
             is PrefsEditorIntent.Search -> _state.update { it.copy(query = intent.query) }
+
             is PrefsEditorIntent.ToggleReveal -> _state.update {
                 val revealed = it.revealedKeys
                 it.copy(revealedKeys = if (intent.key in revealed) revealed - intent.key else revealed + intent.key)
             }
+
             is PrefsEditorIntent.StartEdit -> _state.update {
                 it.copy(editing = PrefEditing(intent.entry, intent.entry.text))
             }
+
             is PrefsEditorIntent.EditInput -> _state.update {
                 it.copy(editing = it.editing?.copy(input = intent.input, error = null))
             }
+
             PrefsEditorIntent.SaveEdit -> saveEdit()
+
             PrefsEditorIntent.CancelEdit -> _state.update { it.copy(editing = null) }
+
             is PrefsEditorIntent.Delete -> {
                 withContext(Dispatchers.IO) { source.remove(intent.key) }
                 Log.d(TAG, "Deleted key ${intent.key}")
             }
+
             PrefsEditorIntent.RequestClearAll -> _state.update { it.copy(confirmingClearAll = true) }
+
             PrefsEditorIntent.CancelClearAll -> _state.update { it.copy(confirmingClearAll = false) }
+
             PrefsEditorIntent.ConfirmClearAll -> {
                 _state.update { it.copy(confirmingClearAll = false) }
                 withContext(Dispatchers.IO) { source.clear() }

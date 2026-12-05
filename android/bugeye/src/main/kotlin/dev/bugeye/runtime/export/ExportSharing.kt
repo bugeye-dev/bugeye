@@ -33,7 +33,13 @@ internal fun finishSharing(visible: Boolean, launch: () -> String?): FinishResul
 internal object ExportSharing {
 
     /** Returns null on success or the sentence to show. The file stays until the age sweep. */
-    suspend fun share(context: Context, name: String, bytes: ByteArray, mimeType: String, masked: Boolean = true): String? {
+    suspend fun share(
+        context: Context,
+        name: String,
+        bytes: ByteArray,
+        mimeType: String,
+        masked: Boolean = true,
+    ): String? {
         val directory = ExportFiles.directory(context)
         val file: File = try {
             withContext(Dispatchers.IO) { ExportFiles.write(bytes, name, directory, masked) }
@@ -85,7 +91,9 @@ internal object ExportActions {
     ): File {
         val slot = ExportFiles.makeSlot(name, directory)
         try {
-            slot.outputStream().buffered().writer(Charsets.UTF_8).use { HarExporter(masked = true).write(exchanges, it, isCancelled) }
+            slot.outputStream().buffered().writer(Charsets.UTF_8).use {
+                HarExporter(masked = true).write(exchanges, it, isCancelled)
+            }
         } catch (error: Throwable) {
             ExportFiles.discard(slot, directory)
             throw error

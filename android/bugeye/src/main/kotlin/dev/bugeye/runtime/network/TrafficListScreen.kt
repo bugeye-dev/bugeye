@@ -21,8 +21,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,12 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.mocking.MockAction
+import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportActions
 import dev.bugeye.runtime.repeats.RepeatCallsContent
 import dev.bugeye.runtime.storage.WipeDataButton
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.PillTabRow
 import dev.bugeye.runtime.theme.SearchBarShape
@@ -43,8 +45,6 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.VGap
 import java.util.Date
 import kotlinx.coroutines.launch
-import dev.bugeye.mocking.MockAction
-import dev.bugeye.network.HttpExchange
 
 private const val LIST_PAGE_SIZE = 40
 
@@ -73,11 +73,7 @@ internal fun TrafficListScreen(onSelect: (Long) -> Unit) {
 }
 
 @Composable
-private fun TrafficContent(
-    exchanges: List<HttpExchange>,
-    store: TrafficLog,
-    onSelect: (Long) -> Unit,
-) {
+private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onSelect: (Long) -> Unit) {
     var query by remember { mutableStateOf("") }
     var visibleCount by remember { mutableIntStateOf(LIST_PAGE_SIZE) }
     val context = LocalContext.current
@@ -139,7 +135,9 @@ private fun TrafficContent(
                     }
                     if (filtered.size != exchanges.size) {
                         DropdownMenuItem(
-                            text = { CaptionText(text = "Export ${filtered.size} filtered calls", color = OnSurfaceColor) },
+                            text = {
+                                CaptionText(text = "Export ${filtered.size} filtered calls", color = OnSurfaceColor)
+                            },
                             onClick = { export(filtered) },
                             enabled = filtered.isNotEmpty(),
                         )
@@ -200,10 +198,7 @@ private fun TrafficContent(
 }
 
 @Composable
-private fun ExchangeRow(
-    exchange: HttpExchange,
-    onClick: () -> Unit,
-) {
+private fun ExchangeRow(exchange: HttpExchange, onClick: () -> Unit) {
     val statusColor = when {
         exchange.error != null -> ErrorColor
         exchange.isFailure -> WarningColor
@@ -239,7 +234,17 @@ private fun ExchangeRow(
                 append("  ·  ${exchange.durationMillis} ms")
                 if (exchange.state == HttpExchange.State.IN_FLIGHT) append("  ·  IN FLIGHT")
                 if (exchange.redirectHop) append("  ·  REDIRECT")
-                exchange.mock?.let { append(if (it.action == MockAction.PASSTHROUGH) "  ·  MOCK (PASSTHROUGH)" else "  ·  MOCKED") }
+                exchange.mock?.let {
+                    append(
+                        if (it.action ==
+                            MockAction.PASSTHROUGH
+                        ) {
+                            "  ·  MOCK (PASSTHROUGH)"
+                        } else {
+                            "  ·  MOCKED"
+                        },
+                    )
+                }
             },
             color = OnSurfaceMutedColor,
         )

@@ -37,8 +37,8 @@ import dev.bugeye.events.EventDelivery
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.SearchBarShape
 import dev.bugeye.runtime.theme.SubtitleText
@@ -252,11 +252,7 @@ internal fun LogSearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-internal fun LogSection(
-    title: String,
-    action: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
+internal fun LogSection(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     VGap.H16()
     Row(verticalAlignment = Alignment.CenterVertically) {
         SubtitleText(text = title, color = LogAccent, modifier = Modifier.weight(1f))
@@ -302,10 +298,9 @@ internal fun LogEmptyState(title: String, detail: String) {
 
 internal fun EventEntry.toShareableJson(): String = toSpecJson(masked = true).toString(2)
 
-internal fun Map<String, JsonValue>.toShareableJson(): String =
-    JSONObject().also { out ->
-        EventProperties.mask(this).toSortedMap().forEach { (key, value) -> out.put(key, value.toJson()) }
-    }.toString(2)
+internal fun Map<String, JsonValue>.toShareableJson(): String = JSONObject().also { out ->
+    EventProperties.mask(this).toSortedMap().forEach { (key, value) -> out.put(key, value.toJson()) }
+}.toString(2)
 
 internal val logTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 internal val logDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)

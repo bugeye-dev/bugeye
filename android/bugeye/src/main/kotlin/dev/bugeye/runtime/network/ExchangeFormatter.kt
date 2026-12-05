@@ -1,10 +1,10 @@
 package dev.bugeye.runtime.network
 
+import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
-import dev.bugeye.network.HttpExchange
 
 internal const val BODY_PAGE_SIZE = 4_000
 
@@ -43,8 +43,7 @@ internal fun HttpExchange.toCurlCommand(masked: Boolean = true): String {
 }
 
 /** A single quote can't be escaped inside single quotes, so close, escape and reopen. */
-private fun shellQuote(value: String): String =
-    "'" + value.replace("'", "'\\''") + "'"
+private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
 internal fun paginate(text: String, pageSize: Int = BODY_PAGE_SIZE): List<String> =
     if (text.length <= pageSize) listOf(text) else text.chunked(pageSize)

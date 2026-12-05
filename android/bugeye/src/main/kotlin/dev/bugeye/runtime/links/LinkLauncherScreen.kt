@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.theme.BodyText
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.EmptyPane
 import dev.bugeye.runtime.theme.SearchBarShape
 import dev.bugeye.runtime.theme.SubtitleText
@@ -146,11 +146,7 @@ internal fun LinkLauncherScreen() {
 }
 
 @Composable
-private fun LinkDropdown(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-) {
+private fun LinkDropdown(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxWidth()) {

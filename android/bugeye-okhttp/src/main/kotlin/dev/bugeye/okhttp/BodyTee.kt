@@ -3,8 +3,8 @@ package dev.bugeye.okhttp
 import dev.bugeye.network.HttpExchange.BodyCapture
 import java.io.IOException
 import java.nio.charset.Charset
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.MediaType
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
@@ -85,7 +85,13 @@ internal class TeeResponseBody(
         } catch (_: RuntimeException) {
             false
         } finally {
-            if (hadDeadline) timeout.deadlineNanoTime(System.nanoTime() + originalRemaining) else timeout.clearDeadline()
+            if (hadDeadline) {
+                timeout.deadlineNanoTime(
+                    System.nanoTime() + originalRemaining,
+                )
+            } else {
+                timeout.clearDeadline()
+            }
         }
     }
 
@@ -190,7 +196,13 @@ internal class TeeRequestBody(
         if (phase == Phase.NOT_STARTED) return unsent
         if (phase == Phase.TOO_LARGE) return BodyCapture.TooLarge(totalBytes)
         runCatching {
-            captureBody(copied.snapshot().toByteArray(), totalBytes, phase == Phase.DONE, delegate.contentType(), contentEncoding)
+            captureBody(
+                copied.snapshot().toByteArray(),
+                totalBytes,
+                phase == Phase.DONE,
+                delegate.contentType(),
+                contentEncoding,
+            )
         }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }
     }
 }

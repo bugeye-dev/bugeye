@@ -60,9 +60,11 @@ private fun inflate(encoding: String, raw: ByteArray): Inflated? {
     }
     return when (encoding) {
         "gzip", "x-gzip" -> attempt { GZIPInputStream(ByteArrayInputStream(raw)) }
+
         // "deflate" is zlib-wrapped by the spec, but some servers send the raw stream.
         "deflate" -> attempt { InflaterInputStream(ByteArrayInputStream(raw)) }
             ?: attempt { InflaterInputStream(ByteArrayInputStream(raw), Inflater(true)) }
+
         else -> null
     }
 }

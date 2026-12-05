@@ -34,10 +34,12 @@ class BubbleGeometryTest {
 
     @Test
     fun placementStaysInsideTheAreaForAnyFraction() {
-        for (right in listOf(true, false)) for (f in listOf(-1f, 0f, 0.3f, 1f, 4f)) {
-            val (x, y) = BubbleGeometry.place(BubblePosition(right, f), area, size, margin)
-            assertTrue(x >= area.left + margin && x + size <= area.right - margin + 0)
-            assertTrue(y >= area.top && y + size <= area.bottom)
+        for (right in listOf(true, false)) {
+            for (f in listOf(-1f, 0f, 0.3f, 1f, 4f)) {
+                val (x, y) = BubbleGeometry.place(BubblePosition(right, f), area, size, margin)
+                assertTrue(x >= area.left + margin && x + size <= area.right - margin + 0)
+                assertTrue(y >= area.top && y + size <= area.bottom)
+            }
         }
     }
 

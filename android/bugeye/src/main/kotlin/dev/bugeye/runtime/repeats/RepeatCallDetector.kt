@@ -14,27 +14,25 @@ internal data class RepeatCallGroup(
 )
 
 /** Host is ignored so environments compare equal, but different query params are not duplicates. */
-private fun HttpExchange.duplicateKey(): String =
-    "$method ${url.substringAfter(host, missingDelimiterValue = path)}"
+private fun HttpExchange.duplicateKey(): String = "$method ${url.substringAfter(host, missingDelimiterValue = path)}"
 
-internal fun List<HttpExchange>.findRepeatGroups(): List<RepeatCallGroup> =
-    groupBy { it.duplicateKey() }
-        .filterValues { it.size >= 2 }
-        .map { (key, calls) ->
-            val ordered = calls.sortedBy { it.startedAtMillis }
-            RepeatCallGroup(
-                key = key,
-                method = ordered.first().method,
-                path = ordered.first().path,
-                calls = ordered,
-                isBurst = ordered.hasBurst(),
-            )
-        }
-        .sortedWith(
-            compareByDescending<RepeatCallGroup> { it.isBurst }
-                .thenByDescending { it.calls.size }
-                .thenByDescending { it.calls.last().startedAtMillis }
+internal fun List<HttpExchange>.findRepeatGroups(): List<RepeatCallGroup> = groupBy { it.duplicateKey() }
+    .filterValues { it.size >= 2 }
+    .map { (key, calls) ->
+        val ordered = calls.sortedBy { it.startedAtMillis }
+        RepeatCallGroup(
+            key = key,
+            method = ordered.first().method,
+            path = ordered.first().path,
+            calls = ordered,
+            isBurst = ordered.hasBurst(),
         )
+    }
+    .sortedWith(
+        compareByDescending<RepeatCallGroup> { it.isBurst }
+            .thenByDescending { it.calls.size }
+            .thenByDescending { it.calls.last().startedAtMillis },
+    )
 
 private fun List<HttpExchange>.hasBurst(): Boolean {
     for (index in 1 until size) {

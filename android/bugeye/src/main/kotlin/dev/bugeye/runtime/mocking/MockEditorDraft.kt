@@ -39,16 +39,23 @@ internal data class MockEditorDraft(
     val problem: String?
         get() = when {
             pattern.isBlank() -> "Enter the URL to match"
+
             urlType == MockMatchType.REGEX && pattern.trim().length > MockRule.MAX_PATTERN_LENGTH ->
                 "A pattern can be at most ${MockRule.MAX_PATTERN_LENGTH} characters"
+
             urlType == MockMatchType.REGEX && !MockRule.isValidRegex(pattern.trim()) ->
                 "This pattern is not a valid regular expression"
+
             delayMs == null -> "Delay must be a whole number of milliseconds"
+
             action == ActionKind.RESPOND && statusCode == null -> "Status must be 100 to 599"
+
             action == ActionKind.RESPOND && bodyEncoding == MockBodyEncoding.BASE64 &&
                 Base64Codec.decode(body) == null -> "The body is not valid base64"
+
             action == ActionKind.FAIL && failure == FailKind.CUSTOM && failureMessage.isBlank() ->
                 "A custom failure needs a message"
+
             else -> null
         }
 
@@ -71,11 +78,15 @@ internal data class MockEditorDraft(
             action = when (action) {
                 ActionKind.RESPOND -> MockRule.Action.Respond(
                     status = statusCode ?: 200,
-                    headers = responseHeaders.filter { it.name.isNotBlank() }.map { MockHeader(it.name.trim(), it.value) },
+                    headers = responseHeaders.filter {
+                        it.name.isNotBlank()
+                    }.map { MockHeader(it.name.trim(), it.value) },
                     body = body,
                     bodyEncoding = bodyEncoding,
                 )
+
                 ActionKind.FAIL -> MockRule.Action.Fail(failure, failureMessage.trim().ifEmpty { null })
+
                 ActionKind.PASSTHROUGH -> MockRule.Action.Passthrough
             },
             delayMs = (delayMs ?: 0).coerceAtMost(MockRule.MAX_DELAY_MS),
@@ -145,7 +156,8 @@ internal data class MockEditorDraft(
             if (rule != null) {
                 val respond = rule.action as? MockRule.Action.Respond
                 val fail = rule.action as? MockRule.Action.Fail
-                val headers = respond?.headers?.map { it.name to it.value } ?: listOf("Content-Type" to DEFAULT_CONTENT_TYPE)
+                val headers =
+                    respond?.headers?.map { it.name to it.value } ?: listOf("Content-Type" to DEFAULT_CONTENT_TYPE)
                 return MockEditorDraft(
                     name = rule.name,
                     method = rule.match.method ?: ANY,

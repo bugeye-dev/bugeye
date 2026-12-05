@@ -15,11 +15,10 @@ internal enum class ReadOnlyReason(val notice: String) {
 
     READ_ERROR("Could not read saved data. Changes are not saved."),
 
-    /** Not kept: the next change retries, and the notice clears once a write succeeds. */
     WRITE_FAILED("Changes could not be saved."),
 }
 
-/** Unknown content is not corruption: a newer build may have written it, so the file must never be rewritten. */
+/** Unknown content is not corruption, since a newer build may have written it. Never rewrite. */
 internal class ReadNotes {
     @Volatile
     var unknownContent: Boolean = false
@@ -27,7 +26,6 @@ internal class ReadNotes {
 
 internal class UnknownContentException(message: String) : SpecFormatException(message)
 
-/** Injectable so tests can see every write go through temp-and-rename and make either step fail. */
 internal interface FileOps {
     fun writeTemp(data: ByteArray, temp: File)
 
@@ -40,18 +38,17 @@ internal object LiveFileOps : FileOps {
     override fun writeTemp(data: ByteArray, temp: File) {
         FileOutputStream(temp).use { out ->
             out.write(data)
-            // fsync before the rename, so a power loss cannot keep the rename without the data.
+            // fsync before the rename, or a power loss can keep the rename without the data.
             out.fd.sync()
         }
     }
 
     override fun replace(temp: File, target: File) {
-        // rename(2) over an existing file is atomic on every Android file system.
         if (!temp.renameTo(target)) throw IOException("rename failed: ${temp.name} to ${target.name}")
     }
 }
 
-/** Follows the reader and writer rules in spec/README.md; not thread-safe, use it from [BugeyeStorage]'s I/O thread. */
+/** Not thread-safe, use it on [BugeyeStorage]'s I/O thread. Rules are in spec/README.md. */
 internal class SpecFile(
     val file: File,
     val format: String,
@@ -79,7 +76,6 @@ internal class SpecFile(
     var readOnlyReason: ReadOnlyReason? = null
         private set
 
-    /** A write refused because the file is read-only is not a failure; see [readOnlyReason]. */
     @Volatile
     var writeFailed: Boolean = false
         private set
@@ -97,7 +93,7 @@ internal class SpecFile(
 
     val exists: Boolean get() = file.exists()
 
-    /** A [parse] that throws makes the whole file unreadable; dropping single bad records is the parser's job. */
+    /** A throwing [parse] makes the whole file unreadable, so drop single bad records inside it. */
     fun <T> readDocument(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> {
         val result = readDocumentOnce(parse)
         sweepOnce()
@@ -107,7 +103,7 @@ internal class SpecFile(
     private fun <T> readDocumentOnce(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> = try {
         readDocumentUnguarded(parse)
     } catch (error: Throwable) {
-        // An Error (OOM, stack overflow) is not a bad file; read and write nothing, or the next edit replaces what could not be read.
+        // An Error (OOM, stack overflow) is not a bad file, so read and write nothing.
         loadFailed(error)
         DocumentRead.ReadError
     }
@@ -132,7 +128,7 @@ internal class SpecFile(
         } catch (_: Exception) {
             return setAside()
         }
-        // Leave the file as is so a build that knows more can still read all of it.
+        // Leave the file as is so a build that knows more can still read it.
         if (notes.unknownContent) markReadOnly(ReadOnlyReason.UNKNOWN_CONTENT)
         return DocumentRead.Loaded(value)
     }
@@ -159,7 +155,7 @@ internal class SpecFile(
             is Raw.Text -> raw.text
         }
         versionChecked = true
-        // Lines are kept as on disk, untrimmed, so a rewrite can copy them byte for byte.
+        // Lines stay as on disk, untrimmed, so a rewrite can copy them byte for byte.
         val lines = text.split('\n').filter { it.isNotBlank() }
         val header = lines.firstOrNull()?.let { parseObject(it) }
         val version = header?.let { versionOf(it) }
@@ -173,7 +169,7 @@ internal class SpecFile(
 
     fun rewrite(lines: List<String>): Boolean = replaceContents(encodeLines(format, lines).toByteArray(Charsets.UTF_8))
 
-    /** A torn last line from a crash is ended first so the new record starts on its own line. */
+    /** A torn last line from a crash is ended first, so the new record starts on its own line. */
     fun append(line: String): Boolean {
         if (!prepareToWrite()) return false
         if (!file.exists()) return rewrite(listOf(line))
@@ -209,7 +205,7 @@ internal class SpecFile(
         class Text(val text: String) : Raw
     }
 
-    /** Only "does not exist" is Missing; Java reports "permission denied" as FileNotFoundException too, so the message and exists() are checked. */
+    /** Java reports "permission denied" as FileNotFoundException too, so check exists() as well. */
     private fun readRaw(): Raw = try {
         Raw.Text(String(ops.read(file), Charsets.UTF_8))
     } catch (error: FileNotFoundException) {
@@ -232,7 +228,6 @@ internal class SpecFile(
         BugeyeStorage.warn("could not read ${file.name}: $error")
     }
 
-    /** An Error too makes the store read-only (reader rule 6) and is not rethrown. */
     fun <T> guardedLoad(work: () -> T): T? = try {
         work()
     } catch (error: Throwable) {
@@ -296,11 +291,9 @@ internal class SpecFile(
                 .drop(KEEP_UNREADABLE)
                 .forEach { it.delete() }
         } catch (_: Exception) {
-            // Housekeeping only, so a failure is ignored.
         }
     }
 
-    /** Renames an unparseable file out of the way so the next write can't destroy it. */
     private fun moveAside() {
         val aside = File(file.parentFile, "${file.name}.unreadable-${clock()}")
         aside.delete()

@@ -12,7 +12,6 @@ import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.TitleText
 
-/** Confirmed because there is no undo: a mis-tap would throw away the evidence being chased. */
 @Composable
 internal fun WipeDataButton(
     dialogTitle: String,

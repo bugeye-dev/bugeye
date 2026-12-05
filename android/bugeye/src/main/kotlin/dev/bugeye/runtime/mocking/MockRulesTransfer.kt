@@ -73,7 +73,7 @@ internal object MockRulesTransfer {
     fun exportText(rules: List<MockRule>, masked: Boolean): String =
         SpecFile.encodeDocument(MockBook.FORMAT, MockBook.documentOf(if (masked) rules.map { it.masked() } else rules))
 
-    /** Blocking. Reads one byte past the limit to tell a too-big file from one that just fits. */
+    /** Blocking. Reads one byte past the limit to tell too big from just fits. */
     fun read(source: InputStream): ByteArray = try {
         source.use { input ->
             val out = java.io.ByteArrayOutputStream()

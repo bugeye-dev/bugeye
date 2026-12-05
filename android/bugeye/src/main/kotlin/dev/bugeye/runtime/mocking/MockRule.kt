@@ -69,7 +69,7 @@ internal data class MockRule(
     )
 
     sealed interface Action {
-        /** No implicit Content-Type; only the listed headers are sent. */
+        /** No implicit Content-Type, only the listed headers are sent. */
         data class Respond(
             val status: Int,
             val headers: List<MockHeader>,
@@ -82,7 +82,6 @@ internal data class MockRule(
         data object Passthrough : Action
     }
 
-    /** Compiled once per rule; a rule is immutable, so an edit gets a new object and compile. */
     private val compiledRegex: Regex? by lazy {
         if (match.url.type != MockMatchType.REGEX) {
             null
@@ -96,12 +95,11 @@ internal data class MockRule(
         }
     }
 
-    /** Set after a regex match ran past [REGEX_BUDGET_MS]; the rule is skipped for the rest of the run. */
+    /** Set after a regex ran past [REGEX_BUDGET_MS], so the rule is skipped from then on. */
     @Volatile
     var isRegexTooSlow: Boolean = false
         private set
 
-    /** Set when the regex fails otherwise (e.g. StackOverflowError); skipped so one bad rule never stops the others. */
     @Volatile
     var isRegexBroken: Boolean = false
         private set
@@ -137,12 +135,11 @@ internal data class MockRule(
             MockMatchType.CONTAINS -> url.contains(rule.value, ignoreCase)
             MockMatchType.EXACT -> url.equals(rule.value, ignoreCase)
             MockMatchType.PREFIX -> url.startsWith(rule.value, ignoreCase)
-            // An invalid regex must not break real traffic.
             MockMatchType.REGEX -> regexMatches(url)
         }
     }
 
-    /** Out of time is "no match" and marks the rule too slow; any other error, StackOverflowError included, marks it broken. */
+    /** Timeout means no match and marks the rule slow, any other error marks it broken. */
     private fun regexMatches(url: String): Boolean {
         val regex = compiledRegex ?: return false
         if (isRegexTooSlow || isRegexBroken) return false
@@ -256,7 +253,7 @@ internal data class MockRule(
         private val FAIL_KEYS = setOf("type", "error", "message")
         private val PASSTHROUGH_KEYS = setOf("type")
 
-        /** Unknown enum values or types throw [UnknownContentException]: the rule is skipped and the file left alone. */
+        /** Unknown enum values or types throw [UnknownContentException], so the rule is skipped. */
         fun fromJson(json: JSONObject, notes: ReadNotes = ReadNotes()): MockRule {
             SpecJson.checkKeys(json, RULE_KEYS, notes)
             val matchJson = SpecJson.requiredObject(json, "match")
@@ -311,7 +308,6 @@ internal data class MockRule(
                     MockBodyEncoding.fromSpecName(encodingName) ?: throw UnknownContentException("unknown encoding")
                 }
                 val body = SpecJson.string(json, "body")
-                // Serving this would give an empty body with no explanation.
                 if (encoding == MockBodyEncoding.BASE64 && Base64Codec.decode(body) == null) {
                     throw SpecFormatException("body is not valid base64")
                 }
@@ -342,9 +338,8 @@ internal data class MockRule(
             else -> throw UnknownContentException("unknown action type")
         }
 
-        /** Query pairs in order, repeats kept; `+` stays `+`. */
         fun queryItems(url: String): List<Pair<String, String>> {
-            // Cut the fragment first: a '?' inside it isn't a query.
+            // Cut the fragment first, since a '?' inside it isn't a query.
             val withoutFragment = url.substringBefore('#')
             val mark = withoutFragment.indexOf('?')
             if (mark < 0) return emptyList()

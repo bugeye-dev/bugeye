@@ -5,7 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 
-/** Also kept in [blockers] so an @After releases it, and a failing assertion can't leave the lane blocked. */
 internal fun blockStorage(blockers: MutableList<java.util.concurrent.CountDownLatch>): java.util.concurrent.CountDownLatch {
     val release = java.util.concurrent.CountDownLatch(1)
     blockers += release
@@ -32,7 +31,6 @@ internal fun fixtures(folder: String, prefix: String): List<File> {
     return found
 }
 
-/** A private copy, because a reader renames files it cannot parse. */
 internal fun copyInto(fixture: File, directory: File): File = File(directory, fixture.name).also { fixture.copyTo(it) }
 
 private val DEFAULTS: Map<String, Any> = mapOf(

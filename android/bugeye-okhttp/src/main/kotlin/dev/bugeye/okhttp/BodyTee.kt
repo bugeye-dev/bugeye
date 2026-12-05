@@ -16,7 +16,6 @@ import okio.ForwardingSource
 import okio.blackholeSink
 import okio.buffer
 
-/** Bodies above this are cut in the capture; the app still gets them whole. */
 internal const val MAX_CAPTURED_BODY_BYTES = 1L * 1024 * 1024
 
 internal fun MediaType?.isTextType(): Boolean {
@@ -31,7 +30,7 @@ private val TEXT_SUBTYPE_WORDS = listOf("json", "xml", "javascript", "graphql", 
 
 internal fun MediaType?.charsetOrUtf8(): Charset = this?.charset() ?: Charsets.UTF_8
 
-/** Passes bytes through untouched and copies a prefix aside, so streams like SSE get no added latency. */
+/** Copies a prefix aside without buffering, so streams like SSE get no extra latency. */
 internal class TeeResponseBody(
     private val delegate: ResponseBody,
     private val contentEncoding: String?,
@@ -57,7 +56,7 @@ internal class TeeResponseBody(
             }
 
             override fun close() {
-                // Readers like JSON may stop before EOF, so give the end a moment to show, as OkHttp's close does.
+                // Readers like JSON may stop before EOF, so wait briefly for the end, as OkHttp's close does.
                 val atEnd = !finished.get() && endsWithin(this@TeeResponseBody.delegate.source(), CLOSE_PROBE_MILLIS)
                 try {
                     super.close()
@@ -105,7 +104,6 @@ internal class TeeResponseBody(
         val capture = runCatching {
             synchronized(lock) {
                 val length = delegate.contentLength()
-                // A failed read is never complete, even if every promised byte arrived.
                 toCapture(complete = failure == null && (reachedEnd || (length >= 0 && totalBytes >= length)))
             }
         }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }
@@ -140,7 +138,7 @@ internal class TeeRequestBody(
     override fun isDuplex(): Boolean = delegate.isDuplex()
 
     override fun writeTo(sink: BufferedSink) {
-        // OkHttp may write again (redirect, retry); the last write wins.
+        // OkHttp may write again on a redirect or retry, so the last write wins.
         synchronized(lock) {
             phase = Phase.WRITING
             copied = Buffer()
@@ -169,7 +167,6 @@ internal class TeeRequestBody(
         synchronized(lock) { phase = Phase.DONE }
     }
 
-    /** Copies without sending, for mocked calls; stops once past the capture limit. */
     fun captureWithoutSending() {
         var seen = 0L
         val limited = object : ForwardingSink(blackholeSink()) {
@@ -184,7 +181,6 @@ internal class TeeRequestBody(
         } catch (_: BodyOverTheLimit) {
             synchronized(lock) { phase = Phase.TOO_LARGE }
         } catch (_: Exception) {
-            // The phase already records the failure.
         }
     }
 

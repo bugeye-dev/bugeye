@@ -4,7 +4,6 @@ import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.privacy.strictUtf8
 
-/** Masked-export form of the rule; the rule on the device is never changed. */
 internal fun MockRule.masked(): MockRule {
     val maskedHeaders = match.headers.map { condition ->
         val value = condition.value ?: return@map condition
@@ -29,7 +28,6 @@ internal fun MockRule.masked(): MockRule {
     return copy(match = match.copy(url = maskedUrl, query = maskedQuery, headers = maskedHeaders), action = maskedAction)
 }
 
-/** Base64 bodies holding non-text bytes have no keys to mask. */
 private fun maskedBody(body: String, encoding: MockBodyEncoding, contentType: String?): String = when (encoding) {
     MockBodyEncoding.UTF8 -> Redactor.maskBody(body, contentType)
     MockBodyEncoding.BASE64 -> {

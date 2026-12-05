@@ -47,7 +47,7 @@ internal fun BodySearchBar(
                 )
             }
         },
-        // Material3's defaults resolve to near-black text on this surface.
+        // Material3 defaults give near-black text on this surface.
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = SearchOnSurface,
             unfocusedTextColor = SearchOnSurface,
@@ -81,7 +81,7 @@ private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** An [activeIndex] of -1 singles out no hit; the mock editor's caret selection already marks it. */
+/** An [activeIndex] of -1 marks no hit, since the mock editor's caret selection shows it. */
 internal fun AnnotatedString.withMatchesHighlighted(
     matches: List<Int>,
     activeIndex: Int,
@@ -94,7 +94,6 @@ internal fun AnnotatedString.withMatchesHighlighted(
         append(this@withMatchesHighlighted)
         matches.forEachIndexed { index, offset ->
             if (offset >= pageEnd || offset + needleLength <= pageStart) return@forEachIndexed
-            // Clip a hit that straddles the window boundary.
             val start = (offset - pageStart).coerceAtLeast(0)
             val end = (offset + needleLength - pageStart).coerceAtMost(length)
             val style = if (index == activeIndex) {

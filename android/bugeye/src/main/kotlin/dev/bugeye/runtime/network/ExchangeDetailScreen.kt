@@ -55,7 +55,7 @@ internal fun ExchangeDetailScreen(
     exchangeId: Long,
     onMockThisCall: () -> Unit,
 ) {
-    // Collected: the response body is filled in after the call is first recorded.
+    // Collected because the response body is filled in after the call is first recorded.
     val exchanges by remember { BugeyeHub.instance?.traffic?.exchanges ?: MutableStateFlow(emptyList()) }
         .collectAsState()
     val exchange = exchanges.firstOrNull { it.id == exchangeId }

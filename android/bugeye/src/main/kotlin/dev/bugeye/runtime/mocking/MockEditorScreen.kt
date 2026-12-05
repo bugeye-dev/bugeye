@@ -82,7 +82,7 @@ internal fun MockEditorScreen(
         return
     }
 
-    // After process death the store is still loading; looking up the rule now would make Save create a second one.
+    // After process death the store still loads, so a lookup now would make Save add a second rule.
     val loaded by controller.mockBook.isLoaded.collectAsState()
     if (ruleId != null && !loaded) {
         MockEmptyState("Loading", "Reading the saved rules.")
@@ -96,7 +96,7 @@ internal fun MockEditorScreen(
     var draft by rememberSaveable(ruleId, prefillFromExchangeId, stateSaver = DraftSaver) {
         mutableStateOf(MockEditorDraft.from(existing, prefill))
     }
-    // TextFieldValue, not String: only a selection the field owns scrolls the match into view.
+    // TextFieldValue, not String, because only a selection the field owns scrolls into view.
     val initialBody = remember(ruleId, prefillFromExchangeId) { MockEditorDraft.from(existing, prefill).body }
     var responseBody by rememberSaveable(ruleId, prefillFromExchangeId, stateSaver = BodySaver) {
         mutableStateOf(TextFieldValue(initialBody))
@@ -114,7 +114,7 @@ internal fun MockEditorScreen(
         val start = bodyMatches.getOrNull(bodyMatchIndex) ?: return@LaunchedEffect
         val end = (start + needle.length).coerceAtMost(responseBody.text.length)
         responseBody = responseBody.copy(selection = TextRange(start, end))
-        // Without focus the field won't scroll to the selection; best-effort, since the field may be gone.
+        // Without focus the field won't scroll to the selection.
         runCatching { bodyFocus.requestFocus() }
     }
 
@@ -124,7 +124,7 @@ internal fun MockEditorScreen(
         Unit
     }
 
-    // Own full-screen surface so the body field is the only scrollable; nested in the form it janks.
+    // The body field must be the only scrollable, or it janks inside the form.
     var editorExpanded by remember { mutableStateOf(false) }
     if (editorExpanded) {
         BackHandler { editorExpanded = false }
@@ -164,7 +164,6 @@ internal fun MockEditorScreen(
             TextButton(
                 enabled = problem == null,
                 onClick = {
-                    // A new rule starts active; an edit keeps the rule's current on/off state.
                     val id = existing?.id ?: SpecJson.newId()
                     val enabled = controller.mockBook.findById(id)?.enabled ?: existing?.enabled ?: true
                     val rule = complete.toRule(id = id, enabled = enabled)
@@ -403,7 +402,6 @@ private fun ResponseBodyPreview(
         shape = RoundedCornerShape(10.dp),
         color = MockEditorSurface,
     ) {
-        // Highlight only the first slice so preview cost stays fixed.
         val preview = remember(body) {
             if (body.isBlank()) null else highlightJson(body.take(PREVIEW_CHARS))
         }
@@ -449,7 +447,6 @@ private fun FullScreenBodyEditor(
                     text = if (isJson) "Valid JSON" else "Not JSON",
                     color = if (isJson) MockSuccess else MockError,
                 )
-                // Formatting only works on parseable JSON and otherwise silently no-ops, so disable it.
                 TextButton(onClick = onFormat, enabled = isJson) {
                     CaptionText(text = "Format", color = if (isJson) MockAccent else MockOnSurfaceMuted)
                 }
@@ -479,10 +476,8 @@ private fun FullScreenBodyEditor(
     }
 }
 
-/** Above this size, skip live highlighting so typing stays smooth. */
 private const val SYNTAX_HIGHLIGHT_LIMIT = 20_000
 
-/** Editable, so hits are tinted in place and the active one is reached by moving the selection. */
 @Composable
 private fun ResponseBodyField(
     value: TextFieldValue,
@@ -493,11 +488,10 @@ private fun ResponseBodyField(
     modifier: Modifier = Modifier,
 ) {
     val syntaxOn = value.text.length <= SYNTAX_HIGHLIGHT_LIMIT
-    // Colouring is the expensive part; compute it only when the text changes.
     val coloured = remember(value.text, syntaxOn) {
         if (syntaxOn) highlightJson(value.text) else AnnotatedString(value.text)
     }
-    // Identity offset mapping holds because neither step changes the character count.
+    // Identity offset mapping is valid because neither step changes the character count.
     val highlighted = remember(coloured, matches, needleLength) {
         coloured.withMatchesHighlighted(matches = matches, activeIndex = -1, needleLength = needleLength)
     }
@@ -526,12 +520,11 @@ private fun ResponseBodyField(
     )
 }
 
-/** Code-editor Enter: carries indentation down, indents after an opening brace, opens {|} into a block. */
 private fun autoIndentOnNewline(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     if (new.text.length != old.text.length + 1) return new
     val caret = new.selection.start
     if (caret <= 0 || new.text[caret - 1] != '\n') return new
-    // Guards against replace-selection edits that also insert a newline char.
+    // Replace-selection edits can also insert a newline char, so guard against them.
     if (new.text.substring(0, caret - 1) != old.text.substring(0, caret - 1)) return new
 
     val lineStart = new.text.lastIndexOf('\n', caret - 2).let { if (it < 0) 0 else it + 1 }
@@ -552,7 +545,6 @@ private fun autoIndentOnNewline(old: TextFieldValue, new: TextFieldValue): TextF
     return TextFieldValue(text, TextRange(caret + newIndent.length))
 }
 
-/** Two spaces per level, matching org.json's toString(2). */
 private const val INDENT_UNIT = "  "
 
 @Composable
@@ -566,7 +558,7 @@ private fun Field(
         onValueChange = onValueChange,
         singleLine = true,
         label = { CaptionText(text = label, color = MockOnSurfaceMuted) },
-        // Material3 defaults follow the app theme, giving near-black text on this dark surface.
+        // Material3 defaults give near-black text on this dark surface.
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = MockOnSurface,
             unfocusedTextColor = MockOnSurface,

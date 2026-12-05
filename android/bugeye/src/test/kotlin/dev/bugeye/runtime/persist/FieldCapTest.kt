@@ -23,7 +23,7 @@ class FieldCapTest {
 
     @Test
     fun aTruncatedFieldEndsWithTheMarkerAndFitsTheLimit() {
-        val text = "é".repeat(100) // 2 bytes each
+        val text = "é".repeat(100)
         val cut = FieldCap.truncate(text, 51)
         assertTrue(cut.endsWith(" …[truncated]"))
         assertTrue(FieldCap.utf8Length(cut) <= 51)

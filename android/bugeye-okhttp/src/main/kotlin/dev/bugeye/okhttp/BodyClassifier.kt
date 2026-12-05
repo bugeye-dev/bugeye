@@ -16,10 +16,10 @@ import okio.ByteString.Companion.toByteString
 
 internal const val SNIFF_BYTES = 8 * 1024
 
-/** Cap on inflated bytes, so a decompression bomb stays cheap. */
+/** Caps inflated bytes, against decompression bombs. */
 private const val MAX_INFLATED_COUNT = 32L * MAX_CAPTURED_BODY_BYTES
 
-/** A multi-byte character cut off by the sniff window is not counted as invalid. */
+/** A multi-byte character cut by the sniff window is not counted as invalid. */
 internal fun looksLikeText(bytes: ByteArray, moreFollows: Boolean = false): Boolean {
     val length = minOf(bytes.size, SNIFF_BYTES)
     for (i in 0 until length) if (bytes[i].toInt() == 0) return false
@@ -100,7 +100,7 @@ internal fun captureBody(
 }
 
 private fun binary(bytes: ByteArray, size: Long, reason: String?): BodyCapture.Binary =
-    // okio's encoder; java.util.Base64 needs API 26.
+    // okio's encoder, because java.util.Base64 needs API 26.
     BodyCapture.Binary(
         size,
         if (size <= MAX_CAPTURED_BODY_BYTES && bytes.size.toLong() == size) bytes.toByteString().base64() else null,

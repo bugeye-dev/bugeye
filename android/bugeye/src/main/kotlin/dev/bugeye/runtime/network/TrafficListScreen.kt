@@ -46,7 +46,6 @@ import kotlinx.coroutines.launch
 import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 
-/** The buffer holds 500 calls, too many rows to compose at once. */
 private const val LIST_PAGE_SIZE = 40
 
 @Composable
@@ -103,7 +102,6 @@ private fun TrafficContent(
             placeholder = {
                 CaptionText(text = "Search path, method, host or status", color = OnSurfaceMutedColor)
             },
-            // Material3's defaults resolve to near-black text on this surface.
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = OnSurfaceColor,
                 unfocusedTextColor = OnSurfaceColor,

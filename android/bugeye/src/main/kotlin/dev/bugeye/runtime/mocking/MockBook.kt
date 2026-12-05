@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Edits before the first load replay over it, and writes come from memory after the load, so a partial list never replaces the file. */
+/** Edits before the first load replay over it, so a partial list never replaces the file. */
 internal class MockBook(
     private val dir: StorageDir,
     private val legacyPrefs: (() -> LegacyPrefs?)? = null,
@@ -59,13 +59,12 @@ internal class MockBook(
         BugeyeStorage.post { load() }
     }
 
-    /** Hot path, called from OkHttp threads on every request: reads memory only, never disk. */
+    /** Hot path on OkHttp threads, so it reads memory only, never disk. */
     fun resolve(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockOutcome? =
         firstMatch(method, url, headers)?.let { rule -> rule.toOutcome().identifiedAs(rule) }
 
     fun firstMatch(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockRule? {
         gate.await()
-        // A rule that fails while matching is skipped so it can't block the rules after it.
         return _rules.value.firstOrNull { rule -> runCatching { rule.matches(method, url, headers) }.getOrDefault(false) }
     }
 

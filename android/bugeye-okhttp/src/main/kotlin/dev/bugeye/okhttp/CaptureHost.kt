@@ -4,7 +4,6 @@ import dev.bugeye.Bugeye
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 
-/** Seam so the interceptor can run without a Context. */
 internal interface CaptureHost {
     val isInstalled: Boolean
 

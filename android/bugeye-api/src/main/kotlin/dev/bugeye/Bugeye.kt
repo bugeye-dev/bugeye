@@ -71,6 +71,15 @@ public object Bugeye {
         }
     }
 
+    /**
+     * Builds a [BugeyeConfig] with [block] and applies it, as in
+     * `Bugeye.configure { accent(color); badgeText("QA") }`. Settings the block leaves out keep their
+     * defaults, not what an earlier call set.
+     */
+    public fun configure(block: BugeyeConfig.Builder.() -> Unit) {
+        configure(BugeyeConfig.Builder().apply(block).build())
+    }
+
     /** Brings the tools UI to the foreground. */
     public fun open(context: Context? = null) {
         runtime?.open(context)

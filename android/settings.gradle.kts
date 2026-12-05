@@ -19,4 +19,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Bugeye"
 
-include(":bugeye", ":sample")
+include(":bugeye-api", ":bugeye", ":bugeye-okhttp", ":sample")

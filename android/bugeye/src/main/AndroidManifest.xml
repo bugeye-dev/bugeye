@@ -8,7 +8,7 @@
     <application>
 
         <service
-            android:name="dev.bugeye.launcher.LauncherNotificationService"
+            android:name="dev.bugeye.runtime.launcher.LauncherNotificationService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -17,7 +17,7 @@
         </service>
 
         <activity
-            android:name="dev.bugeye.launcher.BugeyeHostActivity"
+            android:name="dev.bugeye.runtime.launcher.BugeyeHostActivity"
             android:exported="false"
             android:label="Bugeye"
             android:launchMode="singleTask" />
@@ -28,7 +28,7 @@
             android:exported="false"
             tools:node="merge">
             <meta-data
-                android:name="dev.bugeye.launcher.BugeyeStartup"
+                android:name="dev.bugeye.runtime.launcher.BugeyeStartup"
                 android:value="androidx.startup" />
         </provider>
 

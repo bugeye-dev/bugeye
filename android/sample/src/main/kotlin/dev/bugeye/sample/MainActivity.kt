@@ -15,8 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import dev.bugeye.core.Bugeye
-import dev.bugeye.network.NetworkCapture
+import dev.bugeye.Bugeye
+import dev.bugeye.okhttp.BugeyeInterceptor
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
 import okhttp3.OkHttpClient
@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
 class MainActivity : ComponentActivity() {
 
     private val client = OkHttpClient.Builder()
-        .addInterceptor(NetworkCapture())
+        .addInterceptor(BugeyeInterceptor())
         .build()
 
     override fun onCreate(savedInstanceState: Bundle?) {

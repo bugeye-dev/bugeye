@@ -1,0 +1,5 @@
+public final class dev/bugeye/okhttp/BugeyeInterceptor : okhttp3/Interceptor {
+	public fun <init> ()V
+	public fun intercept (Lokhttp3/Interceptor$Chain;)Lokhttp3/Response;
+}
+

@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.bugeye.sample"
-        minSdk = libs.versions.minSdk.get().toInt()
+        minSdk = 23 // The newest Compose needs 23; the libraries themselves support 21.
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
@@ -26,9 +26,14 @@ android {
 }
 
 dependencies {
-    implementation(project(":bugeye"))
-    implementation(libs.core.ktx)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.bundles.compose)
-    implementation(libs.okhttp)
+    implementation(project(":bugeye-api"))
+    implementation(project(":bugeye-okhttp"))
+    debugImplementation(project(":bugeye"))
+
+    implementation(libs.sample.core.ktx)
+    implementation(platform(libs.sample.compose.bom))
+    implementation(libs.sample.compose.ui)
+    implementation(libs.sample.compose.material3)
+    implementation(libs.sample.activity.compose)
+    implementation(libs.okhttp.test)
 }

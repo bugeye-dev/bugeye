@@ -2,47 +2,28 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Public entry point of the in-app developer tools.
+/// In-app developer tools. Call `install` once at launch, in debug builds only.
 ///
-/// Link the package in debug builds only, then:
-/// ```swift
-/// Bugeye.install { $0.badgeText = "QA" }             // as early as possible at launch
-/// Bugeye.attach(to: configuration)                   // for each custom URLSessionConfiguration
-/// ```
-/// Nothing runs until `install()` is called, and `install()` refuses to start in App Store builds
-/// (see ``BugeyeConfig/allowsAppStoreBuilds``). In such a build every method below is a no-op that
-/// touches no store and no file; ``isEnabled(_:)`` answers the registered default.
-///
-/// Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`; every other method is safe from any thread.
+/// Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`; the rest is thread-safe.
 public enum Bugeye {
 
-    /// The version of this build of Bugeye. Written into every exported session.
+    /// The version of this build, written into every exported session.
     public static let version = "0.1.0"
 
-    /// True once `install` has started Bugeye; false before it and in a build that refused to run.
+    /// True once `install` has started Bugeye, false before it and in a build that refused to run.
     public static var isInstalled: Bool { BugeyeHub.isInstalled }
 
     // MARK: - Lifecycle
 
-    /// Starts every capture source and registers the entry points (floating bubble, shake,
-    /// Home Screen quick action). Call it as early as possible at launch.
+    /// Starts the capture sources and entry points; does nothing in App Store builds.
     ///
-    /// Network capture: only `URLSession.shared` is captured automatically. A session you create
-    /// yourself (including one an HTTP library such as Alamofire creates) is captured only if its
-    /// configuration went through ``attach(to:)`` before the session was created, e.g.
-    /// `Session(configuration: configuration)`.
-    ///
-    /// Does nothing, after logging one line, in App Store builds. Debug, Ad Hoc, Enterprise and
-    /// TestFlight builds and the simulator are unaffected. Pass a config with
-    /// ``BugeyeConfig/allowsAppStoreBuilds`` set to `true` to override. Apps with
-    /// or without `UIScene` are both supported.
+    /// Set `allowsAppStoreBuilds` on the config to run in one anyway.
     @MainActor
     public static func install(_ config: BugeyeConfig = .init()) {
         BugeyeHub.install(config: config)
     }
 
-    /// `install(_:)` with a closure that edits a default config:
-    /// `Bugeye.install { $0.badgeText = "QA" }`.
+    /// Installs with a default config you edit in place: `Bugeye.install { $0.badgeText = "QA" }`.
     @MainActor
     public static func install(_ configure: (inout BugeyeConfig) -> Void) {
         var config = BugeyeConfig()
@@ -64,9 +45,7 @@ public enum Bugeye {
         OverlayPresenter.shared.hide()
     }
 
-    /// Handles a Home Screen quick action. Call it from `application(_:performActionFor:)`
-    /// (or the scene delegate's equivalent). Returns true when the tools were opened; false for
-    /// other actions and when Bugeye is not installed.
+    /// Opens the tools for Bugeye's Home Screen quick action; returns false for any other item.
     @MainActor @discardableResult
     public static func handleQuickAction(_ item: UIApplicationShortcutItem) -> Bool {
         guard BugeyeHub.isAllowedInThisBuild else { return false }
@@ -75,11 +54,9 @@ public enum Bugeye {
 
     // MARK: - Network
 
-    /// Routes a session configuration's traffic through the capture. `URLSession.shared` is
-    /// captured by `install()` alone; every other session needs this call on its configuration
-    /// before the session is created (the protocol list of an existing session cannot be changed),
-    /// for example the configuration you pass to Alamofire's `Session(configuration:)`.
-    /// Does nothing in builds where `install()` refuses to start.
+    /// Captures traffic of sessions made from `configuration`; `URLSession.shared` needs no call.
+    ///
+    /// Call it before the session is created: an existing session's protocol list cannot change.
     public static func attach(to configuration: URLSessionConfiguration) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         var classes = configuration.protocolClasses ?? []
@@ -90,9 +67,9 @@ public enum Bugeye {
 
     // MARK: - Events
 
-    /// Records an event in Logs → Events. Events with a `source` other than `app` also appear in Live events.
+    /// Records an event; a `source` other than `app` also lists it under Live events.
     ///
-    /// Values keep their JSON types; containers nest four levels, deeper ones become JSON text.
+    /// Values keep their JSON type. Containers nest four levels deep, deeper ones become JSON text.
     public static func logEvent(_ name: String,
                                 properties: [String: Any] = [:],
                                 category: String? = nil,
@@ -106,15 +83,15 @@ public enum Bugeye {
         if entry.isFromApp { EventLog.shared.insert(entry) } else { SdkEventLog.shared.insert(entry) }
     }
 
-    /// Reports the properties the host merges onto every event. Shown under Logs → Global properties.
+    /// Reports the properties the host merges onto every event.
     public static func setGlobalProperties(_ properties: [String: Any]) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         GlobalProperties.shared.set(EventValue.properties(from: properties))
     }
 
-    // MARK: - Crashes and logs
+    // MARK: - Errors and breadcrumbs
 
-    /// Records an error in Logs → Crashes. `outcome` says what became of the app.
+    /// Records an error the app handled.
     public static func logError(_ error: Error, outcome: ErrorOutcome = .reported, message: String? = nil) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         let nsError = error as NSError
@@ -136,7 +113,7 @@ public enum Bugeye {
                                           details: outcome == .reported ? [:] : ["outcome": outcome.rawValue]))
     }
 
-    /// Adds a breadcrumb line to Logs → Crashes.
+    /// Adds a breadcrumb to the crash log.
     public static func leaveBreadcrumb(_ message: String) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         CrashLog.shared.breadcrumb(message)
@@ -144,23 +121,21 @@ public enum Bugeye {
 
     // MARK: - Flags
 
-    /// Registers flags the tester can switch on this device. Registering a key again replaces it.
+    /// Registers flags the tester can switch on this device; a repeated key replaces the old flag.
     public static func registerFlags(_ flags: [Flag]) {
         guard BugeyeHub.isAllowedInThisBuild else { return BugeyeHub.registerRefusedDefaults(flags) }
         FlagBoard.shared.register(flags)
     }
 
-    /// Current value of a registered flag (the registered default until the tester changes it).
+    /// The flag's current value, or its default until the tester changes it.
     ///
-    /// Safe from any thread. It may block briefly (at most about a second) right after launch while
-    /// the saved overrides load. In a build where Bugeye refuses to run it always returns the
-    /// registered default and reads nothing from disk.
+    /// May block up to about a second right after launch while saved overrides load.
     public static func isEnabled(_ key: String) -> Bool {
         guard BugeyeHub.isAllowedInThisBuild else { return BugeyeHub.refusedDefault(for: key) }
         return FlagBoard.shared.isEnabled(key)
     }
 
-    /// Calls `listener` on the main queue each time a flag is toggled or reset. Cancel the result to stop.
+    /// Calls `listener` on the main queue after each toggle; keep the result for as long as you listen.
     public static func addFlagsListener(_ listener: @escaping () -> Void) -> FlagsObservation {
         guard BugeyeHub.isAllowedInThisBuild else { return FlagsObservation { } }
         return FlagBoard.shared.addListener(listener)
@@ -174,7 +149,7 @@ public enum Bugeye {
 
     // MARK: - Launch timing
 
-    /// Reports that a screen's real content is on screen. Records "time to fully drawn" once per launch.
+    /// Reports that the first screen's content is drawn; recorded once per launch.
     public static func markFullyDrawn() {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         LaunchTimer.markFullyDrawn(.fullyDrawn)

@@ -1,7 +1,6 @@
 import Foundation
 
-/// A link the host app sets in `BugeyeConfig.links`. `url` is a full URL or a URL
-/// scheme prefix such as "myapp://home".
+/// A link the Links screen opens; `url` is a full URL or a scheme prefix such as `myapp://home`.
 public struct DevLink: Identifiable, Equatable, Sendable {
     public var title: String
     public var url: String

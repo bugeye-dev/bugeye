@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import WebKit
 
-/// Records a web view's visits and localStorage writes into the WebView history.
+/// Feeds a web view's visits and localStorage writes to the web history.
 public final class WebViewTracker: NSObject, WKScriptMessageHandler {
     static let messageName = "bugeyeStorage"
 
@@ -13,9 +13,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         self.store = store
     }
 
-    /// Adds the storage observer to a web view's configuration, before the web view is created.
-    /// The content controller retains the tracker; the tracker holds no reference back, so there
-    /// is no cycle.
+    /// Adds the storage observer to a web view's configuration; call it before creating the web view.
     public static func attach(to controller: WKUserContentController) -> WebViewTracker {
         attach(to: controller, store: .shared)
     }
@@ -30,7 +28,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         return tracker
     }
 
-    /// Starts a new history entry. `authToken` is shown in the entry if the page was opened with one.
+    /// Opens a history entry. `authToken` stays in memory and is never exported.
     public func started(url: URL, authToken: String? = nil, attributes: [String: String]? = nil) {
         sessionId = store.startSession(requestedURL: url, authToken: authToken, attributes: attributes)
     }

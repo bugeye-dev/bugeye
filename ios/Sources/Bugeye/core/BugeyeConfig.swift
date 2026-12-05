@@ -1,39 +1,32 @@
 import SwiftUI
 
-/// Settings for ``Bugeye/install(_:)``. Build one, change what you need, and pass it in:
-/// ```swift
-/// Bugeye.install { $0.badgeText = "QA" }
-/// ```
-/// The value is read once, when Bugeye starts. Changing a copy afterwards has no effect.
+/// Settings for `Bugeye.install`, read once at install time.
 public struct BugeyeConfig: Sendable {
-    /// Accent colour for buttons, links and highlights. Default: teal #2DD4BF.
+    /// Accent colour of the tools; default teal.
     public var accent: Color = Palette.defaultAccent
 
-    /// Short label on the floating bubble and the home screen header.
+    /// Short label on the bubble and in the header.
     public var badgeText = "DEV"
 
-    /// Whether `install` shows the floating bubble. Shake and the quick action work either way.
+    /// Shows the floating bubble; shake and the quick action work either way.
     public var showBubble = true
 
-    /// Whether shaking the device opens the tools.
+    /// Opens the tools on shake.
     public var openOnShake = true
 
-    /// Links offered by the Links screen.
+    /// Links shown on the Links screen.
     public var links: [DevLink] = []
 
-    /// Hosts offered by the connectivity probe. Empty: only custom hosts can be probed.
+    /// Hosts the connectivity probe offers.
     public var probeHosts: [String] = []
 
-    /// Whether Bugeye may start in an App Store build. Default `false`: `install` logs
-    /// one line and does nothing when the app is neither running in the simulator, nor signed
-    /// with a provisioning profile (Debug, Ad Hoc, Enterprise), nor a TestFlight build. Set it
-    /// only for builds you really mean to ship with the tools. iOS only.
+    /// Lets Bugeye start in an App Store build; ships the tools to users, so leave it off. iOS only.
     public var allowsAppStoreBuilds = false
 
-    /// Launch argument that opens the tools automatically once the first scene is active. iOS only.
+    /// Launch argument that opens the tools at startup. iOS only.
     public var autoOpenArgument = "-bugeyeOpen"
 
-    /// Type of the Home Screen quick action registered by `install`. iOS only.
+    /// Type of the Home Screen quick action. iOS only.
     public var quickActionType = "dev.bugeye.open"
 
     public init() {}

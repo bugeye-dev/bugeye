@@ -34,7 +34,7 @@ internal class BugeyeStartup : Initializer<Bugeye> {
         if (!isAllowed(application)) {
             Log.i(TAG, "Not started: the app is not debuggable and ${ALLOW_IN_RELEASE_KEY} is not set.")
             // A QA build that once allowed Bugeye may have left its launcher shortcut behind.
-            AppShortcut.remove(application)
+            EntryIo.run { AppShortcut.remove(application) }
             return Bugeye
         }
         val runtime = DefaultRuntime(application)

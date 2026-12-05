@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeTheme
 
 /**
@@ -33,11 +34,16 @@ internal class FloatingBubble(
     private val context: Context,
     private val onOpen: (Activity) -> Unit,
 ) {
-    private val preferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val preferences = BugeyeStorage.uiPreferences(context)
 
     private var attached: BubbleView? = null
     private var attachedTo: Activity? = null
     private var hiddenUntilRestart = false
+
+    init {
+        // Warm the preferences file so the first show does not wait on the disk.
+        EntryIo.run { preferences.contains(KEY_RIGHT) }
+    }
 
     /** Shows the bubble on [activity] if it is allowed to appear there. Main thread only. */
     fun show(activity: Activity) {
@@ -83,7 +89,6 @@ internal class FloatingBubble(
     }
 
     companion object {
-        const val PREFS_NAME = "dev.bugeye.ui"
         private const val KEY_RIGHT = "bubble_on_right"
         private const val KEY_Y = "bubble_y_fraction"
     }

@@ -2,7 +2,6 @@ package dev.bugeye.runtime.core
 
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.crashes.CrashEntry
@@ -15,7 +14,6 @@ import dev.bugeye.runtime.events.GlobalProperties
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.launcher.EntryPoints
-import dev.bugeye.runtime.launcher.LauncherNotification
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
 import dev.bugeye.runtime.startup.LaunchStats
@@ -47,14 +45,11 @@ internal class BugeyeHub(private val state: RuntimeState) {
     val prefsSource: StateFlow<PrefsSource?> get() = state.prefsSource
     val config: BugeyeConfig get() = state.config
 
-    @Volatile
-    private var lastVisibilityCheckAt = 0L
 
     private val entryPoints = EntryPoints(application)
 
     fun start() {
         instance = this
-        LauncherNotification.createChannel(application)
         config.accent?.let { BugeyeTheme.accent = Color(it) }
         entryPoints.start(config)
     }
@@ -78,7 +73,6 @@ internal class BugeyeHub(private val state: RuntimeState) {
 
     fun recordExchange(exchange: HttpExchange) {
         traffic.add(exchange)
-        ensureEntryNotificationVisible()
     }
 
     fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
@@ -103,7 +97,6 @@ internal class BugeyeHub(private val state: RuntimeState) {
 
     fun recordWebVisit(visit: WebVisit) {
         webTrail.open(visit)
-        ensureEntryNotificationVisible()
     }
 
     fun recordWebStorage(key: String, value: String) {
@@ -114,19 +107,9 @@ internal class BugeyeHub(private val state: RuntimeState) {
         webTrail.addNavigation(url, phase)
     }
 
-    private fun ensureEntryNotificationVisible() {
-        if (!config.showNotification) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastVisibilityCheckAt < VISIBILITY_CHECK_INTERVAL_MS) return
-        lastVisibilityCheckAt = now
-        LauncherNotification.repostIfMissing(application)
-    }
-
     companion object {
         @Volatile
         var instance: BugeyeHub? = null
             private set
-
-        private const val VISIBILITY_CHECK_INTERVAL_MS = 2_000L
     }
 }

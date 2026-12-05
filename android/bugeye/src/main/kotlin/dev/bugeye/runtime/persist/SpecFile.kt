@@ -322,11 +322,11 @@ internal class SpecFile(
             out.put("format", format)
             out.put("version", SUPPORTED_VERSION)
             for (key in body.keys()) out.put(key, body.get(key))
-            return out.toString()
+            return SpecJson.text(out)
         }
 
         fun encodeLines(format: String, lines: List<String>): String = buildString {
-            append(JSONObject().put("format", format).put("version", SUPPORTED_VERSION).toString()).append('\n')
+            append(SpecJson.text(JSONObject().put("format", format).put("version", SUPPORTED_VERSION))).append('\n')
             lines.forEach { append(it).append('\n') }
         }
 

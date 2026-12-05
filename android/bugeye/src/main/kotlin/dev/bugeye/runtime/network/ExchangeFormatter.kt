@@ -2,6 +2,7 @@ package dev.bugeye.runtime.network
 
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
@@ -12,8 +13,8 @@ internal fun formatJsonOrNull(raw: String): String? {
     val trimmed = raw.trim()
     return runCatching {
         when (trimmed.firstOrNull()) {
-            '{' -> JSONObject(trimmed).toString(2)
-            '[' -> JSONArray(trimmed).toString(2)
+            '{' -> SpecJson.text(JSONObject(trimmed), 2)
+            '[' -> SpecJson.text(JSONArray(trimmed), 2)
             else -> null
         }
     }.getOrNull()

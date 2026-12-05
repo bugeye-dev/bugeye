@@ -12,6 +12,32 @@ internal object SpecJson {
 
     private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
+    /** Android's org.json writes every `/` as `\/`; iOS does not, so drop the backslash. */
+    fun text(json: JSONObject, indent: Int = 0): String =
+        plainSlashes(if (indent > 0) json.toString(indent) else json.toString())
+
+    fun text(json: JSONArray, indent: Int = 0): String =
+        plainSlashes(if (indent > 0) json.toString(indent) else json.toString())
+
+    /** Walks escapes pairwise, so an escaped backslash before a slash is left alone. */
+    fun plainSlashes(text: String): String {
+        if (!text.contains("\\/")) return text
+        val out = StringBuilder(text.length)
+        var index = 0
+        while (index < text.length) {
+            val c = text[index]
+            if (c == '\\' && index + 1 < text.length) {
+                if (text[index + 1] != '/') out.append(c)
+                out.append(text[index + 1])
+                index += 2
+            } else {
+                out.append(c)
+                index++
+            }
+        }
+        return out.toString()
+    }
+
     fun newId(): String = UUID.randomUUID().toString().lowercase(Locale.ROOT)
 
     private fun raw(json: JSONObject, key: String): Any? {

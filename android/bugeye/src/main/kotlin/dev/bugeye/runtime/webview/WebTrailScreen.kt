@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.network.highlightJson
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
@@ -389,8 +390,8 @@ private fun String.prettyJsonOrRaw(): String {
     val trimmed = trim()
     return runCatching {
         when {
-            trimmed.startsWith("{") -> JSONObject(trimmed).toString(2)
-            trimmed.startsWith("[") -> JSONArray(trimmed).toString(2)
+            trimmed.startsWith("{") -> SpecJson.text(JSONObject(trimmed), 2)
+            trimmed.startsWith("[") -> SpecJson.text(JSONArray(trimmed), 2)
             else -> trimmed
         }
     }.getOrDefault(trimmed)

@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.BugeyeTheme
@@ -296,11 +297,11 @@ internal fun LogEmptyState(title: String, detail: String) {
     }
 }
 
-internal fun EventEntry.toShareableJson(): String = toSpecJson(masked = true).toString(2)
+internal fun EventEntry.toShareableJson(): String = SpecJson.text(toSpecJson(masked = true), 2)
 
 internal fun Map<String, JsonValue>.toShareableJson(): String = JSONObject().also { out ->
     EventProperties.mask(this).toSortedMap().forEach { (key, value) -> out.put(key, value.toJson()) }
-}.toString(2)
+}.let { SpecJson.text(it, 2) }
 
 internal val logTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 internal val logDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)

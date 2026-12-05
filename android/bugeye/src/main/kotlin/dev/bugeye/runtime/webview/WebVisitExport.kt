@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.webview
 
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -62,5 +63,5 @@ internal fun WebSession.toShareableJson(masked: Boolean): String {
                 }
             },
         )
-    }.toString(2)
+    }.let { SpecJson.text(it, 2) }
 }

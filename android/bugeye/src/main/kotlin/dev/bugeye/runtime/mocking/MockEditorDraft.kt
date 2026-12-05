@@ -89,13 +89,24 @@ internal data class MockEditorDraft(
     }
 
     companion object {
+        /**
+         * How "Mock this call" matches [call]. A path longer than `/` becomes a prefix on scheme, host
+         * and path, so the rule follows that endpoint whatever its query. A call on `/` (a GraphQL or RPC
+         * endpoint at the root) or on no path gets an exact match of the full URL: a prefix on the host
+         * alone would catch every call it makes.
+         */
+        internal fun callMatch(call: HttpExchange): Pair<MockMatchType, String> {
+            val withoutQuery = call.url.substringBefore('#').substringBefore('?')
+            return if (call.path.length > 1) MockMatchType.PREFIX to withoutQuery else MockMatchType.EXACT to call.url.substringBefore('#')
+        }
+
         const val ANY = "ANY"
         val METHODS = listOf(ANY, "GET", "POST", "PUT", "PATCH", "DELETE")
         private const val DEFAULT_CONTENT_TYPE = "application/json"
 
         /**
          * The form for [rule] (edit), for a new rule seeded from [prefill] ("Mock this call": the
-         * same method, the path without its query, the real status, content type and body), or an
+         * same method, a URL match from [callMatch], the real status, content type and body), or an
          * empty new rule. A new response starts with an explicit `Content-Type` to edit, since the
          * spec has no implicit one.
          */
@@ -131,10 +142,12 @@ internal data class MockEditorDraft(
             }
             val contentType = prefill?.responseHeader("Content-Type") ?: DEFAULT_CONTENT_TYPE
             val path = prefill?.path.orEmpty()
+            val (urlType, pattern) = prefill?.let(::callMatch) ?: (MockMatchType.CONTAINS to "")
             return MockEditorDraft(
                 name = if (prefill == null) "" else "Mock ${path.take(40)}",
                 method = prefill?.method?.uppercase() ?: ANY,
-                pattern = path,
+                urlType = urlType,
+                pattern = pattern,
                 status = (prefill?.responseCode ?: 200).toString(),
                 responseHeaders = rows(listOf("Content-Type" to contentType)),
                 body = prefill?.responseBody?.textOrNull().orEmpty(),

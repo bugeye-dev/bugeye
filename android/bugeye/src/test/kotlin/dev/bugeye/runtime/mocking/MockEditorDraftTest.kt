@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.mocking
 
 import dev.bugeye.mocking.FailKind
+import dev.bugeye.network.HttpExchange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -85,6 +86,47 @@ class MockEditorDraftTest {
             rule.action,
         )
         assertEquals(40L, rule.delayMs)
+    }
+
+    private fun call(url: String, method: String = "POST") = HttpExchange(
+        id = 1, startedAtMillis = 0, method = method, url = url,
+        host = url.substringAfter("://").substringBefore('/').substringBefore('?'),
+        path = "/" + url.substringAfter("://").substringAfter('/', "").substringBefore('?').substringBefore('#'),
+        requestHeaders = emptyList(), requestBody = HttpExchange.BodyCapture.Absent, responseCode = 201,
+        responseMessage = "Created", responseHeaders = listOf("Content-Type" to "application/json"),
+        responseBody = HttpExchange.BodyCapture.Captured("{}", 2), durationMillis = 5,
+    )
+
+    @Test
+    fun mockThisCallOnAPathMatchesTheEndpointByPrefixWhateverItsQuery() {
+        val draft = MockEditorDraft.from(null, call("https://api.test/v1/orders?page=2&token=abc#frag"))
+        assertEquals(MockMatchType.PREFIX, draft.urlType)
+        assertEquals("https://api.test/v1/orders", draft.pattern)
+        assertEquals("POST", draft.method)
+        val rule = draft.toRule("id", true)!!
+        assertTrue(rule.matches("POST", "https://api.test/v1/orders?page=3"))
+        assertTrue(rule.matches("POST", "https://api.test/v1/orders/42"))
+        assertFalse(rule.matches("POST", "https://api.test/v1/users"))
+        assertFalse(rule.matches("POST", "https://other.test/v1/orders"))
+        assertFalse(rule.matches("GET", "https://api.test/v1/orders"))
+    }
+
+    @Test
+    fun mockThisCallOnTheRootNeverMatchesTheWholeHost() {
+        for (url in listOf("https://api.test/", "https://api.test", "https://api.test/?op=GetUser")) {
+            val draft = MockEditorDraft.from(null, call(url))
+            assertEquals(url, MockMatchType.EXACT, draft.urlType)
+            assertEquals(url, url, draft.pattern)
+            val rule = draft.toRule("id", true)!!
+            assertTrue(url, rule.matches("POST", url))
+            assertFalse(url, rule.matches("POST", "https://api.test/v1/orders"))
+            assertFalse(url, rule.matches("POST", "https://api.test/other"))
+        }
+    }
+
+    @Test
+    fun theFragmentIsNotPartOfTheRootMatch() {
+        assertEquals("https://api.test/?a=1", MockEditorDraft.from(null, call("https://api.test/?a=1#top")).pattern)
     }
 
     @Test

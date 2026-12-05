@@ -2,30 +2,21 @@ package dev.bugeye.runtime.repeats
 
 import dev.bugeye.network.HttpExchange
 
-/** Calls to the same endpoint within this many ms of each other — the signature of a recomposition
- * loop or a missing debounce, as opposed to ordinary repeat traffic spread out over a session
- * (polling, retries after user action). */
+/** Calls this close together suggest a recomposition loop or missing debounce, not polling. */
 private const val BURST_WINDOW_MILLIS = 1_000L
 
 internal data class RepeatCallGroup(
     val key: String,
     val method: String,
     val path: String,
-    /** Oldest first. */
     val calls: List<HttpExchange>,
     val isBurst: Boolean,
 )
 
-/** Method + path + query, ignoring host — the same request fired twice looks the same regardless
- * of environment. Different query params (e.g. pagination) are intentionally not a duplicate. */
+/** Host is ignored so the same request looks alike across environments; different query params (pagination) are not duplicates. */
 private fun HttpExchange.duplicateKey(): String =
     "$method ${url.substringAfter(host, missingDelimiterValue = path)}"
 
-/**
- * Groups these exchanges by [duplicateKey], keeping only endpoints called 2+ times. Burst
- * groups (see [BURST_WINDOW_MILLIS]) sort first as the more actionable signal, then by call count,
- * then by recency.
- */
 internal fun List<HttpExchange>.findRepeatGroups(): List<RepeatCallGroup> =
     groupBy { it.duplicateKey() }
         .filterValues { it.size >= 2 }

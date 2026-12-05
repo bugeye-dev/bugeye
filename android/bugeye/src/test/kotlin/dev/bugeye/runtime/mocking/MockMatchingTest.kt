@@ -104,6 +104,17 @@ class MockMatchingTest {
     }
 
     @Test
+    fun aRegexRuleThatCanNeverMatchIsFlaggedForTheList() {
+        assertFalse(rule(MockMatchType.REGEX, "/items/\\d+").cannotMatch)
+        assertFalse(rule(MockMatchType.CONTAINS, "(").cannotMatch)
+        assertTrue(rule(MockMatchType.REGEX, "(").cannotMatch)
+        assertTrue(rule(MockMatchType.REGEX, "a".repeat(1_001)).cannotMatch)
+        val slow = rule(MockMatchType.REGEX, "(.*a){12}$")
+        slow.matches("GET", "a".repeat(30) + "!")
+        assertTrue(slow.cannotMatch)
+    }
+
+    @Test
     fun eachMatchType() {
         assertTrue(rule(MockMatchType.CONTAINS, "/v1/items").matches("GET", url))
         assertFalse(rule(MockMatchType.CONTAINS, "/v2/").matches("GET", url))

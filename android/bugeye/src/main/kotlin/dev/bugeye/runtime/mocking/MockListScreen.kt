@@ -135,6 +135,10 @@ private fun MockRuleRow(
                 },
                 color = MockOnSurfaceMuted,
             )
+            if (rule.cannotMatch) {
+                VGap.H4()
+                CaptionText(text = "Not matching: invalid or too slow", color = MockError)
+            }
             VGap.H4()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CaptionText(

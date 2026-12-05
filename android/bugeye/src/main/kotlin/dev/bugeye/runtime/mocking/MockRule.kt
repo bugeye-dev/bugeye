@@ -130,6 +130,13 @@ internal data class MockRule(
     var isRegexBroken: Boolean = false
         private set
 
+    /**
+     * True when this rule can never match: a regex rule whose pattern is invalid or too long, or one
+     * that ran too slow or failed while matching. The list shows it so the rule does not look live.
+     */
+    val cannotMatch: Boolean
+        get() = match.url.type == MockMatchType.REGEX && (compiledRegex == null || isRegexTooSlow || isRegexBroken)
+
     // ---- Matching ----
 
     /**

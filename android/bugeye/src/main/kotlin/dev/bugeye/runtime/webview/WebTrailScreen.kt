@@ -50,7 +50,6 @@ import java.util.Date
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
-import dev.bugeye.webview.WebVisit
 
 /**
  * The WebView trail: every WebView the host handed a URL to, with the data it injected.
@@ -60,7 +59,7 @@ import dev.bugeye.webview.WebVisit
  * hand-off.
  */
 @Composable
-internal fun WebTrailScreen(onSelect: (Long) -> Unit) {
+internal fun WebTrailScreen(onSelect: (String) -> Unit) {
     val store = BugeyeHub.instance?.webTrail
     if (store == null) {
         WebEmptyState("Bugeye not running", "The controller did not register.")
@@ -78,7 +77,7 @@ internal fun WebTrailScreen(onSelect: (Long) -> Unit) {
                 session.title.contains(query, true) ||
                     session.loadedUrl.contains(query, true) ||
                     session.localStorage.any {
-                        it.key.contains(query, true) || it.value.contains(query, true)
+                        it.label.contains(query, true) || it.text.contains(query, true)
                     }
             }
         }
@@ -126,7 +125,7 @@ internal fun WebTrailScreen(onSelect: (Long) -> Unit) {
 }
 
 @Composable
-private fun WebSessionRow(session: WebVisit, onClick: () -> Unit) {
+private fun WebSessionRow(session: WebSession, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -164,7 +163,7 @@ private fun WebSessionRow(session: WebVisit, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun WebVisitDetailScreen(sessionId: Long) {
+internal fun WebVisitDetailScreen(sessionId: String) {
     val store = BugeyeHub.instance?.webTrail
     if (store == null) {
         WebEmptyState("Bugeye not running", "The controller did not register.")
@@ -235,10 +234,8 @@ internal fun WebVisitDetailScreen(sessionId: Long) {
             }
         }
 
-        WebSection(
-            title = "Auth token",
-            action = { WebActionButton("Copy") { copy("Auth token", session.authToken) } },
-        ) {
+        // Shown for debugging, but no Copy button: the token never leaves the screen unmasked.
+        WebSection(title = "Auth token") {
             if (session.authToken.isBlank()) {
                 CaptionText(text = "None passed", color = WebOnSurfaceMuted)
             } else {
@@ -257,7 +254,7 @@ internal fun WebVisitDetailScreen(sessionId: Long) {
             } else {
                 session.localStorage.forEachIndexed { index, entry ->
                     if (index > 0) VGap.H12()
-                    WebStorageEntry(entry) { copy(entry.key, Redactor.maskStorageValue(entry.value, entry.key)) }
+                    WebStorageEntry(entry) { copy(entry.label, Redactor.maskStorageValue(entry.text, entry.key)) }
                 }
             }
         }
@@ -269,7 +266,7 @@ internal fun WebVisitDetailScreen(sessionId: Long) {
                 session.navigations.forEach { navigation ->
                     Row(modifier = Modifier.padding(vertical = 3.dp)) {
                         CaptionText(
-                            text = navigation.phase.label(),
+                            text = navigation.phase.label,
                             color = navigation.phase.color(),
                             modifier = Modifier.weight(0.28f),
                         )
@@ -290,15 +287,15 @@ internal fun WebVisitDetailScreen(sessionId: Long) {
 
 @Composable
 private fun WebStorageEntry(
-    entry: WebVisit.LocalStorageEntry,
+    entry: WebSession.StorageWrite,
     onCopy: () -> Unit,
 ) {
-    val pretty = remember(entry.value) { entry.value.prettyJsonOrRaw() }
+    val pretty = remember(entry.value) { entry.text.prettyJsonOrRaw() }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LabelText(
-                text = entry.key,
-                color = if (entry.key == WebVisit.CLEAR_KEY) WebWarning else WebAccent,
+                text = entry.label,
+                color = if (entry.op == StorageOp.CLEAR) WebWarning else WebAccent,
                 modifier = Modifier.weight(1f),
             )
             CaptionText(
@@ -425,20 +422,14 @@ private fun String.queryParams(): List<Pair<String, String>> =
             key to value
         }
 
-private fun WebVisit.Phase.label(): String = when (this) {
-    WebVisit.Phase.STARTED -> "started"
-    WebVisit.Phase.FINISHED -> "finished"
-    WebVisit.Phase.REDIRECT -> "redirect"
-    WebVisit.Phase.BLOCKED -> "blocked"
-    WebVisit.Phase.HISTORY -> "history"
-}
-
-private fun WebVisit.Phase.color(): Color = when (this) {
-    WebVisit.Phase.STARTED -> WebAccent
-    WebVisit.Phase.FINISHED -> WebSuccess
-    WebVisit.Phase.REDIRECT -> WebOnSurfaceMuted
-    WebVisit.Phase.BLOCKED -> WebError
-    WebVisit.Phase.HISTORY -> WebWarning
+private fun WebPhase.color(): Color = when (this) {
+    WebPhase.STARTED -> WebAccent
+    WebPhase.COMMITTED -> WebAccent
+    WebPhase.FINISHED -> WebSuccess
+    WebPhase.REDIRECTED -> WebOnSurfaceMuted
+    WebPhase.BLOCKED -> WebError
+    WebPhase.HISTORY_UPDATED -> WebWarning
+    WebPhase.OPENED_EXTERNALLY -> WebWarning
 }
 
 private val webTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)

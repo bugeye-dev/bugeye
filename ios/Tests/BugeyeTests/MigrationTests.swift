@@ -1,7 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// Pre-spec stores become spec v1 files on first start, once, and never lose data on failure.
 final class MigrationTests: XCTestCase {
 
     private var directory: URL!
@@ -53,7 +52,6 @@ final class MigrationTests: XCTestCase {
         settle()
         let first = try Data(contentsOf: spec("crashes.jsonl"))
 
-        // A second launch with a stray old file does not overwrite the new data.
         try Data(#"{"id":"6A1F9F0E-0000-4000-8000-0000000000FF","kind":"UNCAUGHT","type":"Stray","timestamp":1}"#.utf8)
             .write(to: old("bugeye_exceptions.jsonl"))
         let again = CrashLog(fileURL: spec("crashes.jsonl"), legacyFileURL: old("bugeye_exceptions.jsonl"))
@@ -163,7 +161,6 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: "unrelated"), "keep")
         XCTAssertEqual(try json(spec("flags.json"))["overrides"] as? [String: Bool], ["new_checkout": true, "dark_mode_v2": false])
 
-        // Idempotent: a value that reappears in the old place is ignored once the new file exists.
         defaults.set(false, forKey: "bugeye.flag.new_checkout")
         let again = FlagBoard(fileURL: spec("flags.json"), legacyDefaults: defaults)
         XCTAssertTrue(again.isEnabled("new_checkout"))

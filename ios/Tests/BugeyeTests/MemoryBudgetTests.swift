@@ -1,7 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// F4: bounded memory. The traffic log and every free-text field have hard limits.
 final class MemoryBudgetTests: XCTestCase {
 
     private func exchange(_ path: String, requestBytes: Int = 0, responseBytes: Int = 0) -> HttpExchange {
@@ -68,8 +67,6 @@ final class MemoryBudgetTests: XCTestCase {
         XCTAssertEqual(log.heldBytes, 0)
         XCTAssertTrue(log.transactions.isEmpty)
     }
-
-    // MARK: - Field caps
 
     func testATruncatedFieldEndsWithTheMarkerAndFitsTheLimit() {
         let text = String(repeating: "é", count: 100)   // 2 bytes each

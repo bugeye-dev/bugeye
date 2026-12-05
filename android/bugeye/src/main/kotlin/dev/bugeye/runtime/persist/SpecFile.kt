@@ -18,6 +18,12 @@ internal enum class ReadOnlyReason(val notice: String) {
 
     /** The file exists but could not be read (reader rule 6). */
     READ_ERROR("Could not read saved data. Changes are not saved."),
+
+    /**
+     * The last write failed (a full disk, a failed rename). Unlike the others this is not kept: the next
+     * change tries again, and the notice goes once a write succeeds. See [SpecFile.writeFailed].
+     */
+    WRITE_FAILED("Changes could not be saved."),
 }
 
 /**
@@ -108,6 +114,17 @@ internal class SpecFile(
     @Volatile
     var readOnlyReason: ReadOnlyReason? = null
         private set
+
+    /**
+     * True while the latest write attempt failed. Cleared by the next write that succeeds. A write that
+     * is refused because the file is read-only is not a failure: [readOnlyReason] says that.
+     */
+    @Volatile
+    var writeFailed: Boolean = false
+        private set
+
+    /** What a screen should say about saving: the read-only reason if there is one, else a failed write. */
+    val noticeReason: ReadOnlyReason? get() = readOnlyReason ?: ReadOnlyReason.WRITE_FAILED.takeIf { writeFailed }
 
     /** True once the file is known to be newer, unreadable or not understood; every write is refused. */
     val isReadOnly: Boolean get() = readOnlyReason != null
@@ -232,8 +249,10 @@ internal class SpecFile(
                 out.write(chunk.toString().toByteArray(Charsets.UTF_8))
                 out.fd.sync()
             }
+            writeFailed = false
             true
         } catch (_: IOException) {
+            writeFailed = true
             false
         }
     }
@@ -307,12 +326,15 @@ internal class SpecFile(
         return try {
             ops.writeTemp(data, temp)
             ops.replace(temp, file)
+            writeFailed = false
             true
         } catch (_: IOException) {
             temp.delete()
+            writeFailed = true
             false
         } catch (_: RuntimeException) {
             temp.delete()
+            writeFailed = true
             false
         }
     }

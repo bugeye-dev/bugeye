@@ -163,9 +163,9 @@ internal class ReadOnlyState {
     /** Null while changes are saved. */
     val reason: StateFlow<ReadOnlyReason?> = state.asStateFlow()
 
-    /** I/O thread: copies the file's current state. */
+    /** I/O thread: copies the file's current state, a failed last write included. */
     fun update(file: SpecFile) {
-        state.value = file.readOnlyReason
+        state.value = file.noticeReason
     }
 }
 

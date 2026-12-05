@@ -53,7 +53,7 @@ Readers:
 5. **Content the reader does not understand** (a record skipped for an unknown enum value or `type`, or an unknown key anywhere in a document) makes a **document** read-only for that run, exactly like rule 1: the reader uses what it understood but never rewrites the file, so an older build cannot delete what a newer one wrote. A JSON Lines file stays appendable; when it is rewritten (trimming), every kept line, understood or not, is copied byte-for-byte.
 6. A read that fails for any reason other than "file does not exist" (permissions, protected data not yet available, I/O error) also makes the store read-only for that run. Retry the load when the data becomes available (iOS: `protectedDataDidBecomeAvailable`).
 
-Stores that are read-only show a one-line notice where their data is shown ("Saved with a newer Bugeye. Changes are not saved." or "Could not read saved data. Changes are not saved.").
+Stores that are read-only show a one-line notice where their data is shown ("Saved with a newer Bugeye. Changes are not saved." or "Could not read saved data. Changes are not saved."). A store whose last write failed (disk full, no permission) shows "Changes could not be saved." until a write succeeds; unlike read-only, it never stops the next write.
 
 Writers write the full content to a temp file in the same directory, then atomically rename over the target. JSON Lines files may be appended to by a single writer, but any rewrite (trimming) uses the temp-and-rename path. Edits are applied in order after the first load completes, never to a store that has not loaded yet (an edit applied before the load would replace the file with only that edit). Frequent changes (web trail, launch stats) may be coalesced into one write per second. At load, delete leftover temp files older than a day and keep only the newest 3 `.unreadable-*` files.
 
@@ -69,7 +69,7 @@ Examples: `PHPSESSID`, `JSESSIONID`, `X-Amz-Security-Token`, `accessToken`, `otp
 
 **URLs.** Mask the value of every sensitive parameter in the query and in a `#fragment` written as `a=b&c=d` (OAuth implicit flow); parameter names are percent-decoded before the check. Also mask the password in userinfo: `https://user:pass@host` becomes `https://user:••••@host`. Everything else stays byte-identical (a parameter without `=`, a fragment without `=`, the path, the port, the original percent-encoding of names). A **header value** that is an absolute `http(s)` URL (`Location`, `Referer`, `Content-Location`, ...) is masked with this URL rule even when the header name is not sensitive.
 
-**Text or binary.** A body is text when its `Content-Type` is `text/*`, or its subtype or `+suffix` contains `json`, `xml`, `javascript`, `graphql`, `ndjson`, `event-stream` or `jwt`, or it is `application/x-www-form-urlencoded`. For any other type, or none, look at the bytes: valid UTF-8 with no NUL byte in the first 8 KiB is text. `gzip` and `deflate` content encodings are decoded before capture; a body still in another encoding (`br`, `zstd`, ...) is `binary` with reason `encoded: <name>`.
+**Text or binary.** A body is text when its `Content-Type` is `text/*`, or its subtype or `+suffix` contains `json`, `xml`, `javascript`, `graphql`, `ndjson`, `event-stream` or `jwt`, or it is `application/x-www-form-urlencoded`. For any other type, or none, look at the bytes: valid UTF-8 with no NUL byte in the first 8 KiB is text. `gzip` and `deflate` content encodings are decoded before capture (a platform's HTTP stack may decode more, such as `br` on iOS; those bodies are plain). A body still in another encoding (`br`, `zstd`, ...) is `binary` with reason `encoded: <name>`.
 
 **Binary bodies in masked exports.** A binary body whose bytes are valid UTF-8 is masked with the body rule and written back as base64. A body still content-encoded is exported size-only when masked. Other binary bytes (images, protobuf) are exported as they are.
 
@@ -189,6 +189,7 @@ JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-
 - `navigations: [{url, phase, timestamp}]`; `phase`: `started`, `committed`, `finished`, `redirected`, `blocked`, `historyUpdated`, `openedExternally`.
 - `storage: [{op, key?, value?, timestamp}]`; `op`: `set` (needs `key`), `remove` (needs `key`, no `value`), `clear` (no `key`, no `value`). Values are masked by the redaction rule using `key`.
 - The auth token and the load payload are **never** written. The current URL is the last navigation's `url`, else `requestedUrl`.
+- The file is capped at **8 MiB** of encoded JSON. Writers evict the oldest visits first; if the newest visit alone is over the cap, its oldest storage entries and navigations go first.
 
 | Android `Phase` | iOS | Spec |
 |---|---|---|

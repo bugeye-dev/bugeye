@@ -43,7 +43,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val request = chain.request()
         if (!host.isInstalled) return chain.proceed(request)
 
-        val id = idGenerator.incrementAndGet()
         val startedAt = System.currentTimeMillis()
         val startNanos = System.nanoTime()
         // The body is copied while OkHttp writes it, so it is written exactly once.
@@ -60,11 +59,11 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         }
         if (outcome != null) {
             sleepUnlessCanceled(chain.call(), outcome.delayMillis)?.let { interrupted ->
-                recordFailure(id, startedAt, startNanos, sent, interrupted, mock)
+                recordFailure(startedAt, startNanos, sent, interrupted, mock)
                 throw interrupted
             }
             if (outcome !is MockOutcome.Passthrough) {
-                return serveMock(id, startedAt, startNanos, sent, outcome, mock)
+                return serveMock(startedAt, startNanos, sent, outcome, mock)
             }
         }
 
@@ -72,11 +71,11 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val response = try {
             chain.proceed(outgoing)
         } catch (e: IOException) {
-            recordFailure(id, startedAt, startNanos, sent, e, mock)
+            recordFailure(startedAt, startNanos, sent, e, mock)
             throw e
         }
 
-        return recordResponse(id, startedAt, startNanos, sent, response, mock)
+        return recordResponse(startedAt, startNanos, sent, response, mock)
     }
 
     /** The request together with what was captured of its body. */
@@ -93,7 +92,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
      * been served by the caller, as a sleep that gives up as soon as the call is canceled.
      */
     private fun serveMock(
-        id: Long,
         startedAt: Long,
         startNanos: Long,
         sent: SentRequest,
@@ -102,7 +100,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
     ): Response = when (outcome) {
         is MockOutcome.Fail -> {
             val error = MockFailures.exception(outcome.kind, outcome.message)
-            recordFailure(id, startedAt, startNanos, sent, error, mock)
+            recordFailure(startedAt, startNanos, sent, error, mock)
             throw error
         }
 
@@ -127,7 +125,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 else -> BodyCapture.Captured(String(bytes, mediaType.charsetOrUtf8()), bytes.size.toLong())
             }
             runCatching {
-                host.record(exchangeOf(id, startedAt, startNanos, sent, mockResponse, capture, null, mock))
+                host.record(exchangeOf(nextId(), startedAt, startNanos, sent, mockResponse, capture, null, mock))
             }
             mockResponse
         }
@@ -153,7 +151,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
     }
 
     private fun recordFailure(
-        id: Long,
         startedAt: Long,
         startNanos: Long,
         sent: SentRequest,
@@ -163,7 +160,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         // A capture failure must never take down a real request.
         runCatching {
             host.record(
-                exchangeOf(id, startedAt, startNanos, sent, null, BodyCapture.Absent, error, mock)
+                exchangeOf(nextId(), startedAt, startNanos, sent, null, BodyCapture.Absent, error, mock)
             )
         }
     }
@@ -172,22 +169,32 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
      * Records the call as soon as its headers arrive and returns [response] with its body wrapped
      * so the capture completes while the app reads. The duration then covers the whole body: it is
      * updated when the body ends, fails or is closed, while the time to the headers is kept apart.
+     *
+     * When OkHttp followed redirects, each earlier response is recorded first as a hop of its own
+     * (see [recordHops]) and this exchange describes the last request made.
      */
     private fun recordResponse(
-        id: Long,
         startedAt: Long,
         startNanos: Long,
         sent: SentRequest,
         response: Response,
         mock: HttpExchange.MockRecord?,
     ): Response {
+        val hops = recordHops(startedAt, sent, response, mock)
+        // After a redirect this row starts where the last hop ended, not at the start of the whole call.
+        val ownStart = if (hops.isEmpty()) startedAt else maxOf(startedAt, response.sentRequestAtMillis, hops.last())
+        val ownNanos = startNanos + (ownStart - startedAt) * 1_000_000
+        val request = if (hops.isEmpty()) sent.request else response.request
+        val requestBody = if (hops.isNotEmpty() && request.body == null) BodyCapture.Absent else sent.body
+        val id = nextId()
+
         val body = response.body ?: return response
         val tee = if (!response.hasBody()) {
             null
         } else {
             val kind = if (response.isEncoded()) BodyKind.BINARY else body.contentType().bodyKind()
             TeeResponseBody(body, kind) { capture, failure ->
-                val total = elapsedMillis(startNanos)
+                val total = elapsedMillis(ownNanos)
                 host.update(id) {
                     it.copy(
                         responseBody = capture,
@@ -199,9 +206,48 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         }
         runCatching {
             val initial = if (tee == null) BodyCapture.Captured("", 0) else BodyCapture.Pending
-            host.record(exchangeOf(id, startedAt, startNanos, sent, response, initial, null, mock))
+            host.record(
+                exchangeOf(request, requestBody, id, ownStart, elapsedMillis(ownNanos), response, initial, null, mock)
+            )
         }
         return if (tee == null) response else response.newBuilder().body(tee).build()
+    }
+
+    /**
+     * Records every earlier response of a followed redirect chain, oldest first, each as a
+     * completed [HttpExchange.redirectHop]. Returns the time each one was received, in order
+     * (empty when there was no redirect).
+     *
+     * OkHttp hands an application interceptor only the final response and the earlier ones through
+     * `priorResponse`, stripped of their bodies. So a hop has its request, status and headers, and
+     * its own start and end from `sentRequestAtMillis` and `receivedResponseAtMillis`, but never a
+     * body; and nothing is recorded for a redirect chain that ends in an exception.
+     */
+    private fun recordHops(
+        callStartedAt: Long,
+        sent: SentRequest,
+        response: Response,
+        mock: HttpExchange.MockRecord?,
+    ): List<Long> {
+        val prior = generateSequence(response.priorResponse) { it.priorResponse }.toList().asReversed()
+        val received = ArrayList<Long>(prior.size)
+        var previousEnd = callStartedAt
+        for (hop in prior) {
+            val start = if (hop.sentRequestAtMillis > 0) maxOf(hop.sentRequestAtMillis, previousEnd) else previousEnd
+            val end = if (hop.receivedResponseAtMillis > 0) maxOf(hop.receivedResponseAtMillis, start) else start
+            previousEnd = end
+            received += end
+            runCatching {
+                val requestBody = if (hop.request.body == null) BodyCapture.Absent else sent.body
+                host.record(
+                    exchangeOf(
+                        hop.request, requestBody, nextId(), start, end - start, hop, BodyCapture.Absent, null, mock,
+                        redirectHop = true,
+                    )
+                )
+            }
+        }
+        return received
     }
 
     /**
@@ -240,6 +286,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         responseBody: BodyCapture,
         error: IOException?,
         mock: HttpExchange.MockRecord?,
+        redirectHop: Boolean = false,
     ) = HttpExchange(
         id = id,
         startedAtMillis = startedAt,
@@ -257,6 +304,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         error = error?.let(::describe),
         timeToHeadersMillis = elapsedMillis,
         mock = mock,
+        redirectHop = redirectHop,
     )
 
     /**
@@ -313,6 +361,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
 
     private companion object {
         private val idGenerator = AtomicLong()
+        private fun nextId() = idGenerator.incrementAndGet()
         private const val SLEEP_STEP_MILLIS = 50L
     }
 }

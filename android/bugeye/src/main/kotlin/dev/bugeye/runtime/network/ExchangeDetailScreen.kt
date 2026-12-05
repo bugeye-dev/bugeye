@@ -110,6 +110,9 @@ internal fun ExchangeDetailScreen(
                     color = WarningColor,
                 )
             }
+            if (exchange.redirectHop) {
+                CaptionText(text = "Redirect hop — the response that sent the call on.", color = OnSurfaceMutedColor)
+            }
         }
 
         PillTabRow(

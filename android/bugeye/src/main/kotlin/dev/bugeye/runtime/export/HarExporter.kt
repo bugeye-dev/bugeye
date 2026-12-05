@@ -194,6 +194,7 @@ internal class HarExporter(
                     .put("action", mock.action.specName).put("delayMs", mock.delayMillis),
             )
         }
+        if (exchange.redirectHop) custom.put("redirectHop", true)
         return custom
     }
 

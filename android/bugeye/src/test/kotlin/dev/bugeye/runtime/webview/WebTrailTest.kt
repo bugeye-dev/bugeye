@@ -166,9 +166,6 @@ class WebTrailTest {
         assertEquals(text, file.readText())
     }
 
-    // ---- Write load, not understood ----
-
-    /** Counts the renames a store makes: one per file replacement. */
     private class CountingOps : FileOps {
         val replaces = AtomicInteger()
         override fun writeTemp(data: ByteArray, temp: File) = LiveFileOps.writeTemp(data, temp)
@@ -234,8 +231,6 @@ class WebTrailTest {
         assertEquals(2, trail.sessions.value.size)
     }
 
-    // ---- Total size cap ----
-
     private fun session(n: Int, entries: Int = 0, valueSize: Int = 0, at: Long = n.toLong()) = WebSession(
         title = "v$n", requestedUrl = "https://v$n.test/", loadedUrl = "https://v$n.test/",
         localStorage = List(entries) { WebSession.StorageWrite(StorageOp.SET, "k$it", "x".repeat(valueSize), at * 1000 + it) },
@@ -270,7 +265,6 @@ class WebTrailTest {
         val newest = kept.single()
         assertTrue(bytes(kept) <= limit)
         assertTrue(newest.localStorage.size in 1..39)
-        // The newest entries stay.
         assertEquals("k39", newest.localStorage.last().key)
         assertEquals("https://v2.test/p39", newest.navigations.last().url)
         assertEquals(newest.localStorage.first().key, "k${40 - newest.localStorage.size}")

@@ -16,20 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
 /**
- * The crash log (`crashes.jsonl`, spec `bugeye/crash-log`).
- *
- * All state lives on [BugeyeStorage]'s critical lane (its own thread, apart from the bulk stores,
- * so a backlog of web trail writes cannot delay it); [records] is the published view, newest first.
- * An uncaught exception is recorded microseconds before the process is torn down, so that one
- * write ([record] with `synchronous = true`) waits until the line is on disk. Everything else is
- * queued on the same lane.
- *
- * Append-only, with an atomic temp-and-rename rewrite once the log outgrows [CAPACITY] or a corrupt
- * line was found. Eviction follows [CrashTrimPolicy].
- *
- * Lines are kept as they are on disk. A line this build does not understand (a `kind` from a newer
- * build) is not shown but is kept, and a rewrite copies every kept line byte for byte. Only corrupt
- * lines (not JSON, or malformed) are dropped.
+ * Appended to `crashes.jsonl`. An uncaught exception waits for the disk (`synchronous = true`).
+ * Lines a newer build wrote are hidden but kept byte for byte. Only corrupt lines are dropped.
  */
 internal class CrashLog(
     private val dir: StorageDir,
@@ -41,40 +29,33 @@ internal class CrashLog(
         legacyFile = { File(context.filesDir, LEGACY_FILE_NAME) },
     )
 
-    /** One log line: the record it decodes to (null when not understood) and its exact text. */
     private class Line(val record: CrashRecord?, val raw: String) {
         val isFatal: Boolean get() = record?.isFatal == true
     }
 
     private val _records = MutableStateFlow<List<CrashRecord>>(emptyList())
 
-    /** Newest first. The file is the source of truth across launches. */
     val records: StateFlow<List<CrashRecord>> = _records.asStateFlow()
 
     private val readOnly = ReadOnlyState()
 
-    /** Why changes are not saved (a newer or unreadable file), or null. Shown on the Crashes screen. */
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
     private val file: SpecFile by lazy { newFile(dir.file(FILE_NAME)) }
 
-    /** On the critical lane only. Newest first, mirrors the file. */
+    /** Critical lane only. */
     private var persisted: List<Line> = emptyList()
 
-    /** On the critical lane only. True when the file holds more than [CAPACITY] lines or a corrupt one. */
+    /** Critical lane only. */
     private var needsRewrite = false
 
     init {
         BugeyeStorage.postCritical { load() }
     }
 
-    /** Records what the host handed over; see [record]. */
     fun add(entry: CrashEntry, synchronous: Boolean = false) = record(CrashRecord.of(entry), synchronous)
 
-    /**
-     * Records [record]. Asynchronous, except `synchronous = true` for the crash path, where the
-     * line must be on disk before this returns (bounded wait). Safe from any thread.
-     */
+    /** Async, except `synchronous = true` for the crash path, which waits (bounded) for the disk. */
     fun record(record: CrashRecord, synchronous: Boolean = false) {
         val entry = record.capped()
         if (synchronous) {
@@ -140,7 +121,6 @@ internal class CrashLog(
     @Volatile
     private var stored: List<String> = emptyList()
 
-    /** The log's lines as stored, oldest first, header excluded; for session exports. Any thread. */
     fun storedLines(): List<String> = stored
 
     private fun publish() {

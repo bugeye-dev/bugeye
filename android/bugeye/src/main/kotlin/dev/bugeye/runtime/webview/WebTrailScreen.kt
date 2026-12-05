@@ -52,13 +52,6 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The WebView trail: every WebView the host handed a URL to, with the data it injected.
- *
- * Many web screens are a one-way hand-off (a built URL, a cookie and a few `localStorage` keys)
- * and none of it is visible once the page takes over. These two screens are the record of that
- * hand-off.
- */
 @Composable
 internal fun WebTrailScreen(onSelect: (String) -> Unit) {
     val store = BugeyeHub.instance?.webTrail
@@ -398,10 +391,7 @@ private fun WebEmptyState(title: String, detail: String) {
     }
 }
 
-/**
- * Pretty-prints a stored value when it is JSON, and returns it untouched when it is not — the
- * injected values are a mix of JSON payloads and bare strings like `"1"` or `"onboard-intro"`.
- */
+/** Pretty-prints JSON values and leaves bare strings like `"1"` untouched. */
 private fun String.prettyJsonOrRaw(): String {
     val trimmed = trim()
     return runCatching {
@@ -413,7 +403,7 @@ private fun String.prettyJsonOrRaw(): String {
     }.getOrDefault(trimmed)
 }
 
-/** Split on the raw string rather than `Uri`, so a malformed URL still shows what it carries. */
+/** Splits the raw string, not `Uri`, so a malformed URL still shows what it carries. */
 private fun String.queryParams(): List<Pair<String, String>> =
     substringAfter('?', "")
         .substringBefore('#')

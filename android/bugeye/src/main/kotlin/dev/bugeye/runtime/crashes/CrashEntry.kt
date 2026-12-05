@@ -2,7 +2,6 @@ package dev.bugeye.runtime.crashes
 
 import java.util.concurrent.atomic.AtomicLong
 
-/** A crash, a handled error or a breadcrumb, before it becomes a stored [CrashRecord]. */
 internal data class CrashEntry(
     val kind: Kind,
     val type: String,
@@ -19,10 +18,8 @@ internal data class CrashEntry(
         /** Swallowed by the host's own handler, so the process stayed alive. */
         SUPPRESSED,
 
-        /** Reached the default handler and brought the process down. */
         FATAL,
 
-        /** Reported explicitly rather than thrown. */
         REPORTED,
 
         NONE,

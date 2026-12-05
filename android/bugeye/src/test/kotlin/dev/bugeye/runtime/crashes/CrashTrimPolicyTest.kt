@@ -18,7 +18,7 @@ class CrashTrimPolicyTest {
     fun breadcrumbsAreEvictedBeforeFatals() {
         val fatal = entry(CrashKind.UNCAUGHT)
         val crumbs = List(10) { entry(CrashKind.BREADCRUMB) }
-        val entries = crumbs + fatal // the fatal is the oldest
+        val entries = crumbs + fatal
         val trimmed = CrashTrimPolicy.trim(entries, 5)
         assertEquals(5, trimmed.size)
         assertTrue(fatal in trimmed)

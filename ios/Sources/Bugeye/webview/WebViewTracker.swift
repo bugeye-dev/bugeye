@@ -23,6 +23,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         store: WebTrail = .shared
     ) -> WebViewTracker {
         let tracker = WebViewTracker(store: store)
+        guard BugeyeHub.isAllowedInThisBuild else { return tracker }
         controller.addUserScript(
             WKUserScript(
                 source: storageObserverScript,
@@ -34,6 +35,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
 
     /// Opens a history entry. `authToken` stays in memory and is never exported.
     public func started(url: URL, authToken: String? = nil, attributes: [String: String]? = nil) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         sessionId = store.startSession(requestedURL: url, authToken: authToken, attributes: attributes)
     }
 

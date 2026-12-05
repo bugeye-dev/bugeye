@@ -610,6 +610,71 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(offMain, 0)
     }
 
+    // MARK: - M2-15 migration and file hygiene
+
+    func testALegacyRuleThatCannotBeConvertedIsKept() throws {
+        let defaults = makeDefaults()
+        let good = #"{"id":"6A1F9F0E-0000-4000-8000-000000000001","name":"ok","pattern":"/a","isRegex":false,"enabled":true,"action":{"passthrough":{}}}"#
+        let bad = #"{"name":"broken","pattern":"/b","action":{"teleport":{}}}"#
+        defaults.set(Data("[\(good),\(bad)]".utf8), forKey: LegacyMigration.legacyMockRulesKey)
+        let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
+        let book = MockBook(fileURL: url, legacyDefaults: defaults)
+        settle()
+
+        XCTAssertEqual(book.rules.map(\.name), ["ok"])
+        XCTAssertNil(defaults.data(forKey: LegacyMigration.legacyMockRulesKey))
+        let kept = try XCTUnwrap(defaults.data(forKey: LegacyMigration.unconvertedMockRulesKey))
+        let list = try XCTUnwrap(JSONSerialization.jsonObject(with: kept) as? [[String: Any]])
+        XCTAssertEqual(list.map { $0["name"] as? String }, ["broken"])
+    }
+
+    func testLoadingPrunesOldTempFilesAndKeepsTheNewestThreeUnreadableCopies() throws {
+        let directory = makeTempDirectory()
+        let url = directory.appendingPathComponent("x.json")
+        try write(#"{"format":"bugeye/test","version":1,"items":[]}"#, to: url)
+        let oldTemp = directory.appendingPathComponent(".x.json.tmp-OLD")
+        let freshTemp = directory.appendingPathComponent(".x.json.tmp-FRESH")
+        let other = directory.appendingPathComponent(".other.json.tmp-OLD")
+        for temp in [oldTemp, freshTemp, other] { try write("t", to: temp) }
+        let twoDaysAgo = Date().addingTimeInterval(-2 * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: oldTemp.path)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: other.path)
+        for stamp in [100, 500, 200, 400, 300] { try write("u", to: directory.appendingPathComponent("x.json.unreadable-\(stamp)")) }
+
+        let file = SpecFile(url: url, format: "bugeye/test")
+        guard case .loaded = file.readDocument(StubBody.self) else { return XCTFail() }
+
+        let left = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path))
+        XCTAssertFalse(left.contains(".x.json.tmp-OLD"))
+        XCTAssertTrue(left.contains(".x.json.tmp-FRESH"))
+        XCTAssertTrue(left.contains(".other.json.tmp-OLD"), "another file's temp is not ours to delete")
+        XCTAssertEqual(left.filter { $0.hasPrefix("x.json.unreadable-") },
+                       ["x.json.unreadable-500", "x.json.unreadable-400", "x.json.unreadable-300"] as Set)
+    }
+
+    func testTheBackupExclusionIsRestoredAtEveryLoad() throws {
+        let directory = makeTempDirectory()
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = false
+        var mutable = directory
+        try mutable.setResourceValues(values)
+        let file = SpecFile(url: directory.appendingPathComponent("x.json"), format: "bugeye/test")
+        _ = file.readDocument(StubBody.self)
+        XCTAssertEqual(try directory.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+
+    func testTheUITestResetNeverRemovesAFileOnTheMainThread() throws {
+        let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
+        try write(mockFile([rule(idA, "a")]), to: url)
+        let unblock = blockIOQueue()
+        let book = MockBook(fileURL: url, startsEmpty: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "init did not touch the disk")
+        unblock()
+        settle()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertTrue(book.rules.isEmpty)
+    }
+
     // MARK: - Matching works on a snapshot
 
     func testMatchingRunsOnASnapshotWhileEditsLand() {

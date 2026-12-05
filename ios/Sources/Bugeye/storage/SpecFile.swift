@@ -216,6 +216,10 @@ final class SpecFile {
     }
 
     /// Writes through a temp file in the same directory, then renames it over the target.
+    ///
+    /// No `F_FULLFSYNC` before the rename: a process crash cannot lose the data (the kernel has it),
+    /// but a power cut right after the rename could, on some file systems, keep the rename and lose
+    /// the data. That is acceptable for a debugging tool and avoids a full cache flush per write.
     private func replaceContents(with data: Data) -> Bool {
         Self.accessObserver?(url)
         guard prepareToWrite() else { return false }
@@ -259,12 +263,13 @@ final class SpecFile {
 
     private var lastReadFailed = false
 
-    /// Starts a read: the access is reported, and an earlier "unreadable" verdict is
+    /// Starts a read: the access is reported, housekeeping runs, and an earlier "unreadable" verdict is
     /// forgotten so a retry can succeed. Returns nil when there is nothing to read (see `readFailed`).
     private func beginRead() -> Data? {
         Self.accessObserver?(url)
         if readOnlyReason == .unreadable { readOnlyReason = nil }
         lastReadFailed = false
+        housekeeping()
         do {
             let data = try fileSystem.read(url)
             versionChecked = true
@@ -291,15 +296,49 @@ final class SpecFile {
         return false
     }
 
-    private func ensureDirectory() {
-        var directory = url.deletingLastPathComponent()
+    /// Run at every load: delete temp files left by a crash between write and rename (older than a
+    /// day), keep only the newest 3 `.unreadable-*` copies, and make sure the directory is still
+    /// excluded from backup (an earlier attempt may have failed).
+    private func housekeeping() {
+        let directory = url.deletingLastPathComponent()
         let manager = FileManager.default
-        guard !manager.fileExists(atPath: directory.path) else { return }
-        try? manager.createDirectory(at: directory, withIntermediateDirectories: true,
-                                     attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        guard let names = try? manager.contentsOfDirectory(atPath: directory.path) else { return }
+        let now = clock()
+        let tempPrefix = ".\(url.lastPathComponent).tmp-"
+        let asidePrefix = "\(url.lastPathComponent).unreadable-"
+        var aside: [(stamp: Int64, name: String)] = []
+        for name in names {
+            if name.hasPrefix(tempPrefix) {
+                let path = directory.appendingPathComponent(name).path
+                let modified = (try? manager.attributesOfItem(atPath: path)[.modificationDate]) as? Date
+                if let modified, now.timeIntervalSince(modified) > 86_400 { try? manager.removeItem(atPath: path) }
+            } else if name.hasPrefix(asidePrefix) {
+                aside.append((Int64(name.dropFirst(asidePrefix.count)) ?? 0, name))
+            }
+        }
+        for old in aside.sorted(by: { $0.stamp > $1.stamp }).dropFirst(Self.keptUnreadableCopies) {
+            try? manager.removeItem(at: directory.appendingPathComponent(old.name))
+        }
+        excludeFromBackup(directory)
+    }
+
+    static let keptUnreadableCopies = 3
+
+    private func excludeFromBackup(_ directory: URL) {
+        var directory = directory
+        if (try? directory.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true { return }
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? directory.setResourceValues(values)
+    }
+
+    private func ensureDirectory() {
+        let directory = url.deletingLastPathComponent()
+        let manager = FileManager.default
+        guard !manager.fileExists(atPath: directory.path) else { return excludeFromBackup(directory) }
+        try? manager.createDirectory(at: directory, withIntermediateDirectories: true,
+                                     attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        excludeFromBackup(directory)
     }
 
     /// Renames an unparseable file out of the way, so the next write cannot destroy what was there.

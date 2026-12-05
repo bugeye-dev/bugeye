@@ -61,9 +61,11 @@ public object Bugeye {
     private val flagRegistrations = CopyOnWriteArrayList<FlagsRegistration>()
 
     /** True once the runtime is attached. Hot paths can check this before building records. */
+    @JvmStatic
     public val isInstalled: Boolean get() = runtime != null
 
     /** Applies [config]. Safe to call at any time; later calls replace earlier ones. */
+    @JvmStatic
     public fun configure(config: BugeyeConfig) {
         synchronized(lock) {
             pendingConfig = config
@@ -76,17 +78,22 @@ public object Bugeye {
      * `Bugeye.configure { accent(color); badgeText("QA") }`. Settings the block leaves out keep their
      * defaults, not what an earlier call set.
      */
+    @JvmStatic
+    @JvmSynthetic
     public fun configure(block: BugeyeConfig.Builder.() -> Unit) {
         configure(BugeyeConfig.Builder().apply(block).build())
     }
 
     /** Brings the tools UI to the foreground. */
+    @JvmStatic
+    @JvmOverloads
     public fun open(context: Context? = null) {
         runtime?.open(context)
     }
 
     /** Connects the runtime and hands over everything registered so far. Called by the runtime. */
     @BugeyeInternalApi
+    @JvmStatic
     public fun attachRuntime(runtime: BugeyeRuntime) {
         synchronized(lock) {
             this.runtime = runtime
@@ -103,12 +110,14 @@ public object Bugeye {
 
     /** Records a completed (or failed) HTTP call. The OkHttp integration calls this for you. */
     @BugeyeInternalApi
+    @JvmStatic
     public fun recordExchange(exchange: HttpExchange) {
         runtime?.recordExchange(exchange)
     }
 
     /** Replaces the recorded call with [id] by [transform] of it. */
     @BugeyeInternalApi
+    @JvmStatic
     public fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
         runtime?.updateExchange(id, transform)
     }
@@ -118,12 +127,16 @@ public object Bugeye {
      * request's headers as sent, in order.
      */
     @BugeyeInternalApi
+    @JvmStatic
+    @JvmOverloads
     public fun resolveMock(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockOutcome? =
         runtime?.resolveMock(method, url, headers)
 
     // ---- Events ----
 
     /** Records an event with no renaming or filtering. */
+    @JvmStatic
+    @JvmOverloads
     public fun logEvent(
         name: String,
         properties: Map<String, Any?> = emptyMap(),
@@ -134,6 +147,7 @@ public object Bugeye {
     }
 
     /** Records an event where the declared and sent forms differ. */
+    @JvmStatic
     public fun logEvent(entry: EventEntry) {
         runtime?.logEvent(entry)
     }
@@ -142,6 +156,7 @@ public object Bugeye {
      * Publishes the full set of properties your SDK merges onto every event after capture. Pass the
      * complete snapshot each time; it replaces the previous one.
      */
+    @JvmStatic
     public fun setGlobalProperties(properties: Map<String, Any?>) {
         val current = runtime ?: return
         current.setGlobalProperties(properties.mapValues { it.value.toString() })
@@ -150,6 +165,8 @@ public object Bugeye {
     // ---- Crashes ----
 
     /** Records a handled error. */
+    @JvmStatic
+    @JvmOverloads
     public fun logCrash(throwable: Throwable, outcome: CrashEntry.Outcome = CrashEntry.Outcome.REPORTED) {
         val current = runtime ?: return
         current.logCrash(
@@ -165,11 +182,13 @@ public object Bugeye {
     }
 
     /** Records a prebuilt crash, error or breadcrumb. */
+    @JvmStatic
     public fun logCrash(entry: CrashEntry) {
         runtime?.logCrash(entry)
     }
 
     /** Records a breadcrumb: a note that explains what led up to a later crash. */
+    @JvmStatic
     public fun leaveBreadcrumb(message: String) {
         val current = runtime ?: return
         current.logCrash(
@@ -187,6 +206,7 @@ public object Bugeye {
     // ---- Flags ----
 
     /** Adds flags to the Flags screen. Registering a key twice replaces the earlier definition. */
+    @JvmStatic
     public fun registerFlags(vararg flags: Flag) {
         synchronized(lock) {
             flags.forEach {
@@ -201,12 +221,14 @@ public object Bugeye {
      * Whether [flag] is switched on; its [Flag.defaultEnabled] until someone toggles it. Callable
      * from any thread. Right after launch it may wait up to one second for the saved choices to load.
      */
+    @JvmStatic
     public fun isEnabled(flag: Flag): Boolean = runtime?.isEnabled(flag) ?: flag.defaultEnabled
 
     /**
      * Whether the registered flag with this [key] is switched on; false for an unknown key.
      * Callable from any thread. Right after launch it may wait up to one second for the saved choices to load.
      */
+    @JvmStatic
     public fun isEnabled(key: String): Boolean {
         val current = runtime
         if (current != null) return current.isEnabled(key)
@@ -217,6 +239,7 @@ public object Bugeye {
      * Calls [listener] each time a flag is toggled. Close the result to stop listening. Nothing
      * is delivered while no runtime is attached.
      */
+    @JvmStatic
     public fun addFlagsListener(listener: FlagsListener): AutoCloseable {
         if (!runtimePresent) return AutoCloseable { }
         val registration = FlagsRegistration(listener)
@@ -230,6 +253,7 @@ public object Bugeye {
     // ---- Links ----
 
     /** Supplies the list shown by the link launcher. Each entry is opened as an `ACTION_VIEW` intent. */
+    @JvmStatic
     public fun setLinks(links: List<DevLink>) {
         if (!runtimePresent) return
         synchronized(lock) {
@@ -241,6 +265,7 @@ public object Bugeye {
     // ---- Storage ----
 
     /** Supplies the key-value store shown by the preferences editor. */
+    @JvmStatic
     public fun setPrefsSource(source: PrefsSource) {
         if (!runtimePresent) return
         synchronized(lock) {
@@ -253,18 +278,21 @@ public object Bugeye {
 
     /** Opens a WebView visit that later local-storage writes and navigations attach to. */
     @BugeyeInternalApi
+    @JvmStatic
     public fun recordWebVisit(visit: WebVisit) {
         runtime?.recordWebVisit(visit)
     }
 
     /** Records a `localStorage` write against the newest WebView visit. */
     @BugeyeInternalApi
+    @JvmStatic
     public fun recordWebStorage(key: String, value: String) {
         runtime?.recordWebStorage(key, value)
     }
 
     /** Records a page navigation against the newest WebView visit. */
     @BugeyeInternalApi
+    @JvmStatic
     public fun recordWebNavigation(url: String, phase: WebVisit.Phase) {
         runtime?.recordWebNavigation(url, phase)
     }
@@ -273,6 +301,7 @@ public object Bugeye {
 
     /** Records one measured launch. `LaunchTimer` calls this for you. */
     @BugeyeInternalApi
+    @JvmStatic
     public fun recordLaunchSample(sample: LaunchSample) {
         runtime?.recordLaunchSample(sample)
     }

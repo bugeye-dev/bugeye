@@ -80,7 +80,8 @@ internal class MockBook(
     /** The first enabled rule in list order that matches the request, or null. */
     fun firstMatch(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockRule? {
         gate.await()
-        return _rules.value.firstOrNull { it.matches(method, url, headers) }
+        // A rule that fails while matching is skipped; it never stops the rules after it.
+        return _rules.value.firstOrNull { rule -> runCatching { rule.matches(method, url, headers) }.getOrDefault(false) }
     }
 
     /** [this] stamped with the id and name of the [rule] that produced it. */

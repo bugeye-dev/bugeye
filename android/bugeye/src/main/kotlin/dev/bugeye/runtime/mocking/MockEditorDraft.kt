@@ -44,6 +44,10 @@ internal data class MockEditorDraft(
     val problem: String?
         get() = when {
             pattern.isBlank() -> "Enter the URL to match"
+            urlType == MockMatchType.REGEX && pattern.trim().length > MockRule.MAX_PATTERN_LENGTH ->
+                "A pattern can be at most ${MockRule.MAX_PATTERN_LENGTH} characters"
+            urlType == MockMatchType.REGEX && !MockRule.isValidRegex(pattern.trim()) ->
+                "This pattern is not a valid regular expression"
             delayMs == null -> "Delay must be a whole number of milliseconds"
             action == ActionKind.RESPOND && statusCode == null -> "Status must be 100 to 599"
             action == ActionKind.RESPOND && bodyEncoding == MockBodyEncoding.BASE64 &&

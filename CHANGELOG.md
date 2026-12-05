@@ -51,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: a web visit the trail opens itself no longer uses its URL as a title, so a token in the URL stays out of saved and exported data.
 - Android: a web view records again after its visit was cleared or pushed out by newer visits.
 - Android: `WebViewTracker.trackLoad` takes the web view to bind the visit to it, and visits match on normalised URLs otherwise.
+- Android: event values nested deeper than 4 levels are stored with plain slashes, as on iOS.
 - iOS: each tracked web view keeps its own web history visit, so two web views no longer mix, and a reused web view moves to the visit opened for its next URL.
 - Android: the tools activity is no longer exported.
 - Android: `lintDebug` passes.

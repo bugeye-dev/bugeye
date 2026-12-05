@@ -135,7 +135,13 @@ internal object EventValues {
         if (level > MAX_TEXT_DEPTH) return JsonValue.Str(raw.toString())
         val deep = collapsed || level > MAX_DEPTH
         val built = build { child -> convert(child, level + 1, deep) }
-        return if (level > MAX_DEPTH && !collapsed) JsonValue.Str(built.toJson().toString()) else built
+        return if (level > MAX_DEPTH && !collapsed) JsonValue.Str(jsonText(built.toJson())) else built
+    }
+
+    private fun jsonText(json: Any): String = when (json) {
+        is JSONObject -> SpecJson.text(json)
+        is JSONArray -> SpecJson.text(json)
+        else -> json.toString()
     }
 
     private inline fun finite(value: Double, number: () -> Double): JsonValue = when {

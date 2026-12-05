@@ -8,6 +8,10 @@ import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
 import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.graphics.createBitmap
 import dev.bugeye.runtime.launcher.BubbleView
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
@@ -21,6 +25,9 @@ import java.io.ByteArrayOutputStream
  * window is drawn (which is why a window with a bubble is drawn with `View.draw` instead of
  * `PixelCopy`, which copies the bubble along with everything else). Content that only a surface can
  * show (video, maps) is blank in a drawn capture.
+ *
+ * A window marked `FLAG_SECURE` (a card or one-time-code screen) is never captured; [availability]
+ * says so, and the share screen shows that the screen blocks screenshots.
  */
 internal object AppSnapshot {
 
@@ -30,14 +37,37 @@ internal object AppSnapshot {
     /** Bumped by every capture and discard, so a late `PixelCopy` result cannot resurrect a dropped image. */
     private var generation = 0
 
+    /** What the share screen can offer. Observable, so a screen that reads it follows every capture and discard. */
+    var availability by mutableStateOf(ScreenshotAvailability.NONE)
+        private set
+
     /** True while a screenshot is held. */
     val isAvailable: Boolean get() = bitmap != null
+
+    /** Whether a window with these `LayoutParams.flags` must not be captured. */
+    fun isSecure(windowFlags: Int): Boolean = windowFlags and WindowManager.LayoutParams.FLAG_SECURE != 0
+
+    /** Records that the screen under the tools blocks screenshots; nothing is held. */
+    fun markBlocked() {
+        discard()
+        availability = ScreenshotAvailability.BLOCKED_BY_SECURE_WINDOW
+    }
+
+    private fun hold(image: Bitmap) {
+        bitmap = image
+        availability = ScreenshotAvailability.AVAILABLE
+    }
 
     /** Captures [host]'s window. Main thread only; any other call does nothing. */
     fun capture(host: Activity?) {
         if (Looper.myLooper() != Looper.getMainLooper()) return
-        if (host == null || host is BugeyeHostActivity || host.isFinishing) return
+        // Whatever was held belongs to an earlier open: never keep it past this one.
         discard()
+        if (host == null || host is BugeyeHostActivity || host.isFinishing) return
+        if (isSecure(host.window?.attributes?.flags ?: 0)) {
+            markBlocked()
+            return
+        }
         val decor = host.window?.decorView as? ViewGroup ?: return
         if (decor.width <= 0 || decor.height <= 0) return
         val target = try {
@@ -50,7 +80,7 @@ internal object AppSnapshot {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bubbles.isEmpty()) {
             try {
                 PixelCopy.request(host.window, target, { result ->
-                    if (result == PixelCopy.SUCCESS && generation == mine) bitmap = target
+                    if (result == PixelCopy.SUCCESS && generation == mine) hold(target)
                 }, Handler(Looper.getMainLooper()))
                 return
             } catch (_: IllegalArgumentException) {
@@ -61,7 +91,7 @@ internal object AppSnapshot {
         bubbles.forEach { it.visibility = android.view.View.INVISIBLE }
         try {
             decor.draw(Canvas(target))
-            bitmap = target
+            hold(target)
         } finally {
             bubbles.forEachIndexed { index, bubble -> bubble.visibility = visibility[index] }
         }
@@ -78,5 +108,9 @@ internal object AppSnapshot {
     fun discard() {
         generation++
         bitmap = null
+        availability = ScreenshotAvailability.NONE
     }
 }
+
+/** Whether the share screen has a screenshot to attach, and if not, why. */
+internal enum class ScreenshotAvailability { AVAILABLE, BLOCKED_BY_SECURE_WINDOW, NONE }

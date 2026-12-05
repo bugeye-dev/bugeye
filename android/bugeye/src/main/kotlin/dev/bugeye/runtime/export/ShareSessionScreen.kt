@@ -60,7 +60,9 @@ internal fun ShareSessionScreen() {
     }
     val scope = rememberCoroutineScope()
     var note by remember { mutableStateOf("") }
-    val hasScreenshot = remember { AppSnapshot.isAvailable }
+    // Read on every composition: a capture or an export changes what is available.
+    val availability = AppSnapshot.availability
+    val hasScreenshot = availability == ScreenshotAvailability.AVAILABLE
     var attachScreenshot by remember { mutableStateOf(true) }
     var includeSecrets by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
@@ -147,10 +149,11 @@ internal fun ShareSessionScreen() {
             onChange = { attachScreenshot = it },
         )
         CaptionText(
-            text = if (hasScreenshot) {
-                "Shows the screen as it was. Not masked."
-            } else {
-                "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
+            text = when (availability) {
+                ScreenshotAvailability.AVAILABLE -> "Shows the screen as it was. Not masked."
+                ScreenshotAvailability.BLOCKED_BY_SECURE_WINDOW -> "This screen blocks screenshots."
+                ScreenshotAvailability.NONE ->
+                    "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
             },
             color = BugeyeTheme.textSecondary,
         )

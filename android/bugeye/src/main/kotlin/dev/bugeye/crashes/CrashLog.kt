@@ -16,7 +16,8 @@ import org.json.JSONObject
  * anything deferred to a coroutine or a background flush would be lost with the process.
  *
  * Append-only, with a rewrite once the file exceeds [MAX_RECORDS], which keeps the crash path to a
- * single small append in the common case.
+ * single small append in the common case. Eviction follows [CrashTrimPolicy]: breadcrumbs and
+ * handled errors go before uncaught crashes.
  */
 class CrashLog(context: Context) {
 
@@ -50,12 +51,13 @@ class CrashLog(context: Context) {
         val record = incoming.copy(id = idSequence.incrementAndGet())
         synchronized(lock) {
             // Update the in-memory view first so the UI is correct even if the disk write fails.
-            val updated = (listOf(record) + _records.value).take(MAX_RECORDS)
+            val combined = listOf(record) + _records.value
+            val updated = CrashTrimPolicy.trim(combined, MAX_RECORDS)
             _records.value = updated
             runCatching {
-                if (updated.size >= MAX_RECORDS) {
-                    // Oldest entries have rolled off; rewrite rather than append.
-                    file.writeText(updated.reversed().joinToString("\n") { it.toJson().toString() })
+                if (updated.size < combined.size) {
+                    // Entries have been evicted; rewrite rather than append.
+                    file.writeText(updated.reversed().joinToString("") { it.toJson().toString() + "\n" })
                 } else {
                     file.appendText(record.toJson().toString() + "\n")
                 }
@@ -78,7 +80,7 @@ class CrashLog(context: Context) {
             .filter { it.isNotBlank() }
             .mapNotNull { line -> runCatching { JSONObject(line).toRecord() }.getOrNull() }
             .reversed()
-            .take(MAX_RECORDS)
+            .let { CrashTrimPolicy.trim(it, MAX_RECORDS) }
     }.getOrDefault(emptyList())
 
     private fun CrashEntry.toJson(): JSONObject = JSONObject().apply {

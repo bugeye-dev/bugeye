@@ -88,6 +88,26 @@ internal class MockBook(
         if (index >= 0) list.toMutableList().also { it[index] = rule } else list + rule
     }
 
+    /**
+     * Appends [incoming] after the rules already here. An id that is already taken (by an existing rule
+     * or an earlier incoming one) is replaced by a new one. Returns how many rules got a new id.
+     * Waits for the first load, so the count is real: call off the main thread.
+     */
+    fun append(incoming: List<MockRule>): Int {
+        gate.await()
+        var renumbered = 0
+        change { list ->
+            renumbered = 0
+            val taken = list.mapTo(HashSet()) { it.id }
+            list + incoming.map { rule ->
+                val unique = if (rule.id in taken) rule.copy(id = SpecJson.newId()).also { renumbered++ } else rule
+                taken += unique.id
+                unique
+            }
+        }
+        return renumbered
+    }
+
     fun delete(id: String) = change { list -> list.filterNot { it.id == id } }
 
     fun setEnabled(id: String, enabled: Boolean) =

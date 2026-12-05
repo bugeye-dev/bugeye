@@ -3,6 +3,8 @@ package dev.bugeye.runtime.export
 import android.content.ActivityNotFoundException
 import android.content.Context
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.runtime.mocking.MockRule
+import dev.bugeye.runtime.mocking.MockRulesTransfer
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,7 +37,7 @@ internal object ExportSharing {
     }
 }
 
-/** The single-file export that is not a session bundle. */
+/** The two single-file exports that are not session bundles. */
 internal object ExportActions {
 
     /** Shares a masked HAR of [exchanges]; the sentence to show on failure, else null. */
@@ -48,5 +50,17 @@ internal object ExportActions {
         }
         val name = ExportFiles.name(app.name, app.id, System.currentTimeMillis(), "har")
         return ExportSharing.share(context, name, bytes, "application/json")
+    }
+
+    /** Shares the mock rules document, masked or not; the sentence to show on failure, else null. */
+    suspend fun shareRules(context: Context, rules: List<MockRule>, masked: Boolean): String? {
+        val bytes = try {
+            withContext(Dispatchers.Default) {
+                MockRulesTransfer.exportText(rules, masked).toByteArray(Charsets.UTF_8)
+            }
+        } catch (error: Exception) {
+            return "Could not write the rules file: ${error.message ?: error::class.java.simpleName}."
+        }
+        return ExportSharing.share(context, "mock-rules.json", bytes, "application/json")
     }
 }

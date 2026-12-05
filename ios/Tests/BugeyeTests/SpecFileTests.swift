@@ -1,0 +1,161 @@
+import XCTest
+@testable import Bugeye
+
+/// The spec's reader and writer rules, against `SpecFile` and the stores built on it.
+final class SpecFileTests: XCTestCase {
+
+    private struct Body: Codable, Equatable { var items: [String] }
+
+    private func makeFile(_ name: String = "x.json", in directory: URL? = nil, fileSystem: SpecFileSystem = .live) -> SpecFile {
+        SpecFile(url: (directory ?? makeTempDirectory()).appendingPathComponent(name), format: "bugeye/test", fileSystem: fileSystem,
+                 clock: { Date(timeIntervalSince1970: 1_800_000_000) })
+    }
+
+    // MARK: - Versions
+
+    func testANewerVersionLoadsNothingAndIsNeverOverwritten() throws {
+        let file = makeFile()
+        let original = #"{"format":"bugeye/test","version":2,"items":["from the future"]}"#
+        try Data(original.utf8).write(to: file.url)
+
+        guard case .newerVersion = file.readDocument(Body.self) else { return XCTFail("expected newerVersion") }
+        XCTAssertFalse(file.writeDocument(Body(items: ["mine"])))
+        file.remove()
+        XCTAssertEqual(try String(contentsOf: file.url, encoding: .utf8), original)
+    }
+
+    func testAWriterThatNeverReadStillRefusesToOverwriteANewerFile() throws {
+        let file = makeFile()
+        let original = #"{"format":"bugeye/test","version":7,"items":[]}"#
+        try Data(original.utf8).write(to: file.url)
+        XCTAssertFalse(file.writeDocument(Body(items: ["mine"])))
+        XCTAssertEqual(try String(contentsOf: file.url, encoding: .utf8), original)
+    }
+
+    func testANewerJSONLinesFileIsNotAppendedToOrRewritten() throws {
+        let file = makeFile("x.jsonl")
+        let original = "{\"format\":\"bugeye/test\",\"version\":2}\n{\"a\":1}\n"
+        try Data(original.utf8).write(to: file.url)
+        guard case .newerVersion = file.readLines() else { return XCTFail("expected newerVersion") }
+        XCTAssertFalse(file.append(line: Data("{}".utf8)))
+        XCTAssertFalse(file.rewrite(lines: []))
+        XCTAssertEqual(try String(contentsOf: file.url, encoding: .utf8), original)
+    }
+
+    func testAnOlderOrCurrentVersionReads() throws {
+        let file = makeFile()
+        XCTAssertTrue(file.writeDocument(Body(items: ["a"])))
+        guard case .loaded(let body) = file.readDocument(Body.self) else { return XCTFail() }
+        XCTAssertEqual(body, Body(items: ["a"]))
+    }
+
+    // MARK: - Unreadable files
+
+    func testAnUnparseableDocumentIsRenamedWithATimestampAndTheStoreStartsEmpty() throws {
+        let directory = makeTempDirectory()
+        let file = makeFile(in: directory)
+        try Data("{ nope".utf8).write(to: file.url)
+        guard case .unreadable = file.readDocument(Body.self) else { return XCTFail() }
+        XCTAssertFalse(file.exists)
+        XCTAssertEqual(try String(contentsOf: directory.appendingPathComponent("x.json.unreadable-1800000000000"), encoding: .utf8), "{ nope")
+        XCTAssertTrue(file.writeDocument(Body(items: [])), "a fresh file can be written afterwards")
+    }
+
+    func testTheWrongFormatIsUnreadable() throws {
+        let directory = makeTempDirectory()
+        let file = makeFile(in: directory)
+        try Data(#"{"format":"bugeye/other","version":1,"items":[]}"#.utf8).write(to: file.url)
+        guard case .unreadable = file.readDocument(Body.self) else { return XCTFail() }
+        XCTAssertFalse(file.exists)
+    }
+
+    func testAJSONLinesFileWithoutAHeaderIsUnreadable() throws {
+        let directory = makeTempDirectory()
+        let file = makeFile("x.jsonl", in: directory)
+        try Data("{\"a\":1}\n".utf8).write(to: file.url)
+        guard case .unreadable = file.readLines() else { return XCTFail() }
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: directory.path).contains { $0.hasPrefix("x.jsonl.unreadable-") })
+    }
+
+    // MARK: - Bad records
+
+    func testAppendAfterATornLastLineStartsANewLine() throws {
+        let file = makeFile("x.jsonl")
+        XCTAssertTrue(file.append(line: Data(#"{"n":1}"#.utf8)))
+        let handle = try FileHandle(forWritingTo: file.url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(#"{"n":"#.utf8))
+        try handle.close()
+        XCTAssertTrue(file.append(line: Data(#"{"n":3}"#.utf8)))
+        guard case .loaded(let lines) = file.readLines() else { return XCTFail() }
+        XCTAssertEqual(lines.last.map { String(decoding: $0, as: UTF8.self) }, #"{"n":3}"#)
+    }
+
+    func testTheFirstAppendWritesTheHeaderFirst() throws {
+        let file = makeFile("x.jsonl")
+        XCTAssertTrue(file.append(line: Data(#"{"n":1}"#.utf8)))
+        let lines = try String(contentsOf: file.url, encoding: .utf8).split(separator: "\n")
+        XCTAssertEqual(lines.map(String.init), [#"{"format":"bugeye/test","version":1}"#, #"{"n":1}"#])
+    }
+
+    // MARK: - Atomic writes
+
+    private final class Recorder {
+        var temps: [URL] = []
+        var replaced: [(from: URL, to: URL)] = []
+    }
+
+    func testEveryWriteGoesThroughATempFileAndARename() throws {
+        let recorder = Recorder()
+        let live = SpecFileSystem.live
+        let recording = SpecFileSystem(
+            writeTemp: { data, url in recorder.temps.append(url); try live.writeTemp(data, url) },
+            replace: { from, to in recorder.replaced.append((from, to)); try live.replace(from, to) })
+        let file = makeFile(fileSystem: recording)
+
+        XCTAssertTrue(file.writeDocument(Body(items: ["a"])))
+        XCTAssertTrue(file.rewrite(lines: [Data("{}".utf8)]))
+
+        XCTAssertEqual(recorder.temps.count, 2)
+        for temp in recorder.temps {
+            XCTAssertNotEqual(temp, file.url, "the target is never written in place")
+            XCTAssertEqual(temp.deletingLastPathComponent(), file.url.deletingLastPathComponent(), "same directory, so the rename is atomic")
+        }
+        XCTAssertEqual(recorder.replaced.map(\.to), [file.url, file.url])
+        XCTAssertEqual(recorder.replaced.map(\.from), recorder.temps)
+        let leftovers = try FileManager.default.contentsOfDirectory(atPath: file.url.deletingLastPathComponent().path)
+        XCTAssertEqual(leftovers, ["x.json"], "no temp file is left behind")
+    }
+
+    func testAFailedWriteKeepsTheOldFileAndCleansUp() throws {
+        let file = makeFile()
+        XCTAssertTrue(file.writeDocument(Body(items: ["old"])))
+        let failing = SpecFile(url: file.url, format: "bugeye/test", fileSystem: SpecFileSystem(
+            writeTemp: SpecFileSystem.live.writeTemp, replace: { _, _ in throw CocoaError(.fileWriteUnknown) }))
+        XCTAssertFalse(failing.writeDocument(Body(items: ["new"])))
+        guard case .loaded(let body) = file.readDocument(Body.self) else { return XCTFail() }
+        XCTAssertEqual(body.items, ["old"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: file.url.deletingLastPathComponent().path), ["x.json"])
+    }
+
+    // MARK: - Location
+
+    func testTheDirectoryIsCreatedOnDemandAndExcludedFromBackup() throws {
+        let parent = makeTempDirectory()
+        let directory = parent.appendingPathComponent("Bugeye", isDirectory: true)
+        let file = SpecFile(url: directory.appendingPathComponent("x.json"), format: "bugeye/test")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+        XCTAssertTrue(file.writeDocument(Body(items: [])))
+        let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true)
+    }
+
+    func testTheDefaultFilesAreTheSpecNamesUnderApplicationSupportBugeye() throws {
+        let directory = try XCTUnwrap(BugeyeStorage.defaultDirectory)
+        XCTAssertEqual(directory.lastPathComponent, "Bugeye")
+        XCTAssertEqual(directory.deletingLastPathComponent().lastPathComponent, "Application Support")
+        for name in ["mock-rules.json", "crashes.jsonl", "web-trail.json", "launch-stats.json", "flags.json", "session-state.json"] {
+            XCTAssertEqual(BugeyeStorage.fileURL(name)?.lastPathComponent, name)
+        }
+    }
+}

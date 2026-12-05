@@ -17,14 +17,64 @@ enum BugeyeHub {
     /// True once `install()` has actually started Bugeye (not when it was refused).
     static var isInstalled: Bool { installed }
 
-    /// Whether the release guard lets Bugeye run in this build.
+    /// Where the build environment comes from. Tests replace it to simulate a refused build.
+    static var environmentProvider: () -> BuildEnvironment = { .current }
+
+    private static let environmentLock = NSLock()
+    private static var cachedEnvironment: BuildEnvironment?
+
+    /// The build environment, read once (it looks at the bundle on disk).
+    private static var environment: BuildEnvironment {
+        environmentLock.lock()
+        defer { environmentLock.unlock() }
+        if let cachedEnvironment { return cachedEnvironment }
+        let current = environmentProvider()
+        cachedEnvironment = current
+        return current
+    }
+
+    /// Whether the release guard lets Bugeye run in this build. Every public `Bugeye` method checks
+    /// this first. The environment is cached; `allowsAppStoreBuilds` is read each time, so setting it
+    /// before the first call still takes effect.
     static var isAllowedInThisBuild: Bool {
-        ReleaseGuard.allowsInstall(in: .current, allowsAppStoreBuilds: BugeyeConfig.shared.allowsAppStoreBuilds)
+        ReleaseGuard.allowsInstall(in: environment, allowsAppStoreBuilds: BugeyeConfig.shared.allowsAppStoreBuilds)
+    }
+
+    // MARK: - Flag defaults in a refused build
+
+    private static let refusedLock = NSLock()
+    private static var refusedDefaults: [String: Bool] = [:]
+
+    /// In a refused build the flag store is never touched; the registered defaults are kept here.
+    static func registerRefusedDefaults(_ flags: [Flag]) {
+        refusedLock.lock()
+        defer { refusedLock.unlock() }
+        for flag in flags { refusedDefaults[flag.key] = flag.defaultValue }
+    }
+
+    static func refusedDefault(for key: String) -> Bool {
+        refusedLock.lock()
+        defer { refusedLock.unlock() }
+        return refusedDefaults[key] ?? false
+    }
+
+    /// Back to a fresh process, as far as the hub is concerned. Tests only.
+    static func resetForTesting() {
+        installed = false
+        refused = false
+        environmentLock.lock()
+        cachedEnvironment = nil
+        environmentProvider = { .current }
+        environmentLock.unlock()
+        refusedLock.lock()
+        refusedDefaults = [:]
+        refusedLock.unlock()
+        URLProtocol.unregisterClass(NetworkCapture.self)
     }
 
     /// Call as early as possible, before the first network request is made.
     static func install() {
-        install(environment: .current)
+        install(environment: environment)
     }
 
     /// `install()` with an injectable build environment.

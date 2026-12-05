@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// Whether the person walked away from an export before it finished.
+final class ExportJob {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+}
+
 /// The sheet behind "Share session": a note, two switches, and Share.
 struct ShareSessionView: View {
     let onDone: () -> Void
@@ -9,6 +27,8 @@ struct ShareSessionView: View {
     @State private var includeSecrets = false
     @State private var isWorking = false
     @State private var errorText: String?
+    /// The export in progress. Cancel marks it, so its result is dropped instead of opening a late share sheet.
+    @State private var job: ExportJob?
 
     private var hasScreenshot: Bool { OverlayPresenter.shared.appScreenshot != nil }
 
@@ -68,11 +88,16 @@ struct ShareSessionView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel", action: onDone).foregroundColor(BugeyeTheme.accent)
+                    Button("Cancel") {
+                        job?.cancel()
+                        onDone()
+                    }
+                    .foregroundColor(BugeyeTheme.accent)
                 }
             }
         }
         .navigationViewStyle(.stack)
+        .onDisappear { job?.cancel() }
         .preferredColorScheme(.dark)
         .accentColor(BugeyeTheme.accent)
     }
@@ -85,6 +110,8 @@ struct ShareSessionView: View {
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let secrets = includeSecrets
         let exporter = SessionExporter()
+        let job = ExportJob()
+        self.job = job
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result {
                 try exporter.export(snapshot, options: SessionExportOptions(
@@ -93,12 +120,23 @@ struct ShareSessionView: View {
                     includeSecrets: secrets))
             }
             DispatchQueue.main.async {
+                guard !job.isCancelled else {
+                    if case .success(let url) = result { ExportFiles.discard(url) }
+                    return
+                }
                 isWorking = false
                 switch result {
                 case .success(let url): OverlayPresenter.shared.share(fileURL: url)
-                case .failure: errorText = "Could not build the session file."
+                case .failure(let error):
+                    errorText = Self.failureText(error)
                 }
             }
         }
+    }
+
+    /// "Could not build the session file: the session is too large for one .bugeye file."
+    static func failureText(_ error: Error) -> String {
+        let reason = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        return reason.isEmpty ? "Could not build the session file." : "Could not build the session file: \(reason)."
     }
 }

@@ -22,6 +22,11 @@ android {
         unitTests.all {
             // The shared redaction vectors live in the repository's spec directory.
             it.systemProperty("bugeye.spec.dir", rootProject.projectDir.resolve("../spec").canonicalPath)
+            // Where the export cross-check test writes its documents for spec/tools/validate.py;
+            // set BUGEYE_EXPORT_DIR or -Pbugeye.export.dir to turn it on.
+            val exportDir = providers.environmentVariable("BUGEYE_EXPORT_DIR")
+                .orElse(providers.gradleProperty("bugeye.export.dir")).orNull
+            if (!exportDir.isNullOrEmpty()) it.systemProperty("bugeye.export.dir", exportDir)
         }
     }
 }

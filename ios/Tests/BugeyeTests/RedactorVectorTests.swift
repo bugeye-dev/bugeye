@@ -1,8 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// Runs the cross-platform redaction vectors in `spec/fixtures/redaction`, the same files the
-/// Android suite loads, so "both platforms mask alike" is enforced rather than claimed.
 final class RedactorVectorTests: XCTestCase {
     private struct NameCase: Decodable { let name: String; let sensitive: Bool }
     private struct HeaderCase: Decodable { let name: String; let value: String; let expected: String }
@@ -45,7 +43,7 @@ final class RedactorVectorTests: XCTestCase {
         XCTAssertFalse(cases.isEmpty)
         for item in cases {
             let actual = Redactor.maskBody(item.input, contentType: item.contentType)
-            // Key order and whitespace of masked JSON are unspecified: compare parsed values.
+            // Key order and whitespace of masked JSON are unspecified, so compare parsed values.
             if let a = Self.parsed(actual), let e = Self.parsed(item.expected) {
                 XCTAssertTrue((a as AnyObject).isEqual(e), "\(item.input) -> \(actual)")
             } else {

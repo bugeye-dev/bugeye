@@ -1,9 +1,7 @@
 import Foundation
 
-/// What the tester chose in the Share session sheet.
 struct SessionExportOptions {
     var notes: String?
-    /// PNG of the app as it looked before the tools opened; nil leaves the screenshot out.
     var screenshot: Data?
     /// True writes the network capture and events unmasked, and `masked: false` in the manifest.
     var includeSecrets = false
@@ -27,15 +25,12 @@ extension ZipArchive.Failure: LocalizedError {
     }
 }
 
-/// Builds a `.bugeye` bundle: a zip of `manifest.json` and the session's spec documents.
 struct SessionExporter {
     var app = SessionManifest.App.current()
     var device = SessionManifest.Device.current()
     var clock: () -> Date = Date.init
-    /// Where finished bundles go, each in a folder of its own (see ``ExportFiles``).
     var outputDirectory = ExportFiles.directory
 
-    /// Writes the bundle and returns its URL, `<app-name>-<yyyyMMdd-HHmmss>.bugeye`.
     func export(_ snapshot: SessionSnapshot, options: SessionExportOptions) throws -> URL {
         let now = clock()
         let masked = !options.includeSecrets
@@ -48,8 +43,7 @@ struct SessionExporter {
             throw SessionExportError.manifestFailed
         }
 
-        // The manifest first, so a reader that stops early still finds it. The HAR is the one large
-        // document: it is written into the zip entry by entry rather than built first.
+        // Manifest first, so a reader that stops early still finds it. The HAR streams entry by entry.
         return try ExportFiles.write(named: ExportFiles.name(app: app, at: now, extension: "bugeye"),
                                      in: outputDirectory) { handle in
             let writer = ZipArchive.Writer(handle: handle, modified: now)
@@ -69,17 +63,13 @@ struct SessionExporter {
 
     private static let harName = "network.har"
 
-    // MARK: - Documents
-
-    /// The bundle's spec documents by file name, except the manifest, the screenshot and the HAR
-    /// (``export(_:options:)`` streams that one).
     func documents(for snapshot: SessionSnapshot, masked: Bool) throws -> [String: Data] {
         var files: [String: Data] = [:]
         files["events.json"] = try EventsExporter(masked: masked).data(events: snapshot.events)
         let encoder = SpecJSON.makeEncoder()
         files["crashes.jsonl"] = SpecFile.encodeLines(format: "bugeye/crash-log",
                                                       lines: snapshot.crashes.reversed().compactMap { try? encoder.encode($0.capped()) })
-        // The web trail is always written the way it is stored: masked, without the auth token.
+        // Written as stored: masked, without the auth token.
         files["web-trail.json"] = SpecFile.encodeDocument(format: "bugeye/web-trail",
                                                           body: WebTrailDocument(visits: snapshot.webVisits.reversed().map(\.persistable)))
         files["launch-stats.json"] = SpecFile.encodeDocument(format: "bugeye/launch-stats",

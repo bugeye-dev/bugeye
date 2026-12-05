@@ -1,9 +1,7 @@
 import UIKit
 
-/// The app as it looked before the tools covered it.
 enum AppSnapshot {
-    /// An image of the host's key window, or else its topmost visible window, leaving out
-    /// Bugeye's own windows. nil when there is nothing to draw.
+    /// The key window, else the topmost visible one, without Bugeye's own windows.
     static func capture(in host: PresentationHost) -> UIImage? {
         let windows: [UIWindow]
         switch host {
@@ -22,5 +20,4 @@ enum AppSnapshot {
     }
 }
 
-/// A window the tools themselves show, so a snapshot can leave it out.
 final class ToolsWindow: UIWindow {}

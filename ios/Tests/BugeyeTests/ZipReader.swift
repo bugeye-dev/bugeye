@@ -1,7 +1,6 @@
 import Compression
 import Foundation
 
-/// A minimal zip reader for tests: lists the central directory and extracts stored or deflated entries.
 struct ZipReader {
     struct Entry {
         let name: String
@@ -20,7 +19,6 @@ struct ZipReader {
 
     init(data: Data) throws {
         self.data = data
-        // The end-of-central-directory record is the last 22+ bytes, signature 0x06054b50.
         guard data.count >= 22,
               let eocd = (0...(data.count - 22)).reversed().first(where: { Self.u32(data, $0) == 0x0605_4b50 }) else {
             throw CocoaError(.fileReadCorruptFile)

@@ -1,9 +1,6 @@
 import Foundation
 
-/// Writes a zip with every entry STORED (not compressed), so the format fits in one small type.
-///
-/// Why not `NSFileCoordinator` with `.forUploading`: it puts every file under a folder named
-/// after the staging directory, so `manifest.json` would not be at the root of the bundle.
+/// STORED only. Not `.forUploading`: it adds a top folder, so `manifest.json` isn't at the root.
 enum ZipArchive {
     struct Entry {
         let name: String
@@ -11,17 +8,13 @@ enum ZipArchive {
     }
 
     enum Failure: Error {
-        /// An entry or the archive is too large for the plain (non-zip64) format.
         case tooLarge
     }
 
-    /// Writes `entries`, in the order given, to `destination`.
     static func write(_ entries: [Entry], modified: Date, to destination: URL) throws {
         try data(for: entries, modified: modified).write(to: destination, options: .atomic)
     }
 
-    /// The whole archive in memory. Exports stream through ``Writer`` instead; this is for small
-    /// archives and tests, and goes through the same writer.
     static func data(for entries: [Entry], modified: Date) throws -> Data {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("bugeye-zip-\(UUID().uuidString)")
         guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
@@ -39,9 +32,7 @@ enum ZipArchive {
         return try Data(contentsOf: url)
     }
 
-    /// Writes a zip to a file entry by entry. An entry's bytes go to disk as they are produced; its
-    /// local header is written first with a zero checksum and size, then patched in place once the
-    /// bytes are known. Only the central directory (a few dozen bytes per entry) is kept in memory.
+    /// The local header goes out with a zero checksum and size, then is patched in place.
     final class Writer {
         private let handle: FileHandle
         private let dosTime: UInt16
@@ -50,7 +41,7 @@ enum ZipArchive {
         private var directory = Data()
         private var count = 0
 
-        /// Writes from the start of `handle`, which must be empty and positioned at 0.
+        /// `handle` must be empty and positioned at 0.
         init(handle: FileHandle, modified: Date) {
             self.handle = handle
             (dosTime, dosDate) = ZipArchive.dosStamp(modified)
@@ -60,7 +51,6 @@ enum ZipArchive {
             try addEntry(name: name) { sink in try sink(data) }
         }
 
-        /// Adds an entry whose bytes `body` hands to the `sink` it is given, in as many pieces as it likes.
         func addEntry(name: String, body: (_ sink: (Data) throws -> Void) throws -> Void) throws {
             let nameBytes = Data(name.utf8)
             guard nameBytes.count < Int(UInt16.max), count < Int(UInt16.max) - 1, offset < UInt64(UInt32.max) else {
@@ -68,17 +58,17 @@ enum ZipArchive {
             }
             let headerOffset = UInt32(offset)
             var header = Data()
-            header.append(le32(0x0403_4b50))            // local file header
-            header.append(le16(20))                     // version needed
+            header.append(le32(0x0403_4b50))
+            header.append(le16(20))
             header.append(le16(0x0800))                 // flags: UTF-8 names
-            header.append(le16(0))                      // method: stored
+            header.append(le16(0))
             header.append(le16(dosTime))
             header.append(le16(dosDate))
             header.append(le32(0))                      // checksum, patched below
             header.append(le32(0))                      // compressed size, patched below
             header.append(le32(0))                      // uncompressed size, patched below
             header.append(le16(UInt16(nameBytes.count)))
-            header.append(le16(0))                      // extra length
+            header.append(le16(0))
             header.append(nameBytes)
             try put(header)
 
@@ -97,9 +87,9 @@ enum ZipArchive {
             try handle.write(contentsOf: le32(crc) + le32(UInt32(size)) + le32(UInt32(size)))
             try handle.seek(toOffset: end)
 
-            directory.append(le32(0x0201_4b50))         // central directory header
-            directory.append(le16(20))                  // version made by
-            directory.append(le16(20))                  // version needed
+            directory.append(le32(0x0201_4b50))
+            directory.append(le16(20))
+            directory.append(le16(20))
             directory.append(le16(0x0800))
             directory.append(le16(0))
             directory.append(le16(dosTime))
@@ -108,28 +98,27 @@ enum ZipArchive {
             directory.append(le32(UInt32(size)))
             directory.append(le32(UInt32(size)))
             directory.append(le16(UInt16(nameBytes.count)))
-            directory.append(le16(0))                   // extra length
-            directory.append(le16(0))                   // comment length
-            directory.append(le16(0))                   // disk number
-            directory.append(le16(0))                   // internal attributes
-            directory.append(le32(0))                   // external attributes
+            directory.append(le16(0))
+            directory.append(le16(0))
+            directory.append(le16(0))
+            directory.append(le16(0))
+            directory.append(le32(0))
             directory.append(le32(headerOffset))
             directory.append(nameBytes)
             count += 1
         }
 
-        /// Writes the central directory and the end record. Call once, after the last entry.
         func finish() throws {
             guard offset + UInt64(directory.count) + 22 < UInt64(UInt32.max) else { throw Failure.tooLarge }
             var tail = directory
-            tail.append(le32(0x0605_4b50))              // end of central directory
+            tail.append(le32(0x0605_4b50))
             tail.append(le16(0))
             tail.append(le16(0))
             tail.append(le16(UInt16(count)))
             tail.append(le16(UInt16(count)))
             tail.append(le32(UInt32(directory.count)))
             tail.append(le32(UInt32(offset)))
-            tail.append(le16(0))                        // comment length
+            tail.append(le16(0))
             try put(tail)
         }
 
@@ -142,15 +131,13 @@ enum ZipArchive {
         }
     }
 
-    // MARK: - CRC-32 (IEEE 802.3, the zip checksum)
-
     private static let table: [UInt32] = (0..<256).map { index -> UInt32 in
         var value = UInt32(index)
         for _ in 0..<8 { value = value & 1 == 1 ? 0xEDB8_8320 ^ (value >> 1) : value >> 1 }
         return value
     }
 
-    /// The CRC-32 of `data`; pass the result for the earlier pieces as `continuing` to checksum a stream.
+    /// Pass the result for the earlier pieces as `continuing` to checksum a stream.
     static func crc32(_ data: Data, continuing previous: UInt32 = 0) -> UInt32 {
         var crc = ~previous
         table.withUnsafeBufferPointer { table in
@@ -160,8 +147,6 @@ enum ZipArchive {
         }
         return ~crc
     }
-
-    // MARK: - Encoding
 
     fileprivate static func le16(_ value: UInt16) -> Data { Data([UInt8(value & 0xFF), UInt8(value >> 8)]) }
 

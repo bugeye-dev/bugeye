@@ -1,7 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// Masked mock rules, per-export folders, event copy, matcher details and import limits.
 final class ExportHardeningTests: XCTestCase {
 
     private func tokenRule(enabled: Bool = true) -> MockRule {
@@ -20,8 +19,6 @@ final class ExportHardeningTests: XCTestCase {
         }
         return (headers, body, encoding)
     }
-
-    // MARK: Masked exports hide body tokens and sensitive header values
 
     func testMaskedRuleHidesTheBodyTokenAndSensitiveHeaderValues() throws {
         let original = tokenRule()
@@ -61,7 +58,6 @@ final class ExportHardeningTests: XCTestCase {
         let text = String(decoding: try XCTUnwrap(Data(base64Encoded: parts.body)), as: UTF8.self)
         XCTAssertFalse(text.contains("zzz9"))
         XCTAssertTrue(text.contains(Redactor.mask))
-        // Bytes that are not text have nothing to mask.
         let binary = MockRule(name: "p", url: .init(value: "/p"),
                               action: .respond(status: 200, headers: [], body: Data([0xFF, 0xFE, 0x00]).base64EncodedString(), bodyEncoding: .base64))
         XCTAssertEqual(binary.masked(), binary)
@@ -80,7 +76,6 @@ final class ExportHardeningTests: XCTestCase {
         let open = String(decoding: try XCTUnwrap(try exporter.documents(for: snapshot, masked: false)["mock-rules.json"]), as: UTF8.self)
         XCTAssertTrue(open.contains("eyJsecret"))
 
-        // And through the real zip path.
         let url = try exporter.export(snapshot, options: SessionExportOptions())
         let zip = try ZipReader(url: url)
         XCTAssertFalse(String(decoding: try zip.contents(of: "mock-rules.json"), as: UTF8.self).contains("eyJsecret"))
@@ -94,8 +89,6 @@ final class ExportHardeningTests: XCTestCase {
         let open = String(decoding: try XCTUnwrap(MockRulesTransfer.exportData(rules, masked: false)), as: UTF8.self)
         XCTAssertTrue(open.contains("eyJsecret"))
     }
-
-    // MARK: Each export gets its own folder; discard removes only that one
 
     func testEachExportGetsItsOwnFolderAndDiscardRemovesOnlyThatOne() throws {
         let root = makeTempDirectory().appendingPathComponent("bugeye-exports")
@@ -118,7 +111,6 @@ final class ExportHardeningTests: XCTestCase {
         try Data("x".utf8).write(to: elsewhere)
         ExportFiles.discard(elsewhere, in: root)
         XCTAssertTrue(FileManager.default.fileExists(atPath: elsewhere.path))
-        // Two levels down is not an export folder either.
         let deep = root.appendingPathComponent("a/b", isDirectory: true)
         try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
         try Data("x".utf8).write(to: deep.appendingPathComponent("f"))
@@ -155,15 +147,11 @@ final class ExportHardeningTests: XCTestCase {
                        "Could not build the session file: the manifest could not be written.")
     }
 
-    // MARK: Discarding a screenshot clears it
-
     func testDiscardingTheScreenshotClearsIt() {
         let presenter = OverlayPresenter(resolver: PresentationHostResolver(scenes: { [] }, appWindow: { nil }), center: NotificationCenter())
         presenter.discardScreenshot()
         XCTAssertNil(presenter.appScreenshot)
     }
-
-    // MARK: Copy JSON is the masked export record
 
     func testCopyJSONIsTheMaskedExportRecord() throws {
         let entry = EventEntry(name: "login", category: "screen", timestamp: ExportFixtures.base,
@@ -189,8 +177,6 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertEqual((copied["meta"] as? [String: Any])?["distinctId"] as? String, "u-9")
         XCTAssertNil(copied["distinct_id"])
     }
-
-    // MARK: URL fragments and regex caching
 
     func testAQuestionMarkInTheFragmentIsNotAQuery() {
         XCTAssertTrue(MockRule.queryItems(of: "https://x.test/#/a?b=1").isEmpty)
@@ -248,12 +234,9 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(bad.skips.first?.reason).contains("base64"))
         XCTAssertEqual(try MockRulesTransfer.parse(document("aGk=")).rules.count, 1)
 
-        // On read: the file's other rules load, the bad one is skipped.
         let read = try SpecJSON.makeDecoder().decode(MockRulesDocument.self, from: document("@@@"))
         XCTAssertTrue(read.rules.isEmpty)
     }
-
-    // MARK: Oversized files are refused and the copy deleted
 
     private func tempFile(bytes: Int) throws -> URL {
         let url = makeTempDirectory().appendingPathComponent("rules.json")
@@ -309,8 +292,6 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertEqual(parsed.skips[0].name, "half")
         XCTAssertNil(parsed.skips[1].name)
     }
-
-    // MARK: HAR entries record the mock rule whenever its id is known
 
     private func harEntry(_ exchange: HttpExchange) throws -> [String: Any] {
         let log = try XCTUnwrap(HarExporter(masked: true).document(for: [exchange])["log"] as? [String: Any])

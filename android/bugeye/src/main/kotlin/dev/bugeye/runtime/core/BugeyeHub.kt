@@ -71,7 +71,12 @@ internal class BugeyeHub(private val application: Application, private val state
     /** Posts the entry notification now, for after the user grants the notification permission. */
     fun refreshNotification() = entryPoints.refreshNotification()
 
-    override fun open(context: Context?) {
+    private val mainThread = MainThreadHop.toMainLooper()
+
+    /** Opens the tools. Any thread: the work happens on the main thread, where the activity state lives. */
+    override fun open(context: Context?) = mainThread.run { openNow(context) }
+
+    private fun openNow(context: Context?) {
         val host = context ?: application
         ExportLifecycle.onToolsOpening(application, host as? Activity ?: entryPoints.hostActivity)
         host.startActivity(

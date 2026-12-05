@@ -1,8 +1,8 @@
 import Foundation
 import Combine
 
-struct CrashEntry: Identifiable, Codable, Equatable {
-    enum Kind: String, Codable {
+struct CrashEntry: Identifiable, Equatable {
+    enum Kind: String {
         /// Uncaught NSException, caught in-process.
         case uncaught = "UNCAUGHT"
         /// Crash reported by MetricKit on a later launch.
@@ -12,15 +12,34 @@ struct CrashEntry: Identifiable, Codable, Equatable {
         /// Hang, CPU or disk-write exception reported by MetricKit.
         case diagnostic = "DIAGNOSTIC"
         case breadcrumb = "BREADCRUMB"
-        /// Main thread unresponsive ≥ 250 ms, caught live by HangWatcher with its stack.
+        /// Main thread unresponsive >= 250 ms, caught live by HangWatcher with its stack.
         case hang = "FREEZE"
         /// The previous session ended in the foreground with no clean exit and no exception:
         /// a Swift crash, an out-of-memory kill or a watchdog kill (ExitWatch).
         case abnormalExit = "KILLED"
+
+        /// The spec v1 name written to disk.
+        var specName: String {
+            switch self {
+            case .uncaught: return "uncaught"
+            case .crash: return "crash"
+            case .handledError: return "handledError"
+            case .diagnostic: return "diagnostic"
+            case .breadcrumb: return "breadcrumb"
+            case .hang: return "hang"
+            case .abnormalExit: return "abnormalExit"
+            }
+        }
+
+        init?(specName: String) {
+            guard let kind = Self.allSpec.first(where: { $0.specName == specName }) else { return nil }
+            self = kind
+        }
+
+        private static let allSpec: [Kind] = [.uncaught, .crash, .handledError, .diagnostic, .breadcrumb, .hang, .abnormalExit]
     }
 
-    /// A UUID, never a per-launch counter: these records outlive the process, and a counter that
-    /// restarts each launch would produce duplicate list ids.
+    /// A UUID, never a per-launch counter: these records outlive the process.
     var id = UUID()
     let kind: Kind
     let type: String
@@ -30,6 +49,14 @@ struct CrashEntry: Identifiable, Codable, Equatable {
     let timestamp: Date
     /// Extra context, e.g. MetricKit's last screen and whether a call was active.
     var details: [String: String] = [:]
+
+    /// The record with its message and stack trace held to 64 KiB each.
+    func capped() -> CrashEntry {
+        CrashEntry(id: id, kind: kind, type: type,
+                   message: FieldCap.truncate(message, toBytes: FieldCap.message),
+                   stackTrace: FieldCap.truncate(stackTrace, toBytes: FieldCap.stackTrace),
+                   threadName: threadName, timestamp: timestamp, details: details)
+    }
 
     /// Entries that record the app actually dying. Eviction keeps these over everything else.
     var isFatal: Bool {
@@ -59,86 +86,93 @@ struct CrashEntry: Identifiable, Codable, Equatable {
     }
 }
 
+// MARK: - Spec v1 coding
+
+extension CrashEntry: Codable {
+    private enum Keys: String, CodingKey { case id, timestamp, kind, type, message, stackTrace, thread, details }
+
+    /// Spec v1 record. A record that fails any rule here is skipped by the reader.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let rawKind = try c.decode(String.self, forKey: .kind)
+        guard let kind = Kind(specName: rawKind) else {
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "unknown kind")
+        }
+        self.init(id: try c.decodeUUID(forKey: .id),
+                  kind: kind,
+                  type: try c.decode(String.self, forKey: .type),
+                  message: try c.decodeIfPresent(String.self, forKey: .message),
+                  stackTrace: try c.decodeIfPresent(String.self, forKey: .stackTrace),
+                  threadName: try c.decodeIfPresent(String.self, forKey: .thread),
+                  timestamp: try c.decodeInstant(forKey: .timestamp),
+                  details: try c.decodeIfPresent([String: String].self, forKey: .details) ?? [:])
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(SpecJSON.string(id), forKey: .id)
+        try c.encode(SpecJSON.milliseconds(timestamp), forKey: .timestamp)
+        try c.encode(kind.specName, forKey: .kind)
+        try c.encode(type, forKey: .type)
+        try c.encodeIfPresent(message, forKey: .message)
+        try c.encodeIfPresent(stackTrace, forKey: .stackTrace)
+        try c.encodeIfPresent(threadName, forKey: .thread)
+        if !details.isEmpty { try c.encode(details, forKey: .details) }
+    }
+}
+
+/// The crash log (`crashes.jsonl`). All state lives on `BugeyeStorage.ioQueue`; `records` is the
+/// main-actor mirror, published after each change.
 final class CrashLog: ObservableObject {
-    static let shared = CrashLog(fileURL: CrashLog.defaultFileURL)
+    static let shared = CrashLog(fileURL: BugeyeStorage.fileURL("crashes.jsonl"))
     static let capacity = 200
     /// Fatal entries are the last to go: while the log is over capacity, non-fatal entries
     /// (breadcrumbs, handled errors, hangs, diagnostics) are evicted first, oldest first. The
     /// newest `fatalReserve` fatal entries are therefore never pushed out by anything else.
     static let fatalReserve = 50
 
-    /// Newest first. Published on main; the persisted copy is the source of truth across launches.
+    /// Newest first. Published on main; the file is the source of truth across launches.
     @Published private(set) var records: [CrashEntry] = []
 
-    private let lock = NSLock()
-    /// Guarded by `lock`. Newest first.
-    private var stored: [CrashEntry] = []
-    private let fileURL: URL?
+    private let file: SpecFile?
+    /// On `ioQueue` only. Newest first, mirrors the file.
+    private var persisted: [CrashEntry] = []
+    /// On `ioQueue` only. True when the file holds more than `capacity` lines or a bad line.
+    private var needsRewrite = false
 
-    private static let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .millisecondsSince1970
-        return encoder
-    }()
-
-    private static let decoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .millisecondsSince1970
-        return decoder
-    }()
-
-    private static var defaultFileURL: URL? {
-        guard let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("bugeye_exceptions.jsonl")
-    }
-
-    /// Tests pass their own file; the app uses `shared`.
+    /// Tests pass their own file; the app uses `shared`. Loading starts at once, off the main thread.
     init(fileURL: URL?) {
-        self.fileURL = fileURL
-        stored = Self.load(from: fileURL)
-        records = stored
+        file = fileURL.map { SpecFile(url: $0, format: "bugeye/crash-log") }
+        BugeyeStorage.ioQueue.async { [self] in load() }
     }
 
-    /// Synchronous: on the crash path the process is about to die, so the line must be on disk
-    /// before this returns. Safe from any thread; never call it from a signal handler.
-    func record(_ record: CrashEntry) {
-        lock.lock()
-        stored.insert(record, at: 0)
-        let overflow = stored.count > Self.capacity
-        if overflow {
-            trimLocked()
-        }
-        persistLocked(appending: overflow ? nil : record)
-        lock.unlock()
-        publish()
-    }
+    /// Waits for pending I/O. Tests only.
+    func flush() { BugeyeStorage.flush() }
 
-    /// Brings `stored` (newest first) back to `capacity`. Must be called with `lock` held.
-    private func trimLocked() {
-        while stored.count > Self.capacity {
-            if let victim = stored.lastIndex(where: { !$0.isFatal }) {
-                stored.remove(at: victim)
-            } else {
-                // Only fatal entries remain, and capacity exceeds the reserve: drop the oldest.
-                stored.removeLast()
-            }
+    /// Records an entry. Asynchronous, except `synchronous: true` for the crash path, where the
+    /// process is about to die and the line must be on disk before this returns. Safe from any
+    /// thread; never call it from a signal handler.
+    func record(_ record: CrashEntry, synchronous: Bool = false) {
+        let entry = record.capped()
+        if synchronous {
+            BugeyeStorage.sync { apply(entry) }
+        } else {
+            BugeyeStorage.ioQueue.async { [self] in apply(entry) }
         }
     }
 
     func breadcrumb(_ message: String) {
         record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: message, stackTrace: nil,
-                                       threadName: Self.currentThreadName, timestamp: Date()))
+                          threadName: Self.currentThreadName, timestamp: Date()))
     }
 
     func clear() {
-        lock.lock()
-        stored.removeAll()
-        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
-        lock.unlock()
-        publish()
+        BugeyeStorage.ioQueue.async { [self] in
+            persisted = []
+            needsRewrite = false
+            file?.remove()
+            publish()
+        }
     }
 
     static var currentThreadName: String {
@@ -147,51 +181,65 @@ final class CrashLog: ObservableObject {
         return String(cString: __dispatch_queue_get_label(nil))
     }
 
-    // MARK: - Persistence (JSON Lines, oldest first on disk)
+    // MARK: - On the I/O queue
 
-    /// Appends one line while under the cap; once the cap is reached every add rewrites the file,
-    /// so it never holds more than `capacity` lines. Must be called with `lock` held.
-    private func persistLocked(appending record: CrashEntry?) {
-        guard let fileURL else { return }
-        if let record, let line = Self.line(for: record),
-           let handle = try? FileHandle(forWritingTo: fileURL) {
-            handle.seekToEndOfFile()
-            handle.write(line)
-            handle.closeFile()
-            return
+    /// The records as of now, newest first. Call on `ioQueue` only.
+    var recordsOnQueue: [CrashEntry] { persisted }
+
+    /// Adds an entry from code already running on `ioQueue`.
+    func recordOnQueue(_ entry: CrashEntry) { apply(entry.capped()) }
+
+    private func load() {
+        guard let file else { return }
+        switch file.readLines() {
+        case .loaded(let lines):
+            let decoder = SpecJSON.makeDecoder()
+            // A torn last line (the process died mid-write) or any bad line is skipped, not fatal.
+            let decoded = lines.compactMap { try? decoder.decode(CrashEntry.self, from: $0).capped() }
+            needsRewrite = decoded.count != lines.count || decoded.count > Self.capacity
+            var loaded = Array(decoded.reversed())
+            Self.trim(&loaded)
+            // Anything recorded before the load finished is already in `persisted`, newest first.
+            persisted = persisted + loaded
+            Self.trim(&persisted)
+        case .missing, .newerVersion, .unreadable:
+            break
         }
-        let lines = stored.reversed().compactMap(Self.line(for:))
-        try? Data(lines.joined()).write(to: fileURL, options: .atomic)
+        publish()
+    }
+
+    private func apply(_ entry: CrashEntry) {
+        persisted.insert(entry, at: 0)
+        let before = persisted.count
+        Self.trim(&persisted)
+        guard let file else { publish(); return }
+        if before > persisted.count || needsRewrite {
+            file.rewrite(lines: persisted.reversed().compactMap(Self.line(for:)))
+            needsRewrite = false
+        } else {
+            if let line = Self.line(for: entry) { file.append(line: line) }
+        }
+        publish()
+    }
+
+    /// Brings `list` (newest first) back to `capacity`.
+    static func trim(_ list: inout [CrashEntry]) {
+        while list.count > capacity {
+            if let victim = list.lastIndex(where: { !$0.isFatal }) {
+                list.remove(at: victim)
+            } else {
+                // Only fatal entries remain, and capacity exceeds the reserve: drop the oldest.
+                list.removeLast()
+            }
+        }
     }
 
     private static func line(for record: CrashEntry) -> Data? {
-        guard var data = try? encoder.encode(record) else { return nil }
-        data.append(0x0A)
-        return data
+        try? SpecJSON.makeEncoder().encode(record)
     }
 
-    private static func load(from url: URL?) -> [CrashEntry] {
-        guard let url, let data = try? Data(contentsOf: url) else { return [] }
-        // A torn last line (the process died mid-write) is skipped, not fatal.
-        let decoded = data.split(separator: 0x0A).compactMap { try? decoder.decode(CrashEntry.self, from: Data($0)) }
-        return Array(decoded.reversed().prefix(capacity))
-    }
-
-    /// Reads the latest state on main rather than passing a snapshot along: two threads recording
-    /// at once could otherwise publish out of order and leave the older list on screen.
     private func publish() {
-        let update = {
-            self.lock.lock()
-            let latest = self.stored
-            self.lock.unlock()
-            self.records = latest
-        }
-        if Thread.isMainThread {
-            update()
-        } else {
-            DispatchQueue.main.async(execute: update)
-        }
+        let snapshot = persisted
+        DispatchQueue.main.async { self.records = snapshot }
     }
 }
-
-// MARK: - Sources

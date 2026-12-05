@@ -92,7 +92,7 @@ public enum Bugeye {
                                 properties: [String: Any] = [:],
                                 kind: String = "event",
                                 deliveries: [EventDelivery] = []) {
-        let flat = properties.mapValues { "\($0)" }
+        let flat = FieldCap.capProperties(properties.mapValues { "\($0)" })
         EventLog.shared.insert(EventEntry(name: name, kind: kind, timestamp: Date(),
                                           properties: flat, deliveries: deliveries))
     }
@@ -111,9 +111,14 @@ public enum Bugeye {
                                    uuid: String? = nil,
                                    isAutomatic: Bool = false) {
         var flat: [SdkEvent.Property] = []
+        var remaining = FieldCap.propertyMap
         for group in properties.keys.sorted() {
             for (key, value) in (properties[group] ?? [:]).sorted(by: { $0.key < $1.key }) {
-                flat.append(.init(key: key, value: "\(value)", group: group))
+                // The whole map of one event stays within 64 KiB.
+                guard remaining > key.utf8.count else { continue }
+                let text = FieldCap.truncate("\(value)", toBytes: remaining - key.utf8.count)
+                remaining -= key.utf8.count + text.utf8.count
+                flat.append(.init(key: key, value: text, group: group))
             }
         }
         SdkEventLog.shared.insert(SdkEvent(sdk: sdk, name: name, timestamp: Date(), distinctId: distinctId,

@@ -1,69 +1,102 @@
 import Foundation
 import Combine
 
+/// The mock rules (`mock-rules.json`). `stored` (under `lock`) is the source of truth, readable from
+/// any thread; `rules` is its main-actor mirror for the UI. The file is read and written on the
+/// I/O queue only.
 final class MockBook: ObservableObject {
-    static let shared = MockBook()
-    /// UI-test launches (`-bugeyeUITest`) keep their rules apart and start empty: the smoke
-    /// test saves a rule for whatever call is first in the list, and before this those rules stayed
-    /// enabled on the simulator and kept answering real API calls in normal use.
-    private static let defaultsKey = BugeyeHub.isUITestRun ? "bugeye.mockRules.uitest" : "bugeye.mockRules"
+    static let shared = MockBook.makeShared()
+
+    /// UI-test launches (`-bugeyeUITest`) keep their rules in a separate directory and start empty:
+    /// the smoke test saves a rule for whatever call is first in the list, and those rules must not
+    /// stay enabled on the simulator and keep answering real API calls in normal use.
+    private static func makeShared() -> MockBook {
+        if BugeyeHub.isUITestRun {
+            let url = BugeyeStorage.uiTestDirectory?.appendingPathComponent("mock-rules.json")
+            if let url { try? FileManager.default.removeItem(at: url) }
+            return MockBook(fileURL: url)
+        }
+        return MockBook(fileURL: BugeyeStorage.fileURL("mock-rules.json"))
+    }
 
     @Published private(set) var rules: [MockRule] = []
 
     private let lock = NSLock()
-    private var snapshot: [MockRule] = []
+    private var stored: [MockRule] = []
+    private let file: SpecFile?
+    private let gate = LoadGate()
 
-    private init() {
-        if BugeyeHub.isUITestRun {
-            UserDefaults.standard.removeObject(forKey: Self.defaultsKey)
-        }
-        if let data = UserDefaults.standard.data(forKey: Self.defaultsKey),
-           let decoded = try? JSONDecoder().decode([MockRule].self, from: data) {
-            rules = decoded
-        }
-        refreshSnapshot()
+    /// Tests pass their own file; loading starts at once, off the main thread.
+    init(fileURL: URL?) {
+        file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
+        BugeyeStorage.ioQueue.async { [self] in load() }
     }
 
-    /// Thread-safe; called by NetworkCapture off the main thread.
-    func firstMatch(method: String, url: String) -> MockRule? {
+    /// Waits for pending I/O. Tests only.
+    func flush() { BugeyeStorage.flush() }
+
+    /// Thread-safe; called by NetworkCapture off the main thread. The first enabled rule in list
+    /// order that matches wins.
+    func firstMatch(method: String, url: String, headers: [String: String] = [:]) -> MockRule? {
+        gate.wait()
         lock.lock()
         defer { lock.unlock() }
-        return snapshot.first { $0.matches(method: method, url: url) }
+        return stored.first { $0.matches(method: method, url: url, headers: headers) }
     }
 
     func upsert(_ rule: MockRule) {
-        if let index = rules.firstIndex(where: { $0.id == rule.id }) {
-            rules[index] = rule
-        } else {
-            rules.append(rule)
+        change { list in
+            if let index = list.firstIndex(where: { $0.id == rule.id }) {
+                list[index] = rule
+            } else {
+                list.append(rule)
+            }
         }
-        persist()
     }
 
     func delete(at offsets: IndexSet) {
-        for index in offsets.sorted(by: >) where rules.indices.contains(index) {
-            rules.remove(at: index)
+        change { list in
+            for index in offsets.sorted(by: >) where list.indices.contains(index) { list.remove(at: index) }
         }
-        persist()
     }
 
     func setEnabled(_ enabled: Bool, for id: UUID) {
-        guard let index = rules.firstIndex(where: { $0.id == id }) else { return }
-        rules[index].enabled = enabled
-        persist()
-    }
-
-    // Synchronous write: rules are small and the write must not be lost to a crash right after editing.
-    private func persist() {
-        refreshSnapshot()
-        if let data = try? JSONEncoder().encode(rules) {
-            UserDefaults.standard.set(data, forKey: Self.defaultsKey)
+        change { list in
+            guard let index = list.firstIndex(where: { $0.id == id }) else { return }
+            list[index].enabled = enabled
         }
     }
 
-    private func refreshSnapshot() {
+    private func change(_ edit: (inout [MockRule]) -> Void) {
+        gate.wait()
         lock.lock()
-        snapshot = rules
+        edit(&stored)
+        let snapshot = stored
         lock.unlock()
+        publish()
+        BugeyeStorage.ioQueue.async { [file] in
+            file?.writeDocument(MockRulesDocument(rules: snapshot))
+        }
+    }
+
+    private func load() {
+        defer { gate.open() }
+        guard let file else { return }
+        guard case .loaded(let document) = file.readDocument(MockRulesDocument.self) else { return }
+        lock.lock()
+        stored = document.rules
+        lock.unlock()
+        publish()
+    }
+
+    /// Reads the latest state when it runs, so a stale load never overwrites a newer edit.
+    private func publish() {
+        let update = {
+            self.lock.lock()
+            let latest = self.stored
+            self.lock.unlock()
+            self.rules = latest
+        }
+        if Thread.isMainThread { update() } else { DispatchQueue.main.async(execute: update) }
     }
 }

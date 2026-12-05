@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.persist
 
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -14,6 +15,9 @@ internal enum class ReadOnlyReason {
 
     /** The file holds content this build does not understand (reader rule 5). */
     UNKNOWN_CONTENT,
+
+    /** The file exists but could not be read (reader rule 6). */
+    READ_ERROR,
 }
 
 /**
@@ -40,6 +44,9 @@ internal interface FileOps {
 
     /** Atomically replaces [target] with [temp]. */
     fun replace(temp: File, target: File)
+
+    /** The bytes of [file]. A [FileNotFoundException] means "missing"; any other failure is a read error. */
+    fun read(file: File): ByteArray = file.readBytes()
 }
 
 internal object LiveFileOps : FileOps {
@@ -60,6 +67,7 @@ internal object LiveFileOps : FileOps {
  * One spec data file: reads and writes by the rules in `spec/README.md`.
  *
  * - A `version` newer than supported is read-only: nothing loads and the file is never overwritten.
+ * - A read that fails for any reason except "file does not exist" is read-only too (rule 6).
  * - A document whose parser reports content it does not understand is read-only (rule 5).
  * - A file that does not parse is renamed to `<name>.unreadable-<epochMs>` and the store starts empty.
  * - Writes go to a temp file in the same directory, then an atomic rename.
@@ -78,6 +86,9 @@ internal class SpecFile(
         data object Missing : DocumentRead<Nothing>
         data object NewerVersion : DocumentRead<Nothing>
         data object Unreadable : DocumentRead<Nothing>
+
+        /** The file exists but could not be read; the store is read-only for this run. */
+        data object ReadError : DocumentRead<Nothing>
         data class Loaded<T>(val value: T) : DocumentRead<T>
     }
 
@@ -86,6 +97,7 @@ internal class SpecFile(
         data object Missing : LinesRead
         data object NewerVersion : LinesRead
         data object Unreadable : LinesRead
+        data object ReadError : LinesRead
         data class Loaded(val lines: List<String>) : LinesRead
     }
 
@@ -112,7 +124,11 @@ internal class SpecFile(
      * the whole file unreadable; dropping single bad records is the parser's job.
      */
     fun <T> readDocument(parse: (JSONObject, ReadNotes) -> T): DocumentRead<T> {
-        val text = readText() ?: return DocumentRead.Missing
+        val text = when (val raw = readRaw()) {
+            Raw.Missing -> return DocumentRead.Missing
+            Raw.Failed -> return DocumentRead.ReadError
+            is Raw.Text -> raw.text
+        }
         versionChecked = true
         val root = parseObject(text)
         val version = root?.let { versionOf(it) }
@@ -143,7 +159,11 @@ internal class SpecFile(
      * unreadable; a bad record line is the caller's to skip.
      */
     fun readLines(): LinesRead {
-        val text = readText() ?: return LinesRead.Missing
+        val text = when (val raw = readRaw()) {
+            Raw.Missing -> return LinesRead.Missing
+            Raw.Failed -> return LinesRead.ReadError
+            is Raw.Text -> raw.text
+        }
         versionChecked = true
         // Lines are kept exactly as they are on disk (no trimming), so a rewrite can copy them byte for byte.
         val lines = text.split('\n').filter { it.isNotBlank() }
@@ -196,10 +216,37 @@ internal class SpecFile(
 
     // ---- Internals ----
 
-    private fun readText(): String? = try {
-        if (!file.exists()) null else file.readBytes().toString(Charsets.UTF_8)
-    } catch (_: IOException) {
-        null
+    private sealed interface Raw {
+        data object Missing : Raw
+        data object Failed : Raw
+        class Text(val text: String) : Raw
+    }
+
+    /**
+     * Reads the file. Only "does not exist" is [Raw.Missing]; every other failure (permissions, I/O
+     * error, a directory in the way) makes the store read-only, so the next write cannot replace a
+     * file that merely could not be read. Java reports "permission denied" as a
+     * [FileNotFoundException] too, so the message and `exists()` are checked.
+     */
+    private fun readRaw(): Raw = try {
+        Raw.Text(String(ops.read(file), Charsets.UTF_8))
+    } catch (error: FileNotFoundException) {
+        if (!file.exists() && !permissionDenied(error)) Raw.Missing else failedRead(error)
+    } catch (error: IOException) {
+        failedRead(error)
+    } catch (error: SecurityException) {
+        failedRead(error)
+    }
+
+    private fun failedRead(error: Exception): Raw {
+        markReadOnly(ReadOnlyReason.READ_ERROR)
+        BugeyeStorage.warn("could not read ${file.name}: $error")
+        return Raw.Failed
+    }
+
+    private fun permissionDenied(error: Exception): Boolean {
+        val message = error.message.orEmpty()
+        return message.contains("EACCES") || message.contains("EPERM") || message.contains("Permission denied")
     }
 
     /** Writes through a temp file in the same directory, then renames it over the target. */
@@ -229,7 +276,7 @@ internal class SpecFile(
 
     private fun checkVersionOnDisk() {
         versionChecked = true
-        val text = readText() ?: return
+        val text = (readRaw() as? Raw.Text)?.text ?: return
         val first = text.substringBefore('\n')
         val root = parseObject(first) ?: parseObject(text)
         val version = root?.let { versionOf(it) }

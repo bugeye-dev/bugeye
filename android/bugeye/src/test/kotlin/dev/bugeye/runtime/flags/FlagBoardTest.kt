@@ -163,4 +163,16 @@ class FlagBoardTest {
         assertFalse("the change holds for this run", board.isEnabled("checkout"))
         assertEquals(before, file.readText())
     }
+
+    @Test
+    fun aReadErrorMakesTheFlagsReadOnly() {
+        val file = File(folder.root, "flags.json")
+        file.mkdirs() // a directory where the file should be: reading it fails with something other than "missing"
+        val board = board()
+        board.register(listOf(checkout))
+        board.set(checkout, true)
+        settle()
+        assertEquals(ReadOnlyReason.READ_ERROR, board.readOnlyReason.value)
+        assertTrue(file.isDirectory)
+    }
 }

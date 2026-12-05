@@ -38,6 +38,7 @@ final class FlagBoard: ObservableObject {
     @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let lock = NSLock()
+    private var listeners: [UUID: () -> Void] = [:]
     /// Registered defaults by key, readable from any thread (`flags` is main-actor state).
     private var defaults: [String: Bool] = [:]
     private let overrides = StoreState<[String: Bool]>([:])
@@ -110,9 +111,29 @@ final class FlagBoard: ObservableObject {
         }
     }
 
-    /// Always on main, where SwiftUI expects it.
+    /// Calls `listener` on the main queue after each toggle or reset.
+    func addListener(_ listener: @escaping () -> Void) -> FlagsObservation {
+        let id = UUID()
+        lock.lock()
+        listeners[id] = listener
+        lock.unlock()
+        return FlagsObservation { [weak self] in
+            guard let self else { return }
+            self.lock.lock()
+            self.listeners[id] = nil
+            self.lock.unlock()
+        }
+    }
+
     private func notifyChanged() {
-        if Thread.isMainThread { objectWillChange.send() } else { DispatchQueue.main.async { self.objectWillChange.send() } }
+        let work = {
+            self.objectWillChange.send()
+            self.lock.lock()
+            let current = Array(self.listeners.values)
+            self.lock.unlock()
+            current.forEach { $0() }
+        }
+        if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
     }
 
     /// On the I/O queue: writes the latest overrides.

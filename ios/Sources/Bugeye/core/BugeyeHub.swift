@@ -12,7 +12,11 @@ enum BugeyeHub {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
-    private static var installed = false
+    private static var installedFlag = false
+    private static var installed: Bool {
+        get { configLock.lock(); defer { configLock.unlock() }; return installedFlag }
+        set { configLock.lock(); installedFlag = newValue; configLock.unlock() }
+    }
 
     private static let configLock = NSLock()
     private static var currentConfig = BugeyeConfig()

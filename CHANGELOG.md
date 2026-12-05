@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Shared data spec v1 in `spec/`: JSON Schemas, valid and invalid fixtures, redaction test vectors, HAR 1.2 mapping and a validator script.
 - Android: modular build with `:bugeye-api`, `:bugeye`, `:bugeye-okhttp` and a sample app.
 - iOS: Swift package at the repository root, so Bugeye installs by URL and version tag.
-- iOS: Bugeye refuses to start in App Store builds unless `BugeyeConfig.shared.allowsAppStoreBuilds` is set.
+- iOS: Bugeye refuses to start in App Store builds unless the config sets `allowsAppStoreBuilds`.
 - iOS: works in apps that do not use scenes.
 - Contributor docs, security policy, code of conduct and CI.
 - Saved data uses the spec v1 files on both platforms, stays out of device backups and is migrated once from earlier builds. Data saved by a newer Bugeye, or data that cannot be read, is never overwritten, and the screen says so.
@@ -21,12 +21,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: open the tools from a notification (no foreground service), a launcher shortcut, a shake or a floating bubble.
 - Android: undo after deleting a mock rule.
 - A notice when changes could not be saved.
+- `setFlag`, `close`, `isInstalled` and `version` on Android, and `addFlagsListener`, `isInstalled` and `version` on iOS.
 
 ### Changed
 
 - iOS and Android now share one redaction rule, so secrets are masked the same way in copies and exports.
 - Masking never fails open: one linear scanner on both platforms, strict JSON detection, and JSON is masked whatever its content type, including text inside binary bodies in exports.
 - Android: Bugeye starts only in the app's main process, and builds without the runtime keep nothing alive.
+- **Breaking:** one public API on both platforms, with the same names and concepts:
+  - Android builds `BugeyeConfig` with a builder or `Bugeye.configure { }`, and Java calls `Bugeye.logEvent(...)` with no `INSTANCE`.
+  - iOS passes a `BugeyeConfig` value to `Bugeye.install(_:)`. Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`.
+  - `logCrash` is now `logError`, with an `ErrorOutcome` of `reported` or `suppressed`, and breadcrumbs use `leaveBreadcrumb`.
+  - Event properties keep their JSON types and may nest 4 levels. `logEvent` also takes `category`, `source`, `meta` and `deliveries`. iOS `logSdkEvent` is folded into `logEvent`.
+  - `Flag(key, title, summary, defaultEnabled)` and `DevLink(title, url)` match on both platforms.
+  - Internal record types, `Palette`, `PrefsSource` and the low-level web view calls are no longer public.
+  - Navigation phases use the spec names.
+- Android: the preferences screen reads all of the app's SharedPreferences files. Values stay hidden until revealed.
 
 ### Fixed
 

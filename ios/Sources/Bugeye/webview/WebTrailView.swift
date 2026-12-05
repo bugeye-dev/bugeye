@@ -33,15 +33,18 @@ struct WebTrailView: View {
                 .padding(.bottom, 6)
 
             if filtered.isEmpty {
-                EmptyState(systemImage: "safari",
-                                   title: query.isEmpty ? "No WebViews opened yet" : "No matches",
-                                   message: query.isEmpty
-                                   ? "Open any web screen — reschedule, referral, onboarding, payments — and it lands here."
-                                   : "Nothing matches “\(query)”.")
+                EmptyState(
+                    systemImage: "safari",
+                    title: query.isEmpty ? "No WebViews opened yet" : "No matches",
+                    message: query.isEmpty
+                        ? "Open any web screen — reschedule, referral, onboarding, payments — and it lands here."
+                        : "Nothing matches “\(query)”.")
             } else {
                 List {
                     ForEach(filtered) { session in
-                        Button { selected = SelectedVisit(id: session.id) } label: {
+                        Button {
+                            selected = SelectedVisit(id: session.id)
+                        } label: {
                             WebTrailRow(session: session)
                         }
                         .buttonStyle(.plain)
@@ -60,9 +63,11 @@ struct WebTrailView: View {
             Text("Discards all \(store.sessions.count) sessions and deletes the file they are persisted in.")
         }
         .fullScreenCover(item: $selected) { selection in
-            CoverNavigation(onBack: { selected = nil }, content: {
-                WebVisitDetailView(sessionId: selection.id)
-            })
+            CoverNavigation(
+                onBack: { selected = nil },
+                content: {
+                    WebVisitDetailView(sessionId: selection.id)
+                })
         }
     }
 }
@@ -91,9 +96,11 @@ struct WebTrailRow: View {
                 .font(.caption.monospaced())
                 .foregroundColor(BugeyeTheme.textSecondary)
                 .lineLimit(2)
-            Text("\(Self.timeFormatter.string(from: session.startedAt))  ·  \(session.localStorage.count) storage writes  ·  \(session.navigations.count) navigations")
-                .font(.caption2)
-                .foregroundColor(BugeyeTheme.textSecondary)
+            Text(
+                "\(Self.timeFormatter.string(from: session.startedAt))  ·  \(session.localStorage.count) storage writes  ·  \(session.navigations.count) navigations"
+            )
+            .font(.caption2)
+            .foregroundColor(BugeyeTheme.textSecondary)
         }
         .padding(.vertical, 2)
     }
@@ -133,8 +140,9 @@ struct WebVisitDetailView: View {
             if let session {
                 content(session)
             } else {
-                EmptyState(systemImage: "safari", title: "Session no longer available",
-                                   message: "It aged out of the last \(WebTrail.maxSessions), or was cleared.")
+                EmptyState(
+                    systemImage: "safari", title: "Session no longer available",
+                    message: "It aged out of the last \(WebTrail.maxSessions), or was cleared.")
             }
         }
         .bugeyeScreen(title: "WebView")
@@ -152,9 +160,11 @@ struct WebVisitDetailView: View {
                         .font(.caption)
                         .foregroundColor(BugeyeTheme.textSecondary)
                     HStack(spacing: 16) {
-                        copyButton("Copy JSON", value: Self.json(session), toastText: "Session JSON copied — secrets masked")
-                        copyButton("Copy unmasked", value: Self.json(session, masked: false),
-                                   toastText: "Session JSON copied — contains live credentials")
+                        copyButton(
+                            "Copy JSON", value: Self.json(session), toastText: "Session JSON copied — secrets masked")
+                        copyButton(
+                            "Copy unmasked", value: Self.json(session, masked: false),
+                            toastText: "Session JSON copied — contains live credentials")
                     }
                 }
 
@@ -228,8 +238,9 @@ struct WebVisitDetailView: View {
                     .font(.caption2)
                     .foregroundColor(BugeyeTheme.textSecondary)
                 if let value = write.value {
-                    copyButton("Copy", value: Redactor.maskStorageValue(value, forKey: write.key) ?? value,
-                               toastText: "Value copied — secrets masked")
+                    copyButton(
+                        "Copy", value: Redactor.maskStorageValue(value, forKey: write.key) ?? value,
+                        toastText: "Value copied — secrets masked")
                 }
             }
             if let value = write.value {
@@ -344,10 +355,15 @@ struct WebVisitDetailView: View {
             "currentUrl": url(session.currentURL),
             "authToken": session.authToken.map { masked ? Redactor.mask : $0 } ?? NSNull(),
             "localStorage": storage,
-            "navigations": session.navigations.map { "\(timeFormatter.string(from: $0.timestamp)) \(label($0.phase)) \(url($0.url))" }
+            "navigations": session.navigations.map {
+                "\(timeFormatter.string(from: $0.timestamp)) \(label($0.phase)) \(url($0.url))"
+            }
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: object,
-                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return "" }
+        guard
+            let data = try? JSONSerialization.data(
+                withJSONObject: object,
+                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        else { return "" }
         return String(data: data, encoding: .utf8) ?? ""
     }
 }

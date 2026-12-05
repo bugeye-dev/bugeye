@@ -11,7 +11,9 @@ public struct Flag: Identifiable, Equatable, Sendable {
 
     public var id: String { key }
 
-    public init(key: String, title: String, summary: String = "", defaultEnabled: Bool = false, appliesWhen: String? = nil) {
+    public init(
+        key: String, title: String, summary: String = "", defaultEnabled: Bool = false, appliesWhen: String? = nil
+    ) {
         self.key = key
         self.title = title
         self.summary = summary

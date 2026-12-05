@@ -20,36 +20,41 @@ final class StreamingExportTests: XCTestCase {
 
     func testStreamedHarMatchesForNoCallsAndForOne() throws {
         for calls in [[], Array(ExportFixtures.snapshot().exchanges.prefix(1))] {
-            XCTAssertEqual(try streamed(calls, masked: true), try HarExporter(masked: true).data(for: calls),
-                           "\(calls.count) calls")
+            XCTAssertEqual(
+                try streamed(calls, masked: true), try HarExporter(masked: true).data(for: calls),
+                "\(calls.count) calls")
         }
     }
 
     func testStreamedHarKeepsTheOrderAndOddCharacters() throws {
         var calls = ExportFixtures.snapshot().exchanges
-        calls.append(ExportFixtures.completed(
-            ExportFixtures.exchange(url: "https://a.test/ünï/\u{1F600}?q=a%20b", at: 0.25),
-            headers: ["Content-Type": "text/plain"],
-            body: .captured(text: "line one\nline \"two\"\t\u{0001}/ \\ ünï", bytes: 30)))
+        calls.append(
+            ExportFixtures.completed(
+                ExportFixtures.exchange(url: "https://a.test/ünï/\u{1F600}?q=a%20b", at: 0.25),
+                headers: ["Content-Type": "text/plain"],
+                body: .captured(text: "line one\nline \"two\"\t\u{0001}/ \\ ünï", bytes: 30)))
         XCTAssertEqual(try streamed(calls, masked: false), try HarExporter(masked: false).data(for: calls))
     }
 
     func testAWriteErrorIsThrownNotCrashed() {
         struct Boom: Error {}
         var pieces = 0
-        XCTAssertThrowsError(try HarExporter().write(ExportFixtures.snapshot().exchanges) { _ in
-            pieces += 1
-            if pieces == 4 { throw Boom() }
-        }) { XCTAssertTrue($0 is Boom) }
+        XCTAssertThrowsError(
+            try HarExporter().write(ExportFixtures.snapshot().exchanges) { _ in
+                pieces += 1
+                if pieces == 4 { throw Boom() }
+            }
+        ) { XCTAssertTrue($0 is Boom) }
     }
 
     func testAFailedHarFileWriteLeavesNothingBehind() throws {
         struct Boom: Error {}
         let root = makeTempDirectory().appendingPathComponent("out")
-        XCTAssertThrowsError(try ExportFiles.write(named: "a.har", in: root) { handle in
-            try handle.write(contentsOf: Data("{".utf8))
-            throw Boom()
-        })
+        XCTAssertThrowsError(
+            try ExportFiles.write(named: "a.har", in: root) { handle in
+                try handle.write(contentsOf: Data("{".utf8))
+                throw Boom()
+            })
         XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [], [])
     }
 
@@ -107,7 +112,8 @@ final class StreamingExportTests: XCTestCase {
         let calls = Self.largeExchanges(count: 300)
         var snapshot = SessionSnapshot()
         snapshot.exchanges = calls
-        let exporter = SessionExporter(clock: { ExportFixtures.base }, outputDirectory: makeTempDirectory().appendingPathComponent("out"))
+        let exporter = SessionExporter(
+            clock: { ExportFixtures.base }, outputDirectory: makeTempDirectory().appendingPathComponent("out"))
         let baseline = Self.footprint()
         var peak = baseline
         let sampler = DispatchSource.makeTimerSource(queue: .global())
@@ -135,9 +141,10 @@ final class StreamingExportTests: XCTestCase {
     private static func largeExchanges(count: Int) -> [HttpExchange] {
         let text = String(repeating: "abcdefgh", count: 512 * 1024 / 8)
         return (0..<count).map { index in
-            ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/big/\(index)", at: TimeInterval(index)),
-                                     headers: ["Content-Type": "text/plain"],
-                                     body: .captured(text: text, bytes: text.utf8.count))
+            ExportFixtures.completed(
+                ExportFixtures.exchange(url: "https://a.test/big/\(index)", at: TimeInterval(index)),
+                headers: ["Content-Type": "text/plain"],
+                body: .captured(text: text, bytes: text.utf8.count))
         }
     }
 

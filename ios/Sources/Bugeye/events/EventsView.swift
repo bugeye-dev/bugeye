@@ -31,7 +31,9 @@ struct EventsView: View {
             .padding(.bottom, 6)
 
             List {
-                Button { showingGlobalProperties = true } label: {
+                Button {
+                    showingGlobalProperties = true
+                } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Global properties")
@@ -53,13 +55,19 @@ struct EventsView: View {
                 .accessibilityIdentifier("bugeye.analytics.globalProperties")
 
                 if filtered.isEmpty {
-                    Text(query.isEmpty ? "No analytics events yet. Use the app and they will appear here." : "Nothing matches “\(query)”.")
-                        .font(.footnote)
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                        .listRowBackground(BugeyeTheme.background)
+                    Text(
+                        query.isEmpty
+                            ? "No analytics events yet. Use the app and they will appear here."
+                            : "Nothing matches “\(query)”."
+                    )
+                    .font(.footnote)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .listRowBackground(BugeyeTheme.background)
                 }
                 ForEach(filtered.prefix(visibleCount)) { record in
-                    Button { selected = record } label: {
+                    Button {
+                        selected = record
+                    } label: {
                         EventRow(record: record)
                     }
                     .buttonStyle(.plain)
@@ -90,14 +98,18 @@ struct EventsView: View {
         }
         // Covers, not NavigationLinks: events keep arriving and a rebuilt row pops a pushed screen.
         .fullScreenCover(item: $selected) { record in
-            CoverNavigation(onBack: { selected = nil }, content: {
-                EventDetailView(record: record)
-            })
+            CoverNavigation(
+                onBack: { selected = nil },
+                content: {
+                    EventDetailView(record: record)
+                })
         }
         .fullScreenCover(isPresented: $showingGlobalProperties) {
-            CoverNavigation(onBack: { showingGlobalProperties = false }, content: {
-                GlobalPropertiesView()
-            })
+            CoverNavigation(
+                onBack: { showingGlobalProperties = false },
+                content: {
+                    GlobalPropertiesView()
+                })
         }
     }
 }
@@ -154,10 +166,12 @@ struct EventDetailView: View {
                         .font(.headline)
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .textSelection(.enabled)
-                    Text([event.category ?? "event", EventEntry.formatter.string(from: event.timestamp)]
-                        .joined(separator: "  ·  "))
-                        .font(.caption)
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                    Text(
+                        [event.category ?? "event", EventEntry.formatter.string(from: event.timestamp)]
+                            .joined(separator: "  ·  ")
+                    )
+                    .font(.caption)
+                    .foregroundColor(BugeyeTheme.textSecondary)
                 }
 
                 Button {
@@ -188,9 +202,11 @@ struct EventDetailView: View {
                     TypedValueList(pairs: event.meta.sorted { $0.key < $1.key })
                 }
 
-                Text("Global properties are merged onto events by the host after this point, so they may not be listed here — see Global properties.")
-                    .font(.caption)
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                Text(
+                    "Global properties are merged onto events by the host after this point, so they may not be listed here — see Global properties."
+                )
+                .font(.caption)
+                .foregroundColor(BugeyeTheme.textSecondary)
             }
             .padding(16)
         }

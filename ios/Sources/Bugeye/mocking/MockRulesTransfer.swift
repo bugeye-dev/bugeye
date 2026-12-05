@@ -11,7 +11,8 @@ enum MockImportError: Error, Equatable {
         case .unreadable:
             return "This is not a Bugeye mock rules document."
         case .newerVersion(let version):
-            return "These rules were saved with a newer Bugeye (format version \(version)). Update Bugeye to import them."
+            return
+                "These rules were saved with a newer Bugeye (format version \(version)). Update Bugeye to import them."
         case .tooLarge:
             return "That file is too large to import (the limit is 5 MiB)."
         case .unreadableSource:
@@ -47,16 +48,21 @@ struct MockImportSummary: Equatable {
         var lines = [message + "."]
         if !names.isEmpty {
             let shown = names.prefix(Self.listedLimit).map { "• " + ($0.isEmpty ? "(unnamed rule)" : $0) }
-            lines.append(shown.joined(separator: "\n") + (names.count > Self.listedLimit ? "\n…and \(names.count - Self.listedLimit) more" : ""))
+            lines.append(
+                shown.joined(separator: "\n")
+                    + (names.count > Self.listedLimit ? "\n…and \(names.count - Self.listedLimit) more" : ""))
         }
         if !skips.isEmpty {
             let shown = skips.prefix(Self.listedLimit).map { "• " + $0.label }
-            lines.append("Skipped:\n" + shown.joined(separator: "\n")
-                         + (skips.count > Self.listedLimit ? "\n…and \(skips.count - Self.listedLimit) more" : ""))
+            lines.append(
+                "Skipped:\n" + shown.joined(separator: "\n")
+                    + (skips.count > Self.listedLimit ? "\n…and \(skips.count - Self.listedLimit) more" : ""))
         }
         if renumbered > 0 {
-            lines.append(renumbered == 1 ? "1 rule got a new id because its id was already in use."
-                                         : "\(renumbered) rules got new ids because their ids were already in use.")
+            lines.append(
+                renumbered == 1
+                    ? "1 rule got a new id because its id was already in use."
+                    : "\(renumbered) rules got new ids because their ids were already in use.")
         }
         return lines.joined(separator: "\n\n")
     }
@@ -66,8 +72,9 @@ enum MockRulesTransfer {
     static let maxImportBytes = 5 * 1_024 * 1_024
 
     static func exportData(_ rules: [MockRule], masked: Bool) -> Data? {
-        SpecFile.encodeDocument(format: "bugeye/mock-rules",
-                                body: MockRulesDocument(rules: masked ? rules.map { $0.masked() } : rules))
+        SpecFile.encodeDocument(
+            format: "bugeye/mock-rules",
+            body: MockRulesDocument(rules: masked ? rules.map { $0.masked() } : rules))
     }
 
     /// Blocking, so call off the main thread. The picker's copy is deleted either way.
@@ -86,10 +93,11 @@ enum MockRulesTransfer {
     static func parse(_ data: Data) throws -> (rules: [MockRule], skips: [MockImportSkip]) {
         if data.count > maxImportBytes { throw MockImportError.tooLarge }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              object["format"] as? String == "bugeye/mock-rules",
-              let number = object["version"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              number.intValue >= 1, Double(number.intValue) == number.doubleValue,
-              object["rules"] is [Any] else {
+            object["format"] as? String == "bugeye/mock-rules",
+            let number = object["version"] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+            number.intValue >= 1, Double(number.intValue) == number.doubleValue,
+            object["rules"] is [Any]
+        else {
             throw MockImportError.unreadable
         }
         if number.intValue > SpecFile.supportedVersion { throw MockImportError.newerVersion(number.intValue) }
@@ -113,10 +121,12 @@ enum MockRulesTransfer {
         func field(_ path: [CodingKey]) -> String { path.last.map(\.stringValue) ?? "rule" }
         switch error {
         case .keyNotFound(let key, _): return "missing “\(key.stringValue)”"
-        case .typeMismatch(_, let context), .valueNotFound(_, let context): return "wrong type for “\(field(context.codingPath))”"
+        case .typeMismatch(_, let context), .valueNotFound(_, let context):
+            return "wrong type for “\(field(context.codingPath))”"
         case .dataCorrupted(let context):
             let detail = context.debugDescription
-            return detail.hasPrefix("The given data") ? "invalid “\(field(context.codingPath))”" : "\(detail) (\(field(context.codingPath)))"
+            return detail.hasPrefix("The given data")
+                ? "invalid “\(field(context.codingPath))”" : "\(detail) (\(field(context.codingPath)))"
         @unknown default: return "invalid rule"
         }
     }
@@ -142,7 +152,8 @@ extension MockBook {
     func importDocument(_ data: Data) throws -> MockImportSummary {
         let parsed = try MockRulesTransfer.parse(data)
         let renumbered = append(parsed.rules)
-        return MockImportSummary(added: parsed.rules.count, skipped: parsed.skips.count, renumbered: renumbered,
-                                 names: parsed.rules.map(\.name), skips: parsed.skips)
+        return MockImportSummary(
+            added: parsed.rules.count, skipped: parsed.skips.count, renumbered: renumbered,
+            names: parsed.rules.map(\.name), skips: parsed.skips)
     }
 }

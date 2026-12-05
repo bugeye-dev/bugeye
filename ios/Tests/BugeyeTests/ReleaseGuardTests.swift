@@ -56,7 +56,9 @@ final class ReleaseGuardTests: XCTestCase {
         BugeyeHub.resetForTesting()
 
         BugeyeHub.environmentProvider = { self.env(receipt: "receipt") }
-        Bugeye.install { $0.allowsAppStoreBuilds = true; $0.badgeText = "QA" }
+        Bugeye.install {
+            $0.allowsAppStoreBuilds = true; $0.badgeText = "QA"
+        }
         XCTAssertTrue(BugeyeHub.isInstalled, "the passed config overrides the guard")
         XCTAssertTrue(BugeyeHub.isAllowedInThisBuild)
         XCTAssertEqual(BugeyeHub.config.badgeText, "QA")

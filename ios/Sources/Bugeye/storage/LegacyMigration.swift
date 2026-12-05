@@ -29,11 +29,12 @@ enum LegacyMigration {
 
         var entry: CrashEntry {
             // Old files couldn't tell logError from uncaught entries, so unknown falls back to handledError.
-            CrashEntry(id: id ?? UUID(),
-                       kind: CrashEntry.Kind(rawValue: kind) ?? .handledError,
-                       type: type, message: message, stackTrace: stackTrace, threadName: threadName,
-                       timestamp: Date(timeIntervalSince1970: max(0, timestamp) / 1000),
-                       details: details ?? [:])
+            CrashEntry(
+                id: id ?? UUID(),
+                kind: CrashEntry.Kind(rawValue: kind) ?? .handledError,
+                type: type, message: message, stackTrace: stackTrace, threadName: threadName,
+                timestamp: Date(timeIntervalSince1970: max(0, timestamp) / 1000),
+                details: details ?? [:])
         }
     }
 
@@ -49,7 +50,8 @@ enum LegacyMigration {
         guard file.writeDocument(MockRulesDocument(rules: rules)) else { return }
         if rules.count != list.count {
             let failed = zip(list, converted).filter { $1 == nil }.map(\.0)
-            var kept = (defaults.data(forKey: unconvertedMockRulesKey))
+            var kept =
+                (defaults.data(forKey: unconvertedMockRulesKey))
                 .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[String: Any]] } ?? []
             kept += failed
             guard let keptData = try? JSONSerialization.data(withJSONObject: kept) else { return }
@@ -66,8 +68,9 @@ enum LegacyMigration {
             let status = (mock["statusCode"] as? Int) ?? 200
             let contentType = (mock["contentType"] as? String) ?? ""
             let headers = contentType.isEmpty ? [] : [MockHeader(name: "Content-Type", value: contentType)]
-            converted = .respond(status: min(max(status, 100), 599), headers: headers,
-                                 body: (mock["body"] as? String) ?? "")
+            converted = .respond(
+                status: min(max(status, 100), 599), headers: headers,
+                body: (mock["body"] as? String) ?? "")
         } else if action["fail"] != nil {
             let message = (old["failureMessage"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let message, !message.isEmpty {
@@ -82,13 +85,14 @@ enum LegacyMigration {
         }
         let method = (old["method"] as? String)?.trimmingCharacters(in: .whitespaces).uppercased()
         let pattern = ((old["pattern"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
-        return MockRule(id: (old["id"] as? String).flatMap(UUID.init(uuidString:)) ?? UUID(),
-                        name: name,
-                        enabled: (old["enabled"] as? Bool) ?? true,
-                        method: (method?.isEmpty == false) ? method : nil,
-                        url: .init(type: (old["isRegex"] as? Bool) == true ? .regex : .contains, value: pattern),
-                        action: converted,
-                        delayMs: max(0, (old["latencyMs"] as? Int) ?? 0))
+        return MockRule(
+            id: (old["id"] as? String).flatMap(UUID.init(uuidString:)) ?? UUID(),
+            name: name,
+            enabled: (old["enabled"] as? Bool) ?? true,
+            method: (method?.isEmpty == false) ? method : nil,
+            url: .init(type: (old["isRegex"] as? Bool) == true ? .regex : .contains, value: pattern),
+            action: converted,
+            delayMs: max(0, (old["latencyMs"] as? Int) ?? 0))
     }
 
     static let legacyFlagPrefix = "bugeye.flag."
@@ -141,8 +145,10 @@ enum LegacyMigration {
         let navigations: [Step]?
 
         var visit: WebVisit {
-            let phases: [String: NavigationPhase] = ["requested": .started, "committed": .committed,
-                                                    "finished": .finished, "openedInSafari": .openedExternally]
+            let phases: [String: NavigationPhase] = [
+                "requested": .started, "committed": .committed,
+                "finished": .finished, "openedInSafari": .openedExternally
+            ]
             let writes: [WebVisit.StorageWrite] = (localStorage ?? []).compactMap {
                 guard let op = StorageOperation(rawValue: $0.operation) else { return nil }
                 return WebVisit.StorageWrite(operation: op, key: $0.key, value: $0.value, timestamp: $0.timestamp)
@@ -152,26 +158,31 @@ enum LegacyMigration {
                 return WebVisit.Navigation(url: $0.url, phase: phase, timestamp: $0.timestamp)
             }
             // The stored authToken is deliberately not read.
-            return WebVisit(id: id, startedAt: startedAt, requestedURL: requestedURL, authToken: nil,
-                            title: title, attributes: nil, localStorage: writes, navigations: steps)
+            return WebVisit(
+                id: id, startedAt: startedAt, requestedURL: requestedURL, authToken: nil,
+                title: title, attributes: nil, localStorage: writes, navigations: steps)
         }
     }
 
     static func migrateLaunchStats(from legacy: URL, to file: SpecFile) {
         guard !file.exists, let data = try? Data(contentsOf: legacy) else { return }
         guard let keyed = try? SpecJSON.makeDecoder().decode([String: [LegacySample]].self, from: data) else { return }
-        let names = ["COLD_START": "coldStart", "WARM_START": "warmStart", "HOT_START": "hotStart",
-                     "FULLY_DRAWN": "fullyDrawn"]
+        let names = [
+            "COLD_START": "coldStart", "WARM_START": "warmStart", "HOT_START": "hotStart",
+            "FULLY_DRAWN": "fullyDrawn"
+        ]
         var flat: [SpecLaunchSample] = []
         for (key, list) in keyed {
             guard let metric = names[key] else { continue }
             flat += list.map {
-                SpecLaunchSample(metric: metric, durationMs: max(0, $0.durationMs), timestamp: $0.timestamp,
-                                 prewarmed: $0.prewarmed ?? false)
+                SpecLaunchSample(
+                    metric: metric, durationMs: max(0, $0.durationMs), timestamp: $0.timestamp,
+                    prewarmed: $0.prewarmed ?? false)
             }
         }
         flat.sort { $0.timestamp < $1.timestamp }
-        let document = LaunchStatsDocument(samples: LaunchStatsDocument(samples: flat).trimmed(perMetric: LaunchStats.maxSamples))
+        let document = LaunchStatsDocument(
+            samples: LaunchStatsDocument(samples: flat).trimmed(perMetric: LaunchStats.maxSamples))
         guard file.writeDocument(document) else { return }
         try? FileManager.default.removeItem(at: legacy)
     }
@@ -184,13 +195,16 @@ enum LegacyMigration {
 
     static func migrateSessionState(from legacy: URL, to file: SpecFile) {
         guard !file.exists, let data = try? Data(contentsOf: legacy),
-              let marker = try? SpecJSON.makeDecoder().decode(ExitMarker.self, from: data) else { return }
+            let marker = try? SpecJSON.makeDecoder().decode(ExitMarker.self, from: data)
+        else { return }
         guard file.writeDocument(SessionStateDocument(marker: marker)) else { return }
         try? FileManager.default.removeItem(at: legacy)
     }
 
-    static func migratePreferences(keys: [String], from source: UserDefaults = .standard,
-                                   to destination: UserDefaults = BugeyeStorage.preferences) {
+    static func migratePreferences(
+        keys: [String], from source: UserDefaults = .standard,
+        to destination: UserDefaults = BugeyeStorage.preferences
+    ) {
         for key in keys {
             guard let value = source.object(forKey: key) else { continue }
             if destination.object(forKey: key) == nil { destination.set(value, forKey: key) }

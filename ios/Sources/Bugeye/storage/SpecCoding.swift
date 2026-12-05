@@ -46,8 +46,9 @@ struct LossyRecord<Value: Codable>: Decodable {
             let decoded = try Value(from: decoder)
             value = decoded
             if let original = try? JSONValue(from: decoder),
-               let data = try? SpecJSON.makeEncoder().encode(decoded),
-               let again = try? JSONDecoder().decode(JSONValue.self, from: data) {
+                let data = try? SpecJSON.makeEncoder().encode(decoded),
+                let again = try? JSONDecoder().decode(JSONValue.self, from: data)
+            {
                 isUnderstood = original.isCovered(by: again)
             } else {
                 isUnderstood = true
@@ -73,12 +74,19 @@ enum JSONValue: Decodable, Equatable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
-        if c.decodeNil() { self = .null }
-        else if let value = try? c.decode(Bool.self) { self = .bool(value) }
-        else if let value = try? c.decode(Double.self) { self = .number(value) }
-        else if let value = try? c.decode(String.self) { self = .string(value) }
-        else if let value = try? c.decode([JSONValue].self) { self = .array(value) }
-        else { self = .object(try c.decode([String: JSONValue].self)) }
+        if c.decodeNil() {
+            self = .null
+        } else if let value = try? c.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? c.decode(Double.self) {
+            self = .number(value)
+        } else if let value = try? c.decode(String.self) {
+            self = .string(value)
+        } else if let value = try? c.decode([JSONValue].self) {
+            self = .array(value)
+        } else {
+            self = .object(try c.decode([String: JSONValue].self))
+        }
     }
 
     // Keys only the file has must hold a default, keys only `written` has are ignored.
@@ -122,7 +130,9 @@ struct AnyKey: CodingKey {
 extension Decoder {
     func hasUnknownKey(besides known: Set<String>) -> Bool {
         guard let container = try? self.container(keyedBy: AnyKey.self) else { return false }
-        return container.allKeys.contains { !known.contains($0.stringValue) && $0.stringValue != "format" && $0.stringValue != "version" }
+        return container.allKeys.contains {
+            !known.contains($0.stringValue) && $0.stringValue != "format" && $0.stringValue != "version"
+        }
     }
 }
 

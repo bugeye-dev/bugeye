@@ -24,19 +24,21 @@ final class MigrationTests: XCTestCase {
     // MARK: - Crashes
 
     private let legacyCrashes = """
-    {"id":"6A1F9F0E-0000-4000-8000-000000000001","kind":"UNCAUGHT","type":"NSRangeException","message":"boom","threadName":"main","timestamp":1700000000000,"details":{"a":"b"}}
-    {"id":"6A1F9F0E-0000-4000-8000-000000000002","kind":"KILLED","type":"Died","timestamp":1700000001000.5,"details":{}}
-    {"id":"6A1F9F0E-0000-4000-8000-000000000003","kind":"FREEZE","type":"Hang","timestamp":1700000002000}
-    {"id":"6A1F9F0E-0000-4000-8000-000000000004","kind":"MYSTERY","type":"X","timestamp":1700000003000}
-    {"torn":
-    """
+        {"id":"6A1F9F0E-0000-4000-8000-000000000001","kind":"UNCAUGHT","type":"NSRangeException","message":"boom","threadName":"main","timestamp":1700000000000,"details":{"a":"b"}}
+        {"id":"6A1F9F0E-0000-4000-8000-000000000002","kind":"KILLED","type":"Died","timestamp":1700000001000.5,"details":{}}
+        {"id":"6A1F9F0E-0000-4000-8000-000000000003","kind":"FREEZE","type":"Hang","timestamp":1700000002000}
+        {"id":"6A1F9F0E-0000-4000-8000-000000000004","kind":"MYSTERY","type":"X","timestamp":1700000003000}
+        {"torn":
+        """
 
     func testCrashLogMigratesWithHeaderOldestFirstAndMappedKinds() throws {
         try Data(legacyCrashes.utf8).write(to: old("bugeye_exceptions.jsonl"))
         let log = CrashLog(fileURL: spec("crashes.jsonl"), legacyFileURL: old("bugeye_exceptions.jsonl"))
         settle()
 
-        XCTAssertEqual(log.records.map(\.kind), [.handledError, .hang, .abnormalExit, .uncaught], "newest first; unknown kind becomes handledError")
+        XCTAssertEqual(
+            log.records.map(\.kind), [.handledError, .hang, .abnormalExit, .uncaught],
+            "newest first; unknown kind becomes handledError")
         XCTAssertEqual(log.records.last?.id.uuidString, "6A1F9F0E-0000-4000-8000-000000000001")
         XCTAssertFalse(exists(old("bugeye_exceptions.jsonl")), "the old file is deleted once the new one is written")
         let lines = try String(contentsOf: spec("crashes.jsonl"), encoding: .utf8).split(separator: "\n")
@@ -71,8 +73,10 @@ final class MigrationTests: XCTestCase {
 
     func testAFailedWriteLeavesTheLegacyCrashFile() throws {
         try Data(legacyCrashes.utf8).write(to: old("bugeye_exceptions.jsonl"))
-        let failing = SpecFile(url: spec("crashes.jsonl"), format: "bugeye/crash-log", fileSystem: SpecFileSystem(
-            writeTemp: SpecFileSystem.live.writeTemp, replace: { _, _ in throw CocoaError(.fileWriteUnknown) }))
+        let failing = SpecFile(
+            url: spec("crashes.jsonl"), format: "bugeye/crash-log",
+            fileSystem: SpecFileSystem(
+                writeTemp: SpecFileSystem.live.writeTemp, replace: { _, _ in throw CocoaError(.fileWriteUnknown) }))
         LegacyMigration.migrateCrashes(from: old("bugeye_exceptions.jsonl"), to: failing)
         XCTAssertTrue(exists(old("bugeye_exceptions.jsonl")), "conversion failed, so the legacy data is untouched")
         XCTAssertFalse(exists(spec("crashes.jsonl")))
@@ -82,16 +86,24 @@ final class MigrationTests: XCTestCase {
 
     private func legacyRulesData() throws -> Data {
         let rules: [[String: Any]] = [
-            ["id": "6A1F9F0E-0000-4000-8000-0000000000A1", "name": "Config", "enabled": true, "method": "GET",
-             "pattern": " /config ", "isRegex": false, "latencyMs": 250,
-             "action": ["mock": ["statusCode": 503, "contentType": "text/plain", "body": "down"]]],
-            ["id": "6A1F9F0E-0000-4000-8000-0000000000A2", "name": "Items", "enabled": false,
-             "pattern": "/items/\\d+$", "isRegex": true, "latencyMs": 0, "action": ["fail": [:]],
-             "failureMessage": "Server is down"],
-            ["id": "6A1F9F0E-0000-4000-8000-0000000000A3", "name": "Slow", "pattern": "/slow", "isRegex": false,
-             "latencyMs": 3000, "method": "", "action": ["fail": [:]]],
-            ["id": "6A1F9F0E-0000-4000-8000-0000000000A4", "name": "Through", "pattern": "/x", "isRegex": false,
-             "latencyMs": 1, "action": ["passthrough": [:]]]
+            [
+                "id": "6A1F9F0E-0000-4000-8000-0000000000A1", "name": "Config", "enabled": true, "method": "GET",
+                "pattern": " /config ", "isRegex": false, "latencyMs": 250,
+                "action": ["mock": ["statusCode": 503, "contentType": "text/plain", "body": "down"]]
+            ],
+            [
+                "id": "6A1F9F0E-0000-4000-8000-0000000000A2", "name": "Items", "enabled": false,
+                "pattern": "/items/\\d+$", "isRegex": true, "latencyMs": 0, "action": ["fail": [:]],
+                "failureMessage": "Server is down"
+            ],
+            [
+                "id": "6A1F9F0E-0000-4000-8000-0000000000A3", "name": "Slow", "pattern": "/slow", "isRegex": false,
+                "latencyMs": 3000, "method": "", "action": ["fail": [:]]
+            ],
+            [
+                "id": "6A1F9F0E-0000-4000-8000-0000000000A4", "name": "Through", "pattern": "/x", "isRegex": false,
+                "latencyMs": 1, "action": ["passthrough": [:]]
+            ]
         ]
         return try JSONSerialization.data(withJSONObject: rules)
     }
@@ -107,7 +119,9 @@ final class MigrationTests: XCTestCase {
         let config = book.rules[0]
         XCTAssertEqual(config.match.url, .init(type: .contains, value: "/config"))
         XCTAssertEqual(config.match.method, "GET")
-        XCTAssertEqual(config.action, .respond(status: 503, headers: [MockHeader(name: "Content-Type", value: "text/plain")], body: "down"))
+        XCTAssertEqual(
+            config.action,
+            .respond(status: 503, headers: [MockHeader(name: "Content-Type", value: "text/plain")], body: "down"))
         XCTAssertEqual(config.delayMs, 250)
         XCTAssertEqual(book.rules[1].match.url.type, .regex)
         XCTAssertEqual(book.rules[1].action, .fail(error: .custom, message: "Server is down"))
@@ -159,7 +173,8 @@ final class MigrationTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "bugeye.flag.new_checkout"))
         XCTAssertNil(defaults.object(forKey: "bugeye.flag.dark_mode_v2"))
         XCTAssertEqual(defaults.string(forKey: "unrelated"), "keep")
-        XCTAssertEqual(try json(spec("flags.json"))["overrides"] as? [String: Bool], ["new_checkout": true, "dark_mode_v2": false])
+        XCTAssertEqual(
+            try json(spec("flags.json"))["overrides"] as? [String: Bool], ["new_checkout": true, "dark_mode_v2": false])
 
         defaults.set(false, forKey: "bugeye.flag.new_checkout")
         let again = FlagBoard(fileURL: spec("flags.json"), legacyDefaults: defaults)
@@ -169,19 +184,19 @@ final class MigrationTests: XCTestCase {
     // MARK: - Web trail
 
     private let legacyTrail = """
-    [{"id":"6A1F9F0E-0000-4000-8000-000000000011","startedAt":1700000000000,
-      "requestedURL":"https://a.test/start?token=SECRET-TOKEN&x=1","authToken":"legacy-secret-jwt","title":"Old",
-      "localStorage":[
-        {"operation":"set","key":"theme","value":"dark","timestamp":1700000000100},
-        {"operation":"set","key":"access_token","value":"stored-secret","timestamp":1700000000200},
-        {"operation":"set","key":"currentUser","value":"{\\"id\\":7,\\"refreshToken\\":\\"nested-secret\\"}","timestamp":1700000000300},
-        {"operation":"remove","key":"theme","value":"leftover","timestamp":1700000000400},
-        {"operation":"clear","key":"localStorage.clear()","timestamp":1700000000500}],
-      "navigations":[
-        {"url":"https://a.test/start?token=SECRET-TOKEN","phase":"requested","timestamp":1700000000000},
-        {"url":"https://b.test/","phase":"openedInSafari","timestamp":1700000000900}]},
-     {"broken":true}]
-    """
+        [{"id":"6A1F9F0E-0000-4000-8000-000000000011","startedAt":1700000000000,
+          "requestedURL":"https://a.test/start?token=SECRET-TOKEN&x=1","authToken":"legacy-secret-jwt","title":"Old",
+          "localStorage":[
+            {"operation":"set","key":"theme","value":"dark","timestamp":1700000000100},
+            {"operation":"set","key":"access_token","value":"stored-secret","timestamp":1700000000200},
+            {"operation":"set","key":"currentUser","value":"{\\"id\\":7,\\"refreshToken\\":\\"nested-secret\\"}","timestamp":1700000000300},
+            {"operation":"remove","key":"theme","value":"leftover","timestamp":1700000000400},
+            {"operation":"clear","key":"localStorage.clear()","timestamp":1700000000500}],
+          "navigations":[
+            {"url":"https://a.test/start?token=SECRET-TOKEN","phase":"requested","timestamp":1700000000000},
+            {"url":"https://b.test/","phase":"openedInSafari","timestamp":1700000000900}]},
+         {"broken":true}]
+        """
 
     func testWebTrailMigratesScrubbedAndInSpecShape() throws {
         try Data(legacyTrail.utf8).write(to: old("bugeye_webviews.json"))
@@ -191,7 +206,9 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(trail.sessions.count, 1)
         XCTAssertFalse(exists(old("bugeye_webviews.json")), "the file that held tokens is gone")
         let text = try String(contentsOf: spec("web-trail.json"), encoding: .utf8)
-        for secret in ["SECRET-TOKEN", "legacy-secret-jwt", "stored-secret", "nested-secret", "leftover", "localStorage.clear()"] {
+        for secret in [
+            "SECRET-TOKEN", "legacy-secret-jwt", "stored-secret", "nested-secret", "leftover", "localStorage.clear()"
+        ] {
             XCTAssertFalse(text.contains(secret), "\(secret) survived the migration")
         }
         let visit = try XCTUnwrap((json(spec("web-trail.json"))["visits"] as? [[String: Any]])?.first)
@@ -243,10 +260,10 @@ final class MigrationTests: XCTestCase {
 
     func testLaunchStatsMigrateToAFlatOldestFirstList() throws {
         let legacyStats = """
-        {"COLD_START":[{"durationMs":900,"timestamp":1700000002000,"prewarmed":true},{"durationMs":800,"timestamp":1700000000000,"prewarmed":false}],
-         "FULLY_DRAWN":[{"durationMs":2400,"timestamp":1700000001000,"prewarmed":false}],
-         "WARM_START":[{"durationMs":600,"timestamp":1700000003000,"prewarmed":false}]}
-        """
+            {"COLD_START":[{"durationMs":900,"timestamp":1700000002000,"prewarmed":true},{"durationMs":800,"timestamp":1700000000000,"prewarmed":false}],
+             "FULLY_DRAWN":[{"durationMs":2400,"timestamp":1700000001000,"prewarmed":false}],
+             "WARM_START":[{"durationMs":600,"timestamp":1700000003000,"prewarmed":false}]}
+            """
         try Data(legacyStats.utf8).write(to: old("bugeye_benchmarks.json"))
         let stats = LaunchStats(fileURL: spec("launch-stats.json"), legacyFileURL: old("bugeye_benchmarks.json"))
         settle()
@@ -256,7 +273,8 @@ final class MigrationTests: XCTestCase {
         XCTAssertFalse(exists(old("bugeye_benchmarks.json")))
         let samples = try XCTUnwrap(json(spec("launch-stats.json"))["samples"] as? [[String: Any]])
         XCTAssertEqual(samples.map { $0["metric"] as? String }, ["coldStart", "fullyDrawn", "coldStart", "warmStart"])
-        XCTAssertEqual(samples.map { $0["timestamp"] as? Int }, [1700000000000, 1700000001000, 1700000002000, 1700000003000])
+        XCTAssertEqual(
+            samples.map { $0["timestamp"] as? Int }, [1700000000000, 1700000001000, 1700000002000, 1700000003000])
     }
 
     func testAnUnconvertibleLaunchFileStaysInPlace() throws {
@@ -269,7 +287,9 @@ final class MigrationTests: XCTestCase {
     // MARK: - Exit watch session
 
     func testTheSessionMarkerMigratesToSessionState() throws {
-        var marker = ExitMarker(startedAt: Date(timeIntervalSince1970: 1_700_000_000), lastUpdate: Date(timeIntervalSince1970: 1_700_000_300), build: "9")
+        var marker = ExitMarker(
+            startedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            lastUpdate: Date(timeIntervalSince1970: 1_700_000_300), build: "9")
         marker.inForeground = true
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .millisecondsSince1970

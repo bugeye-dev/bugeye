@@ -8,11 +8,13 @@ final class MockBook: ObservableObject {
     /// UI-test launches start empty in their own directory, so smoke-test rules never hit real calls.
     private static func makeShared() -> MockBook {
         if BugeyeHub.isUITestRun {
-            return MockBook(fileURL: BugeyeStorage.uiTestDirectory?.appendingPathComponent("mock-rules.json"),
-                            startsEmpty: true)
+            return MockBook(
+                fileURL: BugeyeStorage.uiTestDirectory?.appendingPathComponent("mock-rules.json"),
+                startsEmpty: true)
         }
-        return MockBook(fileURL: BugeyeStorage.fileURL("mock-rules.json"),
-                        legacyDefaults: .standard)
+        return MockBook(
+            fileURL: BugeyeStorage.fileURL("mock-rules.json"),
+            legacyDefaults: .standard)
     }
 
     @Published private(set) var rules: [MockRule] = []
@@ -26,7 +28,9 @@ final class MockBook: ObservableObject {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
         file?.onNoticeChange = { [weak self] in self?.publishReadOnly() }
         BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults, startsEmpty: startsEmpty) }
-        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
+        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in
+            self?.retryLoad()
+        }
     }
 
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }

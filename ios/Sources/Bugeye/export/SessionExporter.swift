@@ -36,16 +36,19 @@ struct SessionExporter {
         let masked = !options.includeSecrets
         var files: [String: Data] = try documents(for: snapshot, masked: masked)
         if let screenshot = options.screenshot { files["screenshot.png"] = screenshot }
-        let manifest = SessionManifest(createdAt: now, app: app, device: device,
-                                       files: (Array(files.keys) + [Self.harName]).sorted(),
-                                       masked: masked, notes: options.notes)
+        let manifest = SessionManifest(
+            createdAt: now, app: app, device: device,
+            files: (Array(files.keys) + [Self.harName]).sorted(),
+            masked: masked, notes: options.notes)
         guard let manifestData = SpecFile.encodeDocument(format: "bugeye/session", body: manifest) else {
             throw SessionExportError.manifestFailed
         }
 
         // Manifest first, so a reader that stops early still finds it. The HAR streams entry by entry.
-        return try ExportFiles.write(named: ExportFiles.name(app: app, at: now, extension: "bugeye"),
-                                     in: outputDirectory) { handle in
+        return try ExportFiles.write(
+            named: ExportFiles.name(app: app, at: now, extension: "bugeye"),
+            in: outputDirectory
+        ) { handle in
             let writer = ZipArchive.Writer(handle: handle, modified: now)
             try writer.addEntry(name: "manifest.json", data: manifestData)
             for name in (Array(files.keys) + [Self.harName]).sorted() {
@@ -67,17 +70,22 @@ struct SessionExporter {
         var files: [String: Data] = [:]
         files["events.json"] = try EventsExporter(masked: masked).data(events: snapshot.events)
         let encoder = SpecJSON.makeEncoder()
-        files["crashes.jsonl"] = SpecFile.encodeLines(format: "bugeye/crash-log",
-                                                      lines: snapshot.crashes.reversed().compactMap { try? encoder.encode($0.capped()) })
+        files["crashes.jsonl"] = SpecFile.encodeLines(
+            format: "bugeye/crash-log",
+            lines: snapshot.crashes.reversed().compactMap { try? encoder.encode($0.capped()) })
         // Written as stored: masked, without the auth token.
-        files["web-trail.json"] = SpecFile.encodeDocument(format: "bugeye/web-trail",
-                                                          body: WebTrailDocument(visits: snapshot.webVisits.reversed().map(\.persistable)))
-        files["launch-stats.json"] = SpecFile.encodeDocument(format: "bugeye/launch-stats",
-                                                             body: LaunchStatsDocument(samples: snapshot.launchSamples))
-        files["flags.json"] = SpecFile.encodeDocument(format: "bugeye/flags", body: FlagsDocument(overrides: snapshot.flagOverrides))
+        files["web-trail.json"] = SpecFile.encodeDocument(
+            format: "bugeye/web-trail",
+            body: WebTrailDocument(visits: snapshot.webVisits.reversed().map(\.persistable)))
+        files["launch-stats.json"] = SpecFile.encodeDocument(
+            format: "bugeye/launch-stats",
+            body: LaunchStatsDocument(samples: snapshot.launchSamples))
+        files["flags.json"] = SpecFile.encodeDocument(
+            format: "bugeye/flags", body: FlagsDocument(overrides: snapshot.flagOverrides))
         // A masked export masks the rules too: "Mock this call" copies real response bodies into them.
-        files["mock-rules.json"] = SpecFile.encodeDocument(format: "bugeye/mock-rules",
-                                                           body: MockRulesDocument(rules: masked ? snapshot.mockRules.map { $0.masked() } : snapshot.mockRules))
+        files["mock-rules.json"] = SpecFile.encodeDocument(
+            format: "bugeye/mock-rules",
+            body: MockRulesDocument(rules: masked ? snapshot.mockRules.map { $0.masked() } : snapshot.mockRules))
         return files
     }
 }

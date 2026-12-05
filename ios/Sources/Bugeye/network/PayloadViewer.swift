@@ -40,8 +40,12 @@ struct PayloadViewer: View {
                         .padding(.trailing, 8)
                 }
                 if state.capturedText != nil {
-                    Button(action: { onCopy(Redactor.maskBody(shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
-                                  "Body copied — secrets masked") }) {
+                    Button(action: {
+                        onCopy(
+                            Redactor.maskBody(
+                                shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
+                            "Body copied — secrets masked")
+                    }) {
                         Label("Copy", systemImage: "doc.on.doc")
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(BugeyeTheme.accent)
@@ -58,7 +62,9 @@ struct PayloadViewer: View {
         case .absent:
             placeholderText("No body")
         case .tooLarge(let bytes):
-            placeholderText("Body too large to display (\(HttpExchange.formatBytes(bytes))). The first 1 MiB was streamed to the app untouched; only display is capped.")
+            placeholderText(
+                "Body too large to display (\(HttpExchange.formatBytes(bytes))). The first 1 MiB was streamed to the app untouched; only display is capped."
+            )
         case .notReadable(let reason):
             placeholderText("Body not captured: \(reason)")
         case .captured(let text, _):
@@ -89,7 +95,8 @@ struct PayloadViewer: View {
     }
 
     private func shareRaw(_ data: Data) {
-        let ext = contentType?.split(separator: ";").first
+        let ext =
+            contentType?.split(separator: ";").first
             .flatMap { UTType(mimeType: $0.trimmingCharacters(in: .whitespaces))?.preferredFilenameExtension } ?? "bin"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("body.\(ext)")
         do {
@@ -131,9 +138,11 @@ struct PayloadViewer: View {
                     }
                     if shown.count > visibleChunks * Self.chunkSize {
                         Button(action: { showMore() }) {
-                            Text("Show more (\(HttpExchange.formatBytes(shown.count - visibleChunks * Self.chunkSize)) remaining)")
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(BugeyeTheme.accent)
+                            Text(
+                                "Show more (\(HttpExchange.formatBytes(shown.count - visibleChunks * Self.chunkSize)) remaining)"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(BugeyeTheme.accent)
                         }
                         .padding(.top, 6)
                     }

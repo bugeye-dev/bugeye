@@ -20,7 +20,8 @@ struct ZipReader {
     init(data: Data) throws {
         self.data = data
         guard data.count >= 22,
-              let eocd = (0...(data.count - 22)).reversed().first(where: { Self.u32(data, $0) == 0x0605_4b50 }) else {
+            let eocd = (0...(data.count - 22)).reversed().first(where: { Self.u32(data, $0) == 0x0605_4b50 })
+        else {
             throw CocoaError(.fileReadCorruptFile)
         }
         let count = Int(Self.u16(data, eocd + 10))
@@ -32,10 +33,12 @@ struct ZipReader {
             let extraLength = Int(Self.u16(data, offset + 30))
             let commentLength = Int(Self.u16(data, offset + 32))
             let name = String(decoding: data[(offset + 46)..<(offset + 46 + nameLength)], as: UTF8.self)
-            list.append(Entry(name: name, method: Self.u16(data, offset + 10),
-                              compressedSize: Int(Self.u32(data, offset + 20)),
-                              size: Int(Self.u32(data, offset + 24)),
-                              localHeaderOffset: Int(Self.u32(data, offset + 42))))
+            list.append(
+                Entry(
+                    name: name, method: Self.u16(data, offset + 10),
+                    compressedSize: Int(Self.u32(data, offset + 20)),
+                    size: Int(Self.u32(data, offset + 24)),
+                    localHeaderOffset: Int(Self.u32(data, offset + 42))))
             offset += 46 + nameLength + extraLength + commentLength
         }
         entries = list
@@ -53,9 +56,10 @@ struct ZipReader {
         var output = Data(count: entry.size)
         let written = output.withUnsafeMutableBytes { out in
             raw.withUnsafeBytes { input in
-                compression_decode_buffer(out.bindMemory(to: UInt8.self).baseAddress!, entry.size,
-                                          input.bindMemory(to: UInt8.self).baseAddress!, entry.compressedSize,
-                                          nil, COMPRESSION_ZLIB)
+                compression_decode_buffer(
+                    out.bindMemory(to: UInt8.self).baseAddress!, entry.size,
+                    input.bindMemory(to: UInt8.self).baseAddress!, entry.compressedSize,
+                    nil, COMPRESSION_ZLIB)
             }
         }
         guard written == entry.size else { throw CocoaError(.fileReadCorruptFile) }

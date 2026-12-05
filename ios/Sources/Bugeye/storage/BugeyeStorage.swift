@@ -47,9 +47,13 @@ enum BugeyeStorage {
     }
 
     /// For stores whose file stays unreadable until the first unlock after a reboot.
-    static func reloadWhenProtectedDataAvailable(on queue: DispatchQueue, _ reload: @escaping () -> Void) -> NSObjectProtocol {
-        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
-                                               object: nil, queue: nil) { _ in queue.async(execute: reload) }
+    static func reloadWhenProtectedDataAvailable(on queue: DispatchQueue, _ reload: @escaping () -> Void)
+        -> NSObjectProtocol
+    {
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+            object: nil, queue: nil
+        ) { _ in queue.async(execute: reload) }
     }
 
     /// Keeps the app alive long enough to flush when it goes to the background.

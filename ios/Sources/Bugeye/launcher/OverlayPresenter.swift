@@ -50,10 +50,14 @@ final class OverlayPresenter {
             tokens.removeAll()
             work(host)
         }
-        tokens.append(center.addObserver(forName: UIScene.didActivateNotification,
-                                         object: nil, queue: .main, using: attempt))
-        tokens.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification,
-                                         object: nil, queue: .main, using: attempt))
+        tokens.append(
+            center.addObserver(
+                forName: UIScene.didActivateNotification,
+                object: nil, queue: .main, using: attempt))
+        tokens.append(
+            center.addObserver(
+                forName: UIApplication.didBecomeActiveNotification,
+                object: nil, queue: .main, using: attempt))
     }
 
     func toggle() {
@@ -119,9 +123,10 @@ final class OverlayPresenter {
         let overlay = host.makeWindow(ToolsWindow.self)
         overlay.windowLevel = .statusBar + 1
         overlay.backgroundColor = .clear
-        overlay.rootViewController = UIHostingController(rootView: RootView(onClose: { [weak self] in
-            self?.hide()
-        }))
+        overlay.rootViewController = UIHostingController(
+            rootView: RootView(onClose: { [weak self] in
+                self?.hide()
+            }))
         overlay.makeKeyAndVisible()
         window = overlay
     }

@@ -11,14 +11,15 @@ enum CrashCapture {
         installed = true
         previousHandler = NSGetUncaughtExceptionHandler()
         NSSetUncaughtExceptionHandler { exception in
-            CrashLog.shared.record(CrashEntry(
-                kind: .uncaught,
-                type: exception.name.rawValue,
-                message: exception.reason,
-                stackTrace: exception.callStackSymbols.joined(separator: "\n"),
-                threadName: CrashLog.currentThreadName,
-                timestamp: Date()
-            ), synchronous: true)
+            CrashLog.shared.record(
+                CrashEntry(
+                    kind: .uncaught,
+                    type: exception.name.rawValue,
+                    message: exception.reason,
+                    stackTrace: exception.callStackSymbols.joined(separator: "\n"),
+                    threadName: CrashLog.currentThreadName,
+                    timestamp: Date()
+                ), synchronous: true)
             CrashCapture.previousHandler?(exception)
         }
     }
@@ -70,8 +71,10 @@ enum CrashCapture {
         }
         let frames = text("crashed-thread-frames") ?? text("main-thread-frames")
         var details: [String: String] = [:]
-        for key in ["last-screen", "diagnostic-app-version",
-                    "termination-reason", "signal-name", "exception-type-name", "vm-region-info"] {
+        for key in [
+            "last-screen", "diagnostic-app-version",
+            "termination-reason", "signal-name", "exception-type-name", "vm-region-info"
+        ] {
             if let value = text(key) { details[key] = value }
         }
         let windowEnd = (info["payload-window-end"] as? Double).map { Date(timeIntervalSince1970: $0) }

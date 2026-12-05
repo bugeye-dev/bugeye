@@ -5,8 +5,9 @@ import WebKit
 
 // Sessions are main-thread state; disk writes are masked, coalesced and run on the I/O queue.
 final class WebTrail: ObservableObject {
-    static let shared = WebTrail(fileURL: BugeyeStorage.fileURL("web-trail.json"),
-                                 legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_webviews.json"))
+    static let shared = WebTrail(
+        fileURL: BugeyeStorage.fileURL("web-trail.json"),
+        legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_webviews.json"))
     static let maxSessions = 20
     static let maxEntriesPerSession = 200
     static let maxPersistedBytes = 8 * 1024 * 1024
@@ -30,19 +31,25 @@ final class WebTrail: ObservableObject {
         coalescer = WriteCoalescer(queue: .main, delay: writeDelay) { [weak self] in self?.writeSnapshot() }
         file?.onNoticeChange = { [weak self] in self?.publishNotice() }
         BugeyeStorage.ioQueue.async { [self] in load() }
-        observers.append(BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() })
-        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
-                                                                object: nil, queue: .main) { [weak self] _ in
-            guard let self, self.coalescer.runNow() else { return }
-            BugeyeStorage.flushInBackground(on: BugeyeStorage.ioQueue) {}
-        })
+        observers.append(
+            BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad()
+            })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification,
+                object: nil, queue: .main
+            ) { [weak self] _ in
+                guard let self, self.coalescer.runNow() else { return }
+                BugeyeStorage.flushInBackground(on: BugeyeStorage.ioQueue) {}
+            })
     }
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
 
     func startSession(requestedURL: URL, authToken: String?, attributes: [String: String]? = nil) -> UUID {
-        let session = WebVisit(startedAt: Date(), requestedURL: requestedURL.absoluteString,
-                               authToken: authToken, attributes: attributes)
+        let session = WebVisit(
+            startedAt: Date(), requestedURL: requestedURL.absoluteString,
+            authToken: authToken, attributes: attributes)
         sessions.insert(session, at: 0)
         if sessions.count > Self.maxSessions {
             sessions.removeLast(sessions.count - Self.maxSessions)

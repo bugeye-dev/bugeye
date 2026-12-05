@@ -7,11 +7,13 @@ enum JsonColorizer {
 
     static func prettyPrintedIfJSON(_ raw: String) -> String? {
         guard let data = raw.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
-              JSONSerialization.isValidJSONObject(object),
-              let prettyData = try? JSONSerialization.data(withJSONObject: object,
-                                                            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
-              let pretty = String(data: prettyData, encoding: .utf8) else { return nil }
+            let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
+            JSONSerialization.isValidJSONObject(object),
+            let prettyData = try? JSONSerialization.data(
+                withJSONObject: object,
+                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
+            let pretty = String(data: prettyData, encoding: .utf8)
+        else { return nil }
         return pretty
     }
 

@@ -13,15 +13,19 @@ struct SessionSnapshot {
     /// Main thread.
     static func current() -> SessionSnapshot {
         let launch = LaunchStats.shared.samples.flatMap { metric, samples in
-            samples.map { SpecLaunchSample(metric: metric.specName, durationMs: $0.durationMs,
-                                           timestamp: $0.timestamp, prewarmed: $0.prewarmed) }
+            samples.map {
+                SpecLaunchSample(
+                    metric: metric.specName, durationMs: $0.durationMs,
+                    timestamp: $0.timestamp, prewarmed: $0.prewarmed)
+            }
         }.sorted { $0.timestamp < $1.timestamp }
-        return SessionSnapshot(exchanges: TrafficLog.shared.transactions,
-                               events: EventLog.shared.records + SdkEventLog.shared.eventsBySdk.values.flatMap { $0 },
-                               crashes: CrashLog.shared.records,
-                               webVisits: WebTrail.shared.sessions,
-                               launchSamples: launch,
-                               flagOverrides: FlagBoard.shared.currentOverrides,
-                               mockRules: MockBook.shared.rules)
+        return SessionSnapshot(
+            exchanges: TrafficLog.shared.transactions,
+            events: EventLog.shared.records + SdkEventLog.shared.eventsBySdk.values.flatMap { $0 },
+            crashes: CrashLog.shared.records,
+            webVisits: WebTrail.shared.sessions,
+            launchSamples: launch,
+            flagOverrides: FlagBoard.shared.currentOverrides,
+            mockRules: MockBook.shared.rules)
     }
 }

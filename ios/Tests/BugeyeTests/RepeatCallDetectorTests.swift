@@ -5,14 +5,17 @@ final class RepeatCallDetectorTests: XCTestCase {
 
     private let base = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func call(_ method: String = "GET",
-                      _ url: String,
-                      at offset: TimeInterval,
-                      redirectHop: Bool = false) -> HttpExchange {
+    private func call(
+        _ method: String = "GET",
+        _ url: String,
+        at offset: TimeInterval,
+        redirectHop: Bool = false
+    ) -> HttpExchange {
         var request = URLRequest(url: URL(string: url)!)
         request.httpMethod = method
-        var transaction = HttpExchange(request: request, requestBody: .absent,
-                                                  startedAt: base.addingTimeInterval(offset))
+        var transaction = HttpExchange(
+            request: request, requestBody: .absent,
+            startedAt: base.addingTimeInterval(offset))
         transaction.isRedirectHop = redirectHop
         return transaction
     }

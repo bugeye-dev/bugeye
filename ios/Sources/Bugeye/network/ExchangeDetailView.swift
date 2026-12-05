@@ -62,11 +62,17 @@ struct ExchangeDetailView: View {
                     switch segment {
                     case 0: overview(transaction)
                     case 1:
-                        HeaderSection(title: "Request headers", headers: transaction.requestHeaders, onCopy: copyToPasteboard)
-                        PayloadViewer(title: "Request body", state: transaction.requestBody, contentType: transaction.requestContentType, onCopy: copyToPasteboard)
+                        HeaderSection(
+                            title: "Request headers", headers: transaction.requestHeaders, onCopy: copyToPasteboard)
+                        PayloadViewer(
+                            title: "Request body", state: transaction.requestBody,
+                            contentType: transaction.requestContentType, onCopy: copyToPasteboard)
                     default:
-                        HeaderSection(title: "Response headers", headers: transaction.responseHeaders, onCopy: copyToPasteboard)
-                        PayloadViewer(title: "Response body", state: transaction.responseBody, contentType: transaction.responseContentType, onCopy: copyToPasteboard)
+                        HeaderSection(
+                            title: "Response headers", headers: transaction.responseHeaders, onCopy: copyToPasteboard)
+                        PayloadViewer(
+                            title: "Response body", state: transaction.responseBody,
+                            contentType: transaction.responseContentType, onCopy: copyToPasteboard)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -79,8 +85,10 @@ struct ExchangeDetailView: View {
     private func overview(_ transaction: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if transaction.isRedirectHop {
-                Banner(text: "Redirect hop. The call carried on to the address in the Location header; the final response is its own row.",
-                               color: BugeyeTheme.textSecondary)
+                Banner(
+                    text:
+                        "Redirect hop. The call carried on to the address in the Location header; the final response is its own row.",
+                    color: BugeyeTheme.textSecondary)
             }
             infoRow("URL", transaction.url)
             infoRow("Method", transaction.method)
@@ -89,7 +97,10 @@ struct ExchangeDetailView: View {
                 infoRow("Error", error)
             }
             if let duration = transaction.durationMs {
-                infoRow("Total time", "\(duration) ms" + (transaction.injectedLatencyMs > 0 ? " (injected \(transaction.injectedLatencyMs) ms)" : ""))
+                infoRow(
+                    "Total time",
+                    "\(duration) ms"
+                        + (transaction.injectedLatencyMs > 0 ? " (injected \(transaction.injectedLatencyMs) ms)" : ""))
             }
             if let toHeaders = transaction.timeToHeadersMs {
                 infoRow("Time to headers", "\(toHeaders) ms")
@@ -117,11 +128,13 @@ struct ExchangeDetailView: View {
                 .truncationMode(.middle)
             actionBar(transaction)
             if let rule = transaction.mockRuleName {
-                Text(transaction.mockReachedNetwork
-                     ? "Delayed by mock rule “\(rule)” — the call still went to the network."
-                     : "Served by mock rule “\(rule)” — never reached the network.")
-                    .font(.caption)
-                    .foregroundColor(BugeyeTheme.warning)
+                Text(
+                    transaction.mockReachedNetwork
+                        ? "Delayed by mock rule “\(rule)” — the call still went to the network."
+                        : "Served by mock rule “\(rule)” — never reached the network."
+                )
+                .font(.caption)
+                .foregroundColor(BugeyeTheme.warning)
             }
         }
         .padding(.horizontal, 16)
@@ -137,16 +150,20 @@ struct ExchangeDetailView: View {
                 }
                 chip("Share cURL") { OverlayPresenter.shared.share(text: transaction.curlCommand) }
                 chip("Copy unmasked") {
-                    copyToPasteboard(transaction.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
+                    copyToPasteboard(
+                        transaction.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
                 }
             }
             primaryAction("Mock this call", icon: "wand.and.stars", identifier: "bugeye.call.mock") {
                 mockDraft = MockRule.prefilled(from: transaction)
             }
             if let ruleId = transaction.mockRuleId,
-               let rule = mockStore.rules.first(where: { $0.id == ruleId }) {
-                primaryAction("Edit the mock rule that served this", icon: "slider.horizontal.3",
-                              identifier: "bugeye.call.editMock") {
+                let rule = mockStore.rules.first(where: { $0.id == ruleId })
+            {
+                primaryAction(
+                    "Edit the mock rule that served this", icon: "slider.horizontal.3",
+                    identifier: "bugeye.call.editMock"
+                ) {
                     mockDraft = rule
                 }
             }
@@ -170,8 +187,10 @@ struct ExchangeDetailView: View {
         .buttonStyle(.plain)
     }
 
-    private func primaryAction(_ title: String, icon: String, identifier: String,
-                               action: @escaping () -> Void) -> some View {
+    private func primaryAction(
+        _ title: String, icon: String, identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
                 .font(.footnote.weight(.semibold))
@@ -261,7 +280,9 @@ struct HeaderSection: View {
                             revealed.insert(index)
                         } else {
                             let header = headers[index]
-                            onCopy("\(header.name): \(Redactor.isSensitiveName(header.name) ? Redactor.mask : header.value)", "Header copied")
+                            onCopy(
+                                "\(header.name): \(Redactor.isSensitiveName(header.name) ? Redactor.mask : header.value)",
+                                "Header copied")
                         }
                     }) {
                         VStack(alignment: .leading, spacing: 1) {

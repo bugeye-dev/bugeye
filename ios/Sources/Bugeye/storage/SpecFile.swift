@@ -79,8 +79,9 @@ final class SpecFile {
     func readDocument<Body: Decodable>(_ type: Body.Type) -> DocumentRead<Body> {
         guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              object["format"] as? String == format,
-              let version = Self.integer(object["version"]), version >= 1 else {
+            object["format"] as? String == format,
+            let version = Self.integer(object["version"]), version >= 1
+        else {
             return setAside()
         }
         if version > Self.supportedVersion {
@@ -116,9 +117,10 @@ final class SpecFile {
         guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         var lines = data.split(separator: 0x0A, omittingEmptySubsequences: true).map { Data($0) }
         guard !lines.isEmpty,
-              let header = (try? JSONSerialization.jsonObject(with: lines.removeFirst())) as? [String: Any],
-              header["format"] as? String == format,
-              let version = Self.integer(header["version"]), version >= 1 else {
+            let header = (try? JSONSerialization.jsonObject(with: lines.removeFirst())) as? [String: Any],
+            header["format"] as? String == format,
+            let version = Self.integer(header["version"]), version >= 1
+        else {
             return setAside()
         }
         if version > Self.supportedVersion {
@@ -225,7 +227,9 @@ final class SpecFile {
         let head = data.prefix(while: { $0 != 0x0A })
         let first = (try? JSONSerialization.jsonObject(with: head)) as? [String: Any]
         let whole = first ?? (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        if let version = Self.integer(whole?["version"]), version > Self.supportedVersion { readOnlyReason = .newerVersion }
+        if let version = Self.integer(whole?["version"]), version > Self.supportedVersion {
+            readOnlyReason = .newerVersion
+        }
     }
 
     // MARK: - Reading
@@ -255,9 +259,15 @@ final class SpecFile {
     /// Only "no such file" means empty, any other read error means we don't know.
     static func isNoSuchFile(_ error: Error) -> Bool {
         let nsError = error as NSError
-        if nsError.domain == NSCocoaErrorDomain, nsError.code == CocoaError.fileReadNoSuchFile.rawValue
-            || nsError.code == CocoaError.fileNoSuchFile.rawValue { return true }
-        if nsError.domain == NSPOSIXErrorDomain, nsError.code == Int(ENOENT) || nsError.code == Int(ENOTDIR) { return true }
+        if nsError.domain == NSCocoaErrorDomain,
+            nsError.code == CocoaError.fileReadNoSuchFile.rawValue
+                || nsError.code == CocoaError.fileNoSuchFile.rawValue
+        {
+            return true
+        }
+        if nsError.domain == NSPOSIXErrorDomain, nsError.code == Int(ENOENT) || nsError.code == Int(ENOTDIR) {
+            return true
+        }
         if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error { return isNoSuchFile(underlying) }
         return false
     }
@@ -299,8 +309,9 @@ final class SpecFile {
         let directory = url.deletingLastPathComponent()
         let manager = FileManager.default
         guard !manager.fileExists(atPath: directory.path) else { return excludeFromBackup(directory) }
-        try? manager.createDirectory(at: directory, withIntermediateDirectories: true,
-                                     attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        try? manager.createDirectory(
+            at: directory, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         excludeFromBackup(directory)
     }
 
@@ -316,7 +327,8 @@ final class SpecFile {
 
     private func moveAside() {
         let millis = Int64(clock().timeIntervalSince1970 * 1000)
-        let aside = url.deletingLastPathComponent().appendingPathComponent("\(url.lastPathComponent).unreadable-\(millis)")
+        let aside = url.deletingLastPathComponent().appendingPathComponent(
+            "\(url.lastPathComponent).unreadable-\(millis)")
         try? FileManager.default.removeItem(at: aside)
         try? FileManager.default.moveItem(at: url, to: aside)
     }

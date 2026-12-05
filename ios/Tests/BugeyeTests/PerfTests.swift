@@ -4,8 +4,10 @@ import XCTest
 private var spinSink = 0
 
 @inline(never)
-func bugeyeTestBusyMainThread(seconds: TimeInterval, until finished: (() -> Bool)? = nil,
-                              onStart: (() -> Void)? = nil) {
+func bugeyeTestBusyMainThread(
+    seconds: TimeInterval, until finished: (() -> Bool)? = nil,
+    onStart: (() -> Void)? = nil
+) {
     let start = Date()
     onStart?()
     var nextCheck = seconds
@@ -54,8 +56,9 @@ final class PerfTests: XCTestCase {
 
     func testTheEntryPointIsNeverNamedAsTheCulprit() {
         func frame(_ symbol: String) -> StackFrame {
-            StackFrame(index: 0, address: 1, image: "MyApp.debug.dylib", symbol: symbol,
-                               symbolOffset: 0, imageOffset: 1, isAppCode: true)
+            StackFrame(
+                index: 0, address: 1, image: "MyApp.debug.dylib", symbol: symbol,
+                symbolOffset: 0, imageOffset: 1, isAppCode: true)
         }
         XCTAssertFalse(frame("static MyApp.MyApp.$main() -> ()").isInformativeAppFrame)
         XCTAssertFalse(frame("main").isInformativeAppFrame)
@@ -64,18 +67,26 @@ final class PerfTests: XCTestCase {
     }
 
     func testSamplesAreSplitIntoRunningIdleAndBlocked() {
-        XCTAssertEqual(SamplingProfiler.classify(["mach_msg2_trap", "mach_msg2_internal", "__CFRunLoopServiceMachPort", "__CFRunLoopRun"]), .idle)
-        XCTAssertEqual(SamplingProfiler.classify(["semaphore_wait_trap", "_dispatch_sema4_wait", "MyApp.Loader.loadSync()"]), .blocked)
+        XCTAssertEqual(
+            SamplingProfiler.classify([
+                "mach_msg2_trap", "mach_msg2_internal", "__CFRunLoopServiceMachPort", "__CFRunLoopRun"
+            ]), .idle)
+        XCTAssertEqual(
+            SamplingProfiler.classify(["semaphore_wait_trap", "_dispatch_sema4_wait", "MyApp.Loader.loadSync()"]),
+            .blocked)
         XCTAssertEqual(SamplingProfiler.classify(["MyApp.Parser.parse()", "__CFRunLoopRun"]), .running)
     }
 
     func testSelfRankingLeavesOutWaitStates() {
         func frame(_ address: UInt, _ symbol: String) -> StackFrame {
-            StackFrame(index: 0, address: address, image: "x", symbol: symbol, symbolOffset: 0,
-                               imageOffset: address, isAppCode: false)
+            StackFrame(
+                index: 0, address: address, image: "x", symbol: symbol, symbolOffset: 0,
+                imageOffset: address, isAppCode: false)
         }
-        let symbols: [UInt: StackFrame] = [1: frame(1, "mach_msg2_trap"), 2: frame(2, "__CFRunLoopServiceMachPort"),
-                                                   3: frame(3, "work"), 4: frame(4, "semaphore_wait_trap")]
+        let symbols: [UInt: StackFrame] = [
+            1: frame(1, "mach_msg2_trap"), 2: frame(2, "__CFRunLoopServiceMachPort"),
+            3: frame(3, "work"), 4: frame(4, "semaphore_wait_trap")
+        ]
         let result = SamplingProfiler.aggregate([[1, 2], [1, 2], [3, 2], [4]], threadName: "main", duration: 1) {
             $0.compactMap { symbols[$0] }
         }
@@ -99,10 +110,12 @@ final class PerfTests: XCTestCase {
 
         let frames = captured.value
         XCTAssertFalse(frames.isEmpty, "no stack captured")
-        XCTAssertTrue(frames.contains { $0.symbol?.contains("bugeyeTestBusyMainThread") == true },
-                      "stuck function missing from:\n\(frames.map(\.line).joined(separator: "\n"))")
-        XCTAssertTrue(frames.contains { $0.symbol?.contains("testCapturesTheFunctionTheMainThreadIsStuckIn") == true },
-                      "its caller should be further down the stack")
+        XCTAssertTrue(
+            frames.contains { $0.symbol?.contains("bugeyeTestBusyMainThread") == true },
+            "stuck function missing from:\n\(frames.map(\.line).joined(separator: "\n"))")
+        XCTAssertTrue(
+            frames.contains { $0.symbol?.contains("testCapturesTheFunctionTheMainThreadIsStuckIn") == true },
+            "its caller should be further down the stack")
     }
 
     func testCapturingTheCallingThreadIsRefusedNotDeadlocked() {
@@ -140,8 +153,9 @@ final class PerfTests: XCTestCase {
         XCTAssertTrue(captured.value, "the watchdog never saw the freeze")
 
         let isTheSpin: (CrashEntry) -> Bool = { $0.kind == .hang && $0.type.contains("bugeyeTestBusyMainThread") }
-        let recorded = expectation(for: NSPredicate { _, _ in store.records.contains(where: isTheSpin) },
-                                   evaluatedWith: nil)
+        let recorded = expectation(
+            for: NSPredicate { _, _ in store.records.contains(where: isTheSpin) },
+            evaluatedWith: nil)
         wait(for: [recorded], timeout: 20)
         let freeze = store.records.first(where: isTheSpin)
         let duration = Int(freeze?.details["duration-ms"] ?? "") ?? 0
@@ -152,8 +166,9 @@ final class PerfTests: XCTestCase {
     }
 
     func testFreezeRecordWithNoAppFrameSaysSo() {
-        let record = HangWatcher.record(duration: 0.3, startedAt: Date(), stack: [],
-                                                 context: .init(mainCPU: 2, footprint: nil, debuggerAttached: true))
+        let record = HangWatcher.record(
+            duration: 0.3, startedAt: Date(), stack: [],
+            context: .init(mainCPU: 2, footprint: nil, debuggerAttached: true))
         XCTAssertEqual(record.type, "Freeze (main thread in system code)")
         XCTAssertEqual(record.details["duration-ms"], "300")
         XCTAssertTrue(record.details["main-thread-cpu"]?.contains("waiting") == true)
@@ -172,13 +187,15 @@ final class PerfTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(result?.sampleCount ?? 0, 10)
         let busy = result?.entries.first { $0.function.contains("bugeyeTestBusyMainThread") }
         XCTAssertNotNil(busy, "busy function missing from:\n\(result?.report ?? "")")
-        XCTAssertGreaterThan(result?.percent(busy?.totalSamples ?? 0) ?? 0, 80, "it held the main thread nearly the whole time")
+        XCTAssertGreaterThan(
+            result?.percent(busy?.totalSamples ?? 0) ?? 0, 80, "it held the main thread nearly the whole time")
     }
 
     func testAggregateCountsSelfOnceAndTotalOncePerSample() {
         func frame(_ address: UInt, _ symbol: String) -> StackFrame {
-            StackFrame(index: 0, address: address, image: "MyApp", symbol: symbol,
-                               symbolOffset: 0, imageOffset: address, isAppCode: true)
+            StackFrame(
+                index: 0, address: address, image: "MyApp", symbol: symbol,
+                symbolOffset: 0, imageOffset: address, isAppCode: true)
         }
         let symbols: [UInt: StackFrame] = [1: frame(1, "leaf"), 2: frame(2, "caller"), 3: frame(3, "leaf")]
         let samples: [[UInt]] = [[1, 2], [3, 2, 2], [2]]
@@ -194,10 +211,13 @@ final class PerfTests: XCTestCase {
         XCTAssertEqual(result.entries.first?.function, "caller")
     }
 
-    private func marker(foreground: Bool, clean: Bool = false, debugger: Bool = false,
-                        available: Double? = 900, warnings: Int = 0) -> ExitMarker {
-        var marker = ExitMarker(startedAt: Date(timeIntervalSince1970: 1_700_000_000),
-                                           lastUpdate: Date(timeIntervalSince1970: 1_700_000_300), build: "506")
+    private func marker(
+        foreground: Bool, clean: Bool = false, debugger: Bool = false,
+        available: Double? = 900, warnings: Int = 0
+    ) -> ExitMarker {
+        var marker = ExitMarker(
+            startedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            lastUpdate: Date(timeIntervalSince1970: 1_700_000_300), build: "506")
         marker.inForeground = foreground
         marker.cleanExit = clean
         marker.debuggerAttached = debugger
@@ -212,24 +232,31 @@ final class PerfTests: XCTestCase {
         XCTAssertEqual(ExitWatch.classify(marker(foreground: false), records: []), .clean)
         XCTAssertEqual(ExitWatch.classify(marker(foreground: true, clean: true), records: []), .clean)
         XCTAssertEqual(ExitWatch.classify(marker(foreground: true), records: []), .killed(marker(foreground: true)))
-        XCTAssertEqual(ExitWatch.classify(marker(foreground: true, debugger: true), records: []),
-                       .stoppedByDebugger(marker(foreground: true, debugger: true)))
+        XCTAssertEqual(
+            ExitWatch.classify(marker(foreground: true, debugger: true), records: []),
+            .stoppedByDebugger(marker(foreground: true, debugger: true)))
 
-        let exception = CrashEntry(kind: .uncaught, type: "NSRangeException", message: nil, stackTrace: nil,
-                                                threadName: "main", timestamp: Date(timeIntervalSince1970: 1_700_000_100))
-        XCTAssertEqual(ExitWatch.classify(marker(foreground: true), records: [exception]),
-                       .crashed(type: "NSRangeException"))
-        let older = CrashEntry(kind: .uncaught, type: "Old", message: nil, stackTrace: nil,
-                                            threadName: nil, timestamp: Date(timeIntervalSince1970: 1_600_000_000))
-        XCTAssertEqual(ExitWatch.classify(marker(foreground: true), records: [older]),
-                       .killed(marker(foreground: true)), "an exception from an earlier session doesn't count")
+        let exception = CrashEntry(
+            kind: .uncaught, type: "NSRangeException", message: nil, stackTrace: nil,
+            threadName: "main", timestamp: Date(timeIntervalSince1970: 1_700_000_100))
+        XCTAssertEqual(
+            ExitWatch.classify(marker(foreground: true), records: [exception]),
+            .crashed(type: "NSRangeException"))
+        let older = CrashEntry(
+            kind: .uncaught, type: "Old", message: nil, stackTrace: nil,
+            threadName: nil, timestamp: Date(timeIntervalSince1970: 1_600_000_000))
+        XCTAssertEqual(
+            ExitWatch.classify(marker(foreground: true), records: [older]),
+            .killed(marker(foreground: true)), "an exception from an earlier session doesn't count")
     }
 
     func testAHandledErrorDoesNotMakeThePreviousRunACrash() {
-        let handled = CrashEntry(kind: .handledError, type: "URLError", message: nil, stackTrace: nil,
-                                 threadName: "main", timestamp: Date(timeIntervalSince1970: 1_700_000_100))
-        XCTAssertEqual(ExitWatch.classify(marker(foreground: true), records: [handled]),
-                       .killed(marker(foreground: true)), "an app-logged error is not evidence of a crash")
+        let handled = CrashEntry(
+            kind: .handledError, type: "URLError", message: nil, stackTrace: nil,
+            threadName: "main", timestamp: Date(timeIntervalSince1970: 1_700_000_100))
+        XCTAssertEqual(
+            ExitWatch.classify(marker(foreground: true), records: [handled]),
+            .killed(marker(foreground: true)), "an app-logged error is not evidence of a crash")
     }
 
     func testLikelyCausePointsAtMemoryOnlyWithEvidence() {
@@ -239,7 +266,8 @@ final class PerfTests: XCTestCase {
     }
 
     func testAKilledSessionIsLoggedOnTheNextLaunch() throws {
-        let storeURL = FileManager.default.temporaryDirectory.appendingPathComponent("bugeye-perf-store-\(UUID().uuidString).jsonl")
+        let storeURL = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "bugeye-perf-store-\(UUID().uuidString).jsonl")
         defer { try? FileManager.default.removeItem(at: storeURL) }
         let previousRun = SpecFile(url: fileURL, format: "bugeye/session-state")
         XCTAssertTrue(previousRun.writeDocument(SessionStateDocument(marker: marker(foreground: true, available: 30))))
@@ -252,8 +280,10 @@ final class PerfTests: XCTestCase {
         let killed = try XCTUnwrap(store.records.first { $0.kind == .abnormalExit })
         XCTAssertEqual(killed.details["memory-mb-at-last-reading"], "640")
         XCTAssertTrue(killed.message?.contains("Out of memory") == true)
-        guard case .loaded(let document) = SpecFile(url: fileURL, format: "bugeye/session-state")
-            .readDocument(SessionStateDocument.self) else { return XCTFail("marker not rewritten") }
+        guard
+            case .loaded(let document) = SpecFile(url: fileURL, format: "bugeye/session-state")
+                .readDocument(SessionStateDocument.self)
+        else { return XCTFail("marker not rewritten") }
         let current = document.marker
         XCTAssertGreaterThan(current.startedAt, Date(timeIntervalSince1970: 1_700_000_300))
     }

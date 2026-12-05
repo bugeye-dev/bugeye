@@ -27,8 +27,10 @@ final class StorageRobustnessTests: XCTestCase {
         return { gate.signal() }
     }
 
-    private func rule(_ id: String, _ name: String, action: String = #"{"type":"passthrough"}"#,
-                      urlType: String = "contains", extra: String = "") -> String {
+    private func rule(
+        _ id: String, _ name: String, action: String = #"{"type":"passthrough"}"#,
+        urlType: String = "contains", extra: String = ""
+    ) -> String {
         #"{"id":"\#(id)","name":"\#(name)","match":{"url":{"type":"\#(urlType)","value":"/\#(name)"}},"action":\#(action)\#(extra)}"#
     }
 
@@ -46,7 +48,9 @@ final class StorageRobustnessTests: XCTestCase {
 
     private func names(inMockFile url: URL) throws -> [String] {
         let file = SpecFile(url: url, format: "bugeye/mock-rules")
-        guard case .loaded(let document) = file.readDocument(MockRulesDocument.self) else { throw CocoaError(.fileReadCorruptFile) }
+        guard case .loaded(let document) = file.readDocument(MockRulesDocument.self) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         return document.rules.map(\.name)
     }
 
@@ -81,7 +85,9 @@ final class StorageRobustnessTests: XCTestCase {
 
         let lock = NSLock()
         var accessed: [URL] = []
-        SpecFile.accessObserver = { url in lock.lock(); accessed.append(url); lock.unlock() }
+        SpecFile.accessObserver = { url in
+            lock.lock(); accessed.append(url); lock.unlock()
+        }
 
         Bugeye.registerFlags([Flag(key: "f", title: "F", defaultEnabled: true)])
         XCTAssertTrue(Bugeye.isEnabled("f"), "the registered default")
@@ -110,7 +116,8 @@ final class StorageRobustnessTests: XCTestCase {
         var asked = 0
         BugeyeHub.environmentProvider = {
             asked += 1
-            return BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
+            return BuildEnvironment(
+                isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
         }
         for _ in 0..<5 { _ = BugeyeHub.isAllowedInThisBuild }
         XCTAssertEqual(asked, 1)
@@ -191,29 +198,35 @@ final class StorageRobustnessTests: XCTestCase {
         let url = directory.appendingPathComponent("x.json")
         let original = #"{"format":"bugeye/test","version":1,"items":["keep"]}"#
         try write(original, to: url)
-        let file = SpecFile(url: url, format: "bugeye/test",
-                            fileSystem: fileSystem { _ in throw CocoaError(.fileReadNoPermission) })
+        let file = SpecFile(
+            url: url, format: "bugeye/test",
+            fileSystem: fileSystem { _ in throw CocoaError(.fileReadNoPermission) })
 
         guard case .unreadable = file.readDocument(StubBody.self) else { return XCTFail() }
         XCTAssertEqual(file.readOnlyReason, .unreadable)
         XCTAssertFalse(file.writeDocument(StubBody(items: ["mine"])))
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["x.json"], "not renamed aside either")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: directory.path), ["x.json"], "not renamed aside either")
     }
 
     func testAWriterThatNeverReadRefusesWhenTheReadFails() throws {
         let url = makeTempDirectory().appendingPathComponent("x.json")
         try write(#"{"format":"bugeye/test","version":1,"items":["keep"]}"#, to: url)
-        let file = SpecFile(url: url, format: "bugeye/test",
-                            fileSystem: fileSystem { _ in throw POSIXError(.EIO) })
+        let file = SpecFile(
+            url: url, format: "bugeye/test",
+            fileSystem: fileSystem { _ in throw POSIXError(.EIO) })
         XCTAssertFalse(file.writeDocument(StubBody(items: ["mine"])))
         XCTAssertEqual(file.readOnlyReason, .unreadable)
     }
 
     func testNoSuchFileIsAnEmptyStoreNotAnError() {
-        for error in [CocoaError(.fileReadNoSuchFile) as Error, POSIXError(.ENOENT),
-                      NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadNoSuchFile.rawValue,
-                              userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))])] {
+        for error in [
+            CocoaError(.fileReadNoSuchFile) as Error, POSIXError(.ENOENT),
+            NSError(
+                domain: NSCocoaErrorDomain, code: CocoaError.fileReadNoSuchFile.rawValue,
+                userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))])
+        ] {
             let url = makeTempDirectory().appendingPathComponent("x.json")
             let file = SpecFile(url: url, format: "bugeye/test", fileSystem: fileSystem { _ in throw error })
             guard case .missing = file.readDocument(StubBody.self) else { return XCTFail("\(error)") }
@@ -226,15 +239,18 @@ final class StorageRobustnessTests: XCTestCase {
     func testAnUnreadableCrashLogIsRetriedWhenProtectedDataBecomesAvailable() throws {
         let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
         let header = #"{"format":"bugeye/crash-log","version":1}"#
-        let one = #"{"id":"00000001-0000-4000-8000-000000000001","timestamp":1764900000001,"kind":"uncaught","type":"One"}"#
+        let one =
+            #"{"id":"00000001-0000-4000-8000-000000000001","timestamp":1764900000001,"kind":"uncaught","type":"One"}"#
         let original = "\(header)\n\(one)\n"
         try write(original, to: url)
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
 
         let log = CrashLog(fileURL: url)
-        log.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "while locked", stackTrace: nil,
-                              threadName: nil, timestamp: Date()))
+        log.record(
+            CrashEntry(
+                kind: .breadcrumb, type: "Breadcrumb", message: "while locked", stackTrace: nil,
+                threadName: nil, timestamp: Date()))
         settle()
         XCTAssertEqual(log.readOnlyReason, .unreadable)
         XCTAssertEqual(log.records.map(\.type), ["Breadcrumb"], "kept in memory")
@@ -309,8 +325,12 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testACorruptRuleIsSkippedAndDroppedOnTheNextRewrite() throws {
         let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
-        try write(mockFile([rule(idA, "a"), #"{"id":"\#(idB)","match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#,
-                            "17"]), to: url)
+        try write(
+            mockFile([
+                rule(idA, "a"),
+                #"{"id":"\#(idB)","match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#,
+                "17"
+            ]), to: url)
         let book = MockBook(fileURL: url)
         settle()
         XCTAssertEqual(book.rules.map(\.name), ["a"])
@@ -322,7 +342,8 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testDefaultsNullsAndUppercaseIdsAreNotUnknownContent() throws {
         let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
-        let explicit = #"{"id":"0000000A-0000-4000-8000-00000000000A","name":"a","enabled":true,"delayMs":0,"match":{"method":null,"url":{"type":"contains","value":"/a","caseSensitive":false},"query":[],"headers":[]},"action":{"type":"respond","status":200,"headers":[],"body":"","bodyEncoding":"utf8"}}"#
+        let explicit =
+            #"{"id":"0000000A-0000-4000-8000-00000000000A","name":"a","enabled":true,"delayMs":0,"match":{"method":null,"url":{"type":"contains","value":"/a","caseSensitive":false},"query":[],"headers":[]},"action":{"type":"respond","status":200,"headers":[],"body":"","bodyEncoding":"utf8"}}"#
         try write(mockFile([explicit]), to: url)
         let book = MockBook(fileURL: url)
         settle()
@@ -332,7 +353,8 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testEveryValidDocumentFixtureIsFullyUnderstood() throws {
         let fixtures = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
             .appendingPathComponent("spec/fixtures/valid")
         func check<Body: Decodable>(_ prefix: String, _ format: String, _ type: Body.Type) throws {
             let found = try FileManager.default.contentsOfDirectory(at: fixtures, includingPropertiesForKeys: nil)
@@ -353,7 +375,8 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testEveryValidMockRulesFixtureIsFullyUnderstood() throws {
         let fixtures = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
             .appendingPathComponent("spec/fixtures/valid")
         let found = try FileManager.default.contentsOfDirectory(at: fixtures, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("mock-rules.") }
@@ -391,18 +414,20 @@ final class StorageRobustnessTests: XCTestCase {
         board.set("c", enabled: true)
         settle()
         let written = try String(contentsOf: url, encoding: .utf8)
-        let overrides = try XCTUnwrap((try JSONSerialization.jsonObject(with: Data(written.utf8)) as? [String: Any])?["overrides"] as? [String: Bool])
+        let overrides = try XCTUnwrap(
+            (try JSONSerialization.jsonObject(with: Data(written.utf8)) as? [String: Any])?["overrides"]
+                as? [String: Bool])
         XCTAssertEqual(overrides, ["a": true, "c": true])
     }
 
     func testAnUnknownNavigationPhaseMakesTheWebTrailReadOnly() throws {
         let url = makeTempDirectory().appendingPathComponent("web-trail.json")
         let text = #"""
-        {"format":"bugeye/web-trail","version":1,"visits":[
-         {"id":"00000001-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedUrl":"https://a.test","navigations":[],"storage":[]},
-         {"id":"00000002-0000-4000-8000-000000000002","startedAt":1700000001000,"requestedUrl":"https://b.test",
-          "navigations":[{"url":"https://b.test","phase":"teleported","timestamp":1700000001000}],"storage":[]}]}
-        """#
+            {"format":"bugeye/web-trail","version":1,"visits":[
+             {"id":"00000001-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedUrl":"https://a.test","navigations":[],"storage":[]},
+             {"id":"00000002-0000-4000-8000-000000000002","startedAt":1700000001000,"requestedUrl":"https://b.test",
+              "navigations":[{"url":"https://b.test","phase":"teleported","timestamp":1700000001000}],"storage":[]}]}
+            """#
         try write(text, to: url)
         let trail = WebTrail(fileURL: url)
         settle()
@@ -415,7 +440,8 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testAnUnknownKeyOnALaunchSampleMakesLaunchStatsReadOnly() throws {
         let url = makeTempDirectory().appendingPathComponent("launch-stats.json")
-        let text = #"{"format":"bugeye/launch-stats","version":1,"samples":[{"metric":"coldStart","durationMs":900,"timestamp":1800000000000,"unit":"ms"}]}"#
+        let text =
+            #"{"format":"bugeye/launch-stats","version":1,"samples":[{"metric":"coldStart","durationMs":900,"timestamp":1800000000000,"unit":"ms"}]}"#
         try write(text, to: url)
         let stats = LaunchStats(fileURL: url)
         settle()
@@ -430,10 +456,13 @@ final class StorageRobustnessTests: XCTestCase {
         let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
         func crumb(_ index: Int) -> String {
             let id = String(format: "%08x-0000-4000-8000-%012x", index, index)
-            return #"{"id":"\#(id)","kind":"breadcrumb","message":"c\#(index)","timestamp":\#(1_764_900_000_000 + index),"type":"Breadcrumb"}"#
+            return
+                #"{"id":"\#(id)","kind":"breadcrumb","message":"c\#(index)","timestamp":\#(1_764_900_000_000 + index),"type":"Breadcrumb"}"#
         }
-        let odd = #"{ "id" : "0000ff01-0000-4000-8000-00000000ff01", "timestamp": 1764900009001, "kind": "handledError", "type": "Odd", "extra": {"a": 1} }"#
-        let future = #"{"id":"0000ff02-0000-4000-8000-00000000ff02","timestamp":1764900009002,"kind":"telepathy","type":"Future","extra":true}"#
+        let odd =
+            #"{ "id" : "0000ff01-0000-4000-8000-00000000ff01", "timestamp": 1764900009001, "kind": "handledError", "type": "Odd", "extra": {"a": 1} }"#
+        let future =
+            #"{"id":"0000ff02-0000-4000-8000-00000000ff02","timestamp":1764900009002,"kind":"telepathy","type":"Future","extra":true}"#
         let corrupt = "this line is not json"
         var lines = (1...(CrashLog.capacity - 2)).map(crumb)
         lines += [corrupt, odd, future]
@@ -444,8 +473,10 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertNil(log.readOnlyReason, "a JSON Lines file stays writable")
         XCTAssertEqual(log.records.count, CrashLog.capacity - 1, "the unknown-kind line is not shown")
         for index in 1...3 {
-            log.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "new \(index)", stackTrace: nil,
-                                  threadName: nil, timestamp: Date()))
+            log.record(
+                CrashEntry(
+                    kind: .breadcrumb, type: "Breadcrumb", message: "new \(index)", stackTrace: nil,
+                    threadName: nil, timestamp: Date()))
         }
         settle()
 
@@ -460,7 +491,8 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testLinesNotUnderstoodAreTrimmedLikeAnyUnprotectedRecord() throws {
         let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
-        let future = #"{"id":"0000ff02-0000-4000-8000-00000000ff02","timestamp":1764900009002,"kind":"telepathy","type":"Future"}"#
+        let future =
+            #"{"id":"0000ff02-0000-4000-8000-00000000ff02","timestamp":1764900009002,"kind":"telepathy","type":"Future"}"#
         func fatal(_ index: Int) -> String {
             let id = String(format: "%08x-0000-4000-8000-%012x", index, index)
             return #"{"id":"\#(id)","kind":"uncaught","timestamp":\#(1_764_900_000_000 + index),"type":"Fatal"}"#
@@ -469,7 +501,10 @@ final class StorageRobustnessTests: XCTestCase {
         try write((["{\"format\":\"bugeye/crash-log\",\"version\":1}"] + lines).joined(separator: "\n") + "\n", to: url)
         let log = CrashLog(fileURL: url)
         settle()
-        log.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "x", stackTrace: nil, threadName: nil, timestamp: Date()))
+        log.record(
+            CrashEntry(
+                kind: .breadcrumb, type: "Breadcrumb", message: "x", stackTrace: nil, threadName: nil, timestamp: Date()
+            ))
         settle()
         let written = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(written.contains("telepathy"), "it counted toward the cap and was the oldest unprotected line")
@@ -538,8 +573,10 @@ final class StorageRobustnessTests: XCTestCase {
         let unblock = blockIOQueue()
         defer { unblock() }
         let started = Date()
-        log.record(CrashEntry(kind: .uncaught, type: "Boom", message: nil, stackTrace: nil, threadName: nil, timestamp: Date()),
-                   synchronous: true)
+        log.record(
+            CrashEntry(
+                kind: .uncaught, type: "Boom", message: nil, stackTrace: nil, threadName: nil, timestamp: Date()),
+            synchronous: true)
         XCTAssertLessThan(Date().timeIntervalSince(started), 1, "returned while the bulk queue was stuck")
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("Boom"), "and the line is on disk")
     }
@@ -553,10 +590,13 @@ final class StorageRobustnessTests: XCTestCase {
             try write(text, to: url)
             return url
         }
-        let mocks = MockBook(fileURL: try put("mock-rules.json", #"{"format":"bugeye/mock-rules","version":2,"rules":[]}"#))
+        let mocks = MockBook(
+            fileURL: try put("mock-rules.json", #"{"format":"bugeye/mock-rules","version":2,"rules":[]}"#))
         let flags = FlagBoard(fileURL: try put("flags.json", #"{"format":"bugeye/flags","version":2,"overrides":{}}"#))
-        let trail = WebTrail(fileURL: try put("web-trail.json", #"{"format":"bugeye/web-trail","version":2,"visits":[]}"#))
-        let stats = LaunchStats(fileURL: try put("launch-stats.json", #"{"format":"bugeye/launch-stats","version":2,"samples":[]}"#))
+        let trail = WebTrail(
+            fileURL: try put("web-trail.json", #"{"format":"bugeye/web-trail","version":2,"visits":[]}"#))
+        let stats = LaunchStats(
+            fileURL: try put("launch-stats.json", #"{"format":"bugeye/launch-stats","version":2,"samples":[]}"#))
         let crashes = CrashLog(fileURL: try put("crashes.jsonl", "{\"format\":\"bugeye/crash-log\",\"version\":2}\n"))
         settle()
         XCTAssertEqual(mocks.readOnlyReason, .newerVersion)
@@ -587,11 +627,13 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testASpecFileReportsAFailedWriteUntilTheNextOneSucceeds() throws {
         var failing = true
-        let system = SpecFileSystem(writeTemp: { data, url in
-            if failing { throw CocoaError(.fileWriteOutOfSpace) }
-            try SpecFileSystem.live.writeTemp(data, url)
-        }, replace: SpecFileSystem.live.replace)
-        let file = SpecFile(url: makeTempDirectory().appendingPathComponent("flags.json"), format: "bugeye/flags", fileSystem: system)
+        let system = SpecFileSystem(
+            writeTemp: { data, url in
+                if failing { throw CocoaError(.fileWriteOutOfSpace) }
+                try SpecFileSystem.live.writeTemp(data, url)
+            }, replace: SpecFileSystem.live.replace)
+        let file = SpecFile(
+            url: makeTempDirectory().appendingPathComponent("flags.json"), format: "bugeye/flags", fileSystem: system)
         var changes = 0
         file.onNoticeChange = { changes += 1 }
         XCTAssertNil(file.noticeReason)
@@ -641,14 +683,20 @@ final class StorageRobustnessTests: XCTestCase {
         blockWrites(in: rulesDirectory)
         blockWrites(in: crashDirectory)
         book.upsert(newRule("x"))
-        crashes.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "one", stackTrace: nil, threadName: nil, timestamp: Date()))
+        crashes.record(
+            CrashEntry(
+                kind: .breadcrumb, type: "Breadcrumb", message: "one", stackTrace: nil, threadName: nil,
+                timestamp: Date()))
         settle()
         XCTAssertEqual(book.readOnlyReason, .saveFailed)
         XCTAssertEqual(crashes.readOnlyReason, .saveFailed)
         allowWrites(in: rulesDirectory)
         allowWrites(in: crashDirectory)
         book.upsert(newRule("y"))
-        crashes.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "two", stackTrace: nil, threadName: nil, timestamp: Date()))
+        crashes.record(
+            CrashEntry(
+                kind: .breadcrumb, type: "Breadcrumb", message: "two", stackTrace: nil, threadName: nil,
+                timestamp: Date()))
         settle()
         XCTAssertNil(book.readOnlyReason)
         XCTAssertNil(crashes.readOnlyReason)
@@ -698,7 +746,8 @@ final class StorageRobustnessTests: XCTestCase {
 
     func testALegacyRuleThatCannotBeConvertedIsKept() throws {
         let defaults = makeDefaults()
-        let good = #"{"id":"6A1F9F0E-0000-4000-8000-000000000001","name":"ok","pattern":"/a","isRegex":false,"enabled":true,"action":{"passthrough":{}}}"#
+        let good =
+            #"{"id":"6A1F9F0E-0000-4000-8000-000000000001","name":"ok","pattern":"/a","isRegex":false,"enabled":true,"action":{"passthrough":{}}}"#
         let bad = #"{"name":"broken","pattern":"/b","action":{"teleport":{}}}"#
         defaults.set(Data("[\(good),\(bad)]".utf8), forKey: LegacyMigration.legacyMockRulesKey)
         let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
@@ -723,7 +772,9 @@ final class StorageRobustnessTests: XCTestCase {
         let twoDaysAgo = Date().addingTimeInterval(-2 * 86_400)
         try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: oldTemp.path)
         try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: other.path)
-        for stamp in [100, 500, 200, 400, 300] { try write("u", to: directory.appendingPathComponent("x.json.unreadable-\(stamp)")) }
+        for stamp in [100, 500, 200, 400, 300] {
+            try write("u", to: directory.appendingPathComponent("x.json.unreadable-\(stamp)"))
+        }
 
         let file = SpecFile(url: url, format: "bugeye/test")
         guard case .loaded = file.readDocument(StubBody.self) else { return XCTFail() }
@@ -732,8 +783,9 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertFalse(left.contains(".x.json.tmp-OLD"))
         XCTAssertTrue(left.contains(".x.json.tmp-FRESH"))
         XCTAssertTrue(left.contains(".other.json.tmp-OLD"), "another file's temp is not ours to delete")
-        XCTAssertEqual(left.filter { $0.hasPrefix("x.json.unreadable-") },
-                       ["x.json.unreadable-500", "x.json.unreadable-400", "x.json.unreadable-300"] as Set)
+        XCTAssertEqual(
+            left.filter { $0.hasPrefix("x.json.unreadable-") },
+            ["x.json.unreadable-500", "x.json.unreadable-400", "x.json.unreadable-300"] as Set)
     }
 
     func testTheBackupExclusionIsRestoredAtEveryLoad() throws {

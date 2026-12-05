@@ -3,8 +3,10 @@ import XCTest
 
 final class EventLogTests: XCTestCase {
 
-    private func entry(_ name: String, category: String? = nil,
-                       deliveries: [EventDelivery] = []) -> EventEntry {
+    private func entry(
+        _ name: String, category: String? = nil,
+        deliveries: [EventDelivery] = []
+    ) -> EventEntry {
         EventEntry(name: name, category: category, timestamp: Date(), properties: ["k": "v"], deliveries: deliveries)
     }
 
@@ -27,8 +29,10 @@ final class EventLogTests: XCTestCase {
     }
 
     func testCopyJSONCarriesPropertiesAndDeliveries() throws {
-        let delivery = EventDelivery(destination: "Warehouse", status: .sentWithChanges, notes: ["trimmed"], droppedKeys: ["x"])
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(entry("n", deliveries: [delivery]).json.utf8)) as? [String: Any])
+        let delivery = EventDelivery(
+            destination: "Warehouse", status: .sentWithChanges, notes: ["trimmed"], droppedKeys: ["x"])
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(entry("n", deliveries: [delivery]).json.utf8)) as? [String: Any])
         XCTAssertEqual(json["properties"] as? [String: String], ["k": "v"])
         let deliveries = try XCTUnwrap(json["deliveries"] as? [[String: Any]])
         XCTAssertEqual(deliveries.first?["status"] as? String, "sentWithChanges")
@@ -36,7 +40,8 @@ final class EventLogTests: XCTestCase {
     }
 
     func testFacadeKeepsValueTypes() {
-        Bugeye.logEvent("facade-event", properties: ["count": 3, "flag": true, "price": 1.5, "tags": ["a"], "none": NSNull()])
+        Bugeye.logEvent(
+            "facade-event", properties: ["count": 3, "flag": true, "price": 1.5, "tags": ["a"], "none": NSNull()])
         drainMain()
         let latest = EventLog.shared.records.first { $0.name == "facade-event" }
         XCTAssertEqual(latest?.properties, ["count": 3, "flag": true, "price": 1.5, "tags": ["a"], "none": nil])

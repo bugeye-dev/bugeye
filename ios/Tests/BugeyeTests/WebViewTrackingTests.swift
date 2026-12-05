@@ -24,7 +24,8 @@ private final class RedirectServer {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, _, _ in
             let head = String(decoding: data ?? Data(), as: UTF8.self)
-            let reply = head.hasPrefix("GET /old")
+            let reply =
+                head.hasPrefix("GET /old")
                 ? "HTTP/1.1 302 Found\r\nLocation: /new\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 : "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 13\r\nConnection: close\r\n\r\n<html></html>"
             connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
@@ -53,8 +54,10 @@ private class FinishingDelegate: NSObject, WKNavigationDelegate {
 private final class BlockingDelegate: FinishingDelegate {
     let blockedSeen = XCTestExpectation(description: "policy asked for the blocked url")
 
-    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
         if navigationAction.request.url?.path == "/blocked" {
             decisionHandler(.cancel)
             blockedSeen.fulfill()
@@ -67,8 +70,10 @@ private final class BlockingDelegate: FinishingDelegate {
 private final class AuthDelegate: FinishingDelegate {
     let challenged = XCTestExpectation(description: "challenge reached the host")
 
-    func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
-                 completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    func webView(
+        _ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
         challenged.fulfill()
         completionHandler(.performDefaultHandling, nil)
     }
@@ -161,15 +166,18 @@ final class WebViewTrackingTests: XCTestCase {
         WebViewTracker.track(webView, navigationDelegate: host, store: store)
         let proxy = try XCTUnwrap(webView.navigationDelegate)
 
-        XCTAssertFalse(TrackingNavigationDelegate.instancesRespond(to: authChallenge),
-                       "the proxy itself must not implement it")
+        XCTAssertFalse(
+            TrackingNavigationDelegate.instancesRespond(to: authChallenge),
+            "the proxy itself must not implement it")
         XCTAssertTrue(proxy.responds(to: authChallenge))
 
-        let space = URLProtectionSpace(host: "a.test", port: 443, protocol: "https", realm: nil,
-                                       authenticationMethod: NSURLAuthenticationMethodHTTPBasic)
-        let challenge = URLAuthenticationChallenge(protectionSpace: space, proposedCredential: nil,
-                                                   previousFailureCount: 0, failureResponse: nil,
-                                                   error: nil, sender: ChallengeSender())
+        let space = URLProtectionSpace(
+            host: "a.test", port: 443, protocol: "https", realm: nil,
+            authenticationMethod: NSURLAuthenticationMethodHTTPBasic)
+        let challenge = URLAuthenticationChallenge(
+            protectionSpace: space, proposedCredential: nil,
+            previousFailureCount: 0, failureResponse: nil,
+            error: nil, sender: ChallengeSender())
         var dispositions: [URLSession.AuthChallengeDisposition] = []
         proxy.webView?(webView, didReceive: challenge) { disposition, _ in dispositions.append(disposition) }
 

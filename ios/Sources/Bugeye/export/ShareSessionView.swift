@@ -34,9 +34,11 @@ struct ShareSessionView: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Bundles network calls, events, crashes, web history, launch timing, flags and mock rules into one .bugeye file.")
-                        .font(.footnote)
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                    Text(
+                        "Bundles network calls, events, crashes, web history, launch timing, flags and mock rules into one .bugeye file."
+                    )
+                    .font(.footnote)
+                    .foregroundColor(BugeyeTheme.textSecondary)
                     Text("Crash messages and stack traces are the app’s own text and are not masked.")
                         .font(.caption)
                         .foregroundColor(BugeyeTheme.textSecondary)
@@ -55,16 +57,22 @@ struct ShareSessionView: View {
                     Toggle("Attach screenshot", isOn: $attachScreenshot)
                         .disabled(!hasScreenshot)
                         .accessibilityIdentifier("bugeye.share.screenshot")
-                    Text(hasScreenshot ? "Shows the screen as it was. Not masked."
-                                       : "No screenshot of the app is available: it is taken when the tools open and dropped after an export.")
-                        .font(.caption)
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                        .accessibilityIdentifier("bugeye.share.screenshotNote")
+                    Text(
+                        hasScreenshot
+                            ? "Shows the screen as it was. Not masked."
+                            : "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
+                    )
+                    .font(.caption)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .accessibilityIdentifier("bugeye.share.screenshotNote")
 
                     Toggle("Include secrets", isOn: $includeSecrets)
                         .accessibilityIdentifier("bugeye.share.secrets")
                     if includeSecrets {
-                        Banner(text: "Tokens, cookies and passwords are NOT hidden in this file. Share it only with people who may see them.")
+                        Banner(
+                            text:
+                                "Tokens, cookies and passwords are NOT hidden in this file. Share it only with people who may see them."
+                        )
                     }
 
                     if let errorText {
@@ -116,10 +124,12 @@ struct ShareSessionView: View {
         self.job = job
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result {
-                try exporter.export(snapshot, options: SessionExportOptions(
-                    notes: trimmed.isEmpty ? nil : trimmed,
-                    screenshot: screenshot?.pngData(),
-                    includeSecrets: secrets))
+                try exporter.export(
+                    snapshot,
+                    options: SessionExportOptions(
+                        notes: trimmed.isEmpty ? nil : trimmed,
+                        screenshot: screenshot?.pngData(),
+                        includeSecrets: secrets))
             }
             DispatchQueue.main.async {
                 guard !job.isCancelled else {

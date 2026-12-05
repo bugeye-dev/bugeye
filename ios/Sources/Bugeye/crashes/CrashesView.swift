@@ -42,7 +42,9 @@ struct CrashListView: View {
                 Text("\(filtered.count) of \(store.records.count) entries · persisted")
                     .font(.caption)
                     .foregroundColor(BugeyeTheme.textSecondary)
-                Button { showingScope.toggle() } label: {
+                Button {
+                    showingScope.toggle()
+                } label: {
                     Image(systemName: "info.circle")
                         .font(.caption)
                         .foregroundColor(BugeyeTheme.accent)
@@ -68,15 +70,18 @@ struct CrashListView: View {
             }
 
             if filtered.isEmpty {
-                EmptyState(systemImage: "checkmark.shield",
-                                   title: query.isEmpty ? "No exceptions recorded" : "No matches",
-                                   message: query.isEmpty
-                                   ? "Crashes, hangs and failed calls land here and survive restarts."
-                                   : "Nothing matches “\(query)”.")
+                EmptyState(
+                    systemImage: "checkmark.shield",
+                    title: query.isEmpty ? "No exceptions recorded" : "No matches",
+                    message: query.isEmpty
+                        ? "Crashes, hangs and failed calls land here and survive restarts."
+                        : "Nothing matches “\(query)”.")
             } else {
                 List {
                     ForEach(filtered) { record in
-                        Button { selected = record } label: {
+                        Button {
+                            selected = record
+                        } label: {
                             CrashRow(record: record)
                         }
                         .buttonStyle(.plain)
@@ -91,22 +96,26 @@ struct CrashListView: View {
             Button("Clear", role: .destructive) { store.clear() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Discards all \(store.records.count) entries and deletes the file they are persisted in. This is the one log that survives restarts.")
+            Text(
+                "Discards all \(store.records.count) entries and deletes the file they are persisted in. This is the one log that survives restarts."
+            )
         }
         .fullScreenCover(item: $selected) { record in
-            CoverNavigation(onBack: { selected = nil }, content: {
-                CrashDetailView(record: record)
-            })
+            CoverNavigation(
+                onBack: { selected = nil },
+                content: {
+                    CrashDetailView(record: record)
+                })
         }
     }
 
     static let scopeNote = """
-    Captured on iOS: uncaught Objective-C exceptions (saved before the app dies), freezes of 250 ms \
-    or more with the main thread's stack (caught live), sessions that died in the foreground with no \
-    clean exit (detected on the next launch), crashes and hangs that MetricKit reports on the next \
-    launch (real devices only, not the simulator), and failed network calls as breadcrumbs. A Swift crash such as a force-unwrap or fatalError cannot be caught \
-    while it happens; it shows up here through MetricKit after the relaunch.
-    """
+        Captured on iOS: uncaught Objective-C exceptions (saved before the app dies), freezes of 250 ms \
+        or more with the main thread's stack (caught live), sessions that died in the foreground with no \
+        clean exit (detected on the next launch), crashes and hangs that MetricKit reports on the next \
+        launch (real devices only, not the simulator), and failed network calls as breadcrumbs. A Swift crash such as a force-unwrap or fatalError cannot be caught \
+        while it happens; it shows up here through MetricKit after the relaunch.
+        """
 }
 
 struct CrashRow: View {
@@ -133,10 +142,12 @@ struct CrashRow: View {
                 .font(.caption)
                 .foregroundColor(BugeyeTheme.textSecondary)
                 .lineLimit(2)
-            Text([Self.timeFormatter.string(from: record.timestamp), record.outcome, record.threadName]
-                .compactMap { $0 }.joined(separator: "  ·  "))
-                .font(.caption2)
-                .foregroundColor(BugeyeTheme.textSecondary)
+            Text(
+                [Self.timeFormatter.string(from: record.timestamp), record.outcome, record.threadName]
+                    .compactMap { $0 }.joined(separator: "  ·  ")
+            )
+            .font(.caption2)
+            .foregroundColor(BugeyeTheme.textSecondary)
         }
         .padding(.vertical, 2)
     }
@@ -169,11 +180,12 @@ struct CrashDetailView: View {
                 }
 
                 if record.kind == .crash {
-                    Banner(text: """
-                        Reported by MetricKit on a later launch. The time is the end of MetricKit's reporting window, \
-                        not the exact moment of the crash. Frames are unsymbolicated (binary + offset); see \
-                        Scripts/symbolicate_metrickit.py.
-                        """)
+                    Banner(
+                        text: """
+                            Reported by MetricKit on a later launch. The time is the end of MetricKit's reporting window, \
+                            not the exact moment of the crash. Frames are unsymbolicated (binary + offset); see \
+                            Scripts/symbolicate_metrickit.py.
+                            """)
                 }
 
                 SectionTitle("Summary")

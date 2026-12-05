@@ -5,14 +5,19 @@ struct EventsExporter {
     var masked = true
 
     func data(events: [EventEntry]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: document(events: events),
-                                   options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try JSONSerialization.data(
+            withJSONObject: document(events: events),
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
     func document(events: [EventEntry]) -> [String: Any] {
-        ["format": "bugeye/events", "version": SpecFile.supportedVersion,
-         "events": events.enumerated().sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
-            .map { record(for: $0.element) }]
+        [
+            "format": "bugeye/events", "version": SpecFile.supportedVersion,
+            "events": events.enumerated().sorted {
+                ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset)
+            }
+            .map { record(for: $0.element) }
+        ]
     }
 
     /// Also what "Copy JSON" copies, so both outputs share this code.
@@ -38,8 +43,11 @@ struct EventsExporter {
     }
 
     private static func text(_ object: [String: Any], fallback: String) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: object,
-                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else {
+        guard
+            let data = try? JSONSerialization.data(
+                withJSONObject: object,
+                options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        else {
             return fallback
         }
         return String(data: data, encoding: .utf8) ?? fallback

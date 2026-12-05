@@ -9,8 +9,10 @@ final class RedactorTests: XCTestCase {
     }
 
     func testHeaderNamesUseTheSharedWordRule() {
-        let headers = ["AUTHORIZATION": "Bearer abc", "Cookie": "a=b", "X-CSRF-Token": "c", "X-Amz-Security-Token": "s",
-                       "Api-Key": "k", "X-Session-Id": "i", "Accept": "json", "X-Authority": "keep"]
+        let headers = [
+            "AUTHORIZATION": "Bearer abc", "Cookie": "a=b", "X-CSRF-Token": "c", "X-Amz-Security-Token": "s",
+            "Api-Key": "k", "X-Session-Id": "i", "Accept": "json", "X-Authority": "keep"
+        ]
         let masked = Redactor.maskHeaders(HeaderPair.pairs(from: headers))
         func value(_ name: String) -> String? { masked.firstValue(of: name) }
         for name in ["AUTHORIZATION", "Cookie", "X-CSRF-Token", "X-Amz-Security-Token", "Api-Key", "X-Session-Id"] {
@@ -21,11 +23,15 @@ final class RedactorTests: XCTestCase {
     }
 
     func testNameRule() {
-        for name in ["token", "refresh_Token", "PASSWORD", "passwd", "client_secret", "otp", "apikey", "x_api_key",
-                     "oauth", "sessionId", "Cookie", "credentials", "PHPSESSID", "JSESSIONID", "cardPin", "X-Amz-Signature", "privateKey"] {
+        for name in [
+            "token", "refresh_Token", "PASSWORD", "passwd", "client_secret", "otp", "apikey", "x_api_key",
+            "oauth", "sessionId", "Cookie", "credentials", "PHPSESSID", "JSESSIONID", "cardPin", "X-Amz-Signature",
+            "privateKey"
+        ] {
             XCTAssertTrue(Redactor.isSensitiveName(name), name)
         }
-        for name in ["name", "page", "id", "email", "footprint", "hotpath", "author", "authors", "authority", "sidebar"] {
+        for name in ["name", "page", "id", "email", "footprint", "hotpath", "author", "authors", "authority", "sidebar"]
+        {
             XCTAssertFalse(Redactor.isSensitiveName(name), name)
         }
     }
@@ -44,21 +50,27 @@ final class RedactorTests: XCTestCase {
     }
 
     func testFragmentPairsAreMaskedAndPlainFragmentsAreNot() {
-        XCTAssertEqual(Redactor.maskURL("https://a.test/cb#access_token=eyJ&state=1&id_token=x"),
-                       "https://a.test/cb#access_token=••••&state=1&id_token=••••")
+        XCTAssertEqual(
+            Redactor.maskURL("https://a.test/cb#access_token=eyJ&state=1&id_token=x"),
+            "https://a.test/cb#access_token=••••&state=1&id_token=••••")
         XCTAssertEqual(Redactor.maskURL("https://a.test/p#section-2"), "https://a.test/p#section-2")
     }
 
     func testUserinfoPasswordIsMasked() {
-        XCTAssertEqual(Redactor.maskURL("https://user:pass@host.test:8443/p?x=1"), "https://user:••••@host.test:8443/p?x=1")
+        XCTAssertEqual(
+            Redactor.maskURL("https://user:pass@host.test:8443/p?x=1"), "https://user:••••@host.test:8443/p?x=1")
         XCTAssertEqual(Redactor.maskURL("https://user@host.test/p"), "https://user@host.test/p")
         XCTAssertEqual(Redactor.maskURL("https://host.test/a@b:c"), "https://host.test/a@b:c")
     }
 
     func testJSONKeysAreMaskedAtAnyDepth() throws {
-        let body = #"{"user":"ana","password":"hunter2","nested":{"refreshToken":"r","list":[{"otp":"123456","n":1}]},"ok":true}"#
+        let body =
+            #"{"user":"ana","password":"hunter2","nested":{"refreshToken":"r","list":[{"otp":"123456","n":1}]},"ok":true}"#
         let masked = Redactor.maskBody(body, contentType: "application/json")
-        XCTAssertEqual(masked, #"{"user":"ana","password":"••••","nested":{"refreshToken":"••••","list":[{"otp":"••••","n":1}]},"ok":true}"#)
+        XCTAssertEqual(
+            masked,
+            #"{"user":"ana","password":"••••","nested":{"refreshToken":"••••","list":[{"otp":"••••","n":1}]},"ok":true}"#
+        )
         XCTAssertFalse(masked.contains("hunter2"))
     }
 
@@ -80,8 +92,9 @@ final class RedactorTests: XCTestCase {
 
     func testFormBodiesAreMaskedPairByPair() {
         let form = "grant_type=password&username=u&password=p&refresh_token=r&sidebar=1"
-        XCTAssertEqual(Redactor.maskBody(form, contentType: "Application/X-WWW-Form-Urlencoded; charset=utf-8"),
-                       "grant_type=password&username=u&password=••••&refresh_token=••••&sidebar=1")
+        XCTAssertEqual(
+            Redactor.maskBody(form, contentType: "Application/X-WWW-Form-Urlencoded; charset=utf-8"),
+            "grant_type=password&username=u&password=••••&refresh_token=••••&sidebar=1")
         XCTAssertEqual(Redactor.maskBody(form), form, "without the content type it is plain text")
     }
 
@@ -93,8 +106,9 @@ final class RedactorTests: XCTestCase {
     func testStorageValuesMaskedWholeForSensitiveKeysAndInsideForJSON() {
         XCTAssertEqual(Redactor.maskStorageValue("abc", forKey: "authToken"), mask)
         XCTAssertEqual(Redactor.maskStorageValue("plain", forKey: "theme"), "plain")
-        XCTAssertEqual(Redactor.maskStorageValue(#"{"id":7,"token":"t"}"#, forKey: "currentUser"),
-                       #"{"id":7,"token":"••••"}"#)
+        XCTAssertEqual(
+            Redactor.maskStorageValue(#"{"id":7,"token":"t"}"#, forKey: "currentUser"),
+            #"{"id":7,"token":"••••"}"#)
         XCTAssertNil(Redactor.maskStorageValue(nil, forKey: "authToken"))
     }
 
@@ -161,20 +175,26 @@ final class RedactorTests: XCTestCase {
 
     func testWebTrailJSONMasksURLsByDefault() {
         var visit = WebVisit(startedAt: Date(), requestedURL: "https://a.test/?token=t1")
-        visit.navigations = [.init(url: "https://u:pw@a.test/cb#code=c1&id_token=t2", phase: .finished, timestamp: Date())]
+        visit.navigations = [
+            .init(url: "https://u:pw@a.test/cb#code=c1&id_token=t2", phase: .finished, timestamp: Date())
+        ]
         let masked = WebVisitDetailView.json(visit)
         for secret in ["t1", "t2", "pw"] { XCTAssertFalse(masked.contains(secret), secret) }
         XCTAssertTrue(WebVisitDetailView.json(visit, masked: false).contains("t1"))
     }
 
     func testOnlyStrictJSONContainersAreRecognised() {
-        let valid = [#"{"a":1}"#, "[]", "{}", #" {"a" : [1, -2.5e+3, true, false, null, "x\u00e9\n"] } "#, #"[{"a":{}}]"#,
-                     #"{"a":1,"a":2}"#, "[0]", "[-0.5]"]
+        let valid = [
+            #"{"a":1}"#, "[]", "{}", #" {"a" : [1, -2.5e+3, true, false, null, "x\u00e9\n"] } "#, #"[{"a":{}}]"#,
+            #"{"a":1,"a":2}"#, "[0]", "[-0.5]"
+        ]
         for text in valid { XCTAssertTrue(StrictJSON.isContainer(Array(text.utf8)), text) }
-        let invalid = ["{'a':1}", #"{"a":'x'}"#, #"{"a":1,}"#, "[1,2,]", "{a:1}", #"{/*c*/"a":1}"#, #"{"a":1}//c"#, #"{"a":NaN}"#,
-                       "{\"a\":\"line\nbreak\"}", #"{"a":01}"#, #"{"a":+1}"#, #"{"a":.5}"#, #"{"a":1.}"#, #"{"a":0x10}"#,
-                       #"{"a":"\x41"}"#, #"{"a":1} {"b":2}"#, #"{"a":1}x"#, "\u{FEFF}{\"a\":1}", #"["a" "b"]"#, #"{"a" 1}"#,
-                       #"{,"a":1}"#, #"[,1]"#, "[", #"{"a":"#, "1", #""x""#, "", "null", #"{"a":"\u12G4"}"#, #"{"a":tru}"#]
+        let invalid = [
+            "{'a':1}", #"{"a":'x'}"#, #"{"a":1,}"#, "[1,2,]", "{a:1}", #"{/*c*/"a":1}"#, #"{"a":1}//c"#, #"{"a":NaN}"#,
+            "{\"a\":\"line\nbreak\"}", #"{"a":01}"#, #"{"a":+1}"#, #"{"a":.5}"#, #"{"a":1.}"#, #"{"a":0x10}"#,
+            #"{"a":"\x41"}"#, #"{"a":1} {"b":2}"#, #"{"a":1}x"#, "\u{FEFF}{\"a\":1}", #"["a" "b"]"#, #"{"a" 1}"#,
+            #"{,"a":1}"#, #"[,1]"#, "[", #"{"a":"#, "1", #""x""#, "", "null", #"{"a":"\u12G4"}"#, #"{"a":tru}"#
+        ]
         for text in invalid { XCTAssertFalse(StrictJSON.isContainer(Array(text.utf8)), text.debugDescription) }
     }
 
@@ -185,7 +205,7 @@ final class RedactorTests: XCTestCase {
             (#"[{"token":"abc"},]"#, #"[{"token":"••••"},]"#),
             (#"{user:"ann","apiKey":"k1"}"#, #"{user:"ann","apiKey":"••••"}"#),
             (#"{/* note */"secret":"s","n":1}"#, #"{/* note */"secret":"••••","n":1}"#),
-            (#"{"a":1} // trailing"# + "\n" + #"{"token":"t"}"#, #"{"a":1} // trailing"# + "\n" + #"{"token":"••••"}"#),
+            (#"{"a":1} // trailing"# + "\n" + #"{"token":"t"}"#, #"{"a":1} // trailing"# + "\n" + #"{"token":"••••"}"#)
         ]
         for (input, expected) in cases {
             XCTAssertEqual(Redactor.maskBody(input, contentType: "application/json"), expected, input)

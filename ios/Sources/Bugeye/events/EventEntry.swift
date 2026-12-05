@@ -16,8 +16,10 @@ public struct EventDelivery: Equatable {
     /// Everything the destination received, when it differs from the declared properties.
     var sentProperties: [String: EventValue]?
 
-    public init(destination: String, status: Status = .sent, notes: [String] = [], droppedKeys: [String] = [],
-                sentName: String? = nil, sentProperties: [String: Any]? = nil) {
+    public init(
+        destination: String, status: Status = .sent, notes: [String] = [], droppedKeys: [String] = [],
+        sentName: String? = nil, sentProperties: [String: Any]? = nil
+    ) {
         self.destination = destination
         self.status = status
         self.notes = notes
@@ -42,9 +44,11 @@ struct EventEntry: Identifiable {
     let meta: [String: EventValue]
     let deliveries: [EventDelivery]
 
-    init(id: UUID = UUID(), name: String, category: String? = nil, source: String = EventEntry.appSource,
-         timestamp: Date, properties: [String: EventValue] = [:], meta: [String: EventValue] = [:],
-         deliveries: [EventDelivery] = []) {
+    init(
+        id: UUID = UUID(), name: String, category: String? = nil, source: String = EventEntry.appSource,
+        timestamp: Date, properties: [String: EventValue] = [:], meta: [String: EventValue] = [:],
+        deliveries: [EventDelivery] = []
+    ) {
         self.id = id
         self.name = name
         self.category = category

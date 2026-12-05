@@ -9,21 +9,25 @@ final class LinkLauncherTests: XCTestCase {
     }
 
     func testLeadingQuestionMarkOrAmpersandIsStripped() {
-        XCTAssertEqual(LinkLauncherView.url(base: "myapp://detail", params: "?id=12")?.absoluteString,
-                       "myapp://detail?id=12")
-        XCTAssertEqual(LinkLauncherView.url(base: "myapp://detail", params: "&&id=12&x=1")?.absoluteString,
-                       "myapp://detail?id=12&x=1")
+        XCTAssertEqual(
+            LinkLauncherView.url(base: "myapp://detail", params: "?id=12")?.absoluteString,
+            "myapp://detail?id=12")
+        XCTAssertEqual(
+            LinkLauncherView.url(base: "myapp://detail", params: "&&id=12&x=1")?.absoluteString,
+            "myapp://detail?id=12&x=1")
     }
 
     func testParamsAreAppendedToAnExistingQuery() {
-        XCTAssertEqual(LinkLauncherView.url(base: "myapp://detail?tab=2", params: "id=12")?.absoluteString,
-                       "myapp://detail?tab=2&id=12")
+        XCTAssertEqual(
+            LinkLauncherView.url(base: "myapp://detail?tab=2", params: "id=12")?.absoluteString,
+            "myapp://detail?tab=2&id=12")
     }
 
     @MainActor
     func testProbeHostsStayInTheInstalledConfig() {
         defer { BugeyeHub.resetForTesting() }
-        let refused = BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
+        let refused = BuildEnvironment(
+            isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
         BugeyeHub.environmentProvider = { refused }
         Bugeye.install { $0.probeHosts = ["example.test"] }
         XCTAssertEqual(BugeyeHub.config.probeHosts, ["example.test"])
@@ -52,7 +56,8 @@ final class LinkLauncherTests: XCTestCase {
 
     func testSetLinksIsIgnoredInARefusedBuild() {
         defer { BugeyeHub.resetForTesting() }
-        let refused = BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
+        let refused = BuildEnvironment(
+            isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
         BugeyeHub.environmentProvider = { refused }
         Bugeye.setLinks([DevLink(title: "Home", url: "myapp://home")])
         XCTAssertEqual(LinkBook.links, [])

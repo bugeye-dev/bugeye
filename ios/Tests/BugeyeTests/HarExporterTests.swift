@@ -12,7 +12,9 @@ final class HarExporterTests: XCTestCase {
         return try XCTUnwrap(log["entries"] as? [[String: Any]])
     }
 
-    private func dict(_ value: Any?, _ key: String) -> [String: Any] { (value as? [String: Any])?[key] as? [String: Any] ?? [:] }
+    private func dict(_ value: Any?, _ key: String) -> [String: Any] {
+        (value as? [String: Any])?[key] as? [String: Any] ?? [:]
+    }
 
     func testEveryRequiredHarFieldIsPresent() throws {
         let log = try XCTUnwrap(try har(ExportFixtures.snapshot().exchanges)["log"] as? [String: Any])
@@ -24,10 +26,14 @@ final class HarExporterTests: XCTestCase {
             XCTAssertNotNil(entry["startedDateTime"] as? String, url)
             XCTAssertNotNil(entry["time"] as? Int, url)
             XCTAssertNotNil(entry["cache"] as? [String: Any], url)
-            for key in ["method", "url", "httpVersion", "cookies", "headers", "queryString", "headersSize", "bodySize"] {
+            for key in ["method", "url", "httpVersion", "cookies", "headers", "queryString", "headersSize", "bodySize"]
+            {
                 XCTAssertNotNil(dict(entry, "request")[key], "request.\(key) of \(url)")
             }
-            for key in ["status", "statusText", "httpVersion", "cookies", "headers", "content", "redirectURL", "headersSize", "bodySize"] {
+            for key in [
+                "status", "statusText", "httpVersion", "cookies", "headers", "content", "redirectURL", "headersSize",
+                "bodySize"
+            ] {
                 XCTAssertNotNil(dict(entry, "response")[key], "response.\(key) of \(url)")
             }
             for key in ["size", "mimeType"] {
@@ -48,9 +54,11 @@ final class HarExporterTests: XCTestCase {
     }
 
     func testEntriesAreOrderedByStartTime() throws {
-        let calls = [ExportFixtures.exchange(url: "https://a.test/3", at: 3),
-                     ExportFixtures.exchange(url: "https://a.test/1", at: 1),
-                     ExportFixtures.exchange(url: "https://a.test/2", at: 2)]
+        let calls = [
+            ExportFixtures.exchange(url: "https://a.test/3", at: 3),
+            ExportFixtures.exchange(url: "https://a.test/1", at: 1),
+            ExportFixtures.exchange(url: "https://a.test/2", at: 2)
+        ]
         let urls = try entries(calls).map { dict($0, "request")["url"] as? String }
         XCTAssertEqual(urls, ["https://a.test/1", "https://a.test/2", "https://a.test/3"])
     }
@@ -87,7 +95,7 @@ final class HarExporterTests: XCTestCase {
     }
 
     func testMaskedExportHidesSecretsInHeadersUrlBodiesAndCookies() throws {
-        let call = try XCTUnwrap(ExportFixtures.snapshot().exchanges.last)   // the login call
+        let call = try XCTUnwrap(ExportFixtures.snapshot().exchanges.last)  // the login call
         let data = try HarExporter().data(for: [call])
         let text = String(decoding: data, as: UTF8.self)
         for secret in ["live-secret", "abc123", "hunter2", "r-1", "s1", "s2"] {
@@ -121,8 +129,9 @@ final class HarExporterTests: XCTestCase {
 
     func testABinaryBodyIsBase64EncodedWhenCaptured() throws {
         let call = ExportFixtures.completed(
-            ExportFixtures.exchange("POST", url: "https://a.test/up", headers: ["Content-Type": "application/octet-stream"],
-                                    body: .binary(bytes: 3, base64: "AAEC")),
+            ExportFixtures.exchange(
+                "POST", url: "https://a.test/up", headers: ["Content-Type": "application/octet-stream"],
+                body: .binary(bytes: 3, base64: "AAEC")),
             headers: ["Content-Type": "image/png"], body: .binary(bytes: 4, base64: "iVBORw=="))
         let entry = try XCTUnwrap(try entries([call]).first)
         let post = dict(dict(entry, "request"), "postData")
@@ -141,8 +150,9 @@ final class HarExporterTests: XCTestCase {
     func testMaskedExportMasksUtf8InsideABinaryBodyAndWritesItBackAsBase64() throws {
         let json = #"{"user":"ann","password":"hunter2"}"#
         let call = ExportFixtures.completed(
-            ExportFixtures.exchange("POST", url: "https://a.test/up", headers: ["Content-Type": "application/octet-stream"],
-                                    body: .binary(bytes: json.utf8.count, base64: b64(json))),
+            ExportFixtures.exchange(
+                "POST", url: "https://a.test/up", headers: ["Content-Type": "application/octet-stream"],
+                body: .binary(bytes: json.utf8.count, base64: b64(json))),
             headers: ["Content-Type": "application/octet-stream"],
             body: .binary(bytes: json.utf8.count, base64: b64(json)))
         let entry = try XCTUnwrap(try entries([call]).first)
@@ -161,15 +171,17 @@ final class HarExporterTests: XCTestCase {
 
     func testMaskedExportLeavesNonUtf8BinaryBytesAlone() throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0xFF, 0x00]).base64EncodedString()
-        let call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/i.png"),
-                                            headers: ["Content-Type": "image/png"], body: .binary(bytes: 6, base64: png))
+        let call = ExportFixtures.completed(
+            ExportFixtures.exchange(url: "https://a.test/i.png"),
+            headers: ["Content-Type": "image/png"], body: .binary(bytes: 6, base64: png))
         let content = dict(dict(try XCTUnwrap(try entries([call]).first), "response"), "content")
         XCTAssertEqual(content["text"] as? String, png)
     }
 
     func testMaskedExportWritesAnEncodedBodyAsSizeOnly() throws {
         let call = ExportFixtures.completed(
-            ExportFixtures.exchange("POST", url: "https://a.test/z", body: .binary(bytes: 6, base64: "KLUv/QEC", reason: "encoded: zstd")),
+            ExportFixtures.exchange(
+                "POST", url: "https://a.test/z", body: .binary(bytes: 6, base64: "KLUv/QEC", reason: "encoded: zstd")),
             headers: ["Content-Type": "application/json", "Content-Encoding": "zstd"],
             body: .binary(bytes: 6, base64: "KLUv/QEC", reason: "encoded: zstd"))
         let entry = try XCTUnwrap(try entries([call]).first)
@@ -205,8 +217,9 @@ final class HarExporterTests: XCTestCase {
     }
 
     func testNotReadableBodyKeepsItsReason() throws {
-        let call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/"),
-                                            body: .notReadable(reason: "stream"))
+        let call = ExportFixtures.completed(
+            ExportFixtures.exchange(url: "https://a.test/"),
+            body: .notReadable(reason: "stream"))
         let state = dict(dict(try XCTUnwrap(try entries([call]).first), "_bugeye"), "responseBodyState")
         XCTAssertEqual(state["state"] as? String, "notReadable")
         XCTAssertEqual(state["reason"] as? String, "stream")
@@ -214,11 +227,15 @@ final class HarExporterTests: XCTestCase {
 
     func testDuplicateHeadersKeepTheirOrderAndRepeats() throws {
         var call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/"))
-        call.requestHeaders = [HeaderPair(name: "Accept", value: "a"), HeaderPair(name: "X-Tag", value: "1"),
-                                      HeaderPair(name: "X-Tag", value: "2")]
-        call.responseHeaders = [HeaderPair(name: "Set-Cookie", value: "a=1; Path=/"),
-                                       HeaderPair(name: "Content-Type", value: "text/plain"),
-                                       HeaderPair(name: "Set-Cookie", value: "b=2; Domain=a.test; Secure")]
+        call.requestHeaders = [
+            HeaderPair(name: "Accept", value: "a"), HeaderPair(name: "X-Tag", value: "1"),
+            HeaderPair(name: "X-Tag", value: "2")
+        ]
+        call.responseHeaders = [
+            HeaderPair(name: "Set-Cookie", value: "a=1; Path=/"),
+            HeaderPair(name: "Content-Type", value: "text/plain"),
+            HeaderPair(name: "Set-Cookie", value: "b=2; Domain=a.test; Secure")
+        ]
         let entry = try XCTUnwrap(try entries([call], masked: false).first)
         let request = try XCTUnwrap(dict(entry, "request")["headers"] as? [[String: String]])
         XCTAssertEqual(request.map { "\($0["name"]!)=\($0["value"]!)" }, ["Accept=a", "X-Tag=1", "X-Tag=2"])
@@ -233,10 +250,12 @@ final class HarExporterTests: XCTestCase {
 
     func testFoldedSetCookieHeadersAreSplitWithoutBreakingExpires() throws {
         var call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/"))
-        call.responseHeaders = HeaderPair.pairs(fromResponseFields:
-            ["Set-Cookie": "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly, b=2; Path=/x"])
+        call.responseHeaders = HeaderPair.pairs(fromResponseFields: [
+            "Set-Cookie": "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly, b=2; Path=/x"
+        ])
         XCTAssertEqual(call.responseHeaders.count, 2)
-        let cookies = try XCTUnwrap(dict(try XCTUnwrap(try entries([call], masked: false).first), "response")["cookies"] as? [[String: Any]])
+        let cookies = try XCTUnwrap(
+            dict(try XCTUnwrap(try entries([call], masked: false).first), "response")["cookies"] as? [[String: Any]])
         XCTAssertEqual(cookies.map { $0["name"] as? String }, ["a", "b"])
         XCTAssertEqual(cookies[0]["httpOnly"] as? Bool, true)
         XCTAssertEqual(cookies[0]["expires"] as? String, "2026-10-21T07:28:00.000Z")
@@ -245,15 +264,19 @@ final class HarExporterTests: XCTestCase {
 
     func testQueryStringIsParsedFromTheUrlInOrderAndDecoded() throws {
         let call = ExportFixtures.exchange(url: "https://a.test/s?q=a%20b&tag=x&tag=y&flag&empty=#frag=1")
-        let query = try XCTUnwrap(dict(try XCTUnwrap(try entries([call]).first), "request")["queryString"] as? [[String: String]])
+        let query = try XCTUnwrap(
+            dict(try XCTUnwrap(try entries([call]).first), "request")["queryString"] as? [[String: String]])
         XCTAssertEqual(query.map { "\($0["name"]!)=\($0["value"]!)" }, ["q=a b", "tag=x", "tag=y", "flag=", "empty="])
-        let none = try XCTUnwrap(dict(try XCTUnwrap(try entries([ExportFixtures.exchange(url: "https://a.test/")]).first), "request")["queryString"] as? [Any])
+        let none = try XCTUnwrap(
+            dict(try XCTUnwrap(try entries([ExportFixtures.exchange(url: "https://a.test/")]).first), "request")[
+                "queryString"] as? [Any])
         XCTAssertTrue(none.isEmpty)
     }
 
     func testBugeyeObjectCarriesIdStateMockAndRedirect() throws {
         let all = try entries(ExportFixtures.snapshot().exchanges)
-        let byUrl = Dictionary(uniqueKeysWithValues: all.map { (dict($0, "request")["url"] as! String, dict($0, "_bugeye")) })
+        let byUrl = Dictionary(
+            uniqueKeysWithValues: all.map { (dict($0, "request")["url"] as! String, dict($0, "_bugeye")) })
 
         let mocked = try XCTUnwrap(byUrl["https://api.example.test/v1/config"])
         XCTAssertEqual(mocked["state"] as? String, "completed")

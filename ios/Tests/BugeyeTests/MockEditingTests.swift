@@ -14,17 +14,23 @@ final class MockEditingTests: XCTestCase {
 
         let rule = MockRule.prefilled(from: call)
         XCTAssertEqual(rule.match.method, "GET")
-        XCTAssertEqual(rule.match.url.value, "https://api.example.test/api/v1/items/upcoming", "query dropped so other pages still match")
+        XCTAssertEqual(
+            rule.match.url.value, "https://api.example.test/api/v1/items/upcoming",
+            "query dropped so other pages still match")
         XCTAssertEqual(rule.match.url.type, .prefix)
         XCTAssertTrue(rule.enabled)
-        XCTAssertEqual(rule.action, .respond(status: 404,
-                                             headers: [MockHeader(name: "Content-Type", value: "application/problem+json")],
-                                             body: #"{"error":"none"}"#))
+        XCTAssertEqual(
+            rule.action,
+            .respond(
+                status: 404,
+                headers: [MockHeader(name: "Content-Type", value: "application/problem+json")],
+                body: #"{"error":"none"}"#))
         XCTAssertTrue(rule.matches(method: "GET", url: "https://api.example.test/api/v1/items/upcoming?userId=1"))
     }
 
     func testMockThisCallMatchesOnlyTheSameHostAndPath() {
-        let call = HttpExchange(request: URLRequest(url: URL(string: "https://api.example.test/v1/items?page=1")!), requestBody: .absent)
+        let call = HttpExchange(
+            request: URLRequest(url: URL(string: "https://api.example.test/v1/items?page=1")!), requestBody: .absent)
         let rule = MockRule.prefilled(from: call)
         XCTAssertTrue(rule.matches(method: "GET", url: "https://api.example.test/v1/items?page=2"))
         XCTAssertFalse(rule.matches(method: "GET", url: "https://other.test/v1/items"))
@@ -49,8 +55,11 @@ final class MockEditingTests: XCTestCase {
         var call = HttpExchange(request: URLRequest(url: URL(string: "https://x.test/a")!), requestBody: .absent)
         call.state = .failed
         let rule = MockRule.prefilled(from: call)
-        XCTAssertEqual(rule.action, .respond(status: 200,
-                                             headers: [MockHeader(name: "Content-Type", value: "application/json")], body: ""))
+        XCTAssertEqual(
+            rule.action,
+            .respond(
+                status: 200,
+                headers: [MockHeader(name: "Content-Type", value: "application/json")], body: ""))
     }
 
     private func tokens(_ json: String) -> [String] {
@@ -59,10 +68,12 @@ final class MockEditingTests: XCTestCase {
     }
 
     func testTokensDistinguishKeysFromValues() {
-        XCTAssertEqual(tokens(#"{"id": 7, "name" : "a\"b", "ok": true, "x": null, "n": -1.5e3}"#), [
-            #"key:"id""#, "number:7", #"key:"name""#, #"string:"a\"b""#, #"key:"ok""#, "keyword:true",
-            #"key:"x""#, "keyword:null", #"key:"n""#, "number:-1.5e3"
-        ])
+        XCTAssertEqual(
+            tokens(#"{"id": 7, "name" : "a\"b", "ok": true, "x": null, "n": -1.5e3}"#),
+            [
+                #"key:"id""#, "number:7", #"key:"name""#, #"string:"a\"b""#, #"key:"ok""#, "keyword:true",
+                #"key:"x""#, "keyword:null", #"key:"n""#, "number:-1.5e3"
+            ])
     }
 
     func testAnUnterminatedStringColoursToTheEndInsteadOfHanging() {
@@ -111,8 +122,9 @@ final class MockEditingTests: XCTestCase {
         textView.delegate = coordinator
         textView.text = bound
 
-        let handledByDelegate = !coordinator.textView(textView, shouldChangeTextIn: NSRange(location: 1, length: 0),
-                                                      replacementText: "\n")
+        let handledByDelegate = !coordinator.textView(
+            textView, shouldChangeTextIn: NSRange(location: 1, length: 0),
+            replacementText: "\n")
         XCTAssertTrue(handledByDelegate)
         XCTAssertEqual(textView.text, "{\n  \n}")
         XCTAssertEqual(textView.selectedRange, NSRange(location: 4, length: 0))
@@ -125,6 +137,7 @@ final class MockEditingTests: XCTestCase {
         let coordinator = editor.makeCoordinator()
         let textView = UITextView()
         textView.text = bound
-        XCTAssertTrue(coordinator.textView(textView, shouldChangeTextIn: NSRange(location: 3, length: 0), replacementText: "\n"))
+        XCTAssertTrue(
+            coordinator.textView(textView, shouldChangeTextIn: NSRange(location: 3, length: 0), replacementText: "\n"))
     }
 }

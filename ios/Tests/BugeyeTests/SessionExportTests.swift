@@ -4,11 +4,13 @@ import XCTest
 final class SessionExportTests: XCTestCase {
 
     private let app = SessionManifest.App(id: "com.example.shop", name: "Shop App", version: "2.1", build: "77")
-    private let device = SessionManifest.Device(osVersion: "26.1", model: "iPhone17,1", locale: "en_IN", timeZone: "Asia/Kolkata")
+    private let device = SessionManifest.Device(
+        osVersion: "26.1", model: "iPhone17,1", locale: "en_IN", timeZone: "Asia/Kolkata")
 
     private func exporter() -> SessionExporter {
-        SessionExporter(app: app, device: device, clock: { ExportFixtures.base },
-                        outputDirectory: makeTempDirectory().appendingPathComponent("out"))
+        SessionExporter(
+            app: app, device: device, clock: { ExportFixtures.base },
+            outputDirectory: makeTempDirectory().appendingPathComponent("out"))
     }
 
     private func manifest(_ zip: ZipReader) throws -> [String: Any] {
@@ -16,16 +18,22 @@ final class SessionExportTests: XCTestCase {
     }
 
     func testBundleHoldsTheManifestAndEveryDocumentAtTheRoot() throws {
-        let url = try exporter().export(ExportFixtures.snapshot(), options: SessionExportOptions(screenshot: Data([0x89, 0x50])))
+        let url = try exporter().export(
+            ExportFixtures.snapshot(), options: SessionExportOptions(screenshot: Data([0x89, 0x50])))
         let zip = try ZipReader(url: url)
-        XCTAssertEqual(zip.names, ["manifest.json", "crashes.jsonl", "events.json", "flags.json", "launch-stats.json",
-                                   "mock-rules.json", "network.har", "screenshot.png", "web-trail.json"])
+        XCTAssertEqual(
+            zip.names,
+            [
+                "manifest.json", "crashes.jsonl", "events.json", "flags.json", "launch-stats.json",
+                "mock-rules.json", "network.har", "screenshot.png", "web-trail.json"
+            ])
         XCTAssertFalse(zip.names.contains { $0.contains("/") }, "nothing is nested under a folder")
         XCTAssertEqual(try zip.contents(of: "screenshot.png"), Data([0x89, 0x50]))
     }
 
     func testManifestFields() throws {
-        let url = try exporter().export(ExportFixtures.snapshot(), options: SessionExportOptions(notes: "checkout hangs"))
+        let url = try exporter().export(
+            ExportFixtures.snapshot(), options: SessionExportOptions(notes: "checkout hangs"))
         let zip = try ZipReader(url: url)
         let manifest = try self.manifest(zip)
         XCTAssertEqual(manifest["format"] as? String, "bugeye/session")
@@ -37,9 +45,14 @@ final class SessionExportTests: XCTestCase {
         let app = try XCTUnwrap(manifest["app"] as? [String: String])
         XCTAssertEqual(app, ["id": "com.example.shop", "name": "Shop App", "version": "2.1", "build": "77"])
         let device = try XCTUnwrap(manifest["device"] as? [String: String])
-        XCTAssertEqual(device, ["platform": "ios", "osVersion": "26.1", "model": "iPhone17,1",
-                                "locale": "en_IN", "timeZone": "Asia/Kolkata"])
-        XCTAssertEqual(Set(try XCTUnwrap(manifest["files"] as? [String])), Set(zip.names).subtracting(["manifest.json"]))
+        XCTAssertEqual(
+            device,
+            [
+                "platform": "ios", "osVersion": "26.1", "model": "iPhone17,1",
+                "locale": "en_IN", "timeZone": "Asia/Kolkata"
+            ])
+        XCTAssertEqual(
+            Set(try XCTUnwrap(manifest["files"] as? [String])), Set(zip.names).subtracting(["manifest.json"]))
     }
 
     func testNotesAndScreenshotAreOptional() throws {
@@ -50,30 +63,36 @@ final class SessionExportTests: XCTestCase {
     }
 
     func testMaskedReflectsTheSecretsToggle() throws {
-        let masked = try ZipReader(url: try exporter().export(ExportFixtures.snapshot(), options: SessionExportOptions()))
+        let masked = try ZipReader(
+            url: try exporter().export(ExportFixtures.snapshot(), options: SessionExportOptions()))
         XCTAssertEqual(try manifest(masked)["masked"] as? Bool, true)
         let maskedHar = String(decoding: try masked.contents(of: "network.har"), as: UTF8.self)
         XCTAssertFalse(maskedHar.contains("live-secret"))
         XCTAssertFalse(String(decoding: try masked.contents(of: "events.json"), as: UTF8.self).contains("t-1"))
 
-        let open = try ZipReader(url: try exporter().export(ExportFixtures.snapshot(),
-                                                            options: SessionExportOptions(includeSecrets: true)))
+        let open = try ZipReader(
+            url: try exporter().export(
+                ExportFixtures.snapshot(),
+                options: SessionExportOptions(includeSecrets: true)))
         XCTAssertEqual(try manifest(open)["masked"] as? Bool, false)
         XCTAssertTrue(String(decoding: try open.contents(of: "network.har"), as: UTF8.self).contains("live-secret"))
         XCTAssertTrue(String(decoding: try open.contents(of: "events.json"), as: UTF8.self).contains("t-1"))
     }
 
     func testTheWebTrailNeverCarriesTokensEvenWithSecretsOn() throws {
-        let zip = try ZipReader(url: try exporter().export(ExportFixtures.snapshot(),
-                                                           options: SessionExportOptions(includeSecrets: true)))
+        let zip = try ZipReader(
+            url: try exporter().export(
+                ExportFixtures.snapshot(),
+                options: SessionExportOptions(includeSecrets: true)))
         let text = String(decoding: try zip.contents(of: "web-trail.json"), as: UTF8.self)
         for secret in ["web-secret", "zzz", "ls-secret"] { XCTAssertFalse(text.contains(secret), secret) }
     }
 
     func testFileNameIsAppNameAndTimestamp() throws {
         let url = try exporter().export(SessionSnapshot(), options: SessionExportOptions())
-        XCTAssertNotNil(url.lastPathComponent.range(of: #"^Shop-App-\d{8}-\d{6}\.bugeye$"#, options: .regularExpression),
-                        url.lastPathComponent)
+        XCTAssertNotNil(
+            url.lastPathComponent.range(of: #"^Shop-App-\d{8}-\d{6}\.bugeye$"#, options: .regularExpression),
+            url.lastPathComponent)
     }
 
     func testEventsDocumentMapsBothEventKinds() throws {
@@ -113,8 +132,11 @@ final class SessionExportTests: XCTestCase {
 
     func testZipRoundTripsEntriesWithTheRightChecksums() throws {
         let payload = Data((0..<5000).map { UInt8($0 % 251) })
-        let data = try ZipArchive.data(for: [.init(name: "a.bin", data: payload), .init(name: "empty.txt", data: Data()),
-                                             .init(name: "ünï.json", data: Data("{}".utf8))], modified: ExportFixtures.base)
+        let data = try ZipArchive.data(
+            for: [
+                .init(name: "a.bin", data: payload), .init(name: "empty.txt", data: Data()),
+                .init(name: "ünï.json", data: Data("{}".utf8))
+            ], modified: ExportFixtures.base)
         let zip = try ZipReader(data: data)
         XCTAssertEqual(zip.names, ["a.bin", "empty.txt", "ünï.json"])
         XCTAssertEqual(try zip.contents(of: "a.bin"), payload)

@@ -14,9 +14,16 @@ struct PerfView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                GaugesSection(sample: monitor.latest, peakMB: monitor.peakFootprintMB,
-                                      thermal: monitor.thermalState, history: monitor.history)
-                Toggle(isOn: Binding(get: { hudOn }, set: { hudOn = $0; PerfOverlay.shared.isEnabled = $0 })) {
+                GaugesSection(
+                    sample: monitor.latest, peakMB: monitor.peakFootprintMB,
+                    thermal: monitor.thermalState, history: monitor.history)
+                Toggle(
+                    isOn: Binding(
+                        get: { hudOn },
+                        set: {
+                            hudOn = $0; PerfOverlay.shared.isEnabled = $0
+                        })
+                ) {
                     Text("Show live CPU / MB / fps over the app")
                         .font(.footnote)
                         .foregroundColor(BugeyeTheme.textPrimary)
@@ -35,9 +42,12 @@ struct PerfView: View {
         .bugeyeScreen(title: "Performance")
         .onAppear { monitor.acquire() }
         .onDisappear { monitor.release() }
-        .confirmationDialog(threadForActions?.name ?? "", isPresented: Binding(
-            get: { threadForActions != nil }, set: { if !$0 { threadForActions = nil } }
-        ), titleVisibility: .visible) {
+        .confirmationDialog(
+            threadForActions?.name ?? "",
+            isPresented: Binding(
+                get: { threadForActions != nil }, set: { if !$0 { threadForActions = nil } }
+            ), titleVisibility: .visible
+        ) {
             if let thread = threadForActions {
                 Button("Capture its stack now") { capture(thread) }
                 Button("Profile it for 5 seconds") {
@@ -47,19 +57,25 @@ struct PerfView: View {
             }
         }
         .sheet(item: $capturedStack) { stack in
-            CoverNavigation(onBack: { capturedStack = nil }, content: {
-                StackView(title: stack.title, frames: stack.frames)
-            })
+            CoverNavigation(
+                onBack: { capturedStack = nil },
+                content: {
+                    StackView(title: stack.title, frames: stack.frames)
+                })
         }
         .sheet(isPresented: $showingProfile) {
-            CoverNavigation(onBack: { showingProfile = false }, content: {
-                ProfileView()
-            })
+            CoverNavigation(
+                onBack: { showingProfile = false },
+                content: {
+                    ProfileView()
+                })
         }
         .fullScreenCover(item: $openRecord) { record in
-            CoverNavigation(onBack: { openRecord = nil }, content: {
-                CrashDetailView(record: record)
-            })
+            CoverNavigation(
+                onBack: { openRecord = nil },
+                content: {
+                    CrashDetailView(record: record)
+                })
         }
     }
 
@@ -68,11 +84,15 @@ struct PerfView: View {
     private var threadsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("What is using the CPU — threads, busiest first")
-            Text("Tap a thread to see what it is running right now, or profile it to find the functions eating its time.")
-                .font(.caption)
-                .foregroundColor(BugeyeTheme.textSecondary)
+            Text(
+                "Tap a thread to see what it is running right now, or profile it to find the functions eating its time."
+            )
+            .font(.caption)
+            .foregroundColor(BugeyeTheme.textSecondary)
             ForEach(visibleThreads) { thread in
-                Button { threadForActions = thread } label: {
+                Button {
+                    threadForActions = thread
+                } label: {
                     HStack {
                         Text(thread.name)
                             .font(.caption.monospaced())
@@ -110,11 +130,14 @@ struct PerfView: View {
     private var profilerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Profiler")
-            Text("Samples a thread's stack 100× a second and ranks the functions it spent time in. Start it, then do the slow thing in the app.")
-                .font(.caption)
-                .foregroundColor(BugeyeTheme.textSecondary)
+            Text(
+                "Samples a thread's stack 100× a second and ranks the functions it spent time in. Start it, then do the slow thing in the app."
+            )
+            .font(.caption)
+            .foregroundColor(BugeyeTheme.textSecondary)
             HStack(spacing: 16) {
-                Button(profiler.isRunning ? "Profiling… \(Int(profiler.progress * 100))%" : "Profile main thread (5 s)") {
+                Button(profiler.isRunning ? "Profiling… \(Int(profiler.progress * 100))%" : "Profile main thread (5 s)")
+                {
                     profiler.profile(threadId: MachStats.mainThreadId, name: "main")
                     showingProfile = true
                 }
@@ -134,9 +157,11 @@ struct PerfView: View {
         let freezes = exceptions.records.filter { $0.kind == .hang }
         return VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Freezes (\(freezes.count))")
-            Text("Watching the main thread all the time. Any freeze of 250 ms or more is recorded with the main thread's stack at that moment — the function on top is what blocked it.")
-                .font(.caption)
-                .foregroundColor(BugeyeTheme.textSecondary)
+            Text(
+                "Watching the main thread all the time. Any freeze of 250 ms or more is recorded with the main thread's stack at that moment — the function on top is what blocked it."
+            )
+            .font(.caption)
+            .foregroundColor(BugeyeTheme.textSecondary)
             if freezes.isEmpty {
                 Text("No freezes recorded.").font(.footnote).foregroundColor(BugeyeTheme.success)
             }
@@ -166,8 +191,10 @@ struct PerfView: View {
         var pairs: [(key: String, value: String)] = [
             ("Now", sample.map { String(format: "%.0f MB", $0.footprintMB) } ?? "—"),
             ("Peak while watching", String(format: "%.0f MB", monitor.peakFootprintMB)),
-            ("Headroom before iOS kills the app",
-             sample?.availableMB.map { String(format: "%.0f MB", $0) } ?? "not limited on the simulator"),
+            (
+                "Headroom before iOS kills the app",
+                sample?.availableMB.map { String(format: "%.0f MB", $0) } ?? "not limited on the simulator"
+            ),
             ("Memory warnings this session", "\(monitor.memoryWarnings.count)")
         ]
         if let last = monitor.memoryWarnings.last {
@@ -176,15 +203,19 @@ struct PerfView: View {
         return VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Memory")
             KeyValueList(pairs: pairs)
-            Text("This is the footprint iOS counts against the app's limit. Running out of headroom ends in a silent kill — it shows up above as \"Died in the foreground\" on the next launch.")
-                .font(.caption)
-                .foregroundColor(BugeyeTheme.textSecondary)
+            Text(
+                "This is the footprint iOS counts against the app's limit. Running out of headroom ends in a silent kill — it shows up above as \"Died in the foreground\" on the next launch."
+            )
+            .font(.caption)
+            .foregroundColor(BugeyeTheme.textSecondary)
         }
         .bugeyeCard()
     }
 
     private func recordRow(_ record: CrashEntry, detail: String?) -> some View {
-        Button { openRecord = record } label: {
+        Button {
+            openRecord = record
+        } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(record.kind.rawValue)
@@ -215,7 +246,9 @@ struct PerfView: View {
         case .clean: return "Previous session ended normally."
         case .crashed(let type): return "Previous session crashed: \(type)."
         case .killed(let marker): return "Previous session died in the foreground. \(ExitWatch.likelyCause(marker))"
-        case .stoppedByDebugger: return "Previous session was stopped while a debugger was attached (Xcode's Stop button) — not recorded as a crash."
+        case .stoppedByDebugger:
+            return
+                "Previous session was stopped while a debugger was attached (Xcode's Stop button) — not recorded as a crash."
         }
     }
 
@@ -232,8 +265,9 @@ struct PerfView: View {
         DispatchQueue.global(qos: .userInitiated).async {
             let frames = MachStats.backtrace(ofThreadWithId: thread.id)
             DispatchQueue.main.async {
-                capturedStack = CapturedStack(title: "\(thread.name) — \(ExitWatch.dateFormatter.string(from: Date()))",
-                                                      frames: frames)
+                capturedStack = CapturedStack(
+                    title: "\(thread.name) — \(ExitWatch.dateFormatter.string(from: Date()))",
+                    frames: frames)
             }
         }
     }
@@ -256,19 +290,24 @@ private struct GaugesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                gauge("CPU", sample.map { String(format: "%.0f%%", $0.cpu) } ?? "—", "all threads, % of one core",
-                      warn: (sample?.cpu ?? 0) > 90)
-                gauge("Memory", sample.map { String(format: "%.0f MB", $0.footprintMB) } ?? "—",
-                      sample?.availableMB.map { String(format: "%.0f MB left", $0) } ?? String(format: "peak %.0f MB", peakMB),
-                      warn: (sample?.availableMB ?? .infinity) < 150)
-                gauge("Frame rate", sample?.fps.map { "\($0) fps" } ?? "—", "smooth is 60 / 120",
-                      warn: (sample?.fps ?? 60) < 45)
+                gauge(
+                    "CPU", sample.map { String(format: "%.0f%%", $0.cpu) } ?? "—", "all threads, % of one core",
+                    warn: (sample?.cpu ?? 0) > 90)
+                gauge(
+                    "Memory", sample.map { String(format: "%.0f MB", $0.footprintMB) } ?? "—",
+                    sample?.availableMB.map { String(format: "%.0f MB left", $0) }
+                        ?? String(format: "peak %.0f MB", peakMB),
+                    warn: (sample?.availableMB ?? .infinity) < 150)
+                gauge(
+                    "Frame rate", sample?.fps.map { "\($0) fps" } ?? "—", "smooth is 60 / 120",
+                    warn: (sample?.fps ?? 60) < 45)
             }
             .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text("Thermal: \(Self.thermalText(thermal))")
                     .font(.caption2.weight(.semibold))
-                    .foregroundColor(thermal == .serious || thermal == .critical ? BugeyeTheme.error : BugeyeTheme.textSecondary)
+                    .foregroundColor(
+                        thermal == .serious || thermal == .critical ? BugeyeTheme.error : BugeyeTheme.textSecondary)
                 Spacer()
                 Text("last 2 min").font(.caption2).foregroundColor(BugeyeTheme.textSecondary)
             }
@@ -331,8 +370,9 @@ struct Sparkline: View {
                     let step = proxy.size.width / CGFloat(PerfMonitor.historyLength - 1)
                     let offset = CGFloat(PerfMonitor.historyLength - values.count) * step
                     for (index, value) in values.enumerated() {
-                        let point = CGPoint(x: offset + CGFloat(index) * step,
-                                            y: proxy.size.height * (1 - CGFloat(value / peak)))
+                        let point = CGPoint(
+                            x: offset + CGFloat(index) * step,
+                            y: proxy.size.height * (1 - CGFloat(value / peak)))
                         if index == 0 {
                             path.move(to: point)
                         } else {

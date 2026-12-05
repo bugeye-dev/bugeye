@@ -27,8 +27,9 @@ struct ProfileResult: Equatable {
     }
 
     var summary: String {
-        String(format: "Running %.0f%% · idle in run loop %.0f%% · blocked %.0f%%",
-               percent(runningSamples), percent(idleSamples), percent(blockedSamples))
+        String(
+            format: "Running %.0f%% · idle in run loop %.0f%% · blocked %.0f%%",
+            percent(runningSamples), percent(idleSamples), percent(blockedSamples))
     }
 
     func percent(_ samples: Int) -> Double {
@@ -36,11 +37,17 @@ struct ProfileResult: Equatable {
     }
 
     var report: String {
-        var lines = ["Profile of \(threadName): \(sampleCount) samples over \(String(format: "%.1f", duration)) s",
-                     summary, "", "Self (doing the work itself):"]
-        lines += bySelf.prefix(25).map { String(format: "%5.1f%%  %@  [%@]", percent($0.selfSamples), $0.function, $0.image) }
+        var lines = [
+            "Profile of \(threadName): \(sampleCount) samples over \(String(format: "%.1f", duration)) s",
+            summary, "", "Self (doing the work itself):"
+        ]
+        lines += bySelf.prefix(25).map {
+            String(format: "%5.1f%%  %@  [%@]", percent($0.selfSamples), $0.function, $0.image)
+        }
         lines += ["", "Total (it or what it called):"]
-        lines += entries.prefix(40).map { String(format: "%5.1f%%  %@  [%@]", percent($0.totalSamples), $0.function, $0.image) }
+        lines += entries.prefix(40).map {
+            String(format: "%5.1f%%  %@  [%@]", percent($0.totalSamples), $0.function, $0.image)
+        }
         return lines.joined(separator: "\n")
     }
 }
@@ -69,8 +76,9 @@ final class SamplingProfiler: ObservableObject {
             let samples = Self.collect(threadId: threadId, duration: duration) { fraction in
                 DispatchQueue.main.async { self?.progress = fraction }
             }
-            let result = Self.aggregate(samples, threadName: name, duration: duration,
-                                        symbolicate: MachStats.symbolicate)
+            let result = Self.aggregate(
+                samples, threadName: name, duration: duration,
+                symbolicate: MachStats.symbolicate)
             DispatchQueue.main.async {
                 self?.result = result
                 self?.isRunning = false
@@ -83,9 +91,13 @@ final class SamplingProfiler: ObservableObject {
     }
 
     /// Runs on the sampler thread, never the one being sampled.
-    private static func collect(threadId: UInt64, duration: TimeInterval,
-                                progress: (Double) -> Void) -> [[UInt]] {
-        guard threadId != MachStats.currentThreadId, let port = MachStats.port(ofThreadWithId: threadId) else { return [] }
+    private static func collect(
+        threadId: UInt64, duration: TimeInterval,
+        progress: (Double) -> Void
+    ) -> [[UInt]] {
+        guard threadId != MachStats.currentThreadId, let port = MachStats.port(ofThreadWithId: threadId) else {
+            return []
+        }
         defer { MachStats.releasePort(port) }
         var samples: [[UInt]] = []
         samples.reserveCapacity(Int(duration / sampleInterval))
@@ -106,8 +118,10 @@ final class SamplingProfiler: ObservableObject {
         return samples
     }
 
-    static func aggregate(_ samples: [[UInt]], threadName: String, duration: TimeInterval,
-                          symbolicate: ([UInt]) -> [StackFrame]) -> ProfileResult {
+    static func aggregate(
+        _ samples: [[UInt]], threadName: String, duration: TimeInterval,
+        symbolicate: ([UInt]) -> [StackFrame]
+    ) -> ProfileResult {
         let unique = Array(Set(samples.flatMap { $0 }))
         // Lookup steps back a byte, so a sample on a function's first instruction lands in its caller.
         var frameByAddress: [UInt: StackFrame] = [:]
@@ -142,13 +156,15 @@ final class SamplingProfiler: ObservableObject {
         let entries = totalCounts.map { key, total -> ProfileEntry in
             let frame = descriptions[key]
             let function = frame?.symbol ?? frame.map { String(format: "0x%llx", UInt64($0.imageOffset)) } ?? "?"
-            return ProfileEntry(id: key, function: function, image: frame?.image ?? "?",
-                                        isAppCode: frame?.isAppCode ?? false, selfSamples: selfCounts[key] ?? 0,
-                                        totalSamples: total)
+            return ProfileEntry(
+                id: key, function: function, image: frame?.image ?? "?",
+                isAppCode: frame?.isAppCode ?? false, selfSamples: selfCounts[key] ?? 0,
+                totalSamples: total)
         }
         .sorted { $0.totalSamples != $1.totalSamples ? $0.totalSamples > $1.totalSamples : $0.id < $1.id }
-        return ProfileResult(threadName: threadName, duration: duration, sampleCount: samples.count,
-                                     entries: entries, runningSamples: running, idleSamples: idle, blockedSamples: blocked)
+        return ProfileResult(
+            threadName: threadName, duration: duration, sampleCount: samples.count,
+            entries: entries, runningSamples: running, idleSamples: idle, blockedSamples: blocked)
     }
 
     enum SampleState { case running, idle, blocked }

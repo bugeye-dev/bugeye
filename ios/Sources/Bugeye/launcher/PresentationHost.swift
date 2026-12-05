@@ -46,7 +46,8 @@ struct PresentationHostResolver {
         let all = scenes()
         if let scene = all.first(where: { $0.activationState == .foregroundActive })
             ?? all.first(where: { $0.windows.contains(where: \.isKeyWindow) })
-            ?? all.first {
+            ?? all.first
+        {
             return .scene(scene)
         }
         return appWindow().map { .window($0) }

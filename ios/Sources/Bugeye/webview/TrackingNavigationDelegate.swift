@@ -56,10 +56,12 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
     }
 
     // WebKit prefers this overload, so the host's plain overload is bridged here.
-    func webView(_ webView: WKWebView,
-                 decidePolicyFor navigationAction: WKNavigationAction,
-                 preferences: WKWebpagePreferences,
-                 decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        preferences: WKWebpagePreferences,
+        decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
+    ) {
         var answered = false
         let answer: (WKNavigationActionPolicy, WKWebpagePreferences) -> Void = { [weak self] policy, preferences in
             guard !answered else { return }
@@ -68,10 +70,18 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
             decisionHandler(policy, preferences)
         }
         guard let host else { return answer(.allow, preferences) }
-        if host.webView?(webView, decidePolicyFor: navigationAction, preferences: preferences,
-                         decisionHandler: answer) != nil { return }
-        if host.webView?(webView, decidePolicyFor: navigationAction,
-                         decisionHandler: { answer($0, preferences) }) != nil { return }
+        if host.webView?(
+            webView, decidePolicyFor: navigationAction, preferences: preferences,
+            decisionHandler: answer) != nil
+        {
+            return
+        }
+        if host.webView?(
+            webView, decidePolicyFor: navigationAction,
+            decisionHandler: { answer($0, preferences) }) != nil
+        {
+            return
+        }
         answer(.allow, preferences)
     }
 }

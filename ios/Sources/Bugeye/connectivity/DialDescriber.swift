@@ -52,7 +52,8 @@ enum DialDescriber {
             text += " (\(stream) \(secErrorName(stream)))"
         }
         if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError,
-           underlying.domain != ns.domain || underlying.code != ns.code {
+            underlying.domain != ns.domain || underlying.code != ns.code
+        {
             text += " ← \(underlying.domain) \(underlying.code)"
         }
         return text

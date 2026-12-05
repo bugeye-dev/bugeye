@@ -44,13 +44,16 @@ final class ThreadSafetyTests: XCTestCase {
         settle()
 
         XCTAssertEqual(unexpected, 0)
-        XCTAssertEqual(EventLog.shared.records.filter { $0.name == "evt-\(tag)" }.count,
-                       Self.threads * Self.eventsPerThread)
+        XCTAssertEqual(
+            EventLog.shared.records.filter { $0.name == "evt-\(tag)" }.count,
+            Self.threads * Self.eventsPerThread)
         let records = CrashLog.shared.records
-        XCTAssertEqual(records.filter { $0.message == "err-\(tag)" }.count,
-                       Self.threads * Self.errorsPerThread * 2)
-        XCTAssertEqual(records.filter { $0.kind == .breadcrumb && ($0.message ?? "").hasPrefix("crumb-\(tag)") }.count,
-                       Self.threads * Self.breadcrumbsPerThread)
+        XCTAssertEqual(
+            records.filter { $0.message == "err-\(tag)" }.count,
+            Self.threads * Self.errorsPerThread * 2)
+        XCTAssertEqual(
+            records.filter { $0.kind == .breadcrumb && ($0.message ?? "").hasPrefix("crumb-\(tag)") }.count,
+            Self.threads * Self.breadcrumbsPerThread)
         XCTAssertNotNil(GlobalProperties.shared.values)
     }
 }

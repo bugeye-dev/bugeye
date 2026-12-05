@@ -30,9 +30,10 @@ enum PreviousRun: Equatable {
 
 /// All work runs on `BugeyeStorage.criticalQueue`; the lifecycle handlers wait for it.
 final class ExitWatch: ObservableObject {
-    static let shared = ExitWatch(fileURL: BugeyeStorage.fileURL("session-state.json"),
-                                  legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_session.json"),
-                                  store: .shared)
+    static let shared = ExitWatch(
+        fileURL: BugeyeStorage.fileURL("session-state.json"),
+        legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_session.json"),
+        store: .shared)
     static let updateInterval: TimeInterval = 5
 
     @Published private(set) var previous: PreviousRun = .unknown
@@ -96,7 +97,8 @@ final class ExitWatch: ObservableObject {
             return "Out of memory: only \(Int(available)) MB was left before iOS's limit at the last reading."
         }
         if marker.memoryWarnings > 0 {
-            return "Possibly out of memory: iOS sent \(marker.memoryWarnings) memory warning\(marker.memoryWarnings == 1 ? "" : "s") during the session."
+            return
+                "Possibly out of memory: iOS sent \(marker.memoryWarnings) memory warning\(marker.memoryWarnings == 1 ? "" : "s") during the session."
         }
         return """
             Not memory pressure at the last reading — most likely a Swift crash (force-unwrap, fatalError, \
@@ -113,13 +115,18 @@ final class ExitWatch: ObservableObject {
             "memory-warnings": "\(marker.memoryWarnings)",
             "likely-cause": likelyCause(marker)
         ]
-        if let footprint = marker.footprintMB { details["memory-mb-at-last-reading"] = String(format: "%.0f", footprint) }
+        if let footprint = marker.footprintMB {
+            details["memory-mb-at-last-reading"] = String(format: "%.0f", footprint)
+        }
         if let peak = marker.peakFootprintMB { details["peak-memory-mb"] = String(format: "%.0f", peak) }
-        if let available = marker.availableMB { details["headroom-mb-at-last-reading"] = String(format: "%.0f", available) }
+        if let available = marker.availableMB {
+            details["headroom-mb-at-last-reading"] = String(format: "%.0f", available)
+        }
         return CrashEntry(
             kind: .abnormalExit,
             type: "Died in the foreground",
-            message: "The last session ended while on screen with no clean exit and no exception. \(likelyCause(marker))",
+            message:
+                "The last session ended while on screen with no clean exit and no exception. \(likelyCause(marker))",
             stackTrace: nil,
             threadName: nil,
             timestamp: marker.lastUpdate,
@@ -135,31 +142,41 @@ final class ExitWatch: ObservableObject {
                 self?.sampleLocked()
             }
         }
-        observers.append(center.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: .main) { note in
-            // A background launch (push, fetch) is not "on screen".
-            guard UIApplication.shared.applicationState != .background else { return }
-            foreground(note)
-        })
-        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main, using: foreground))
+        observers.append(
+            center.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: .main) {
+                note in
+                // A background launch (push, fetch) is not "on screen".
+                guard UIApplication.shared.applicationState != .background else { return }
+                foreground(note)
+            })
+        observers.append(
+            center.addObserver(
+                forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main, using: foreground))
         // Written synchronously: the process may be suspended or ended right after these.
-        observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-            BugeyeStorage.criticalSync {
-                self?.marker.inForeground = false
-                self?.write()
-            }
-        })
-        observers.append(center.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            BugeyeStorage.criticalSync {
-                self?.marker.cleanExit = true
-                self?.write()
-            }
-        })
-        observers.append(center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.queue.async {
-                self?.marker.memoryWarnings += 1
-                self?.sampleLocked()
-            }
-        })
+        observers.append(
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                BugeyeStorage.criticalSync {
+                    self?.marker.inForeground = false
+                    self?.write()
+                }
+            })
+        observers.append(
+            center.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                BugeyeStorage.criticalSync {
+                    self?.marker.cleanExit = true
+                    self?.write()
+                }
+            })
+        observers.append(
+            center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                self?.queue.async {
+                    self?.marker.memoryWarnings += 1
+                    self?.sampleLocked()
+                }
+            })
     }
 
     private func startTimer() {

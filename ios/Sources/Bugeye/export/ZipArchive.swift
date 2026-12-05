@@ -17,7 +17,9 @@ enum ZipArchive {
 
     static func data(for entries: [Entry], modified: Date) throws -> Data {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("bugeye-zip-\(UUID().uuidString)")
-        guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+        guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
         defer { try? FileManager.default.removeItem(at: url) }
         let handle = try FileHandle(forWritingTo: url)
         do {
@@ -60,13 +62,13 @@ enum ZipArchive {
             var header = Data()
             header.append(le32(0x0403_4b50))
             header.append(le16(20))
-            header.append(le16(0x0800))                 // flags: UTF-8 names
+            header.append(le16(0x0800))  // flags: UTF-8 names
             header.append(le16(0))
             header.append(le16(dosTime))
             header.append(le16(dosDate))
-            header.append(le32(0))                      // checksum, patched below
-            header.append(le32(0))                      // compressed size, patched below
-            header.append(le32(0))                      // uncompressed size, patched below
+            header.append(le32(0))  // checksum, patched below
+            header.append(le32(0))  // compressed size, patched below
+            header.append(le32(0))  // uncompressed size, patched below
             header.append(le16(UInt16(nameBytes.count)))
             header.append(le16(0))
             header.append(nameBytes)
@@ -76,7 +78,9 @@ enum ZipArchive {
             var size: UInt64 = 0
             try body { piece in
                 size += UInt64(piece.count)
-                guard size < UInt64(UInt32.max), offset + UInt64(piece.count) < UInt64(UInt32.max) else { throw Failure.tooLarge }
+                guard size < UInt64(UInt32.max), offset + UInt64(piece.count) < UInt64(UInt32.max) else {
+                    throw Failure.tooLarge
+                }
                 crc = ZipArchive.crc32(piece, continuing: crc)
                 try put(piece)
             }
@@ -156,7 +160,8 @@ enum ZipArchive {
 
     /// MS-DOS time and date, in the local time zone, years 1980 to 2107.
     fileprivate static func dosStamp(_ date: Date) -> (time: UInt16, date: UInt16) {
-        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        let parts = Calendar(identifier: .gregorian).dateComponents(
+            [.year, .month, .day, .hour, .minute, .second], from: date)
         let year = min(max((parts.year ?? 1980) - 1980, 0), 127)
         let time = ((parts.hour ?? 0) << 11) | ((parts.minute ?? 0) << 5) | ((parts.second ?? 0) / 2)
         let day = (year << 9) | ((parts.month ?? 1) << 5) | (parts.day ?? 1)

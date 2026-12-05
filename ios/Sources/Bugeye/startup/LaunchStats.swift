@@ -4,8 +4,9 @@ import UIKit
 
 /// Samples update on main at once. File work runs on the I/O queue, with writes coalesced.
 final class LaunchStats: ObservableObject {
-    static let shared = LaunchStats(fileURL: BugeyeStorage.fileURL("launch-stats.json"),
-                                    legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_benchmarks.json"))
+    static let shared = LaunchStats(
+        fileURL: BugeyeStorage.fileURL("launch-stats.json"),
+        legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_benchmarks.json"))
     static let maxSamples = 11
 
     /// Main thread only.
@@ -26,11 +27,16 @@ final class LaunchStats: ObservableObject {
         coalescer = WriteCoalescer(queue: BugeyeStorage.ioQueue, delay: writeDelay) { [weak self] in self?.write() }
         file?.onNoticeChange = { [weak self] in self?.publishNotice() }
         BugeyeStorage.ioQueue.async { [self] in load() }
-        observers.append(BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() })
-        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
-                                                                object: nil, queue: .main) { [weak self] _ in
-            BugeyeStorage.flushInBackground(on: BugeyeStorage.ioQueue) { self?.coalescer.runNow() }
-        })
+        observers.append(
+            BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad()
+            })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification,
+                object: nil, queue: .main
+            ) { [weak self] _ in
+                BugeyeStorage.flushInBackground(on: BugeyeStorage.ioQueue) { self?.coalescer.runNow() }
+            })
     }
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
@@ -50,8 +56,9 @@ final class LaunchStats: ObservableObject {
         var list = samples[metric] ?? []
         list.insert(sample, at: 0)
         samples[metric] = Array(list.prefix(Self.maxSamples))
-        let record = SpecLaunchSample(metric: metric.specName, durationMs: durationMs,
-                                      timestamp: sample.timestamp, prewarmed: prewarmed)
+        let record = SpecLaunchSample(
+            metric: metric.specName, durationMs: durationMs,
+            timestamp: sample.timestamp, prewarmed: prewarmed)
         BugeyeStorage.ioQueue.async { [self] in
             onDisk.append(record)
             onDisk = LaunchStatsDocument(samples: onDisk).trimmed(perMetric: Self.maxSamples)

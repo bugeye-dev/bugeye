@@ -90,8 +90,10 @@ enum MachStats {
             let isMain = id == mainThreadId
             let rawName = name(of: thread)
             let name = isMain ? "main" : (rawName.isEmpty ? "Thread \(index) (unnamed)" : rawName)
-            result.append(ThreadInfo(id: id, name: name, cpuPercent: cpu,
-                                             state: Self.state(basic.run_state), isMain: isMain))
+            result.append(
+                ThreadInfo(
+                    id: id, name: name, cpuPercent: cpu,
+                    state: Self.state(basic.run_state), isMain: isMain))
         }
         return result.sorted { $0.cpuPercent > $1.cpuPercent }
     }
@@ -145,8 +147,11 @@ enum MachStats {
         var programCounter: UInt = 0
         var linkRegister: UInt = 0
         var framePointer: UInt = 0
-        guard registers(of: thread, programCounter: &programCounter, linkRegister: &linkRegister,
-                        framePointer: &framePointer) else { return 0 }
+        guard
+            registers(
+                of: thread, programCounter: &programCounter, linkRegister: &linkRegister,
+                framePointer: &framePointer)
+        else { return 0 }
 
         var count = 0
         buffer[count] = stripPointerAuthentication(programCounter)
@@ -177,36 +182,38 @@ enum MachStats {
         return count
     }
 
-    private static func registers(of thread: thread_t, programCounter: inout UInt, linkRegister: inout UInt,
-                                  framePointer: inout UInt) -> Bool {
+    private static func registers(
+        of thread: thread_t, programCounter: inout UInt, linkRegister: inout UInt,
+        framePointer: inout UInt
+    ) -> Bool {
         #if arch(arm64)
-        var state = arm_thread_state64_t()
-        var count = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / MemoryLayout<natural_t>.size)
-        let result = withUnsafeMutablePointer(to: &state) {
-            $0.withMemoryRebound(to: natural_t.self, capacity: Int(count)) {
-                thread_get_state(thread, thread_state_flavor_t(ARM_THREAD_STATE64), $0, &count)
+            var state = arm_thread_state64_t()
+            var count = mach_msg_type_number_t(MemoryLayout<arm_thread_state64_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &state) {
+                $0.withMemoryRebound(to: natural_t.self, capacity: Int(count)) {
+                    thread_get_state(thread, thread_state_flavor_t(ARM_THREAD_STATE64), $0, &count)
+                }
             }
-        }
-        guard result == KERN_SUCCESS else { return false }
-        programCounter = UInt(state.__pc)
-        linkRegister = UInt(state.__lr)
-        framePointer = UInt(state.__fp)
-        return true
+            guard result == KERN_SUCCESS else { return false }
+            programCounter = UInt(state.__pc)
+            linkRegister = UInt(state.__lr)
+            framePointer = UInt(state.__fp)
+            return true
         #elseif arch(x86_64)
-        var state = x86_thread_state64_t()
-        var count = mach_msg_type_number_t(MemoryLayout<x86_thread_state64_t>.size / MemoryLayout<natural_t>.size)
-        let result = withUnsafeMutablePointer(to: &state) {
-            $0.withMemoryRebound(to: natural_t.self, capacity: Int(count)) {
-                thread_get_state(thread, thread_state_flavor_t(x86_THREAD_STATE64), $0, &count)
+            var state = x86_thread_state64_t()
+            var count = mach_msg_type_number_t(MemoryLayout<x86_thread_state64_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &state) {
+                $0.withMemoryRebound(to: natural_t.self, capacity: Int(count)) {
+                    thread_get_state(thread, thread_state_flavor_t(x86_THREAD_STATE64), $0, &count)
+                }
             }
-        }
-        guard result == KERN_SUCCESS else { return false }
-        programCounter = UInt(state.__rip)
-        linkRegister = 0
-        framePointer = UInt(state.__rbp)
-        return true
+            guard result == KERN_SUCCESS else { return false }
+            programCounter = UInt(state.__rip)
+            linkRegister = 0
+            framePointer = UInt(state.__rbp)
+            return true
         #else
-        return false
+            return false
         #endif
     }
 
@@ -215,8 +222,9 @@ enum MachStats {
         var copied: vm_size_t = 0
         let size = vm_size_t(MemoryLayout<(UInt, UInt)>.size)
         let result = withUnsafeMutablePointer(to: &record) {
-            vm_read_overwrite(mach_task_self_, vm_address_t(address), size,
-                              vm_address_t(UInt(bitPattern: $0)), &copied)
+            vm_read_overwrite(
+                mach_task_self_, vm_address_t(address), size,
+                vm_address_t(UInt(bitPattern: $0)), &copied)
         }
         return result == KERN_SUCCESS && copied == size
     }
@@ -224,9 +232,9 @@ enum MachStats {
     /// arm64e signs return addresses, so the top bits are a signature, not address.
     private static func stripPointerAuthentication(_ address: UInt) -> UInt {
         #if arch(arm64)
-        return address & 0x0000_000F_FFFF_FFFF
+            return address & 0x0000_000F_FFFF_FFFF
         #else
-        return address
+            return address
         #endif
     }
 
@@ -246,8 +254,9 @@ enum MachStats {
                 mach_port_deallocate(mach_task_self_, thread)
             }
         }
-        vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: list)),
-                      vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
+        vm_deallocate(
+            mach_task_self_, vm_address_t(UInt(bitPattern: list)),
+            vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
         return found
     }
 
@@ -259,8 +268,9 @@ enum MachStats {
         for index in 0..<Int(count) {
             mach_port_deallocate(mach_task_self_, list[index])
         }
-        vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: list)),
-                      vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
+        vm_deallocate(
+            mach_task_self_, vm_address_t(UInt(bitPattern: list)),
+            vm_size_t(Int(count) * MemoryLayout<thread_t>.stride))
     }
 
     private static func basicInfo(of thread: thread_t) -> thread_basic_info? {

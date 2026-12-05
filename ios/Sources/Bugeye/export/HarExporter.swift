@@ -5,7 +5,9 @@ struct HarExporter {
     var masked = true
     var creatorVersion = Bugeye.version
 
-    private static let jsonOptions: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    private static let jsonOptions: JSONSerialization.WritingOptions = [
+        .prettyPrinted, .sortedKeys, .withoutEscapingSlashes
+    ]
 
     /// In memory, for small inputs and as the reference the streaming output is checked against.
     func data(for exchanges: [HttpExchange]) throws -> Data {
@@ -13,11 +15,13 @@ struct HarExporter {
     }
 
     func document(for exchanges: [HttpExchange]) -> [String: Any] {
-        return ["log": [
-            "version": "1.2",
-            "creator": ["name": "Bugeye", "version": creatorVersion],
-            "entries": Self.ordered(exchanges).map(entry(for:))
-        ] as [String: Any]]
+        return [
+            "log": [
+                "version": "1.2",
+                "creator": ["name": "Bugeye", "version": creatorVersion],
+                "entries": Self.ordered(exchanges).map(entry(for:))
+            ] as [String: Any]
+        ]
     }
 
     /// Oldest first. Input is usually newest first, so a later index is older on a tie.
@@ -29,8 +33,9 @@ struct HarExporter {
 
     /// Same bytes as ``data(for:)``, one entry at a time. Errors from `sink` are rethrown.
     func write(_ exchanges: [HttpExchange], to sink: (Data) throws -> Void) throws {
-        let creator = try JSONSerialization.data(withJSONObject: ["name": "Bugeye", "version": creatorVersion],
-                                                 options: Self.jsonOptions)
+        let creator = try JSONSerialization.data(
+            withJSONObject: ["name": "Bugeye", "version": creatorVersion],
+            options: Self.jsonOptions)
         try sink(Data("{\n  \"log\" : {\n    \"creator\" : ".utf8))
         try sink(Self.indented(creator, by: 4))
         try sink(Data(",\n    \"entries\" : [\n".utf8))
@@ -60,7 +65,8 @@ struct HarExporter {
                 if let found = memchr(raw.baseAddress! + start, Int32(UInt8(ascii: "\n")), raw.count - start) {
                     end = raw.baseAddress!.distance(to: UnsafeRawPointer(found)) + 1
                 }
-                result.append(raw.baseAddress!.advanced(by: start).assumingMemoryBound(to: UInt8.self), count: end - start)
+                result.append(
+                    raw.baseAddress!.advanced(by: start).assumingMemoryBound(to: UInt8.self), count: end - start)
                 // Foundation leaves the blank line inside an empty array or object unindented.
                 if raw[end - 1] == UInt8(ascii: "\n"), end < raw.count, raw[end] != UInt8(ascii: "\n") {
                     result.append(padding)
@@ -83,8 +89,10 @@ struct HarExporter {
             "request": request(of: exchange),
             "response": response(of: exchange),
             "cache": [String: Any](),
-            "timings": ["blocked": -1, "dns": -1, "connect": -1, "ssl": -1,
-                        "send": 0, "wait": wait, "receive": duration - wait],
+            "timings": [
+                "blocked": -1, "dns": -1, "connect": -1, "ssl": -1,
+                "send": 0, "wait": wait, "receive": duration - wait
+            ],
             "_bugeye": custom(for: exchange)
         ]
     }
@@ -140,8 +148,10 @@ struct HarExporter {
         }
         let headers = pairs(exchange.responseHeaders)
         let contentType = Self.value("Content-Type", in: headers)
-        var content: [String: Any] = ["size": Self.contentSize(exchange.responseBody),
-                                      "mimeType": contentType ?? "x-unknown"]
+        var content: [String: Any] = [
+            "size": Self.contentSize(exchange.responseBody),
+            "mimeType": contentType ?? "x-unknown"
+        ]
         switch exchange.responseBody {
         case .captured(let text, _):
             content["text"] = shown(text, contentType: contentType)
@@ -210,7 +220,8 @@ struct HarExporter {
     // MARK: - _bugeye
 
     private func custom(for exchange: HttpExchange) -> [String: Any] {
-        let responseState: [String: Any] = exchange.state == .completed
+        let responseState: [String: Any] =
+            exchange.state == .completed
             ? Self.bodyState(exchange.responseBody) : ["state": "absent"]
         var custom: [String: Any] = [:]
         custom["id"] = SpecJSON.string(exchange.id)
@@ -219,8 +230,10 @@ struct HarExporter {
         custom["responseBodyState"] = responseState
         // The schema wants both name and id, so a missing name is written as "".
         if exchange.mockRuleName != nil || exchange.mockRuleId != nil {
-            var mock: [String: Any] = ["ruleName": exchange.mockRuleName ?? "", "action": Self.mockAction(of: exchange),
-                                       "delayMs": exchange.injectedLatencyMs]
+            var mock: [String: Any] = [
+                "ruleName": exchange.mockRuleName ?? "", "action": Self.mockAction(of: exchange),
+                "delayMs": exchange.injectedLatencyMs
+            ]
             if let id = exchange.mockRuleId { mock["ruleId"] = SpecJSON.string(id) }
             custom["mock"] = mock
         }
@@ -254,8 +267,11 @@ struct HarExporter {
             return ["state": "notReadable", "reason": reason]
         case .binary(let bytes, let base64, let encodedReason):
             var state: [String: Any] = ["state": "binary", "byteCount": bytes]
-            if let encodedReason { state["reason"] = encodedReason }
-            else if base64 == nil { state["reason"] = "binary body larger than the capture limit, not kept" }
+            if let encodedReason {
+                state["reason"] = encodedReason
+            } else if base64 == nil {
+                state["reason"] = "binary body larger than the capture limit, not kept"
+            }
             return state
         }
     }
@@ -271,7 +287,9 @@ struct HarExporter {
         guard let base64 else { return nil }
         guard masked else { return base64 }
         if reason != nil { return nil }
-        guard let bytes = Data(base64Encoded: base64), let text = String(data: bytes, encoding: .utf8) else { return base64 }
+        guard let bytes = Data(base64Encoded: base64), let text = String(data: bytes, encoding: .utf8) else {
+            return base64
+        }
         let maskedText = Redactor.maskBody(text, contentType: contentType)
         return maskedText == text ? base64 : Data(maskedText.utf8).base64EncodedString()
     }

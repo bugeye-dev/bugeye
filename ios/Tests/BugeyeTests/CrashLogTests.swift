@@ -29,8 +29,10 @@ final class CrashLogTests: XCTestCase {
         let newer = entry(2)
         first.record(older)
         first.record(newer)
+        settle()
 
         let relaunched = CrashLog(fileURL: fileURL)
+        settle()
         XCTAssertEqual(relaunched.records.map(\.message), ["crumb 2", "crumb 1"])
         XCTAssertEqual(relaunched.records.map(\.id), [newer.id, older.id])
     }
@@ -40,10 +42,12 @@ final class CrashLogTests: XCTestCase {
         for index in 1...(CrashLog.capacity + 5) {
             store.record(entry(index))
         }
+        settle()
         let lines = try String(contentsOf: fileURL, encoding: .utf8).split(separator: "\n")
-        XCTAssertEqual(lines.count, CrashLog.capacity)
+        XCTAssertEqual(lines.count, CrashLog.capacity + 1, "the header and one line per record")
 
         let relaunched = CrashLog(fileURL: fileURL)
+        settle()
         XCTAssertEqual(relaunched.records.count, CrashLog.capacity)
         XCTAssertEqual(relaunched.records.first?.message, "crumb \(CrashLog.capacity + 5)")
         XCTAssertEqual(relaunched.records.last?.message, "crumb 6")
@@ -52,20 +56,26 @@ final class CrashLogTests: XCTestCase {
     func testATornLastLineIsSkipped() throws {
         let store = CrashLog(fileURL: fileURL)
         store.record(entry(1))
+        settle()
         let handle = try FileHandle(forWritingTo: fileURL)
         handle.seekToEndOfFile()
         handle.write(Data(#"{"kind":"UNCAUGHT","ty"#.utf8))   // the process died mid-write
         handle.closeFile()
 
-        XCTAssertEqual(CrashLog(fileURL: fileURL).records.map(\.message), ["crumb 1"])
+        let relaunched = CrashLog(fileURL: fileURL)
+        settle()
+        XCTAssertEqual(relaunched.records.map(\.message), ["crumb 1"])
     }
 
     func testClearDeletesTheFile() {
         let store = CrashLog(fileURL: fileURL)
         store.record(entry(1))
         store.clear()
+        settle()
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
-        XCTAssertTrue(CrashLog(fileURL: fileURL).records.isEmpty)
+        let relaunched = CrashLog(fileURL: fileURL)
+        settle()
+        XCTAssertTrue(relaunched.records.isEmpty)
     }
 
     // MARK: - Sources
@@ -133,12 +143,14 @@ final class CrashLogTests: XCTestCase {
         let store = CrashLog(fileURL: fileURL)
         for index in 1...CrashLog.fatalReserve { store.record(fatal(index)) }
         for index in 1...(CrashLog.capacity * 2) { store.record(entry(index)) }
+        settle()
 
         XCTAssertEqual(store.records.count, CrashLog.capacity)
         XCTAssertEqual(store.records.filter(\.isFatal).count, CrashLog.fatalReserve)
         XCTAssertEqual(store.records.first?.message, "crumb \(CrashLog.capacity * 2)", "newest breadcrumbs survive too")
-        XCTAssertEqual(CrashLog(fileURL: fileURL).records.filter(\.isFatal).count, CrashLog.fatalReserve,
-                       "and the file agrees")
+        let relaunched = CrashLog(fileURL: fileURL)
+        settle()
+        XCTAssertEqual(relaunched.records.filter(\.isFatal).count, CrashLog.fatalReserve, "and the file agrees")
     }
 
     func testHandledErrorsAreEvictedBeforeFatalEntriesButAfterNothingNewer() {
@@ -148,6 +160,7 @@ final class CrashLogTests: XCTestCase {
             store.record(CrashEntry(kind: .handledError, type: "E", message: nil, stackTrace: nil,
                                     threadName: nil, timestamp: Date()))
         }
+        settle()
         XCTAssertEqual(store.records.count, CrashLog.capacity)
         XCTAssertTrue(store.records.contains { $0.kind == .uncaught })
     }
@@ -155,6 +168,7 @@ final class CrashLogTests: XCTestCase {
     func testOnlyFatalEntriesLeftDropsTheOldest() {
         let store = CrashLog(fileURL: fileURL)
         for index in 1...(CrashLog.capacity + 1) { store.record(fatal(index)) }
+        settle()
         XCTAssertEqual(store.records.count, CrashLog.capacity)
         XCTAssertEqual(store.records.first?.message, "fatal \(CrashLog.capacity + 1)")
         XCTAssertEqual(store.records.last?.message, "fatal 2")
@@ -162,13 +176,16 @@ final class CrashLogTests: XCTestCase {
 
     func testLogCrashRecordsAHandledErrorNotACrash() {
         CrashLog.shared.clear()
+        settle()
         Bugeye.logCrash(URLError(.timedOut), message: "handled in test")
         Bugeye.logCrash(type: "Custom", message: "also handled")
+        settle()
         let added = CrashLog.shared.records
         XCTAssertEqual(added.count, 2)
         XCTAssertEqual(added.map(\.kind), [.handledError, .handledError])
         XCTAssertFalse(added.contains { $0.outcome.contains("crashed") })
         XCTAssertFalse(added.contains { $0.isFatal })
         CrashLog.shared.clear()
+        settle()
     }
 }

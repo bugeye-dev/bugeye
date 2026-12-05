@@ -2,6 +2,11 @@ import Foundation
 import Combine
 import UIKit
 
+/// The `session-state.json` body: internal state, not part of the spec's exports.
+struct SessionStateDocument: Codable {
+    var marker: ExitMarker
+}
+
 struct ExitMarker: Codable, Equatable {
     var startedAt: Date
     var lastUpdate: Date
@@ -28,49 +33,55 @@ enum PreviousRun: Equatable {
     case stoppedByDebugger(ExitMarker)
 }
 
+/// Tracks whether the last run ended cleanly. Its marker is rewritten every few seconds, so all of
+/// its work runs on `BugeyeStorage.ioQueue`; the lifecycle handlers that must land before the
+/// process is suspended wait for it (the marker is one of the two synchronous writes).
 final class ExitWatch: ObservableObject {
-    static let shared = ExitWatch(fileURL: ExitWatch.defaultFileURL, store: .shared)
+    static let shared = ExitWatch(fileURL: BugeyeStorage.fileURL("session-state.json"), store: .shared)
     static let updateInterval: TimeInterval = 5
 
     @Published private(set) var previous: PreviousRun = .unknown
 
-    private let fileURL: URL?
+    private let file: SpecFile?
     private let store: CrashLog
-    private let queue = DispatchQueue(label: "dev.bugeye.session-watch")
-    /// Touched only on `queue`.
+    private var queue: DispatchQueue { BugeyeStorage.ioQueue }
+    /// Touched only on the I/O queue.
     private var marker: ExitMarker
     private var timer: DispatchSourceTimer?
     private var observers: [NSObjectProtocol] = []
 
-    private static var defaultFileURL: URL? {
-        guard let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("bugeye_session.json")
-    }
-
     init(fileURL: URL?, store: CrashLog) {
-        self.fileURL = fileURL
+        file = fileURL.map { SpecFile(url: $0, format: "bugeye/session-state") }
         self.store = store
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         marker = ExitMarker(startedAt: Date(), lastUpdate: Date(), build: build)
     }
 
-    /// Call once at launch, before anything else can crash.
+    /// Call once at launch, before anything else can crash. Returns at once: the previous run is
+    /// read and judged on the I/O queue, and `previous` is published to main.
     func start() {
-        let previousMarker = Self.load(from: fileURL)
-        let verdict = Self.classify(previousMarker, records: store.records)
-        previous = verdict
-        if case .killed(let lastSeen) = verdict {
-            store.record(Self.record(forKilledSession: lastSeen))
-        }
-        queue.sync {
-            marker.debuggerAttached = MachStats.isDebuggerAttached()
-            write()
-        }
+        // Queued first, so the previous marker is read before any lifecycle write replaces it.
+        queue.async { [self] in begin() }
         observeLifecycle()
         startTimer()
+    }
+
+    /// Waits for pending I/O. Tests only.
+    func flush() { BugeyeStorage.flush() }
+
+    /// On the I/O queue.
+    private func begin() {
+        var previousMarker: ExitMarker?
+        if let file, case .loaded(let document) = file.readDocument(SessionStateDocument.self) {
+            previousMarker = document.marker
+        }
+        let verdict = Self.classify(previousMarker, records: store.recordsOnQueue)
+        if case .killed(let lastSeen) = verdict {
+            store.recordOnQueue(Self.record(forKilledSession: lastSeen))
+        }
+        marker.debuggerAttached = MachStats.isDebuggerAttached()
+        write()
+        DispatchQueue.main.async { self.previous = verdict }
     }
 
     // MARK: - Verdict
@@ -141,13 +152,13 @@ final class ExitWatch: ObservableObject {
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main, using: foreground))
         // Written synchronously: the process may be suspended or ended right after these.
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.queue.sync {
+            BugeyeStorage.sync {
                 self?.marker.inForeground = false
                 self?.write()
             }
         })
         observers.append(center.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.queue.sync {
+            BugeyeStorage.sync {
                 self?.marker.cleanExit = true
                 self?.write()
             }
@@ -171,7 +182,7 @@ final class ExitWatch: ObservableObject {
         self.timer = timer
     }
 
-    /// On `queue` only.
+    /// On the I/O queue only.
     private func sampleLocked() {
         if let footprint = MachStats.memoryFootprint() {
             let megabytes = Double(footprint) / 1_048_576
@@ -184,28 +195,10 @@ final class ExitWatch: ObservableObject {
         write()
     }
 
-    /// On `queue` only.
+    /// On the I/O queue only.
     private func write() {
-        guard let fileURL, let data = try? Self.encoder.encode(marker) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        file?.writeDocument(SessionStateDocument(marker: marker))
     }
-
-    private static func load(from url: URL?) -> ExitMarker? {
-        guard let url, let data = try? Data(contentsOf: url) else { return nil }
-        return try? decoder.decode(ExitMarker.self, from: data)
-    }
-
-    private static let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .millisecondsSince1970
-        return encoder
-    }()
-
-    private static let decoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .millisecondsSince1970
-        return decoder
-    }()
 
     static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()

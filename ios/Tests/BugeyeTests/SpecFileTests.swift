@@ -79,6 +79,17 @@ final class SpecFileTests: XCTestCase {
 
     // MARK: - Bad records
 
+    func testABadJSONLineIsSkippedAndTheRestKept() throws {
+        let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
+        let good = #"{"id":"00000050-0000-4000-8000-000000000050","timestamp":1764900000080,"kind":"uncaught","type":"A"}"#
+        let other = #"{"id":"00000051-0000-4000-8000-000000000051","timestamp":1764900000081,"kind":"breadcrumb","type":"B"}"#
+        let text = "{\"format\":\"bugeye/crash-log\",\"version\":1}\n\(good)\nthis is not json\n{\"kind\":\"fatal\"}\n\(other)\n{\"id\":\"00000"
+        try Data(text.utf8).write(to: url)
+        let log = CrashLog(fileURL: url)
+        settle()
+        XCTAssertEqual(log.records.map(\.type), ["B", "A"], "newest first, the damaged lines gone")
+    }
+
     func testAppendAfterATornLastLineStartsANewLine() throws {
         let file = makeFile("x.jsonl")
         XCTAssertTrue(file.append(line: Data(#"{"n":1}"#.utf8)))

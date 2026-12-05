@@ -104,6 +104,7 @@ final class PerfTests: XCTestCase {
 
     func testAFreezeIsRecordedWithItsDurationAndStack() {
         let store = CrashLog(fileURL: fileURL)
+        settle()
         let detector = HangWatcher(store: store)
         detector.start()
         defer { detector.stop() }
@@ -223,22 +224,22 @@ final class PerfTests: XCTestCase {
     func testAKilledSessionIsLoggedOnTheNextLaunch() throws {
         let storeURL = FileManager.default.temporaryDirectory.appendingPathComponent("bugeye-perf-store-\(UUID().uuidString).jsonl")
         defer { try? FileManager.default.removeItem(at: storeURL) }
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .millisecondsSince1970
-        try encoder.encode(marker(foreground: true, available: 30)).write(to: fileURL)
+        // The previous run's marker, as the app wrote it into session-state.json.
+        let previousRun = SpecFile(url: fileURL, format: "bugeye/session-state")
+        XCTAssertTrue(previousRun.writeDocument(SessionStateDocument(marker: marker(foreground: true, available: 30))))
 
         let store = CrashLog(fileURL: storeURL)
         let watch = ExitWatch(fileURL: fileURL, store: store)
         watch.start()
+        settle()
 
         let killed = try XCTUnwrap(store.records.first { $0.kind == .abnormalExit })
         XCTAssertEqual(killed.details["memory-mb-at-last-reading"], "640")
         XCTAssertTrue(killed.message?.contains("Out of memory") == true)
         // The new session's marker replaced the old one, so the next launch won't report it again.
-        let rewritten = try Data(contentsOf: fileURL)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .millisecondsSince1970
-        let current = try decoder.decode(ExitMarker.self, from: rewritten)
+        guard case .loaded(let document) = SpecFile(url: fileURL, format: "bugeye/session-state")
+            .readDocument(SessionStateDocument.self) else { return XCTFail("marker not rewritten") }
+        let current = document.marker
         XCTAssertGreaterThan(current.startedAt, Date(timeIntervalSince1970: 1_700_000_300))
     }
 }

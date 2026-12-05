@@ -20,7 +20,7 @@ enum CrashCapture {
                 stackTrace: exception.callStackSymbols.joined(separator: "\n"),
                 threadName: CrashLog.currentThreadName,
                 timestamp: Date()
-            ))
+            ), synchronous: true)
             CrashCapture.previousHandler?(exception)
         }
     }

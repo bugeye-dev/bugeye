@@ -1,0 +1,98 @@
+@file:OptIn(BugeyeInternalApi::class)
+
+package dev.bugeye.compat
+
+import android.content.Context
+import dev.bugeye.Bugeye
+import dev.bugeye.BugeyeConfig
+import dev.bugeye.BugeyeInternalApi
+import dev.bugeye.BugeyeRuntime
+import dev.bugeye.FlagsListener
+import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.events.EventEntry
+import dev.bugeye.flags.Flag
+import dev.bugeye.links.DevLink
+import dev.bugeye.mocking.MockOutcome
+import dev.bugeye.network.HttpExchange
+import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.okhttp.BugeyeInterceptor
+import dev.bugeye.startup.LaunchSample
+import dev.bugeye.storage.PrefsSource
+import dev.bugeye.webview.WebVisit
+import java.util.concurrent.CopyOnWriteArrayList
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Runs the interceptor on OkHttp 4.12, where `Response.body` is nullable, against a real server. */
+class BugeyeInterceptorOnOkHttp4Test {
+
+    private class RecordingRuntime : BugeyeRuntime {
+        val exchanges = CopyOnWriteArrayList<HttpExchange>()
+
+        override fun recordExchange(exchange: HttpExchange) {
+            exchanges += exchange
+        }
+
+        override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
+            val index = exchanges.indexOfFirst { it.id == id }
+            if (index >= 0) exchanges[index] = transform(exchanges[index])
+        }
+
+        override fun resolveMock(method: String, url: String): MockOutcome? = null
+        override fun configure(config: BugeyeConfig) = Unit
+        override fun open(context: Context?) = Unit
+        override fun logEvent(entry: EventEntry) = Unit
+        override fun setGlobalProperties(properties: Map<String, String>) = Unit
+        override fun logCrash(entry: CrashEntry) = Unit
+        override fun registerFlags(flags: List<Flag>) = Unit
+        override fun isEnabled(flag: Flag): Boolean = flag.defaultEnabled
+        override fun isEnabled(key: String): Boolean = false
+        override fun addFlagsListener(listener: FlagsListener): AutoCloseable = AutoCloseable { }
+        override fun setLinks(links: List<DevLink>) = Unit
+        override fun setPrefsSource(source: PrefsSource) = Unit
+        override fun recordWebVisit(visit: WebVisit) = Unit
+        override fun recordWebStorage(key: String, value: String) = Unit
+        override fun recordWebNavigation(url: String, phase: WebVisit.Phase) = Unit
+        override fun recordLaunchSample(sample: LaunchSample) = Unit
+    }
+
+    private val runtime = RecordingRuntime()
+    private val server = MockWebServer()
+    private val client = OkHttpClient.Builder().addInterceptor(BugeyeInterceptor()).build()
+
+    @Before
+    fun setUp() {
+        server.start()
+        Bugeye.attachRuntime(runtime)
+    }
+
+    @After
+    fun tearDown() = server.shutdown()
+
+    @Test
+    fun recordsTheCallAndPassesTheBodyThroughUntouched() {
+        server.enqueue(MockResponse().setBody("""{"ok":true}""").addHeader("Content-Type", "application/json"))
+
+        val body = client.newCall(Request.Builder().url(server.url("/ping")).build()).execute().use {
+            it.body!!.string()
+        }
+
+        assertEquals("""{"ok":true}""", body)
+        val exchange = runtime.exchanges.single()
+        assertEquals("/ping", exchange.path)
+        assertEquals(200, exchange.responseCode)
+        assertEquals(BodyCapture.Captured("""{"ok":true}""", 11), exchange.responseBody)
+    }
+
+    @Test
+    fun facadeReportsTheRuntimeAsInstalled() {
+        assertTrue(Bugeye.isInstalled)
+    }
+}

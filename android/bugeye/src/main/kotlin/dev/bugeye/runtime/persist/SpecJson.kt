@@ -5,19 +5,13 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Thrown by the strict readers when a value does not have the type the spec asks for. */
 internal open class SpecFormatException(message: String) : Exception(message)
 
-/**
- * Strict readers over `org.json`. Its own getters coerce (`getInt` turns `"200"` into 200), which
- * would let a record through that the spec says is invalid, so every field is type-checked here.
- * `null` counts as absent.
- */
+/** org.json getters coerce ("200" becomes 200), which would let through records the spec calls invalid. */
 internal object SpecJson {
 
     private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
-    /** A new id as writers emit it: a lowercase UUID string. */
     fun newId(): String = UUID.randomUUID().toString().lowercase(Locale.ROOT)
 
     private fun raw(json: JSONObject, key: String): Any? {
@@ -50,17 +44,14 @@ internal object SpecJson {
 
     fun long(json: JSONObject, key: String): Long = optLong(json, key) ?: throw SpecFormatException("$key missing")
 
-    /** An instant: integer epoch milliseconds, not negative. */
     fun instant(json: JSONObject, key: String): Long = long(json, key).also { if (it < 0) throw SpecFormatException("$key is negative") }
 
-    /** A duration: integer milliseconds, not negative; [default] when absent. */
     fun duration(json: JSONObject, key: String, default: Long? = null): Long {
         val value = optLong(json, key) ?: default ?: throw SpecFormatException("$key missing")
         if (value < 0) throw SpecFormatException("$key is negative")
         return value
     }
 
-    /** A UUID string, any case; returned lowercase. */
     fun id(json: JSONObject, key: String): String {
         val text = string(json, key)
         if (!UUID_PATTERN.matches(text)) throw SpecFormatException("$key is not a UUID")
@@ -83,7 +74,6 @@ internal object SpecJson {
 
     fun requiredObject(json: JSONObject, key: String): JSONObject = obj(json, key) ?: throw SpecFormatException("$key missing")
 
-    /** `{string: string}`; any other value type is an error. */
     fun stringMap(json: JSONObject, key: String): Map<String, String> {
         val map = obj(json, key) ?: return emptyMap()
         val out = LinkedHashMap<String, String>()
@@ -93,15 +83,10 @@ internal object SpecJson {
         return out
     }
 
-    /** The objects of [array]. An element that is not an object is an error. */
     fun objects(array: JSONArray): List<JSONObject> =
         List(array.length()) { array.opt(it) as? JSONObject ?: throw SpecFormatException("array element is not an object") }
 
-    /**
-     * Decodes each element on its own: a bad one is skipped and the rest are kept (reader rule 3).
-     * An element skipped because it uses an enum value or `type` this build does not know is
-     * recorded in [notes], so the file is not rewritten later (reader rule 5).
-     */
+    /** An element skipped for an unknown enum or type is recorded in [notes], so the file is not rewritten (reader rule 5). */
     fun <T : Any> lossy(array: JSONArray, notes: ReadNotes, decode: (JSONObject) -> T): List<T> =
         (0 until array.length()).mapNotNull { index ->
             try {
@@ -114,7 +99,6 @@ internal object SpecJson {
             }
         }
 
-    /** Records in [notes] when [json] has a key outside [known]; the record itself is still read. */
     fun checkKeys(json: JSONObject, known: Set<String>, notes: ReadNotes) {
         for (key in json.keys()) {
             if (key !in known) {
@@ -127,7 +111,6 @@ internal object SpecJson {
     fun jsonStringMap(map: Map<String, String>): JSONObject = JSONObject().also { out -> map.forEach { (k, v) -> out.put(k, v) } }
 }
 
-/** Per-field size limits: one runaway field must not grow a record, or a file, without bound. */
 internal object FieldCap {
     const val MESSAGE = 64 * 1024
     const val STACK_TRACE = 64 * 1024
@@ -135,10 +118,6 @@ internal object FieldCap {
     const val STORAGE_VALUE = 32 * 1024
     const val MARKER = " …[truncated]"
 
-    /**
-     * [text] as is when it fits [limit] UTF-8 bytes; otherwise cut on a character boundary so that
-     * the result, ending in ` …[truncated]`, is at most [limit] bytes.
-     */
     fun truncate(text: String, limit: Int): String {
         if (utf8Length(text) <= limit) return text
         val room = maxOf(0, limit - utf8Length(MARKER))
@@ -156,10 +135,6 @@ internal object FieldCap {
 
     fun truncateOrNull(text: String?, limit: Int): String? = text?.let { truncate(it, limit) }
 
-    /**
-     * A property map whose keys and values together fit [limit] bytes. Keys are kept in sorted
-     * order until the budget is spent; the value that crosses it is cut, the rest are dropped.
-     */
     fun capProperties(properties: Map<String, String>, limit: Int = PROPERTY_MAP): Map<String, String> {
         val total = properties.entries.sumOf { utf8Length(it.key) + utf8Length(it.value) }
         if (total <= limit) return properties
@@ -195,7 +170,7 @@ internal object FieldCap {
     }
 }
 
-/** Base64 (RFC 4648, with padding) without `android.util.Base64`, so unit tests need no Android. */
+/** Base64 without android.util.Base64, so unit tests need no Android. */
 internal object Base64Codec {
     private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -215,7 +190,6 @@ internal object Base64Codec {
         return out.toString()
     }
 
-    /** The bytes of [text], or null when it is not valid base64. Line breaks and spaces are ignored. */
     fun decode(text: String): ByteArray? {
         val clean = text.filterNot { it == '\n' || it == '\r' || it == ' ' || it == '\t' }
         if (clean.length % 4 != 0) return null

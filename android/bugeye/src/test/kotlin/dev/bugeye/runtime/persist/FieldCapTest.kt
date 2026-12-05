@@ -14,7 +14,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Per-field size limits: messages and stack traces 64 KiB, property maps 64 KiB, storage values 32 KiB. */
 class FieldCapTest {
 
     @get:Rule

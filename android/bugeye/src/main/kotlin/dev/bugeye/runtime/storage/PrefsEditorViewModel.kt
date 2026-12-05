@@ -25,7 +25,6 @@ internal enum class PrefType(val label: String) {
 internal data class PrefEntry(val key: String, val type: PrefType, val value: Any) {
     val isSecret: Boolean = SECRET_MARKERS.any { key.contains(it, ignoreCase = true) }
 
-    /** Editable text form; a string set is one item per line. */
     val text: String = when (value) {
         is Set<*> -> value.joinToString("\n")
         is ByteArray -> "${value.size} bytes"
@@ -153,7 +152,6 @@ private fun Any.prefType(): PrefType = when (this) {
     else -> PrefType.UNSUPPORTED
 }
 
-/** The current snapshot, then a new one on every change, read off the main thread. */
 private fun PrefsSource.changes(): Flow<Map<String, Any>> = callbackFlow {
     trySend(snapshot())
     val registration = addListener { trySend(it) }

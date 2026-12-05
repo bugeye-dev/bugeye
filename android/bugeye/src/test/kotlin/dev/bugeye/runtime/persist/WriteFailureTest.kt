@@ -24,13 +24,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** A write that fails is said so on the store's notice line, until a write succeeds. */
 class WriteFailureTest {
 
     @get:Rule
     val folder = TemporaryFolder()
 
-    /** A disk that is full until [full] is set to false. */
     private class FlakyDisk : FileOps {
         @Volatile
         var full = true
@@ -57,7 +55,6 @@ class WriteFailureTest {
         assertFalse(spec.writeDocument(FlagBoard.documentOf(emptyMap())))
         assertTrue(spec.writeFailed)
         assertEquals(ReadOnlyReason.WRITE_FAILED, spec.noticeReason)
-        // It is not read-only: the next change tries again.
         assertNull(spec.readOnlyReason)
 
         disk.full = false
@@ -72,7 +69,6 @@ class WriteFailureTest {
         val spec = SpecFile(file, FlagBoard.FORMAT, disk)
         spec.readDocument { _, _ -> Unit }
         assertFalse(spec.writeDocument(FlagBoard.documentOf(emptyMap())))
-        // Refused, not failed: the file is newer, and that is what is said.
         assertFalse(spec.writeFailed)
         assertEquals(ReadOnlyReason.NEWER_VERSION, spec.noticeReason)
     }

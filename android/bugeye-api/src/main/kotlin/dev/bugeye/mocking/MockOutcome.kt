@@ -2,25 +2,54 @@ package dev.bugeye.mocking
 
 import dev.bugeye.BugeyeInternalApi
 
-/** What an integration should do in place of a real network call. */
+/** What an integration should do in place of, or before, a real network call. */
 @BugeyeInternalApi
 public sealed interface MockOutcome {
-    /** Artificial latency to apply before responding. */
+    /** Artificial latency to apply first, whatever the outcome. */
     public val delayMillis: Long
 
-    /** Serve a canned response. */
+    /**
+     * Serve a canned response. Only [headers] are sent: there is no implicit `Content-Type`.
+     * [bodyBase64] holds the body bytes, base64 encoded, whatever the rule's own encoding was.
+     */
     @BugeyeInternalApi
     public data class Respond(
         val code: Int,
-        val body: String,
-        val contentType: String,
+        val headers: List<Pair<String, String>>,
+        val bodyBase64: String,
         override val delayMillis: Long,
     ) : MockOutcome
 
-    /** Fail the call with an I/O error carrying [message]. */
+    /** Fail the call with the I/O error [kind] stands for; [message], when given, overrides its text. */
     @BugeyeInternalApi
     public data class Fail(
-        val message: String,
+        val kind: FailKind,
+        val message: String?,
         override val delayMillis: Long,
     ) : MockOutcome
+
+    /** Send the request on the network as usual, after [delayMillis]. */
+    @BugeyeInternalApi
+    public data class Passthrough(
+        override val delayMillis: Long,
+    ) : MockOutcome
+}
+
+/** The failures a mock rule can produce, by the data spec's `fail.error` names. */
+@BugeyeInternalApi
+public enum class FailKind(public val specName: String) {
+    TIMEOUT("timeout"),
+    OFFLINE("offline"),
+    CONNECTION_LOST("connectionLost"),
+    CANNOT_CONNECT("cannotConnect"),
+    DNS_FAILURE("dnsFailure"),
+    TLS("tls"),
+    CANCELLED("cancelled"),
+    CUSTOM("custom");
+
+    @BugeyeInternalApi
+    public companion object {
+        /** The kind with spec name [name], or null. */
+        public fun fromSpecName(name: String): FailKind? = entries.firstOrNull { it.specName == name }
+    }
 }

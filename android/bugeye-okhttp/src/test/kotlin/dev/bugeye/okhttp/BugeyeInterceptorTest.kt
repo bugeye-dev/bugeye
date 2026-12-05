@@ -1,5 +1,6 @@
 package dev.bugeye.okhttp
 
+import dev.bugeye.mocking.FailKind
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
@@ -30,8 +31,12 @@ class BugeyeInterceptorTest {
     private class FakeHost : CaptureHost {
         val exchanges = CopyOnWriteArrayList<HttpExchange>()
         var mock: MockOutcome? = null
+        val asked = CopyOnWriteArrayList<List<Pair<String, String>>>()
         override val isInstalled = true
-        override fun resolveMock(method: String, url: String) = mock
+        override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? {
+            asked += headers
+            return mock
+        }
         override fun record(exchange: HttpExchange) {
             exchanges += exchange
         }
@@ -200,7 +205,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun cancelingStopsAMockDelay() {
-        host.mock = MockOutcome.Respond(200, "{}", "application/json", delayMillis = 30_000)
+        host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "application/json"), "e30=", delayMillis = 30_000)
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
         thread { Thread.sleep(200); call.cancel() }
         val started = System.nanoTime()
@@ -215,13 +220,144 @@ class BugeyeInterceptorTest {
 
     @Test
     fun mockedResponseIsServedAndRecorded() {
-        host.mock = MockOutcome.Respond(201, """{"m":1}""", "application/json", delayMillis = 0)
+        host.mock = MockOutcome.Respond(201, listOf("Content-Type" to "application/json"), "eyJtIjoxfQ==", delayMillis = 0)
         val text = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.string() }
         assertEquals("""{"m":1}""", text)
         val exchange = host.only()
         assertTrue(exchange.mocked)
         assertEquals(BodyCapture.Captured("""{"m":1}""", 7), exchange.responseBody)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun aMockedResponseSendsOnlyItsOwnHeadersInOrder() {
+        host.mock = MockOutcome.Respond(
+            200,
+            listOf("Set-Cookie" to "a=1", "X-Mock" to "yes", "Set-Cookie" to "b=2"),
+            "aGk=",
+            delayMillis = 0,
+        )
+        client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { response ->
+            assertEquals(listOf("a=1", "b=2"), response.headers("Set-Cookie"))
+            assertEquals("yes", response.header("X-Mock"))
+            // No implicit Content-Type.
+            assertEquals(null, response.header("Content-Type"))
+            assertEquals("hi", response.body.string())
+        }
+        assertEquals(listOf("Set-Cookie" to "a=1", "X-Mock" to "yes", "Set-Cookie" to "b=2"), host.only().responseHeaders)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun aBase64BodyIsServedAsBytesAndABinaryOneIsOnlySizedInTheLog() {
+        val bytes = byteArrayOf(0, 1, 2, -1, -2, 3)
+        host.mock = MockOutcome.Respond(
+            200,
+            listOf("Content-Type" to "application/octet-stream"),
+            okio.ByteString.of(*bytes).base64(),
+            delayMillis = 0,
+        )
+        client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { assertArrayEquals(bytes, it.body.bytes()) }
+        assertEquals(BodyCapture.Binary(6), host.only().responseBody)
+    }
+
+    @Test
+    fun aTextBodyIsLoggedAsTextWithItsByteCount() {
+        host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "text/plain; charset=utf-8"), okio.Buffer().writeUtf8("héllo").readByteString().base64(), 0)
+        client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { assertEquals("héllo", it.body.string()) }
+        assertEquals(BodyCapture.Captured("héllo", 6), host.only().responseBody)
+    }
+
+    @Test
+    fun theRequestHeadersAsSentAreOfferedToTheRules() {
+        host.mock = MockOutcome.Passthrough(0)
+        server.enqueue(MockResponse.Builder().build())
+        val request = Request.Builder().url(server.url("/")).header("X-Test", "1").post("{}".toRequestBody("application/json".toMediaType())).build()
+        client.newCall(request).execute().close()
+        val offered = host.asked.single()
+        assertTrue(offered.contains("X-Test" to "1"))
+        assertTrue(offered.any { it.first.equals("Content-Type", ignoreCase = true) })
+    }
+
+    @Test
+    fun passthroughWithADelayWaitsThenReachesTheNetwork() {
+        host.mock = MockOutcome.Passthrough(delayMillis = 300)
+        server.enqueue(MockResponse.Builder().body("real").build())
+        val started = System.nanoTime()
+        val text = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.string() }
+        val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        assertEquals("real", text)
+        assertTrue("took $tookMs ms", tookMs >= 290)
+        assertEquals(1, server.requestCount)
+        // A real call, recorded as one.
+        assertFalse(host.only().mocked)
+    }
+
+    @Test
+    fun cancelingStopsAPassthroughDelay() {
+        host.mock = MockOutcome.Passthrough(delayMillis = 30_000)
+        val call = client.newCall(Request.Builder().url(server.url("/")).build())
+        thread { Thread.sleep(200); call.cancel() }
+        val started = System.nanoTime()
+        try {
+            call.execute()
+            throw AssertionError("expected cancellation")
+        } catch (_: IOException) {
+        }
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 5_000)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun everyFailKindThrowsItsSpecException() {
+        val table = mapOf(
+            FailKind.TIMEOUT to java.net.SocketTimeoutException::class.java,
+            FailKind.OFFLINE to java.net.ConnectException::class.java,
+            FailKind.CONNECTION_LOST to java.net.SocketException::class.java,
+            FailKind.CANNOT_CONNECT to java.net.ConnectException::class.java,
+            FailKind.DNS_FAILURE to java.net.UnknownHostException::class.java,
+            FailKind.TLS to javax.net.ssl.SSLHandshakeException::class.java,
+            FailKind.CANCELLED to IOException::class.java,
+            FailKind.CUSTOM to IOException::class.java,
+        )
+        assertEquals(FailKind.entries.toSet(), table.keys)
+        for ((kind, type) in table) {
+            host.exchanges.clear()
+            host.mock = MockOutcome.Fail(kind, message = if (kind == FailKind.CUSTOM) "boom" else null, delayMillis = 0)
+            val thrown = try {
+                client.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
+                throw AssertionError("expected $kind to fail")
+            } catch (e: IOException) {
+                e
+            }
+            assertEquals("$kind", type, thrown.javaClass)
+            assertTrue(host.only().mocked)
+            assertTrue(host.only().error!!.startsWith(type.simpleName))
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun theFailMessagesFollowTheSpecTable() {
+        assertEquals("Network is unreachable", MockFailures.exception(FailKind.OFFLINE, null).message)
+        assertEquals("Connection reset", MockFailures.exception(FailKind.CONNECTION_LOST, null).message)
+        assertEquals("Failed to connect", MockFailures.exception(FailKind.CANNOT_CONNECT, null).message)
+        assertEquals("Canceled", MockFailures.exception(FailKind.CANCELLED, null).message)
+        assertEquals("boom", MockFailures.exception(FailKind.CUSTOM, "boom").message)
+        assertEquals("slow", MockFailures.exception(FailKind.TIMEOUT, "slow").message)
+        assertEquals("nope", MockFailures.exception(FailKind.DNS_FAILURE, "nope").message)
+    }
+
+    @Test
+    fun aFailureAfterADelayIsStillDelayed() {
+        host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 250)
+        val started = System.nanoTime()
+        try {
+            client.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
+            throw AssertionError("expected a failure")
+        } catch (_: java.net.SocketTimeoutException) {
+        }
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) >= 240)
     }
 
     @Test

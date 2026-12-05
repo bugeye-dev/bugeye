@@ -48,7 +48,7 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
             }
         }
         CaptionText(
-            text = "The first enabled rule that matches wins. Matching calls never reach the network.",
+            text = "The first enabled rule that matches wins. A match is answered, failed or passed on as the rule says.",
             color = MockOnSurfaceMuted,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
@@ -94,7 +94,7 @@ private fun MockRuleRow(
         Column(modifier = Modifier.clickable(onClick = onClick).padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SubtitleText(
-                    text = rule.label.ifBlank { rule.pattern },
+                    text = rule.name.ifBlank { rule.match.url.value },
                     color = MockOnSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -105,17 +105,18 @@ private fun MockRuleRow(
             VGap.H4()
             CaptionText(
                 text = buildString {
-                    append(rule.method ?: "ANY")
-                    append("  ·  ${rule.matchType.name.lowercase()}: ${rule.pattern}")
+                    append(rule.match.method ?: "ANY")
+                    append("  ·  ${rule.match.url.type.specName}: ${rule.match.url.value}")
+                    if (rule.match.query.isNotEmpty()) append("  ·  ${rule.match.query.size} query")
+                    if (rule.match.headers.isNotEmpty()) append("  ·  ${rule.match.headers.size} header")
                 },
                 color = MockOnSurfaceMuted,
             )
             VGap.H4()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CaptionText(
-                    text = rule.failWithError?.let { "fails: $it" }
-                        ?: "→ ${rule.responseCode}  ·  ${rule.delayMillis} ms delay",
-                    color = if (rule.failWithError != null) MockError else MockSuccess,
+                    text = "${rule.summary}${if (rule.delayMs > 0) "  ·  ${rule.delayMs} ms delay" else ""}",
+                    color = if (rule.action is MockRule.Action.Fail) MockError else MockSuccess,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = onDelete) {

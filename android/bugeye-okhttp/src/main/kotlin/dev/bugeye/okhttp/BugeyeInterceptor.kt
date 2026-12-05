@@ -15,6 +15,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.ByteString.Companion.decodeBase64
 import okio.buffer
 
 /**
@@ -47,9 +48,19 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val requestBody = captureRequestBody(request)
         val sent = SentRequest(request, requestBody)
 
-        // A broken mock rule must never take down a real request.
-        runCatching { host.resolveMock(request.method, request.url.toString()) }.getOrNull()?.let { outcome ->
-            return serveMock(chain.call(), id, startedAt, startNanos, sent, outcome)
+        // A broken mock rule must never take down a real request. The rule sees the request as it
+        // is sent from here, after the app's own interceptors have run.
+        val outcome = runCatching {
+            host.resolveMock(request.method, request.url.toString(), requestHeadersOf(request))
+        }.getOrNull()
+        if (outcome != null) {
+            sleepUnlessCanceled(chain.call(), outcome.delayMillis)?.let { interrupted ->
+                recordFailure(id, startedAt, startNanos, sent, interrupted, mocked = true)
+                throw interrupted
+            }
+            if (outcome !is MockOutcome.Passthrough) {
+                return serveMock(id, startedAt, startNanos, sent, outcome)
+            }
         }
 
         val response = try {
@@ -66,48 +77,47 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
     private class SentRequest(val request: Request, val body: BodyCapture)
 
     /**
-     * Builds the canned result without touching the network. Runs on an OkHttp worker thread, so
-     * the configured latency is a sleep that gives up as soon as the call is canceled.
+     * Builds the canned result without touching the network. The configured latency has already
+     * been served by the caller, as a sleep that gives up as soon as the call is canceled.
      */
     private fun serveMock(
-        call: Call,
         id: Long,
         startedAt: Long,
         startNanos: Long,
         sent: SentRequest,
         outcome: MockOutcome,
-    ): Response {
-        val request = sent.request
-        sleepUnlessCanceled(call, outcome.delayMillis)?.let { interrupted ->
-            recordFailure(id, startedAt, startNanos, sent, interrupted, mocked = true)
-            throw interrupted
+    ): Response = when (outcome) {
+        is MockOutcome.Fail -> {
+            val error = MockFailures.exception(outcome.kind, outcome.message)
+            recordFailure(id, startedAt, startNanos, sent, error, mocked = true)
+            throw error
         }
 
-        return when (outcome) {
-            is MockOutcome.Fail -> {
-                val error = IOException(outcome.message)
-                recordFailure(id, startedAt, startNanos, sent, error, mocked = true)
-                throw error
+        is MockOutcome.Respond -> {
+            val bytes = outcome.bodyBase64.decodeBase64()?.toByteArray() ?: ByteArray(0)
+            val builder = Response.Builder()
+                .request(sent.request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(outcome.code)
+                .message("Mocked by Bugeye")
+            // No implicit Content-Type: only the rule's own headers are sent.
+            outcome.headers.forEach { (name, value) -> builder.addHeader(name, value) }
+            val mediaType = outcome.headers.firstOrNull { it.first.equals("Content-Type", ignoreCase = true) }
+                ?.second?.toMediaTypeOrNull()
+            val mockResponse = builder.body(bytes.toResponseBody(mediaType)).build()
+            val capture = when {
+                bytes.isEmpty() -> BodyCapture.Captured("", 0)
+                mediaType.bodyKind() == BodyKind.BINARY -> BodyCapture.Binary(bytes.size.toLong())
+                else -> BodyCapture.Captured(String(bytes, mediaType.charsetOrUtf8()), bytes.size.toLong())
             }
-
-            is MockOutcome.Respond -> {
-                val mockResponse = Response.Builder()
-                    .request(request)
-                    .protocol(Protocol.HTTP_1_1)
-                    .code(outcome.code)
-                    .message("Mocked by Bugeye")
-                    .header("Content-Type", outcome.contentType)
-                    .body(outcome.body.toResponseBody(outcome.contentType.toMediaTypeOrNull()))
-                    .build()
-                val body = BodyCapture.Captured(outcome.body, outcome.body.toByteArray().size.toLong())
-                runCatching {
-                    host.record(
-                        exchangeOf(id, startedAt, startNanos, sent, mockResponse, body, null, mocked = true)
-                    )
-                }
-                mockResponse
+            runCatching {
+                host.record(exchangeOf(id, startedAt, startNanos, sent, mockResponse, capture, null, mocked = true))
             }
+            mockResponse
         }
+
+        // Handled by the caller, which carries on to the network.
+        is MockOutcome.Passthrough -> throw IllegalStateException("passthrough is not served")
     }
 
     /** Sleeps in short steps; returns the reason to abort, or null once [millis] have passed. */

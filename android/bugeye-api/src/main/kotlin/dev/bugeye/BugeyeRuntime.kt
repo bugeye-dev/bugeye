@@ -22,7 +22,7 @@ public interface BugeyeRuntime {
 
     public fun recordExchange(exchange: HttpExchange)
     public fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange)
-    public fun resolveMock(method: String, url: String): MockOutcome?
+    public fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome?
 
     public fun logEvent(entry: EventEntry)
     public fun setGlobalProperties(properties: Map<String, String>)

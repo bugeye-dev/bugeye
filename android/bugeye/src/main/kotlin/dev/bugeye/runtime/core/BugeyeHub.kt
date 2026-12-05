@@ -8,7 +8,6 @@ import dev.bugeye.BugeyeConfig
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.events.EventEntry
 import dev.bugeye.links.DevLink
-import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.events.EventLog
@@ -36,12 +35,12 @@ internal class BugeyeHub(private val state: RuntimeState) {
     private val application = state.application
 
     val traffic = TrafficLog()
-    val mockBook = MockBook(application)
     val eventLog = EventLog()
     val globalProperties = GlobalProperties()
     val launchStats = LaunchStats(application)
     val webTrail = WebTrail(application)
 
+    val mockBook: MockBook get() = state.mockBook
     val crashLog: CrashLog get() = state.crashLog
     val flagBoard: FlagBoard get() = state.flagBoard
     val links: StateFlow<List<DevLink>> get() = state.links
@@ -85,8 +84,6 @@ internal class BugeyeHub(private val state: RuntimeState) {
     fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
         traffic.update(id, transform)
     }
-
-    fun resolveMock(method: String, url: String): MockOutcome? = mockBook.resolve(method, url)
 
     fun logEvent(entry: EventEntry) {
         eventLog.add(entry)

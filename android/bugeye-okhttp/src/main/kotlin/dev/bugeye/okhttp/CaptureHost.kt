@@ -8,7 +8,7 @@ import dev.bugeye.network.HttpExchange
 internal interface CaptureHost {
     val isInstalled: Boolean
 
-    fun resolveMock(method: String, url: String): MockOutcome?
+    fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome?
 
     fun record(exchange: HttpExchange)
 
@@ -20,8 +20,8 @@ internal interface CaptureHost {
 internal object BugeyeCaptureHost : CaptureHost {
     override val isInstalled: Boolean get() = Bugeye.isInstalled
 
-    override fun resolveMock(method: String, url: String): MockOutcome? =
-        Bugeye.resolveMock(method, url)
+    override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? =
+        Bugeye.resolveMock(method, url, headers)
 
     override fun record(exchange: HttpExchange) = Bugeye.recordExchange(exchange)
 

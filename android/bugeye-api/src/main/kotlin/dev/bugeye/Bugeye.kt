@@ -83,10 +83,13 @@ public object Bugeye {
         runtime?.updateExchange(id, transform)
     }
 
-    /** The canned result for this call, or null to let it reach the network. */
+    /**
+     * What to do with this call, or null to let it reach the network untouched. [headers] are the
+     * request's headers as sent, in order.
+     */
     @BugeyeInternalApi
-    public fun resolveMock(method: String, url: String): MockOutcome? =
-        runtime?.resolveMock(method, url)
+    public fun resolveMock(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockOutcome? =
+        runtime?.resolveMock(method, url, headers)
 
     // ---- Events ----
 

@@ -86,8 +86,8 @@ internal class DefaultRuntime(application: Application) : BugeyeRuntime {
     override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) =
         dispatch { it.updateExchange(id, transform) }
 
-    override fun resolveMock(method: String, url: String): MockOutcome? =
-        hub?.resolveMock(method, url)
+    override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? =
+        state.mockBook.resolve(method, url, headers)
 
     override fun logEvent(entry: EventEntry) = dispatch { it.logEvent(entry) }
 

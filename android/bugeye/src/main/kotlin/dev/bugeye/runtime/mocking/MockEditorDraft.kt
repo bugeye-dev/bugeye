@@ -1,0 +1,141 @@
+package dev.bugeye.runtime.mocking
+
+import dev.bugeye.mocking.FailKind
+import dev.bugeye.network.HttpExchange
+import dev.bugeye.runtime.network.textOrNull
+import dev.bugeye.runtime.persist.Base64Codec
+
+/** One editable name/value line of a list editor. [key] only identifies the line in the UI. */
+internal data class PairRow(val key: Int, val name: String = "", val value: String = "")
+
+internal enum class ActionKind(val label: String) {
+    RESPOND("Respond"),
+    FAIL("Fail"),
+    PASSTHROUGH("Pass through"),
+}
+
+/**
+ * What the mock editor holds while a rule is being edited: plain strings and rows, as typed. It
+ * turns into a [MockRule] only when it is valid, so a half-typed form can never be saved.
+ */
+internal data class MockEditorDraft(
+    val name: String = "",
+    /** One of [METHODS], or any other uppercase method an existing rule has. */
+    val method: String = ANY,
+    val urlType: MockMatchType = MockMatchType.CONTAINS,
+    val pattern: String = "",
+    val caseSensitive: Boolean = false,
+    val query: List<PairRow> = emptyList(),
+    val headerConditions: List<PairRow> = emptyList(),
+    val action: ActionKind = ActionKind.RESPOND,
+    val status: String = "200",
+    val responseHeaders: List<PairRow> = emptyList(),
+    val bodyEncoding: MockBodyEncoding = MockBodyEncoding.UTF8,
+    val body: String = "",
+    val failure: FailKind = FailKind.CONNECTION_LOST,
+    val failureMessage: String = "",
+    val delay: String = "0",
+    val nextRowKey: Int = 0,
+) {
+    private val statusCode: Int? get() = status.trim().toIntOrNull()?.takeIf { it in 100..599 }
+    private val delayMs: Long? get() = delay.trim().ifEmpty { "0" }.toLongOrNull()?.takeIf { it >= 0 }
+
+    /** Why the rule cannot be saved yet, or null when it can. */
+    val problem: String?
+        get() = when {
+            pattern.isBlank() -> "Enter the URL to match"
+            delayMs == null -> "Delay must be a whole number of milliseconds"
+            action == ActionKind.RESPOND && statusCode == null -> "Status must be 100 to 599"
+            action == ActionKind.RESPOND && bodyEncoding == MockBodyEncoding.BASE64 &&
+                Base64Codec.decode(body) == null -> "The body is not valid base64"
+            action == ActionKind.FAIL && failure == FailKind.CUSTOM && failureMessage.isBlank() ->
+                "A custom failure needs a message"
+            else -> null
+        }
+
+    val isValid: Boolean get() = problem == null
+
+    /** The rule this draft describes; null while [problem] is set. */
+    fun toRule(id: String, enabled: Boolean): MockRule? {
+        if (!isValid) return null
+        fun conditions(rows: List<PairRow>) =
+            rows.filter { it.name.isNotBlank() }.map { MockCondition(it.name.trim(), it.value.ifEmpty { null }) }
+        return MockRule(
+            id = id,
+            name = name.trim(),
+            enabled = enabled,
+            match = MockRule.Match(
+                method = method.takeIf { it != ANY },
+                url = MockRule.UrlMatch(urlType, pattern.trim(), caseSensitive),
+                query = conditions(query),
+                headers = conditions(headerConditions),
+            ),
+            action = when (action) {
+                ActionKind.RESPOND -> MockRule.Action.Respond(
+                    status = statusCode ?: 200,
+                    headers = responseHeaders.filter { it.name.isNotBlank() }.map { MockHeader(it.name.trim(), it.value) },
+                    body = body,
+                    bodyEncoding = bodyEncoding,
+                )
+                ActionKind.FAIL -> MockRule.Action.Fail(failure, failureMessage.trim().ifEmpty { null })
+                ActionKind.PASSTHROUGH -> MockRule.Action.Passthrough
+            },
+            delayMs = delayMs ?: 0,
+        )
+    }
+
+    companion object {
+        const val ANY = "ANY"
+        val METHODS = listOf(ANY, "GET", "POST", "PUT", "PATCH", "DELETE")
+        private const val DEFAULT_CONTENT_TYPE = "application/json"
+
+        /**
+         * The form for [rule] (edit), for a new rule seeded from [prefill] ("Mock this call": the
+         * same method, the path without its query, the real status, content type and body), or an
+         * empty new rule. A new response starts with an explicit `Content-Type` to edit, since the
+         * spec has no implicit one.
+         */
+        fun from(rule: MockRule?, prefill: HttpExchange?): MockEditorDraft {
+            var next = 0
+            fun rows(pairs: List<Pair<String, String>>) = pairs.map { PairRow(next++, it.first, it.second) }
+            if (rule != null) {
+                val respond = rule.action as? MockRule.Action.Respond
+                val fail = rule.action as? MockRule.Action.Fail
+                val headers = respond?.headers?.map { it.name to it.value } ?: listOf("Content-Type" to DEFAULT_CONTENT_TYPE)
+                return MockEditorDraft(
+                    name = rule.name,
+                    method = rule.match.method ?: ANY,
+                    urlType = rule.match.url.type,
+                    pattern = rule.match.url.value,
+                    caseSensitive = rule.match.url.caseSensitive,
+                    query = rows(rule.match.query.map { it.name to it.value.orEmpty() }),
+                    headerConditions = rows(rule.match.headers.map { it.name to it.value.orEmpty() }),
+                    action = when (rule.action) {
+                        is MockRule.Action.Respond -> ActionKind.RESPOND
+                        is MockRule.Action.Fail -> ActionKind.FAIL
+                        MockRule.Action.Passthrough -> ActionKind.PASSTHROUGH
+                    },
+                    status = (respond?.status ?: 200).toString(),
+                    responseHeaders = rows(headers),
+                    bodyEncoding = respond?.bodyEncoding ?: MockBodyEncoding.UTF8,
+                    body = respond?.body.orEmpty(),
+                    failure = fail?.error ?: FailKind.CONNECTION_LOST,
+                    failureMessage = fail?.message.orEmpty(),
+                    delay = rule.delayMs.toString(),
+                    nextRowKey = next,
+                )
+            }
+            val contentType = prefill?.responseHeader("Content-Type") ?: DEFAULT_CONTENT_TYPE
+            val path = prefill?.path.orEmpty()
+            return MockEditorDraft(
+                name = if (prefill == null) "" else "Mock ${path.take(40)}",
+                method = prefill?.method?.uppercase() ?: ANY,
+                pattern = path,
+                status = (prefill?.responseCode ?: 200).toString(),
+                responseHeaders = rows(listOf("Content-Type" to contentType)),
+                body = prefill?.responseBody?.textOrNull().orEmpty(),
+                nextRowKey = next,
+            )
+        }
+    }
+}

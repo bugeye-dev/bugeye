@@ -91,11 +91,43 @@ enum MockFailure: String, CaseIterable, Identifiable {
 enum MockBodyEncoding: String {
     case utf8, base64
 
+    /// Whether `body` can be turned into bytes under this encoding. Line breaks and spaces inside
+    /// base64 are tolerated (the editor and exported files may wrap it); anything else must be base64.
+    func accepts(_ body: String) -> Bool {
+        switch self {
+        case .utf8: return true
+        case .base64: return Self.bytes(base64: body) != nil
+        }
+    }
+
     /// The bytes of a base64 `text`, or nil when it is not valid base64.
     static func bytes(base64 text: String) -> Data? {
         let compact = String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) })
         return Data(base64Encoded: compact)
     }
+}
+
+/// Compiles a rule's regular expression once and keeps it, so matching a request costs no
+/// compilation. Copies of a rule share it; a changed pattern or option set compiles again.
+final class MockRegexCache: Equatable {
+    private let lock = NSLock()
+    private var pattern: String?
+    private var options: NSRegularExpression.Options = []
+    private var compiled: NSRegularExpression?
+
+    /// nil when `pattern` is not a valid regular expression.
+    func regex(for pattern: String, options: NSRegularExpression.Options) -> NSRegularExpression? {
+        lock.lock()
+        defer { lock.unlock() }
+        if self.pattern != pattern || self.options != options {
+            self.pattern = pattern
+            self.options = options
+            compiled = try? NSRegularExpression(pattern: pattern, options: options)
+        }
+        return compiled
+    }
+
+    static func == (lhs: MockRegexCache, rhs: MockRegexCache) -> Bool { true }
 }
 
 /// A mock rule, shaped like spec v1 `mock-rules`. The on-disk form is the spec JSON.
@@ -104,7 +136,17 @@ struct MockRule: Identifiable, Equatable {
         var type: MockMatchType = .contains
         var value: String
         var caseSensitive = false
+        fileprivate let regexCache = MockRegexCache()
+
+        init(type: MockMatchType = .contains, value: String, caseSensitive: Bool = false) {
+            self.type = type
+            self.value = value
+            self.caseSensitive = caseSensitive
+        }
     }
+
+    /// The longest delay a rule can ask for; longer values are clamped.
+    static let maxDelayMs = 60_000
 
     struct Match: Equatable {
         /// Uppercase HTTP method; nil matches any method.
@@ -252,16 +294,17 @@ struct MockRule: Identifiable, Equatable {
             return url.range(of: rule.value, options: options.union(.anchored)) != nil
         case .regex:
             let flags: NSRegularExpression.Options = rule.caseSensitive ? [] : [.caseInsensitive]
-            guard let regex = try? NSRegularExpression(pattern: rule.value, options: flags) else { return false }
+            guard let regex = rule.regexCache.regex(for: rule.value, options: flags) else { return false }
             return regex.firstMatch(in: url, options: [], range: NSRange(url.startIndex..., in: url)) != nil
         }
     }
 
     /// The URL's query as percent-decoded name/value pairs, in order, repeats kept.
     static func queryItems(of url: String) -> [(name: String, value: String)] {
-        guard let mark = url.firstIndex(of: "?") else { return [] }
-        var query = url[url.index(after: mark)...]
-        if let hash = query.firstIndex(of: "#") { query = query[..<hash] }
+        // A `?` after the `#` belongs to the fragment, not to a query.
+        let beforeFragment = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        guard let mark = beforeFragment.firstIndex(of: "?") else { return [] }
+        let query = beforeFragment[beforeFragment.index(after: mark)...]
         return query.split(separator: "&", omittingEmptySubsequences: true).map { pair in
             let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             let name = String(parts[0])
@@ -288,9 +331,13 @@ extension MockRule.Action: Codable {
             guard let encoding = encodingName.map({ MockBodyEncoding(rawValue: $0) }) ?? .some(.utf8) else {
                 throw DecodingError.dataCorruptedError(forKey: .bodyEncoding, in: c, debugDescription: "unknown encoding")
             }
+            let body = try c.decode(String.self, forKey: .body)
+            guard encoding.accepts(body) else {
+                throw DecodingError.dataCorruptedError(forKey: .body, in: c, debugDescription: "body is not valid base64")
+            }
             self = .respond(status: status,
                             headers: try c.decode([MockHeader].self, forKey: .headers),
-                            body: try c.decode(String.self, forKey: .body),
+                            body: body,
                             bodyEncoding: encoding)
         case "fail":
             guard let error = MockFailure(rawValue: try c.decode(String.self, forKey: .error)) else {
@@ -343,10 +390,11 @@ extension MockRule: Codable {
         guard let type = MockMatchType(rawValue: try u.decode(String.self, forKey: .type)) else {
             throw DecodingError.dataCorruptedError(forKey: .type, in: u, debugDescription: "unknown match type")
         }
-        let delay = try c.decodeIfPresent(Int.self, forKey: .delayMs) ?? 0
-        guard delay >= 0 else {
+        let rawDelay = try c.decodeIfPresent(Int.self, forKey: .delayMs) ?? 0
+        guard rawDelay >= 0 else {
             throw DecodingError.dataCorruptedError(forKey: .delayMs, in: c, debugDescription: "negative delay")
         }
+        let delay = min(rawDelay, Self.maxDelayMs)
         self.init(id: try c.decodeUUID(forKey: .id),
                   name: try c.decode(String.self, forKey: .name),
                   enabled: try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true,

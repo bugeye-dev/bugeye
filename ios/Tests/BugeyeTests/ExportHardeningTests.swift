@@ -94,4 +94,64 @@ final class ExportHardeningTests: XCTestCase {
         let open = String(decoding: try XCTUnwrap(MockRulesTransfer.exportData(rules, masked: false)), as: UTF8.self)
         XCTAssertTrue(open.contains("eyJsecret"))
     }
+
+    // MARK: M2-08
+
+    func testEachExportGetsItsOwnFolderAndDiscardRemovesOnlyThatOne() throws {
+        let root = makeTempDirectory().appendingPathComponent("bugeye-exports")
+        let first = try ExportFiles.write(Data("a".utf8), named: "one.json", in: root)
+        let second = try ExportFiles.write(Data("b".utf8), named: "one.json", in: root)
+        XCTAssertNotEqual(first.deletingLastPathComponent(), second.deletingLastPathComponent())
+        XCTAssertEqual(first.lastPathComponent, "one.json")
+        let manager = FileManager.default
+        XCTAssertTrue(manager.fileExists(atPath: first.path), "a later export does not delete an earlier one")
+        XCTAssertTrue(manager.fileExists(atPath: second.path))
+
+        ExportFiles.discard(first, in: root)
+        XCTAssertFalse(manager.fileExists(atPath: first.deletingLastPathComponent().path))
+        XCTAssertTrue(manager.fileExists(atPath: second.path))
+    }
+
+    func testDiscardLeavesFilesOutsideTheExportFolderAlone() throws {
+        let root = makeTempDirectory().appendingPathComponent("bugeye-exports")
+        let elsewhere = makeTempDirectory().appendingPathComponent("keep.txt")
+        try Data("x".utf8).write(to: elsewhere)
+        ExportFiles.discard(elsewhere, in: root)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: elsewhere.path))
+        // Two levels down is not an export folder either.
+        let deep = root.appendingPathComponent("a/b", isDirectory: true)
+        try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: deep.appendingPathComponent("f"))
+        ExportFiles.discard(deep.appendingPathComponent("f"), in: root)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: deep.appendingPathComponent("f").path))
+    }
+
+    func testSweepRemovesEverythingLeftBehind() throws {
+        let root = makeTempDirectory().appendingPathComponent("bugeye-exports")
+        _ = try ExportFiles.write(Data("a".utf8), named: "a.json", in: root)
+        _ = try ExportFiles.write(Data("b".utf8), named: "b.json", in: root)
+        ExportFiles.sweep(root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+        ExportFiles.sweep(root)  // nothing there is fine
+    }
+
+    func testTwoSessionExportsDoNotDeleteEachOther() throws {
+        let exporter = SessionExporter(clock: { ExportFixtures.base }, outputDirectory: makeTempDirectory().appendingPathComponent("out"))
+        let first = try exporter.export(SessionSnapshot(), options: SessionExportOptions())
+        let second = try exporter.export(SessionSnapshot(), options: SessionExportOptions())
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        XCTAssertNotEqual(first, second)
+    }
+
+    func testACancelledJobIsMarkedAndTheFailureShowsTheRealReason() {
+        let job = ExportJob()
+        XCTAssertFalse(job.isCancelled)
+        job.cancel()
+        XCTAssertTrue(job.isCancelled)
+        XCTAssertEqual(ShareSessionView.failureText(ZipArchive.Failure.tooLarge),
+                       "Could not build the session file: the session is too large for one .bugeye file.")
+        XCTAssertEqual(ShareSessionView.failureText(SessionExportError.manifestFailed),
+                       "Could not build the session file: the manifest could not be written.")
+    }
 }

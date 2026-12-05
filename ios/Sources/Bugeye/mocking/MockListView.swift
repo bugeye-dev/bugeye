@@ -86,12 +86,21 @@ struct MockListView: View {
     }
 
     private func exportRules(masked: Bool) {
-        guard let data = MockRulesTransfer.exportData(store.rules, masked: masked),
-              let url = try? ExportFiles.write(data, named: "mock-rules.json") else {
-            importMessage = "Could not write the rules file."
-            return
+        let rules = store.rules
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result<URL, Error> {
+                guard let data = MockRulesTransfer.exportData(rules, masked: masked) else {
+                    throw MockRulesExportError.encodingFailed
+                }
+                return try ExportFiles.write(data, named: "mock-rules.json")
+            }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let url): OverlayPresenter.shared.share(fileURL: url)
+                case .failure(let error): importMessage = "Could not write the rules file: \(error.localizedDescription)"
+                }
+            }
         }
-        OverlayPresenter.shared.share(fileURL: url)
     }
 
     private func importFile(_ url: URL) {
@@ -124,6 +133,11 @@ struct MockListView: View {
             importMessage = MockImportError.unreadable.message
         }
     }
+}
+
+private enum MockRulesExportError: Error, LocalizedError {
+    case encodingFailed
+    var errorDescription: String? { "the rules could not be encoded" }
 }
 
 struct MockRuleRow: View {

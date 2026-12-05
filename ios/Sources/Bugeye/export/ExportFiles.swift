@@ -18,16 +18,33 @@ enum ExportFiles {
         return "\(name.isEmpty ? "session" : name)-\(formatter.string(from: date)).\(ext)"
     }
 
-    /// Writes `data` under `name` in `directory`, creating it when needed. Earlier exports are
-    /// deleted first: an unmasked export holds secrets and must not outlive the share it was made for.
+    /// Writes `data` as `<directory>/<uuid>/<name>`, creating folders as needed. Each export gets a
+    /// folder of its own, so one export never deletes the file another share sheet is still sending.
+    /// The caller removes it with ``discard(_:in:)`` when the share is over.
     static func write(_ data: Data, named name: String, in directory: URL = ExportFiles.directory) throws -> URL {
-        let fileManager = FileManager.default
-        if let old = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-            for file in old { try? fileManager.removeItem(at: file) }
-        }
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent(name)
+        let url = try makeSlot(named: name, in: directory)
         try data.write(to: url, options: [.atomic, .completeFileProtection])
         return url
+    }
+
+    /// Creates the folder for one export and returns where its file goes (the file itself is not created).
+    static func makeSlot(named name: String, in directory: URL = ExportFiles.directory) throws -> URL {
+        let folder = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent(name)
+    }
+
+    /// Deletes the folder an export was written to, and nothing else: a file that is not directly
+    /// inside a folder of `directory` is left alone.
+    static func discard(_ file: URL, in directory: URL = ExportFiles.directory) {
+        let folder = file.deletingLastPathComponent()
+        guard folder.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path else { return }
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Deletes everything left in `directory` by an earlier run (an export the app was killed
+    /// during, or one whose share sheet never reported back).
+    static func sweep(_ directory: URL = ExportFiles.directory) {
+        try? FileManager.default.removeItem(at: directory)
     }
 }

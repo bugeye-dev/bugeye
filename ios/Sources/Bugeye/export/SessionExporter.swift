@@ -9,8 +9,22 @@ struct SessionExportOptions {
     var includeSecrets = false
 }
 
-enum SessionExportError: Error {
+enum SessionExportError: Error, LocalizedError {
     case manifestFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .manifestFailed: return "the manifest could not be written"
+        }
+    }
+}
+
+extension ZipArchive.Failure: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .tooLarge: return "the session is too large for one .bugeye file"
+        }
+    }
 }
 
 /// Builds a `.bugeye` bundle: a zip of `manifest.json` and the session's spec documents.
@@ -18,7 +32,7 @@ struct SessionExporter {
     var app = SessionManifest.App.current()
     var device = SessionManifest.Device.current()
     var clock: () -> Date = Date.init
-    /// Where finished bundles go. Emptied at the start of every export, so old ones do not pile up.
+    /// Where finished bundles go, each in a folder of its own (see ``ExportFiles``).
     var outputDirectory = ExportFiles.directory
 
     /// Writes the bundle and returns its URL, `<app-name>-<yyyyMMdd-HHmmss>.bugeye`.
@@ -36,12 +50,9 @@ struct SessionExporter {
         // The manifest first, so a reader that stops early still finds it.
         let entries = (["manifest.json"] + files.keys.filter { $0 != "manifest.json" }.sorted())
             .map { ZipArchive.Entry(name: $0, data: files[$0] ?? Data()) }
-        let manager = FileManager.default
-        try? manager.removeItem(at: outputDirectory)
-        try manager.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
-        let destination = outputDirectory.appendingPathComponent(ExportFiles.name(app: app, at: now, extension: "bugeye"))
-        try ZipArchive.write(entries, modified: now, to: destination)
-        return destination
+        let data = try ZipArchive.data(for: entries, modified: now)
+        return try ExportFiles.write(data, named: ExportFiles.name(app: app, at: now, extension: "bugeye"),
+                                     in: outputDirectory)
     }
 
     // MARK: - Documents

@@ -8,6 +8,7 @@ final class OverlayPresenter {
     private weak var previousKeyWindow: UIWindow?
     /// The app as it looked just before the tools were last opened (for "Attach screenshot").
     private(set) var appScreenshot: UIImage?
+    private var sweptExports = false
 
     private let resolver: PresentationHostResolver
     private let center: NotificationCenter
@@ -90,12 +91,18 @@ final class OverlayPresenter {
     }
 
     /// Presents the system share sheet for files (a HAR, a session bundle, a rules document).
+    /// The export's folder is deleted when the sheet finishes (or at once when it cannot be shown),
+    /// because the file may hold secrets.
     func share(fileURL: URL) {
         onMain {
-            guard let root = self.window?.rootViewController else { return }
+            guard let root = self.window?.rootViewController else {
+                ExportFiles.discard(fileURL)
+                return
+            }
             var top = root
             while let presented = top.presentedViewController { top = presented }
             let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            activity.completionWithItemsHandler = { _, _, _, _ in ExportFiles.discard(fileURL) }
             activity.popoverPresentationController?.sourceView = top.view
             top.present(activity, animated: true)
         }
@@ -104,6 +111,7 @@ final class OverlayPresenter {
     private func presentWindow() {
         guard window == nil else { return }
         guard let host = resolver.resolve() else { return }
+        sweepOldExportsOnce()
         // Before the tools cover the app: this is the picture "Share session" attaches.
         appScreenshot = AppSnapshot.capture(in: host)
         // The bubble would float on top of the tools it just opened.
@@ -117,6 +125,13 @@ final class OverlayPresenter {
         }))
         overlay.makeKeyAndVisible()
         window = overlay
+    }
+
+    /// Exports an earlier run left behind (killed mid-share) go the first time the tools open.
+    private func sweepOldExportsOnce() {
+        guard !sweptExports else { return }
+        sweptExports = true
+        DispatchQueue.global(qos: .utility).async { ExportFiles.sweep() }
     }
 
     private func dismissWindow() {

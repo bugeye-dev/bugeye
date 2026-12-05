@@ -2,6 +2,7 @@ package dev.bugeye.runtime.export
 
 import dev.bugeye.events.EventEntry
 import dev.bugeye.mocking.FailKind
+import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.crashes.CrashKind
@@ -40,12 +41,14 @@ internal object ExportFixtures {
         durationMillis: Long = 120,
         timeToHeadersMillis: Long = durationMillis,
         error: String? = null,
+        mock: HttpExchange.MockRecord? = null,
     ) = HttpExchange(
         id = id, startedAtMillis = at, method = method, url = url,
         host = "api.example.test", path = "/v1/items",
         requestHeaders = requestHeaders, requestBody = requestBody,
         responseCode = code, responseMessage = message, responseHeaders = responseHeaders, responseBody = responseBody,
         durationMillis = durationMillis, error = error, timeToHeadersMillis = timeToHeadersMillis,
+        mock = mock,
     )
 
     /** Newest first, like the log; eight different shapes of call. */
@@ -58,6 +61,7 @@ internal object ExportFixtures {
             7, "POST", "https://api.example.test/v1/start", BASE + 6_000, code = 301, message = "Moved Permanently",
             requestHeaders = listOf("Content-Type" to "application/octet-stream"), requestBody = BodyCapture.Binary(3, "AQID"),
             responseHeaders = listOf("Location" to "https://api.example.test/v1/final"), responseBody = BodyCapture.Absent,
+            mock = HttpExchange.MockRecord("22222222-3333-4444-8555-666666666666", "Watch", MockAction.PASSTHROUGH, 0),
         ),
         exchange(
             6, "GET", "https://cdn.example.test/logo.png", BASE + 5_000,
@@ -66,7 +70,7 @@ internal object ExportFixtures {
         exchange(5, "GET", "https://api.example.test/v1/slow", BASE + 4_000, message = null,
             responseHeaders = emptyList(), responseBody = BodyCapture.Pending),
         exchange(
-            4, "GET", "https://api.example.test/v1/mocked", BASE + 3_000,
+            4, "GET", "https://api.example.test/v1/mocked", BASE + 3_000, mock = HttpExchange.MockRecord("11111111-2222-4333-8444-555555555555", "Mock items", MockAction.RESPOND, 250),
             message = "Mocked by Bugeye",
             responseBody = BodyCapture.Captured("{\"ok\":true}", 11),
         ),

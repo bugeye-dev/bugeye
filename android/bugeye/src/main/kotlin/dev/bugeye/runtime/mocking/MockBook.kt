@@ -75,12 +75,19 @@ internal class MockBook(
      * never touches disk. The first enabled rule in list order that matches wins.
      */
     fun resolve(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockOutcome? =
-        firstMatch(method, url, headers)?.toOutcome()
+        firstMatch(method, url, headers)?.let { rule -> rule.toOutcome().identifiedAs(rule) }
 
     /** The first enabled rule in list order that matches the request, or null. */
     fun firstMatch(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockRule? {
         gate.await()
         return _rules.value.firstOrNull { it.matches(method, url, headers) }
+    }
+
+    /** [this] stamped with the id and name of the [rule] that produced it. */
+    private fun MockOutcome.identifiedAs(rule: MockRule): MockOutcome = when (this) {
+        is MockOutcome.Respond -> copy(ruleId = rule.id, ruleName = rule.name)
+        is MockOutcome.Fail -> copy(ruleId = rule.id, ruleName = rule.name)
+        is MockOutcome.Passthrough -> copy(ruleId = rule.id, ruleName = rule.name)
     }
 
     fun upsert(rule: MockRule) = change { list ->

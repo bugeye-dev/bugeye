@@ -1,10 +1,13 @@
 package dev.bugeye.runtime.export
 
+import dev.bugeye.mocking.MockAction
+import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.export.ExportFixtures.exchange
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -218,10 +221,17 @@ class HarExporterTest {
     }
 
     @Test
-    fun bugeyeObjectCarriesIdAndState() {
-        val entry = one(ExportFixtures.exchanges().first { it.id == 4L }).getJSONObject("_bugeye")
-        assertEquals("completed", entry.getString("state"))
-        assertTrue(entry.getString("id").matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")))
+    fun bugeyeObjectCarriesIdStateAndMock() {
+        val mocked = one(ExportFixtures.exchanges().first { it.id == 4L }).getJSONObject("_bugeye")
+        assertEquals("completed", mocked.getString("state"))
+        assertEquals("respond", mocked.getJSONObject("mock").getString("action"))
+        assertEquals(250, mocked.getJSONObject("mock").getInt("delayMs"))
+        assertEquals("11111111-2222-4333-8444-555555555555", mocked.getJSONObject("mock").getString("ruleId"))
+        assertEquals("Mock items", mocked.getJSONObject("mock").getString("ruleName"))
+        assertTrue(mocked.getString("id").matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")))
+        assertNull(one(exchange(1)).getJSONObject("_bugeye").optJSONObject("mock"))
+        val failedMock = one(exchange(2, code = null, message = null, error = "boom", mock = HttpExchange.MockRecord("r", "Boom", MockAction.FAIL, 0))).getJSONObject("_bugeye")
+        assertEquals("fail", failedMock.getJSONObject("mock").getString("action"))
     }
 
     @Test
@@ -274,6 +284,15 @@ class HarExporterTest {
         assertFalse(content.has("encoding"))
         assertEquals(2_000_000, content.getInt("size"))
         assertTrue(entry.getJSONObject("_bugeye").getJSONObject("responseBodyState").has("reason"))
+    }
+
+    @Test
+    fun aPassthroughRuleIsWrittenToBugeye() {
+        val call = exchange(1, mock = HttpExchange.MockRecord("rule-1", "Slow login", MockAction.PASSTHROUGH, 400))
+        val custom = one(call).getJSONObject("_bugeye")
+        assertEquals("passthrough", custom.getJSONObject("mock").getString("action"))
+        assertEquals("rule-1", custom.getJSONObject("mock").getString("ruleId"))
+        assertEquals(400, custom.getJSONObject("mock").getInt("delayMs"))
     }
 
     @Test

@@ -55,13 +55,16 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val outcome = runCatching {
             host.resolveMock(request.method, request.url.toString(), requestHeadersOf(request))
         }.getOrNull()
+        val mock = outcome?.let {
+            HttpExchange.MockRecord(it.ruleId, it.ruleName, it.action, it.delayMillis)
+        }
         if (outcome != null) {
             sleepUnlessCanceled(chain.call(), outcome.delayMillis)?.let { interrupted ->
-                recordFailure(id, startedAt, startNanos, sent, interrupted, mocked = true)
+                recordFailure(id, startedAt, startNanos, sent, interrupted, mock)
                 throw interrupted
             }
             if (outcome !is MockOutcome.Passthrough) {
-                return serveMock(id, startedAt, startNanos, sent, outcome)
+                return serveMock(id, startedAt, startNanos, sent, outcome, mock)
             }
         }
 
@@ -69,11 +72,11 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val response = try {
             chain.proceed(outgoing)
         } catch (e: IOException) {
-            recordFailure(id, startedAt, startNanos, sent, e, mocked = false)
+            recordFailure(id, startedAt, startNanos, sent, e, mock)
             throw e
         }
 
-        return recordResponse(id, startedAt, startNanos, sent, response)
+        return recordResponse(id, startedAt, startNanos, sent, response, mock)
     }
 
     /** The request together with what was captured of its body. */
@@ -95,10 +98,11 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         startNanos: Long,
         sent: SentRequest,
         outcome: MockOutcome,
+        mock: HttpExchange.MockRecord?,
     ): Response = when (outcome) {
         is MockOutcome.Fail -> {
             val error = MockFailures.exception(outcome.kind, outcome.message)
-            recordFailure(id, startedAt, startNanos, sent, error, mocked = true)
+            recordFailure(id, startedAt, startNanos, sent, error, mock)
             throw error
         }
 
@@ -123,7 +127,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 else -> BodyCapture.Captured(String(bytes, mediaType.charsetOrUtf8()), bytes.size.toLong())
             }
             runCatching {
-                host.record(exchangeOf(id, startedAt, startNanos, sent, mockResponse, capture, null, mocked = true))
+                host.record(exchangeOf(id, startedAt, startNanos, sent, mockResponse, capture, null, mock))
             }
             mockResponse
         }
@@ -154,12 +158,12 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         startNanos: Long,
         sent: SentRequest,
         error: IOException,
-        mocked: Boolean,
+        mock: HttpExchange.MockRecord?,
     ) {
         // A capture failure must never take down a real request.
         runCatching {
             host.record(
-                exchangeOf(id, startedAt, startNanos, sent, null, BodyCapture.Absent, error, mocked)
+                exchangeOf(id, startedAt, startNanos, sent, null, BodyCapture.Absent, error, mock)
             )
         }
     }
@@ -175,6 +179,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         startNanos: Long,
         sent: SentRequest,
         response: Response,
+        mock: HttpExchange.MockRecord?,
     ): Response {
         val body = response.body ?: return response
         val tee = if (!response.hasBody()) {
@@ -194,7 +199,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         }
         runCatching {
             val initial = if (tee == null) BodyCapture.Captured("", 0) else BodyCapture.Pending
-            host.record(exchangeOf(id, startedAt, startNanos, sent, response, initial, null, mocked = false))
+            host.record(exchangeOf(id, startedAt, startNanos, sent, response, initial, null, mock))
         }
         return if (tee == null) response else response.newBuilder().body(tee).build()
     }
@@ -222,8 +227,8 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         response: Response?,
         responseBody: BodyCapture,
         error: IOException?,
-        mocked: Boolean,
-    ) = exchangeOf(sent.request, sent.body, id, startedAt, elapsedMillis(startNanos), response, responseBody, error, mocked)
+        mock: HttpExchange.MockRecord?,
+    ) = exchangeOf(sent.request, sent.body, id, startedAt, elapsedMillis(startNanos), response, responseBody, error, mock)
 
     private fun exchangeOf(
         request: Request,
@@ -234,7 +239,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         response: Response?,
         responseBody: BodyCapture,
         error: IOException?,
-        mocked: Boolean,
+        mock: HttpExchange.MockRecord?,
     ) = HttpExchange(
         id = id,
         startedAtMillis = startedAt,
@@ -250,8 +255,8 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         responseBody = responseBody,
         durationMillis = elapsedMillis,
         error = error?.let(::describe),
-        mocked = mocked,
         timeToHeadersMillis = elapsedMillis,
+        mock = mock,
     )
 
     /**

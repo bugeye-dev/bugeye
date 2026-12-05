@@ -181,11 +181,21 @@ internal class HarExporter(
 
     // ---- _bugeye ----
 
-    private fun custom(exchange: HttpExchange, state: State): JSONObject = JSONObject()
-        .put("id", exchangeId(exchange.id))
-        .put("state", state.specName)
-        .put("requestBodyState", bodyState(exchange.requestBody))
-        .put("responseBodyState", if (state == State.COMPLETED) bodyState(exchange.responseBody) else JSONObject().put("state", "absent"))
+    private fun custom(exchange: HttpExchange, state: State): JSONObject {
+        val custom = JSONObject()
+            .put("id", exchangeId(exchange.id))
+            .put("state", state.specName)
+            .put("requestBodyState", bodyState(exchange.requestBody))
+            .put("responseBodyState", if (state == State.COMPLETED) bodyState(exchange.responseBody) else JSONObject().put("state", "absent"))
+        exchange.mock?.let { mock ->
+            custom.put(
+                "mock",
+                JSONObject().put("ruleId", mock.ruleId).put("ruleName", mock.ruleName)
+                    .put("action", mock.action.specName).put("delayMs", mock.delayMillis),
+            )
+        }
+        return custom
+    }
 
     // ---- Helpers ----
 

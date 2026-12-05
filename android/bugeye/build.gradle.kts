@@ -20,6 +20,8 @@ android {
 
     testOptions {
         unitTests.all {
+            // Small on purpose: the streaming export test would run out of memory if it built the whole HAR.
+            it.maxHeapSize = "192m"
             // The shared redaction vectors live in the repository's spec directory.
             it.systemProperty("bugeye.spec.dir", rootProject.projectDir.resolve("../spec").canonicalPath)
             // Where the export cross-check test writes its documents for spec/tools/validate.py;

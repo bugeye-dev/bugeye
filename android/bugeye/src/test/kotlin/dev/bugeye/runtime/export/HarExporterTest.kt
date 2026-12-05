@@ -376,4 +376,56 @@ class HarExporterTest {
         assertEquals("failed", failed.getJSONObject("_bugeye").getString("state"))
         assertEquals("IOException: reset", failed.getJSONObject("response").getString("_error"))
     }
+
+    @Test
+    fun streamedHarIsByteIdenticalToTheTreeText() {
+        for (masked in listOf(true, false)) {
+            val exporter = HarExporter(masked, "9.9")
+            // Not one call: the JVM test library prints a one-element array on one line, Android's does not.
+            for (calls in listOf(ExportFixtures.exchanges(), listOf(exchange(1), exchange(2)), emptyList())) {
+                val streamed = java.io.StringWriter().also { exporter.write(calls, it) }.toString()
+                assertEquals(exporter.document(calls).toString(2), streamed)
+                assertEquals(streamed, exporter.text(calls))
+            }
+        }
+    }
+
+    @Test
+    fun cancellingStopsTheStream() {
+        var checks = 0
+        try {
+            HarExporter(true, "9.9").write(ExportFixtures.exchanges(), java.io.StringWriter()) { ++checks > 2 }
+            org.junit.Assert.fail("expected a cancellation")
+        } catch (_: java.util.concurrent.CancellationException) {
+        }
+    }
+
+    /**
+     * 2,000 calls with 512 KiB response bodies (a gigabyte of text) pass through a test JVM whose
+     * heap is 192 MB (see build.gradle.kts). Building the tree first would not fit; writing entry by
+     * entry needs about one call plus buffers.
+     */
+    @Test
+    fun aGigabyteOfTrafficStreamsInASmallHeap() {
+        val count = 2_000
+        val body = "{\"data\":\"" + "x".repeat(512 * 1024 - 20) + "\"}"
+        val calls = object : AbstractList<HttpExchange>() {
+            override val size get() = count
+            // A new call every time, so nothing here keeps a body alive between entries.
+            override fun get(index: Int) = exchange(
+                index.toLong(), at = ExportFixtures.BASE + (count - index),
+                responseBody = BodyCapture.Captured(String(body.toCharArray()), body.length.toLong()),
+            )
+        }
+        var chars = 0L
+        val sink = object : java.io.Writer() {
+            override fun write(buffer: CharArray, offset: Int, length: Int) { chars += length }
+            override fun flush() = Unit
+            override fun close() = Unit
+        }
+        val maxHeap = Runtime.getRuntime().maxMemory()
+        HarExporter(masked = false, "9.9").write(calls, sink)
+        assertTrue("wrote only $chars chars", chars > count * 512L * 1024)
+        assertTrue("heap $maxHeap is not smaller than the output $chars", maxHeap < chars / 4)
+    }
 }

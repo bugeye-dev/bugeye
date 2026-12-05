@@ -4,10 +4,13 @@ import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.mocking.MockRule
 import dev.bugeye.runtime.privacy.Redactor
+import java.io.StringWriter
+import java.io.Writer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,22 +25,60 @@ internal class HarExporter(
     private val creatorVersion: String = BugeyeBuild.VERSION,
 ) {
 
-    /** The HAR as JSON text, entries ordered by start time (oldest first). */
-    fun text(exchanges: List<HttpExchange>): String = document(exchanges).toString(2)
+    /** The HAR as JSON text, entries ordered by start time (oldest first). Tests and small inputs; export uses [write]. */
+    fun text(exchanges: List<HttpExchange>): String = StringWriter().also { write(exchanges, it) }.toString()
+
+    /**
+     * Writes the HAR to [out] one entry at a time, so memory holds about one exchange plus buffers
+     * however many calls there are. The bytes are those of `document(exchanges).toString(2)`:
+     * each entry is rendered with the same JSON library and indented to its place. [isCancelled] is
+     * checked between entries; true throws [CancellationException].
+     */
+    fun write(exchanges: List<HttpExchange>, out: Writer, isCancelled: () -> Boolean = { false }) {
+        val order = orderOf(exchanges)
+        // Render the frame around two stand-in lines for the entries, then cut between them, so the
+        // surrounding text is exactly what the library prints.
+        val frame = frameWith(JSONArray().put(PLACEHOLDER).put(PLACEHOLDER)).toString(2)
+        if (order.isEmpty()) {
+            out.write(frameWith(JSONArray()).toString(2))
+            return
+        }
+        val marker = frame.indexOf("\"$PLACEHOLDER\"")
+        val lineStart = frame.lastIndexOf('\n', marker) + 1
+        val lineEnd = frame.indexOf('\n', frame.indexOf("\"$PLACEHOLDER\"", marker + 1))
+        out.write(frame, 0, lineStart)
+        val indent = " ".repeat(marker - lineStart)
+        var first = true
+        for (index in order) {
+            if (isCancelled()) throw CancellationException("export cancelled")
+            if (!first) out.write(",\n")
+            first = false
+            out.write(indent)
+            out.write(entry(exchanges[index]).toString(2).replace("\n", "\n$indent"))
+        }
+        out.write(frame, lineEnd, frame.length - lineEnd)
+    }
 
     fun document(exchanges: List<HttpExchange>): JSONObject {
-        // Input is usually newest first, so a later index is older on a tie.
-        val ordered = exchanges.withIndex()
-            .sortedWith(compareBy({ it.value.startedAtMillis }, { -it.index }))
-            .map { it.value }
-        val entries = JSONArray().also { array -> ordered.forEach { array.put(entry(it)) } }
-        return JSONObject().put(
-            "log",
-            JSONObject()
-                .put("version", "1.2")
-                .put("creator", JSONObject().put("name", "Bugeye").put("version", creatorVersion))
-                .put("entries", entries),
-        )
+        val entries = JSONArray().also { array -> orderOf(exchanges).forEach { array.put(entry(exchanges[it])) } }
+        return frameWith(entries)
+    }
+
+    private fun frameWith(entries: JSONArray): JSONObject = JSONObject().put(
+        "log",
+        JSONObject()
+            .put("version", "1.2")
+            .put("creator", JSONObject().put("name", "Bugeye").put("version", creatorVersion))
+            .put("entries", entries),
+    )
+
+    /**
+     * Indexes of [exchanges] ordered by start time, oldest first. The input is usually newest first,
+     * so a later index is older on a tie. Reads each exchange once, and keeps no reference to it.
+     */
+    private fun orderOf(exchanges: List<HttpExchange>): List<Int> {
+        val starts = LongArray(exchanges.size) { exchanges[it].startedAtMillis }
+        return exchanges.indices.sortedWith(compareBy<Int>({ starts[it] }, { -it }))
     }
 
     // ---- Entry ----
@@ -227,6 +268,8 @@ internal class HarExporter(
         headers.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
 
     companion object {
+        private const val PLACEHOLDER = "@entries@"
+
         /** `bodySize`: the known byte count, 0 for no body, and -1 when the size is unknown. */
         fun bodySize(body: BodyCapture): Long = when (body) {
             BodyCapture.Absent -> 0

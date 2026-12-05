@@ -155,4 +155,23 @@ class SessionExporterTest {
         assertEquals("Could not build the session file: disk full.", java.io.IOException("disk full").exportFailureText())
         assertEquals("Could not build the session file: the file could not be written.", java.io.IOException().exportFailureText())
     }
+
+    @Test
+    fun runningOutOfMemoryLeavesNoFileBehindAndSaysWhy() {
+        val error = OutOfMemoryError("heap")
+        try {
+            exporter().export(ExportFixtures.snapshot(), SessionExportOptions(), isCancelled = { throw error })
+            fail("expected the error")
+        } catch (caught: OutOfMemoryError) {
+            assertEquals("Not enough memory to export. Clear the network log and try again.", caught.exportFailureText())
+        }
+        assertEquals(0, out.walkTopDown().count { it.isFile })
+
+        try {
+            ExportActions.writeHar(ExportFixtures.exchanges(), "x.har", out) { throw error }
+            fail("expected the error")
+        } catch (_: OutOfMemoryError) {
+        }
+        assertEquals(0, out.walkTopDown().count { it.isFile })
+    }
 }

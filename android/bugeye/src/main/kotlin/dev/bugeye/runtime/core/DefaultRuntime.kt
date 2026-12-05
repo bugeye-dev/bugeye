@@ -16,28 +16,52 @@ import dev.bugeye.storage.PrefsSource
 import dev.bugeye.webview.WebVisit
 
 /**
- * The [BugeyeRuntime] the facade talks to. Attaching it is cheap: settings, flags, links and the
- * preferences source are held here, and everything else is buffered until [start] builds the
- * stores. The buffer is bounded; the oldest calls are dropped first.
+ * The [BugeyeRuntime] the facade talks to. Attaching it is cheap: settings, flags, mock rules,
+ * links and the preferences source live in [state], which exists from the start, and everything
+ * else is buffered until [start] builds the hub. The buffer is bounded by call count and by an
+ * estimate of its size; the oldest calls are dropped first.
  */
 internal class DefaultRuntime(application: Application) : BugeyeRuntime {
 
     val state = RuntimeState(application)
 
+    private class Pending(val weight: Long, val call: (BugeyeHub) -> Unit)
+
     @Volatile
     private var hub: BugeyeHub? = null
 
     private val lock = Any()
-    private val pending = ArrayDeque<(BugeyeHub) -> Unit>()
+    private val pending = ArrayDeque<Pending>()
+    private var pendingWeight = 0L
+    private var started = false
 
-    /** Builds the stores and entry points, then replays what was buffered, in order. */
+    /**
+     * Builds the hub and its entry points, then replays what was buffered, in order. The replay
+     * runs outside the lock so callers on other threads are never held up by it; calls that arrive
+     * meanwhile queue behind the backlog and are replayed in the next round.
+     */
     fun start() {
-        val created = BugeyeHub(state)
         synchronized(lock) {
-            if (hub != null) return
-            created.start()
-            while (pending.isNotEmpty()) pending.removeFirst()(created)
-            hub = created
+            if (started) return
+            started = true
+        }
+        val created = BugeyeHub(state)
+        val configAtStart = state.config
+        created.start()
+        while (true) {
+            val batch = synchronized(lock) {
+                if (pending.isEmpty()) {
+                    hub = created
+                    // A configure() that landed after the entry points read the config is applied now.
+                    if (state.config !== configAtStart) created.applyConfig()
+                    return
+                }
+                pending.toList().also {
+                    pending.clear()
+                    pendingWeight = 0L
+                }
+            }
+            batch.forEach { it.call(created) }
         }
     }
 
@@ -64,25 +88,38 @@ internal class DefaultRuntime(application: Application) : BugeyeRuntime {
         }
     }
 
-    private fun dispatch(call: (BugeyeHub) -> Unit) {
+    private fun dispatch(weight: Long = 0L, call: (BugeyeHub) -> Unit) {
         hub?.let { return call(it) }
-        synchronized(lock) {
-            hub?.let { return call(it) }
-            pending.addLast(call)
-            if (pending.size > MAX_PENDING) pending.removeFirst()
+        val ready = synchronized(lock) {
+            hub ?: run {
+                pending.addLast(Pending(weight, call))
+                pendingWeight += weight
+                // Keep the newest call even if it alone is over the byte budget.
+                while (pending.size > MAX_PENDING || (pendingWeight > MAX_PENDING_WEIGHT && pending.size > 1)) {
+                    pendingWeight -= pending.removeFirst().weight
+                }
+                null
+            }
         }
+        ready?.let(call)
     }
 
     override fun configure(config: BugeyeConfig) {
-        state.config = config
-        hub?.applyConfig()
+        // Under the lock so a configure racing start() is either seen by the entry points as they
+        // start, or applied right after through the hub.
+        val current = synchronized(lock) {
+            state.config = config
+            hub
+        }
+        current?.applyConfig()
     }
 
     override fun open(context: Context?) {
         hub?.open(context)
     }
 
-    override fun recordExchange(exchange: HttpExchange) = dispatch { it.recordExchange(exchange) }
+    override fun recordExchange(exchange: HttpExchange) =
+        dispatch(weightOf(exchange)) { it.recordExchange(exchange) }
 
     override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) =
         dispatch { it.updateExchange(id, transform) }
@@ -126,5 +163,17 @@ internal class DefaultRuntime(application: Application) : BugeyeRuntime {
 
     private companion object {
         const val MAX_PENDING = 256
+
+        /** Characters of captured body held by buffered calls; about 64 MB of memory at two bytes each. */
+        const val MAX_PENDING_WEIGHT = 32L * 1024 * 1024
+
+        fun weightOf(exchange: HttpExchange): Long = bodyChars(exchange.requestBody) + bodyChars(exchange.responseBody)
+
+        fun bodyChars(body: HttpExchange.BodyCapture): Long = when (body) {
+            is HttpExchange.BodyCapture.Captured -> body.content.length.toLong()
+            is HttpExchange.BodyCapture.Truncated -> body.content.length.toLong()
+            is HttpExchange.BodyCapture.Incomplete -> body.content.length.toLong()
+            else -> 0L
+        }
     }
 }

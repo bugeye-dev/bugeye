@@ -4,10 +4,7 @@ import dev.bugeye.BugeyeInternalApi
 import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange.BodyCapture
 
-/**
- * One captured HTTP call, kept as plain data so it can be stored and displayed without
- * holding on to any networking types.
- */
+/** One captured HTTP call, as plain data with no networking types. */
 @BugeyeInternalApi
 public data class HttpExchange(
     val id: Long,
@@ -23,7 +20,7 @@ public data class HttpExchange(
     val responseMessage: String?,
     val responseHeaders: List<Pair<String, String>>,
     val responseBody: BodyCapture,
-    /** Total time: until the response body finished or failed, or until the headers while it is still being read. */
+    /** Total time until the body finished or failed, or until the headers while still reading. */
     val durationMillis: Long,
     /** Set when the call threw instead of returning a response. */
     val error: String? = null,
@@ -33,11 +30,7 @@ public data class HttpExchange(
     val mock: MockRecord? = null,
     /** True for an intermediate redirect response, recorded as a row of its own. */
     val redirectHop: Boolean = false,
-    /**
-     * Where the call stands. Set by whoever records it: [State.IN_FLIGHT] while the response body is
-     * still being read (even once the headers are in), [State.COMPLETED] when it ended or the app
-     * closed it, [State.FAILED] when the call threw or the body failed mid-stream.
-     */
+    /** Where the call stands. IN_FLIGHT while the body is being read, even once headers are in. */
     val state: State = if (error != null) State.FAILED else State.COMPLETED,
 ) {
     /** The lifecycle of a call, as the spec's exchange `state`. */
@@ -71,10 +64,7 @@ public data class HttpExchange(
     /** True for a call that threw or came back with a 4xx or 5xx status. */
     public val isFailure: Boolean get() = error != null || (responseCode ?: 0) >= 400
 
-    /**
-     * What was kept of a body. Text is kept up to a size cap, and binary as base64 up to the same cap;
-     * everything else is described by its size only.
-     */
+    /** What was kept of a body, up to a size cap. Past it only the size is known. */
     @BugeyeInternalApi
     public sealed interface BodyCapture {
         /** The call had no body. */
@@ -98,9 +88,8 @@ public data class HttpExchange(
         public data class Incomplete(val content: String, val byteCount: Long) : BodyCapture
 
         /**
-         * A non-text body. [base64] holds its bytes when they were kept (up to 1 MiB); null when it
-         * was larger, in which case only the size is known. [reason] is set when the bytes are in a
-         * content encoding that was not undone (`encoded: br`); [base64] then holds the encoded bytes.
+         * A non-text body. [base64] is null when it was over 1 MiB.
+         * With a [reason] such as `encoded: br`, [base64] holds the undecoded bytes.
          */
         @BugeyeInternalApi
         public data class Binary(val byteCount: Long, val base64: String? = null, val reason: String? = null) : BodyCapture

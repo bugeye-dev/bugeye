@@ -10,10 +10,7 @@ import dev.bugeye.network.HttpExchange
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.webview.NavigationPhase
 
-/**
- * What the `bugeye` runtime artifact provides behind the [Bugeye] facade. Without a runtime
- * attached, every facade call does nothing.
- */
+/** What the `bugeye` runtime provides behind the [Bugeye] facade. */
 @BugeyeInternalApi
 public interface BugeyeRuntime {
     public fun configure(config: BugeyeConfig)

@@ -49,23 +49,15 @@ public object WebViewTracker {
         Bugeye.recordWebStorage(key, value)
     }
 
-    /**
-     * A [WebViewClient] that reports started, finished and history events, forwarding every
-     * overridable callback to [delegate] and returning its results.
-     */
+    /** A [WebViewClient] that reports navigation and forwards every callback to [delegate]. */
     @JvmStatic
     @JvmOverloads
     public fun client(delegate: WebViewClient = WebViewClient()): WebViewClient =
         TrackingWebViewClient(delegate)
 }
 
-/**
- * Forwards every [WebViewClient] callback so a host's own client keeps all of its behaviour;
- * only the navigation callbacks are observed on the way through.
- */
 @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-// The platform calls each override only on the API level that introduced it, so the delegate calls
-// below never run on an older device.
+// The platform calls each override only on the API level that added it.
 @SuppressLint("NewApi")
 internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebViewClient() {
 
@@ -184,20 +176,15 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
 
 private val WEB_SCHEMES = setOf("http", "https", "about", "file", "data", "javascript", "blob", "content")
 
-/**
- * Whether a navigation the host took over (the client returned true) left the WebView for another
- * app. A web URL the host handled could be a block or a custom tab, which the client cannot tell
- * apart, so only other schemes (`mailto:`, `tel:`, `intent:`, app links) count.
- */
+// A web URL the host handled could be a block or a custom tab, so only other schemes count.
 internal fun opensOutsideTheWebView(url: String, handled: Boolean): Boolean {
     if (!handled) return false
     val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()
     return scheme.isNotEmpty() && scheme !in WEB_SCHEMES
 }
 
-/** Clears `localStorage` and records the clear in the trail. Safe to call from any thread. */
+/** Clears `localStorage` and records the clear. Safe to call from any thread. */
 public fun WebView.clearLocalStorageTracked() {
-    // Reported here rather than at the call sites so every caller is covered.
     Bugeye.recordWebStorageCleared()
     val webView = this
     MainThread.android.run {
@@ -208,14 +195,8 @@ public fun WebView.clearLocalStorageTracked() {
 }
 
 /**
- * Writes [json] under [key] in `localStorage` and records the write in the trail. [json] is parsed
- * as JSON and re-serialised; text that is not valid JSON is stored as a plain string.
- *
- * WebView calls must run on the main thread: when called from another thread the write is posted
- * there. [onResult] is called on the main thread once the page has answered, with `true` when the
- * value was stored, or with `false` and the reason when it was not. The write fails on
- * `about:blank` (and on any page where `localStorage` may not be touched) and when DOM storage is
- * disabled (`WebSettings.setDomStorageEnabled(false)`); the trail records the attempt either way.
+ * Writes [json] under [key] in `localStorage` and records it. Non-JSON text is stored as a string.
+ * Posts to the main thread. [onResult] gets `false` on `about:blank` or with DOM storage off.
  */
 @JvmOverloads
 public fun WebView.setLocalStorageTracked(
@@ -233,10 +214,9 @@ public fun WebView.setLocalStorageTracked(
     )
 }
 
-/** Where WebView calls must run; a seam so the main-thread rule is testable without Android. */
+// A seam so the main-thread rule is testable without Android.
 internal class MainThread(private val isCurrent: () -> Boolean, private val post: (Runnable) -> Unit) {
 
-    /** Runs [block] now when already on the main thread, otherwise posts it. */
     fun run(block: () -> Unit) {
         if (isCurrent()) block() else post(Runnable(block))
     }
@@ -272,10 +252,7 @@ internal fun writeLocalStorage(
     }
 }
 
-/**
- * Reads what [localStorageSetScript] returned: `evaluateJavascript` hands over the result as JSON,
- * so a string comes back quoted; `null` means the script did not run to its end.
- */
+/** `evaluateJavascript` returns JSON, so strings come back quoted. `null` means no result. */
 internal fun parseStorageResult(raw: String?): Pair<Boolean, String?> {
     val text = raw?.takeIf { it != "null" }
         ?.let { runCatching { JSONObject("{\"v\":$it}").optString("v") }.getOrNull() }
@@ -286,11 +263,7 @@ internal fun parseStorageResult(raw: String?): Pair<Boolean, String?> {
 private const val STORAGE_OK = "ok"
 private const val STORAGE_ERROR_PREFIX = "error: "
 
-/**
- * Script that stores [json] under [key] and returns `ok`, or `error: <reason>` when the page
- * refuses (`about:blank`, DOM storage disabled, quota). Both arguments travel as quoted JS string
- * literals, so neither can break out of the script.
- */
+// Both arguments go in as quoted JS string literals, so neither can break out of the script.
 internal fun localStorageSetScript(key: String, json: String): String {
     val quotedKey = JSONObject.quote(key)
     val quotedJson = JSONObject.quote(json)

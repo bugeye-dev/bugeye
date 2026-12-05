@@ -1,10 +1,8 @@
 package dev.bugeye.flags
 
 /**
- * A switch the host registers with `Bugeye.registerFlags` and reads with `Bugeye.isEnabled`.
- *
- * [key] is the persisted identifier, so never change it once shipped. [defaultEnabled] is the state
- * until someone toggles the flag, and what `isEnabled` returns in a build without the runtime.
+ * A switch registered with `Bugeye.registerFlags`.
+ * [key] is persisted, so never change it once shipped.
  */
 public class Flag @JvmOverloads constructor(
     public val key: String,

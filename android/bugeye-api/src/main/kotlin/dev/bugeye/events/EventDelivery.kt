@@ -1,12 +1,6 @@
 package dev.bugeye.events
 
-/**
- * What one analytics destination received for an event.
- *
- * @property sentName The name sent, when it differs from the event's own.
- * @property sentProperties The complete property set sent, when it differs from the event's.
- * @property droppedKeys Event property keys that are absent from [sentProperties].
- */
+/** What one analytics destination received for an event. */
 public class EventDelivery @JvmOverloads constructor(
     public val destination: String,
     public val status: Status = Status.SENT,

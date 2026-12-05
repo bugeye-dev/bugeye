@@ -8,7 +8,7 @@ public sealed interface MockOutcome {
     /** Artificial latency to apply first, whatever the outcome. */
     public val delayMillis: Long
 
-    /** Id of the rule that produced this outcome (the spec's `mock.ruleId`); filled in by the rule book. */
+    /** Id of the matched rule, filled in by the rule book. */
     public val ruleId: String
 
     /** Name of that rule at the time it matched; may be empty. */
@@ -17,10 +17,7 @@ public sealed interface MockOutcome {
     /** What the rule does, by the spec's `mock.action`. */
     public val action: MockAction
 
-    /**
-     * Serve a canned response. Only [headers] are sent: there is no implicit `Content-Type`.
-     * [bodyBase64] holds the body bytes, base64 encoded, whatever the rule's own encoding was.
-     */
+    /** Serves a canned response. Only [headers] are sent, with no implicit `Content-Type`. */
     @BugeyeInternalApi
     public data class Respond(
         val code: Int,
@@ -33,7 +30,7 @@ public sealed interface MockOutcome {
         override val action: MockAction get() = MockAction.RESPOND
     }
 
-    /** Fail the call with the I/O error [kind] stands for; [message], when given, overrides its text. */
+    /** Fails the call with the I/O error for [kind], with [message] as its text if set. */
     @BugeyeInternalApi
     public data class Fail(
         val kind: FailKind,

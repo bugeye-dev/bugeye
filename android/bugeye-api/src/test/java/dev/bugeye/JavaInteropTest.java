@@ -11,10 +11,6 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.Test;
 
-/**
- * Compile-checks the API from Java: no {@code INSTANCE}, no Kotlin-only types, defaults reachable
- * through overloads. The assertions are secondary; the point is that this file compiles.
- */
 public class JavaInteropTest {
 
     @Test

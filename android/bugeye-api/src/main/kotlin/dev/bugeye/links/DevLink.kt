@@ -1,6 +1,6 @@
 package dev.bugeye.links
 
-/** One entry in the link launcher. [url] is opened as an `ACTION_VIEW` intent: a deep link, an https URL or any scheme the app handles. */
+/** One entry in the link launcher. [url] is opened as an `ACTION_VIEW` intent. */
 public class DevLink(
     public val title: String,
     public val url: String,

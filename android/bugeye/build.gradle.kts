@@ -8,10 +8,14 @@ android {
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
+        // Written into every export (HAR creator, session manifest): VERSION_NAME without -SNAPSHOT.
+        val bugeyeVersion = providers.gradleProperty("VERSION_NAME").get().removeSuffix("-SNAPSHOT")
+        buildConfigField("String", "BUGEYE_VERSION", "\"$bugeyeVersion\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {

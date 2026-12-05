@@ -2,6 +2,7 @@ package dev.bugeye.runtime.export
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import dev.bugeye.network.HttpExchange
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,5 +32,25 @@ internal object ExportSharing {
         "No app can receive the file."
     } catch (error: IllegalArgumentException) {
         "Could not share the file: ${error.message ?: "bad path"}."
+    }
+}
+
+/** The single-file export that is not a session bundle. */
+internal object ExportActions {
+
+    /** Shares a masked HAR of [exchanges]; the sentence to show on failure, else null. */
+    suspend fun shareHar(context: Context, exchanges: List<HttpExchange>): String? {
+        val label = try {
+            context.applicationInfo.loadLabel(context.packageManager).toString()
+        } catch (_: RuntimeException) {
+            null
+        }
+        val bytes = try {
+            withContext(Dispatchers.Default) { HarExporter(masked = true).text(exchanges).toByteArray(Charsets.UTF_8) }
+        } catch (error: Exception) {
+            return "Could not build the HAR file: ${error.message ?: error::class.java.simpleName}."
+        }
+        val name = ExportFiles.name(label, context.packageName, System.currentTimeMillis(), "har")
+        return ExportSharing.share(context, name, bytes, "application/json")
     }
 }

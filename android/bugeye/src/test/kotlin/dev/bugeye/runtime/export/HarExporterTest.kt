@@ -1,0 +1,243 @@
+package dev.bugeye.runtime.export
+
+import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.export.ExportFixtures.exchange
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HarExporterTest {
+
+    private fun entries(calls: List<dev.bugeye.network.HttpExchange>, masked: Boolean = true) =
+        HarExporter(masked, "9.9").document(calls).getJSONObject("log").getJSONArray("entries")
+            .let { array -> (0 until array.length()).map { array.getJSONObject(it) } }
+
+    private fun one(call: dev.bugeye.network.HttpExchange, masked: Boolean = true) = entries(listOf(call), masked).single()
+
+    @Test
+    fun everyRequiredHarFieldIsPresent() {
+        val log = HarExporter(true, "9.9").document(ExportFixtures.exchanges()).getJSONObject("log")
+        assertEquals("1.2", log.getString("version"))
+        assertEquals("Bugeye", log.getJSONObject("creator").getString("name"))
+        assertEquals("9.9", log.getJSONObject("creator").getString("version"))
+        for (entry in entries(ExportFixtures.exchanges())) {
+            for (key in listOf("startedDateTime", "time", "request", "response", "cache", "timings", "_bugeye")) assertTrue(key, entry.has(key))
+            val request = entry.getJSONObject("request")
+            for (key in listOf("method", "url", "httpVersion", "cookies", "headers", "queryString", "headersSize", "bodySize")) {
+                assertTrue("request.$key", request.has(key))
+            }
+            val response = entry.getJSONObject("response")
+            for (key in listOf("status", "statusText", "httpVersion", "cookies", "headers", "content", "redirectURL", "headersSize", "bodySize")) {
+                assertTrue("response.$key", response.has(key))
+            }
+            assertTrue(response.getJSONObject("content").has("size"))
+            assertTrue(response.getJSONObject("content").has("mimeType"))
+            for (key in listOf("send", "wait", "receive")) assertTrue(entry.getJSONObject("timings").has(key))
+        }
+    }
+
+    @Test
+    fun entriesAreOrderedOldestFirstAndStartedDateTimeIsIsoUtcWithMilliseconds() {
+        val all = entries(ExportFixtures.exchanges())
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L), all.map { it.getJSONObject("_bugeye").getString("id").substring(0, 8).toLong(16) })
+        assertEquals("2026-12-05T10:40:00.000Z", all.first().getString("startedDateTime"))
+        assertEquals("2026-12-05T10:40:01.000Z", all[1].getString("startedDateTime"))
+    }
+
+    @Test
+    fun timingsFollowTheSpec() {
+        val completed = one(exchange(1, durationMillis = 300, timeToHeadersMillis = 200)).getJSONObject("timings")
+        assertEquals(200, completed.getInt("wait"))
+        assertEquals(100, completed.getInt("receive"))
+        assertEquals(0, completed.getInt("send"))
+        assertEquals(-1, completed.getInt("blocked"))
+        assertEquals(300, completed.getInt("send") + completed.getInt("wait") + completed.getInt("receive"))
+
+        val noHeaders = one(exchange(2, durationMillis = 150)).getJSONObject("timings")
+        assertEquals(150, noHeaders.getInt("wait"))
+        assertEquals(0, noHeaders.getInt("receive"))
+
+        val inFlight = one(exchange(3, responseBody = BodyCapture.Pending, durationMillis = 77))
+        assertEquals(0, inFlight.getInt("time"))
+        val timings = inFlight.getJSONObject("timings")
+        assertEquals(0, timings.getInt("wait") + timings.getInt("receive") + timings.getInt("send"))
+        assertEquals("inFlight", inFlight.getJSONObject("_bugeye").getString("state"))
+        assertEquals(0, inFlight.getJSONObject("response").getInt("status"))
+        assertEquals("absent", inFlight.getJSONObject("_bugeye").getJSONObject("responseBodyState").getString("state"))
+    }
+
+    @Test
+    fun aFailedCallHasStatusZeroAndTheError() {
+        val entry = one(ExportFixtures.exchanges().first { it.id == 3L })
+        val response = entry.getJSONObject("response")
+        assertEquals(0, response.getInt("status"))
+        assertEquals("SocketTimeoutException: timeout", response.getString("_error"))
+        assertEquals(-1, response.getInt("bodySize"))
+        assertEquals("failed", entry.getJSONObject("_bugeye").getString("state"))
+        assertEquals(10_000, entry.getInt("time"))
+    }
+
+    @Test
+    fun maskedExportHidesSecretsInHeadersUrlBodiesAndCookies() {
+        val entry = one(ExportFixtures.exchanges().first { it.id == 2L })
+        val text = entry.toString()
+        for (secret in listOf("hunter2", "eyJabc", "abc.def", "k-123", "abc123", "s1", "zzz")) assertFalse(secret, text.contains(secret))
+        val request = entry.getJSONObject("request")
+        assertEquals("https://api.example.test/v1/login?api_key=••••&lang=en", request.getString("url"))
+        assertTrue(request.getJSONObject("postData").getString("text").contains("\"password\":\"••••\""))
+        assertEquals("••••", request.getJSONArray("cookies").getJSONObject(0).getString("value"))
+        assertEquals("sid", request.getJSONArray("cookies").getJSONObject(0).getString("name"))
+        val response = entry.getJSONObject("response")
+        assertEquals("••••", response.getJSONArray("cookies").getJSONObject(0).getString("value"))
+        assertEquals("https://api.example.test/next?token=••••", response.getString("redirectURL"))
+    }
+
+    @Test
+    fun unmaskedExportKeepsEverything() {
+        val entry = one(ExportFixtures.exchanges().first { it.id == 2L }, masked = false)
+        val request = entry.getJSONObject("request")
+        assertTrue(request.getString("url").contains("api_key=k-123"))
+        assertTrue(request.getJSONObject("postData").getString("text").contains("hunter2"))
+        assertEquals("s1", request.getJSONArray("cookies").getJSONObject(0).getString("value"))
+        assertEquals("theme", request.getJSONArray("cookies").getJSONObject(1).getString("name"))
+        assertEquals("dark", request.getJSONArray("cookies").getJSONObject(1).getString("value"))
+        assertTrue(entry.getJSONObject("response").getJSONObject("content").getString("text").contains("eyJabc"))
+        assertEquals("abc123", entry.getJSONObject("response").getJSONArray("cookies").getJSONObject(0).getString("value"))
+    }
+
+    @Test
+    fun setCookieAttributesAreParsed() {
+        val cookies = one(ExportFixtures.exchanges().first { it.id == 2L }, masked = false).getJSONObject("response").getJSONArray("cookies")
+        assertEquals(2, cookies.length())
+        val first = cookies.getJSONObject(0)
+        assertEquals("/", first.getString("path"))
+        assertTrue(first.getBoolean("secure"))
+        assertTrue(first.getBoolean("httpOnly"))
+        assertEquals("2026-10-21T07:28:00.000Z", first.getString("expires"))
+        assertEquals("example.test", cookies.getJSONObject(1).getString("domain"))
+    }
+
+    @Test
+    fun aBinaryBodyKeepsItsSizeButNoText() {
+        // A binary body keeps its size, not its bytes.
+        val entry = one(ExportFixtures.exchanges().first { it.id == 6L })
+        val content = entry.getJSONObject("response").getJSONObject("content")
+        assertEquals(2_048, content.getInt("size"))
+        assertEquals("image/png", content.getString("mimeType"))
+        assertFalse(content.has("text"))
+        assertFalse(content.has("encoding"))
+        val state = entry.getJSONObject("_bugeye").getJSONObject("responseBodyState")
+        assertEquals("binary", state.getString("state"))
+        assertEquals(2_048, state.getInt("byteCount"))
+    }
+
+    @Test
+    fun aBodyThatWasNotCapturedKeepsItsSizeAndReason() {
+        val entry = one(
+            exchange(
+                1, "POST", requestBody = BodyCapture.TooLarge(2_000_000),
+                responseBody = BodyCapture.NotReadable("one-shot stream"), responseHeaders = emptyList(),
+            ),
+        )
+        val request = entry.getJSONObject("request")
+        assertFalse(request.has("postData"))
+        assertEquals(2_000_000, request.getInt("bodySize"))
+        val response = entry.getJSONObject("response")
+        assertEquals("x-unknown", response.getJSONObject("content").getString("mimeType"))
+        assertEquals(0, response.getJSONObject("content").getInt("size"))
+        assertEquals(-1, response.getInt("bodySize"))
+        val custom = entry.getJSONObject("_bugeye")
+        assertEquals("tooLarge", custom.getJSONObject("requestBodyState").getString("state"))
+        assertEquals(2_000_000, custom.getJSONObject("requestBodyState").getInt("byteCount"))
+        assertTrue(custom.getJSONObject("requestBodyState").has("reason"))
+        assertEquals("one-shot stream", custom.getJSONObject("responseBodyState").getString("reason"))
+        assertFalse(custom.getJSONObject("responseBodyState").has("text"))
+    }
+
+    @Test
+    fun truncatedAndIncompleteBodiesCarryTextByteCountAndReason() {
+        val entry = one(
+            exchange(
+                1, requestBody = BodyCapture.Truncated("abc", 900_000),
+                responseBody = BodyCapture.Incomplete("par", 3),
+            ),
+        )
+        assertEquals(900_000, entry.getJSONObject("request").getInt("bodySize"))
+        assertEquals("abc", entry.getJSONObject("request").getJSONObject("postData").getString("text"))
+        val custom = entry.getJSONObject("_bugeye")
+        assertEquals("truncated", custom.getJSONObject("requestBodyState").getString("state"))
+        assertEquals(900_000, custom.getJSONObject("requestBodyState").getInt("byteCount"))
+        assertEquals("incomplete", custom.getJSONObject("responseBodyState").getString("state"))
+        assertTrue(custom.getJSONObject("responseBodyState").has("reason"))
+    }
+
+    @Test
+    fun duplicateHeadersKeepTheirOrderAndRepeats() {
+        val entry = one(
+            exchange(
+                1, requestHeaders = listOf("X-A" to "1", "Accept" to "a", "X-A" to "2"),
+                responseHeaders = listOf("Set-Cookie" to "a=1", "Content-Type" to "text/plain", "Set-Cookie" to "b=2"),
+            ),
+            masked = false,
+        )
+        val request = entry.getJSONObject("request").getJSONArray("headers")
+        assertEquals(listOf("X-A=1", "Accept=a", "X-A=2"), (0 until 3).map { request.getJSONObject(it).let { h -> "${h.getString("name")}=${h.getString("value")}" } })
+        val response = entry.getJSONObject("response")
+        assertEquals(3, response.getJSONArray("headers").length())
+        assertEquals(listOf("a", "b"), (0 until 2).map { response.getJSONArray("cookies").getJSONObject(it).getString("name") })
+    }
+
+    @Test
+    fun everyCookieHeaderContributesCookies() {
+        val entry = one(exchange(1, requestHeaders = listOf("Cookie" to "a=1; b=2", "cookie" to "c=3;")), masked = false)
+        val cookies = entry.getJSONObject("request").getJSONArray("cookies")
+        assertEquals(listOf("a", "b", "c"), (0 until cookies.length()).map { cookies.getJSONObject(it).getString("name") })
+    }
+
+    @Test
+    fun queryStringIsPercentDecodedInOrderWithPlusKept() {
+        val request = one(ExportFixtures.exchanges().first { it.id == 1L }, masked = false).getJSONObject("request")
+        val query = request.getJSONArray("queryString")
+        assertEquals(
+            listOf("page=2", "q=a b+c", "flag="),
+            (0 until query.length()).map { query.getJSONObject(it).let { q -> "${q.getString("name")}=${q.getString("value")}" } },
+        )
+        val none = one(exchange(1, url = "https://a.test/#frag?x=1")).getJSONObject("request").getJSONArray("queryString")
+        assertEquals(0, none.length())
+    }
+
+    @Test
+    fun bodySizeIsMinusOneWhenUnknownAndZeroWhenThereIsNoBody() {
+        val request = one(exchange(1, requestBody = BodyCapture.Absent)).getJSONObject("request")
+        assertEquals(0, request.getInt("bodySize"))
+        assertFalse(request.has("postData"))
+        assertEquals(-1, HarExporter.bodySize(BodyCapture.Pending))
+        assertEquals(-1, HarExporter.bodySize(BodyCapture.NotReadable("x")))
+    }
+
+    @Test
+    fun bugeyeObjectCarriesIdAndState() {
+        val entry = one(ExportFixtures.exchanges().first { it.id == 4L }).getJSONObject("_bugeye")
+        assertEquals("completed", entry.getString("state"))
+        assertTrue(entry.getString("id").matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")))
+    }
+
+    @Test
+    fun theTextIsValidJson() {
+        JSONObject(HarExporter(true, "1").text(ExportFixtures.exchanges()))
+    }
+
+    @Test
+    fun aBodyStillBeingReadIsInFlightAndAnErrorIsFailed() {
+        val streaming = one(exchange(1, responseBody = BodyCapture.Pending))
+        assertEquals("inFlight", streaming.getJSONObject("_bugeye").getString("state"))
+        assertEquals(0, streaming.getInt("time"))
+        val failed = one(
+            exchange(2, error = "IOException: reset", responseBody = BodyCapture.Incomplete("par", 3)),
+        )
+        assertEquals("failed", failed.getJSONObject("_bugeye").getString("state"))
+        assertEquals("IOException: reset", failed.getJSONObject("response").getString("_error"))
+    }
+}

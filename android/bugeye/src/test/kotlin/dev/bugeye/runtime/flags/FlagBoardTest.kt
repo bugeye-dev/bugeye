@@ -9,6 +9,7 @@ import dev.bugeye.runtime.persist.settle
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -174,5 +175,50 @@ class FlagBoardTest {
         settle()
         assertEquals(ReadOnlyReason.READ_ERROR, board.readOnlyReason.value)
         assertTrue(file.isDirectory)
+    }
+
+    @Test
+    fun togglingRegisteringAndReadingFromManyThreadsIsConsistent() {
+        val flags = (1..20).map { Flag(key = "f$it", title = "t", description = "d", defaultEnabled = it % 2 == 0) }
+        val board = board()
+        settle()
+        val failures = AtomicInteger()
+        val lastHeard = AtomicReference<Set<String>>()
+        board.addListener { lastHeard.set(it) }
+        val threads = (0 until 4).map { t ->
+            Thread {
+                try {
+                    repeat(300) { i ->
+                        val flag = flags[(i + t) % flags.size]
+                        board.register(listOf(flag))
+                        board.set(flag, (i + t) % 3 == 0)
+                        board.isEnabled(flag.key)
+                        board.isEnabled(flag)
+                    }
+                } catch (_: Throwable) {
+                    failures.incrementAndGet()
+                }
+            }.also { it.start() }
+        }
+        threads.forEach { it.join(20_000) }
+        settle()
+        assertEquals(0, failures.get())
+        // What was written is the final state in memory, not some thread's older snapshot.
+        val saved = JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides")
+        assertEquals(board.overrides.value, saved.keys().asSequence().associateWith { saved.getBoolean(it) })
+        assertEquals(20, board.registered.value.size)
+    }
+
+    @Test
+    fun listenersAreCalledOnTheTogglingThread() {
+        val board = board()
+        board.register(listOf(checkout))
+        val heardOn = AtomicReference<Thread>()
+        board.addListener { heardOn.set(Thread.currentThread()) }
+        val toggler = Thread { board.set(checkout, true) }
+        toggler.start()
+        toggler.join()
+        assertTrue(heardOn.get() === toggler)
+        settle()
     }
 }

@@ -32,7 +32,6 @@ class BugeyeInterceptorTest {
     private class FakeHost : CaptureHost {
         val exchanges = CopyOnWriteArrayList<HttpExchange>()
         var mock: MockOutcome? = null
-        /** Runs when the interceptor asks for a rule, so a test can act at exactly that point. */
         var onResolve: (() -> Unit)? = null
         val asked = CopyOnWriteArrayList<List<Pair<String, String>>>()
         override val isInstalled = true
@@ -65,8 +64,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun trickledResponseReachesTheAppBeforeItEnds() {
-        // A raw socket server that will not send the second chunk until the client has read the
-        // first one: an interceptor that buffers ahead would deadlock here.
+        // Server holds the second chunk until the first is read; a buffering interceptor deadlocks.
         val firstChunkRead = CountDownLatch(1)
         val socket = ServerSocket(0)
         val serverThread = thread {
@@ -211,7 +209,7 @@ class BugeyeInterceptorTest {
     fun cancelingStopsAMockDelay() {
         host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "application/json"), "e30=", delayMillis = 30_000)
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
-        // Cancel as soon as the rule is looked up, so the delay is entered already canceled.
+        // Cancel on rule lookup so the delay starts already canceled.
         host.onResolve = { call.cancel() }
         try {
             call.execute()
@@ -243,7 +241,6 @@ class BugeyeInterceptorTest {
         client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { response ->
             assertEquals(listOf("a=1", "b=2"), response.headers("Set-Cookie"))
             assertEquals("yes", response.header("X-Mock"))
-            // No implicit Content-Type.
             assertEquals(null, response.header("Content-Type"))
             assertEquals("hi", response.body.string())
         }
@@ -292,7 +289,6 @@ class BugeyeInterceptorTest {
         assertEquals("real", text)
         assertTrue("took $tookMs ms", tookMs >= 290)
         assertEquals(1, server.requestCount)
-        // A real call, recorded as one.
         assertEquals(MockAction.PASSTHROUGH, host.only().mock?.action)
     }
 
@@ -300,7 +296,7 @@ class BugeyeInterceptorTest {
     fun cancelingStopsAPassthroughDelay() {
         host.mock = MockOutcome.Passthrough(delayMillis = 30_000)
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
-        // Cancel as soon as the rule is looked up, so the delay is entered already canceled.
+        // Cancel on rule lookup so the delay starts already canceled.
         host.onResolve = { call.cancel() }
         try {
             call.execute()
@@ -382,9 +378,6 @@ class BugeyeInterceptorTest {
 
     @Test
     fun requestBodyIsCapturedBeforeTheCallIsSent() {
-        // The recorded exchange exists only once the response headers are in, so a body that were
-        // read after the call would be the response's problem; here the capture is complete as soon
-        // as the exchange is, and the server saw the bytes once.
         server.enqueue(MockResponse.Builder().build())
         val body = "known".toRequestBody("text/plain".toMediaType())
         client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
@@ -471,7 +464,6 @@ class BugeyeInterceptorTest {
 
     @Test
     fun singlePassBodyNotFlaggedOneShotReachesTheServerIntact() {
-        // The review's probe: known length, but writeTo drains a stream opened up front.
         val stream = java.io.ByteArrayInputStream("hello world!".toByteArray())
         val body = object : RequestBody() {
             override fun contentType() = "text/plain".toMediaType()
@@ -586,7 +578,6 @@ class BugeyeInterceptorTest {
         host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
         var written = 0L
         val body = object : RequestBody() {
-            // No length: the size is only known by writing.
             override fun contentType() = "application/octet-stream".toMediaType()
             override fun writeTo(sink: BufferedSink) {
                 val chunk = ByteArray(64 * 1024)
@@ -603,8 +594,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aReaderThatStopsAtTheEndOfTheJsonIsNotIncomplete() {
-        // Chunked, so the length is unknown. A Gson-style reader consumes the closing brace and
-        // closes without reading on to EOF.
+        // Chunked, with a Gson-style reader that closes before EOF.
         val socket = ServerSocket(0)
         val serverThread = thread {
             socket.accept().use { conn ->
@@ -627,8 +617,6 @@ class BugeyeInterceptorTest {
 
         assertEquals(BodyCapture.Captured("""{"ok":true}""", 11), host.only().responseBody)
     }
-
-    // ---- Binary bodies ----
 
     private fun base64Of(bytes: ByteArray) = okio.Buffer().write(bytes).readByteString().base64()
 
@@ -665,8 +653,6 @@ class BugeyeInterceptorTest {
         assertEquals(BodyCapture.Binary(over.size.toLong(), null), host.exchanges[1].requestBody)
         assertEquals(over.size, server.takeRequest().body!!.size.toInt())
     }
-
-    // ---- Text or binary by the spec rule ----
 
     private fun serve(contentType: String?, body: ByteArray, vararg headers: Pair<String, String>) {
         val builder = MockResponse.Builder().body(okio.Buffer().write(body))
@@ -735,7 +721,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aMultiByteCharacterCutByTheSniffWindowStillCountsAsText() {
-        // 'é' is two bytes; put its first byte as the last byte of the 8 KiB window.
+        // 'é' is two bytes; its first byte lands last in the 8 KiB window.
         val text = "a".repeat(SNIFF_BYTES - 1) + "é" + "b".repeat(100)
         serve("application/octet-stream", text.toByteArray())
         readResponse()
@@ -820,8 +806,6 @@ class BugeyeInterceptorTest {
         assertEquals(BodyCapture.Captured("""{"a":1}""", 7), host.only().responseBody)
     }
 
-    // ---- Mock identity ----
-
     private fun get(path: String = "/") = client.newCall(Request.Builder().url(server.url(path)).build())
 
     @Test
@@ -849,8 +833,6 @@ class BugeyeInterceptorTest {
         assertEquals(null, host.only().mock)
     }
 
-    // ---- Redirects ----
-
     @Test
     fun aRedirectChainIsARowPerHopAndTheFinalCall() {
         server.enqueue(MockResponse.Builder().code(301).addHeader("Location", "/final").addHeader("Set-Cookie", "a=1").build())
@@ -867,7 +849,6 @@ class BugeyeInterceptorTest {
         assertEquals(HttpExchange.State.COMPLETED, hop.state)
         assertEquals(server.url("/start").toString(), hop.url)
         assertEquals("/final", hop.responseHeader("Location"))
-        // What OkHttp keeps of a prior response: no body.
         assertEquals(BodyCapture.Absent, hop.responseBody)
         assertEquals("r-9", hop.mock?.ruleId)
 
@@ -896,8 +877,6 @@ class BugeyeInterceptorTest {
         get().execute().use { it.body.string() }
         assertFalse(host.only().redirectHop)
     }
-
-    // ---- State ----
 
     @Test
     fun aCallIsInFlightFromTheHeadersUntilTheBodyEnds() {

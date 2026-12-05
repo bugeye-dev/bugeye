@@ -11,7 +11,7 @@ final class FlagBoardTests: XCTestCase {
     }
 
     func testDefaultValueIsUsedUntilChanged() {
-        board.register([Flag(key: "newHome", title: "New home", defaultValue: true),
+        board.register([Flag(key: "newHome", title: "New home", defaultEnabled: true),
                         Flag(key: "oldHome", title: "Old home")])
         drainMain()
         XCTAssertTrue(board.isEnabled("newHome"))
@@ -32,7 +32,7 @@ final class FlagBoardTests: XCTestCase {
     }
 
     func testResetRestoresDefaults() {
-        board.register([Flag(key: "a", title: "A", defaultValue: true)])
+        board.register([Flag(key: "a", title: "A", defaultEnabled: true)])
         drainMain()
         board.set("a", enabled: false)
         board.reset()

@@ -83,7 +83,7 @@ final class StorageRobustnessTests: XCTestCase {
         var accessed: [URL] = []
         SpecFile.accessObserver = { url in lock.lock(); accessed.append(url); lock.unlock() }
 
-        Bugeye.registerFlags([Flag(key: "f", title: "F", defaultValue: true)])
+        Bugeye.registerFlags([Flag(key: "f", title: "F", defaultEnabled: true)])
         XCTAssertTrue(Bugeye.isEnabled("f"), "the registered default")
         Bugeye.setFlag("f", enabled: false)
         XCTAssertTrue(Bugeye.isEnabled("f"), "setFlag did nothing")
@@ -666,7 +666,7 @@ final class StorageRobustnessTests: XCTestCase {
         let board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
         let done = expectation(description: "read on a background thread")
         DispatchQueue.global().async {
-            board.register([Flag(key: "k", title: "K", defaultValue: true)])
+            board.register([Flag(key: "k", title: "K", defaultEnabled: true)])
             XCTAssertTrue(board.isEnabled("k"), "the default does not wait for the main thread")
             done.fulfill()
         }

@@ -3,6 +3,7 @@ package dev.bugeye.runtime.crashes
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.LegacyMigration
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import java.io.File
@@ -24,10 +25,12 @@ import org.json.JSONObject
  */
 internal class CrashLog(
     private val dir: StorageDir,
+    private val legacyFile: (() -> File?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
+        legacyFile = { File(context.filesDir, LEGACY_FILE_NAME) },
     )
 
     private val _records = MutableStateFlow<List<CrashRecord>>(emptyList())
@@ -75,6 +78,7 @@ internal class CrashLog(
     fun findById(id: String): CrashRecord? = _records.value.firstOrNull { it.id == id }
 
     private fun load() {
+        legacyFile?.invoke()?.let { LegacyMigration.migrateCrashes(it, file) }
         when (val read = file.readLines()) {
             is SpecFile.LinesRead.Loaded -> {
                 // A torn last line (the process died mid-write) or any bad line is skipped, not fatal.
@@ -114,6 +118,7 @@ internal class CrashLog(
     companion object {
         const val FORMAT = "bugeye/crash-log"
         const val FILE_NAME = "crashes.jsonl"
+        const val LEGACY_FILE_NAME = "bugeye_crashes.jsonl"
         const val CAPACITY = 200
     }
 }

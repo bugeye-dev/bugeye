@@ -3,6 +3,7 @@ package dev.bugeye.runtime.webview
 import android.content.Context
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.FieldCap
+import dev.bugeye.runtime.persist.LegacyMigration
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
@@ -22,14 +23,17 @@ import org.json.JSONObject
  * throw away exactly the session being investigated. The in-memory sessions update at once; the
  * file is rewritten whole on the I/O thread (a session keeps growing after it is first recorded)
  * and only ever holds masked data: no auth token, no payload, URLs, attribute values and storage
- * values masked by [dev.bugeye.runtime.privacy.Redactor].
+ * values masked by [dev.bugeye.runtime.privacy.Redactor]. Migrating the legacy file scrubs it the
+ * same way, and the legacy file is deleted on every start once the new one exists.
  */
 internal class WebTrail(
     private val dir: StorageDir,
+    private val legacyFile: (() -> File?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
+        legacyFile = { File(context.filesDir, LEGACY_FILE_NAME) },
     )
 
     private val lock = Any()
@@ -132,6 +136,7 @@ internal class WebTrail(
     }
 
     private fun load() {
+        legacyFile?.invoke()?.let { LegacyMigration.migrateWebTrail(it, file) }
         val read = file.readDocument { parse(it) }
         if (read !is SpecFile.DocumentRead.Loaded) return
         // On disk oldest first; held newest first. Re-masked, in case another writer left something behind.
@@ -152,6 +157,7 @@ internal class WebTrail(
     companion object {
         const val FORMAT = "bugeye/web-trail"
         const val FILE_NAME = "web-trail.json"
+        const val LEGACY_FILE_NAME = "bugeye_web_trail.json"
         const val MAX_SESSIONS = 20
         const val MAX_ENTRIES_PER_SESSION = 200
 

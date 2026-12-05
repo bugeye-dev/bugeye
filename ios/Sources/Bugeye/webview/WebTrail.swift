@@ -2,56 +2,30 @@ import Foundation
 import Combine
 import WebKit
 
+/// The web trail (`web-trail.json`). The in-memory sessions update at once on the main thread;
+/// the file is read and written on the I/O queue, and only ever holds masked data.
 final class WebTrail: ObservableObject {
-    static let shared = WebTrail(fileURL: WebTrail.defaultFileURL)
+    static let shared = WebTrail(fileURL: BugeyeStorage.fileURL("web-trail.json"))
     static let maxSessions = 20
     static let maxEntriesPerSession = 200
-    /// One injected value (e.g. the whole currentUser JSON) is kept up to this many characters.
-    static let maxValueLength = 32_768
+    /// One injected value (e.g. the whole currentUser JSON) is kept up to this many bytes.
+    static let maxValueLength = FieldCap.storageValue
 
-    /// Newest first. Main thread only — WebKit delivers delegate and script-message callbacks there.
+    /// Newest first. Main thread only: WebKit delivers delegate and script-message callbacks there.
     @Published private(set) var sessions: [WebVisit] = []
 
-    private let fileURL: URL?
-    private let ioQueue = DispatchQueue(label: "dev.bugeye.webviews")
-
-    private static var defaultFileURL: URL? {
-        guard let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("bugeye_webviews.json")
-    }
+    private let file: SpecFile?
+    /// On `ioQueue` only: the visits as last seen on disk, newest first (masked copies).
+    private var onDisk: [WebVisit] = []
 
     init(fileURL: URL?) {
-        self.fileURL = fileURL
-        guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return }
-        if let decoded = Self.decodeSessions(data) {
-            // Stored oldest first.
-            sessions = Array(decoded.reversed().prefix(Self.maxSessions))
-        } else {
-            // Not a list of sessions at all. Set the file aside rather than let the next write
-            // replace it: what the user had stays recoverable.
-            let aside = fileURL.appendingPathExtension("unreadable")
-            try? FileManager.default.removeItem(at: aside)
-            try? FileManager.default.moveItem(at: fileURL, to: aside)
-        }
-    }
-
-    /// Decodes each session on its own, so one damaged or newer-format entry costs only itself.
-    /// Returns nil when `data` is not a JSON array.
-    private static func decodeSessions(_ data: Data) -> [WebVisit]? {
-        struct Lossy: Decodable {
-            let value: WebVisit?
-            init(from decoder: Decoder) throws { value = try? WebVisit(from: decoder) }
-        }
-        guard let boxes = try? decoder.decode([Lossy].self, from: data) else { return nil }
-        return boxes.compactMap(\.value)
+        file = fileURL.map { SpecFile(url: $0, format: "bugeye/web-trail") }
+        BugeyeStorage.ioQueue.async { [self] in load() }
     }
 
     func startSession(requestedURL: URL, authToken: String?) -> UUID {
         let session = WebVisit(startedAt: Date(), requestedURL: requestedURL.absoluteString,
-                                             authToken: authToken)
+                               authToken: authToken)
         sessions.insert(session, at: 0)
         if sessions.count > Self.maxSessions {
             sessions.removeLast(sessions.count - Self.maxSessions)
@@ -77,10 +51,7 @@ final class WebTrail: ObservableObject {
     }
 
     func storage(_ operation: StorageOperation, key: String?, value: String?, for id: UUID) {
-        let kept = value.map { text -> String in
-            guard text.count > Self.maxValueLength else { return text }
-            return String(text.prefix(Self.maxValueLength)) + "… (cut at \(Self.maxValueLength) of \(text.count) characters)"
-        }
+        let kept = FieldCap.truncate(value, toBytes: Self.maxValueLength)
         mutate(id) { session in
             session.localStorage.append(.init(operation: operation, key: key, value: kept, timestamp: Date()))
             if session.localStorage.count > Self.maxEntriesPerSession {
@@ -91,9 +62,9 @@ final class WebTrail: ObservableObject {
 
     func clear() {
         sessions.removeAll()
-        let fileURL = fileURL
-        ioQueue.async {
-            if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+        BugeyeStorage.ioQueue.async { [self] in
+            onDisk = []
+            file?.remove()
         }
     }
 
@@ -105,32 +76,32 @@ final class WebTrail: ObservableObject {
     }
 
     /// Whole-file rewrite off the main thread, in order, so a slow write never stalls a page load.
+    /// Masking happens here too, so no secret reaches the queue's copy either.
     private func persist() {
-        guard let fileURL else { return }
-        let snapshot = sessions.reversed().map(\.persistable)
-        ioQueue.async {
-            guard let data = try? Self.encoder.encode(snapshot) else { return }
-            try? data.write(to: fileURL, options: .atomic)
+        let snapshot = sessions
+        BugeyeStorage.ioQueue.async { [self] in
+            let masked = snapshot.map(\.persistable)
+            // Visits still on disk that this process has not seen (a write racing the first load)
+            // stay, older than everything in the snapshot.
+            let known = Set(masked.map(\.id))
+            let merged = masked + onDisk.filter { !known.contains($0.id) }
+            onDisk = Array(merged.prefix(Self.maxSessions))
+            file?.writeDocument(WebTrailDocument(visits: onDisk.reversed()))
         }
     }
 
     /// Waits for pending writes. Tests only.
-    func flush() {
-        ioQueue.sync {}
+    func flush() { BugeyeStorage.flush() }
+
+    private func load() {
+        guard let file else { return }
+        guard case .loaded(let document) = file.readDocument(WebTrailDocument.self) else { return }
+        // On disk oldest first; held newest first.
+        let loaded = Array(document.visits.map(\.persistable).reversed().prefix(Self.maxSessions))
+        onDisk = loaded
+        DispatchQueue.main.async { [self] in
+            let known = Set(sessions.map(\.id))
+            sessions = Array((sessions + loaded.filter { !known.contains($0.id) }).prefix(Self.maxSessions))
+        }
     }
-
-    private static let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .millisecondsSince1970
-        return encoder
-    }()
-
-    private static let decoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .millisecondsSince1970
-        return decoder
-    }()
 }
-
-/// One per web view. Owns the session id, so writes from two web views open at once land on
-/// the right session.

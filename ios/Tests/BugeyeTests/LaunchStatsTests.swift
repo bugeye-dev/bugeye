@@ -18,6 +18,7 @@ final class LaunchStatsTests: XCTestCase {
 
     func testKeepsTheLastElevenNewestFirstAndAverages() {
         let store = LaunchStats(fileURL: fileURL)
+        settle()
         for duration in 1...13 {
             store.add(.coldStart, durationMs: duration * 100)
         }
@@ -33,8 +34,10 @@ final class LaunchStatsTests: XCTestCase {
         let store = LaunchStats(fileURL: fileURL)
         store.add(.fullyDrawn, durationMs: 2400, prewarmed: true)
         store.add(.hotStart, durationMs: 180)
+        settle()
 
         let relaunched = LaunchStats(fileURL: fileURL)
+        settle()
         XCTAssertEqual(relaunched.samples[.fullyDrawn]?.first?.durationMs, 2400)
         XCTAssertEqual(relaunched.samples[.fullyDrawn]?.first?.prewarmed, true)
         XCTAssertEqual(relaunched.samples[.hotStart]?.first?.durationMs, 180)
@@ -46,12 +49,25 @@ final class LaunchStatsTests: XCTestCase {
         XCTAssertNil(store.samples[.coldStart])
     }
 
-    func testAnUnknownMetricInTheFileIsIgnoredNotFatal() throws {
-        let json = #"{"COLD_START":[{"durationMs":900,"timestamp":1800000000000,"prewarmed":false}],"WARM_START":[{"durationMs":1,"timestamp":1,"prewarmed":false}]}"#
+    func testAnUnknownMetricInTheFileIsSkippedNotFatal() throws {
+        let json = #"{"format":"bugeye/launch-stats","version":1,"samples":[{"metric":"coldStart","durationMs":900,"timestamp":1800000000000},{"metric":"warpDrive","durationMs":1,"timestamp":1}]}"#
         try Data(json.utf8).write(to: fileURL)
         let store = LaunchStats(fileURL: fileURL)
+        settle()
         XCTAssertEqual(store.samples[.coldStart]?.first?.durationMs, 900)
         XCTAssertEqual(store.samples.count, 1)
+    }
+
+    func testTheFileIsAFlatOldestFirstSampleListInSpecNames() throws {
+        let store = LaunchStats(fileURL: fileURL)
+        store.add(.coldStart, durationMs: 100, prewarmed: true)
+        store.add(.fullyDrawn, durationMs: 200)
+        settle()
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any])
+        let samples = try XCTUnwrap(object["samples"] as? [[String: Any]])
+        XCTAssertEqual(samples.map { $0["metric"] as? String }, ["coldStart", "fullyDrawn"])
+        XCTAssertEqual(samples.first?["prewarmed"] as? Bool, true)
+        XCTAssertNil(samples.last?["prewarmed"], "false is omitted")
     }
 
     func testProcessStartIsInThePast() throws {

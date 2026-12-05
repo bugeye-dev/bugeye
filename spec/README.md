@@ -193,6 +193,7 @@ JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-
 - `navigations: [{url, phase, timestamp}]`; `phase`: `started`, `committed`, `finished`, `redirected`, `blocked`, `historyUpdated`, `openedExternally`.
 - `storage: [{op, key?, value?, timestamp}]`; `op`: `set` (needs `key`), `remove` (needs `key`, no `value`), `clear` (no `key`, no `value`). Values are masked by the redaction rule using `key`.
 - The auth token and the load payload are **never** written. The current URL is the last navigation's `url`, else `requestedUrl`.
+- A visit belongs to one web view. When a tracked web view starts a main-frame load and has no visit, it claims the newest visit that no web view has claimed yet (one opened by the host just before loading), or else opens a visit whose `requestedUrl` is that URL. Its navigations and storage writes go to that visit only.
 - The file is capped at **8 MiB** of encoded JSON. Writers evict the oldest visits first; if the newest visit alone is over the cap, its oldest storage entries and navigations go first.
 
 | Android `Phase` | iOS | Spec |

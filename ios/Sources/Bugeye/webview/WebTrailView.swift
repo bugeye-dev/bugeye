@@ -300,6 +300,9 @@ struct WebVisitDetailView: View {
         case .openedInSafari: return "to Safari"
         case .committed: return "committed"
         case .finished: return "finished"
+        case .redirected: return "redirected"
+        case .blocked: return "blocked"
+        case .historyUpdated: return "history updated"
         }
     }
 
@@ -309,6 +312,9 @@ struct WebVisitDetailView: View {
         case .openedInSafari: return BugeyeTheme.error
         case .committed: return Color.indigo
         case .finished: return BugeyeTheme.success
+        case .redirected: return BugeyeTheme.textSecondary
+        case .blocked: return BugeyeTheme.error
+        case .historyUpdated: return BugeyeTheme.textSecondary
         }
     }
 

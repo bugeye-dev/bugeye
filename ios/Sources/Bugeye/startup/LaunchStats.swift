@@ -2,41 +2,40 @@ import Foundation
 import Combine
 import UIKit
 
+/// Launch timings (`launch-stats.json`). The in-memory samples update at once on the caller's
+/// thread (main); the file is read and written on the I/O queue.
 final class LaunchStats: ObservableObject {
-    static let shared = LaunchStats(fileURL: LaunchStats.defaultFileURL)
+    static let shared = LaunchStats(fileURL: BugeyeStorage.fileURL("launch-stats.json"))
     static let maxSamples = 11
 
     /// Newest first per metric. Main thread only.
     @Published private(set) var samples: [LaunchMetric: [LaunchSample]] = [:]
 
-    private let fileURL: URL?
-
-    private static var defaultFileURL: URL? {
-        guard let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory.appendingPathComponent("bugeye_benchmarks.json")
-    }
+    private let file: SpecFile?
+    /// On `ioQueue` only: the file's flat list, oldest first.
+    private var onDisk: [SpecLaunchSample] = []
 
     init(fileURL: URL?) {
-        self.fileURL = fileURL
-        guard let fileURL, let data = try? Data(contentsOf: fileURL),
-              let decoded = try? Self.decoder.decode([String: [LaunchSample]].self, from: data) else { return }
-        // Keyed by raw value so a metric renamed or retired later is dropped instead of failing the load.
-        for (key, list) in decoded {
-            if let metric = LaunchMetric(rawValue: key) {
-                samples[metric] = Array(list.prefix(Self.maxSamples))
-            }
-        }
+        file = fileURL.map { SpecFile(url: $0, format: "bugeye/launch-stats") }
+        BugeyeStorage.ioQueue.async { [self] in load() }
     }
+
+    /// Waits for pending I/O. Tests only.
+    func flush() { BugeyeStorage.flush() }
 
     func add(_ metric: LaunchMetric, durationMs: Int, prewarmed: Bool = false) {
         guard durationMs >= 0 else { return }
+        let sample = LaunchSample(durationMs: durationMs, timestamp: Date(), prewarmed: prewarmed)
         var list = samples[metric] ?? []
-        list.insert(LaunchSample(durationMs: durationMs, timestamp: Date(), prewarmed: prewarmed), at: 0)
+        list.insert(sample, at: 0)
         samples[metric] = Array(list.prefix(Self.maxSamples))
-        persist()
+        let record = SpecLaunchSample(metric: metric.specName, durationMs: durationMs,
+                                      timestamp: sample.timestamp, prewarmed: prewarmed)
+        BugeyeStorage.ioQueue.async { [self] in
+            onDisk.append(record)
+            onDisk = LaunchStatsDocument(samples: onDisk).trimmed(perMetric: Self.maxSamples)
+            file?.writeDocument(LaunchStatsDocument(samples: onDisk))
+        }
     }
 
     func average(_ metric: LaunchMetric) -> Int? {
@@ -46,29 +45,26 @@ final class LaunchStats: ObservableObject {
 
     func clear() {
         samples = [:]
-        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
-    }
-
-    /// Synchronous and tiny (at most 44 samples): a launch sample must not be lost if the app is
-    /// killed straight after.
-    private func persist() {
-        guard let fileURL else { return }
-        let keyed = Dictionary(uniqueKeysWithValues: samples.map { ($0.key.rawValue, $0.value) })
-        if let data = try? Self.encoder.encode(keyed) {
-            try? data.write(to: fileURL, options: .atomic)
+        BugeyeStorage.ioQueue.async { [self] in
+            onDisk = []
+            file?.remove()
         }
     }
 
-    private static let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .millisecondsSince1970
-        encoder.outputFormatting = .sortedKeys
-        return encoder
-    }()
-
-    private static let decoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .millisecondsSince1970
-        return decoder
-    }()
+    private func load() {
+        guard let file else { return }
+        guard case .loaded(let document) = file.readDocument(LaunchStatsDocument.self) else { return }
+        let trimmed = document.trimmed(perMetric: Self.maxSamples)
+        // Samples taken before the load finished are already in `onDisk`, after the loaded ones.
+        onDisk = LaunchStatsDocument(samples: trimmed + onDisk).trimmed(perMetric: Self.maxSamples)
+        DispatchQueue.main.async { [self] in
+            for metric in LaunchMetric.allCases {
+                let older = trimmed.filter { $0.metric == metric.specName }.reversed().map {
+                    LaunchSample(durationMs: $0.durationMs, timestamp: $0.timestamp, prewarmed: $0.prewarmed)
+                }
+                guard !older.isEmpty else { continue }
+                samples[metric] = Array(((samples[metric] ?? []) + older).prefix(Self.maxSamples))
+            }
+        }
+    }
 }

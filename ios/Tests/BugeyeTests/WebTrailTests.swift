@@ -19,6 +19,7 @@ final class WebTrailTests: XCTestCase {
 
     func testSessionsSurviveARelaunchNewestFirst() {
         let store = WebTrail(fileURL: fileURL)
+        settle()
         let first = store.startSession(requestedURL: URL(string: "https://a.test/one")!, authToken: nil)
         let second = store.startSession(requestedURL: URL(string: "https://a.test/two?isapp=true")!, authToken: "jwt")
         store.storage(.set, key: "currentUser", value: "{}", for: second)
@@ -26,6 +27,7 @@ final class WebTrailTests: XCTestCase {
         store.flush()
 
         let relaunched = WebTrail(fileURL: fileURL)
+        settle()
         XCTAssertEqual(relaunched.sessions.map(\.id), [second, first])
         XCTAssertNil(relaunched.sessions.first?.authToken, "the token is memory-only")
         XCTAssertEqual(relaunched.sessions.first?.localStorage.first?.key, "currentUser")
@@ -47,30 +49,36 @@ final class WebTrailTests: XCTestCase {
             XCTAssertFalse(onDisk.contains(secret), secret)
         }
         let relaunched = WebTrail(fileURL: fileURL)
+        settle()
         let writes = try XCTUnwrap(relaunched.sessions.first?.localStorage)
         XCTAssertEqual(writes.map(\.value), [Redactor.mask, #"{"id":7,"accessToken":"••••"}"#, "dark"])
     }
 
-    func testFilesWrittenByAnOlderVersionStillLoadWithoutTheirToken() throws {
-        let old = #"""
-        [{"id":"6A1F9F0E-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedURL":"https://a.test",
-          "authToken":"legacy-secret","title":"Old","localStorage":[],"navigations":[]},
-         {"broken":true}]
+    func testABadVisitCostsOnlyItself() throws {
+        let doc = #"""
+        {"format":"bugeye/web-trail","version":1,"visits":[
+          {"id":"6a1f9f0e-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedUrl":"https://a.test",
+           "title":"Old","navigations":[],"storage":[],"authToken":"ignored-secret"},
+          {"broken":true}]}
         """#
-        try Data(old.utf8).write(to: fileURL)
+        try Data(doc.utf8).write(to: fileURL)
         let store = WebTrail(fileURL: fileURL)
-        XCTAssertEqual(store.sessions.map(\.title), ["Old"], "a damaged entry costs only itself")
+        settle()
+        XCTAssertEqual(store.sessions.map(\.title), ["Old"])
         XCTAssertNil(store.sessions.first?.authToken)
     }
 
     func testAnUnreadableFileIsSetAsideNotOverwritten() throws {
-        try Data("not json".utf8).write(to: fileURL)
-        let aside = fileURL.appendingPathExtension("unreadable")
-        defer { try? FileManager.default.removeItem(at: aside) }
-        let store = WebTrail(fileURL: fileURL)
+        let directory = makeTempDirectory()
+        let url = directory.appendingPathComponent("web-trail.json")
+        try Data("not json".utf8).write(to: url)
+        let store = WebTrail(fileURL: url)
         _ = store.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)
-        store.flush()
-        XCTAssertEqual(try String(contentsOf: aside, encoding: .utf8), "not json")
+        settle()
+        let aside = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            .filter { $0.hasPrefix("web-trail.json.unreadable-") }
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(try String(contentsOf: directory.appendingPathComponent(aside[0]), encoding: .utf8), "not json")
     }
 
     func testCopyJSONIsMaskedByDefault() throws {
@@ -137,6 +145,7 @@ final class WebTrailTests: XCTestCase {
     /// report localStorage writes, ignore sessionStorage, and never stop the write itself.
     func testInjectedScriptReportsLocalStorageWritesFromARealPage() {
         let store = WebTrail(fileURL: fileURL)
+        settle()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         let tracker = WebViewTracker.attach(to: configuration.userContentController, store: store)

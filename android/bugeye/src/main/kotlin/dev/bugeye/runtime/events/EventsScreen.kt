@@ -34,6 +34,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.CaptionText
@@ -46,7 +47,6 @@ import dev.bugeye.runtime.theme.VGap
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import org.json.JSONArray
 import org.json.JSONObject
 import dev.bugeye.events.EventEntry
 
@@ -308,22 +308,12 @@ internal fun LogEmptyState(title: String, detail: String) {
     }
 }
 
-/** A self-contained JSON dump of one captured event, for pasting into a bug report / chat. */
-internal fun EventEntry.toShareableJson(): String = JSONObject().apply {
-        put("declaredName", declaredName)
-    put("sentName", sentName)
-    put("wasRenamed", wasRenamed)
-    category?.let { put("category", it) }
-    put("destinations", JSONArray(destinations))
-    put("when", logDateFormat.format(Date(timestampMillis)))
-    put("sentProperties", JSONObject(sentProperties.toMap()))
-    put("declaredProperties", JSONObject(declaredProperties.toMap()))
-    put("droppedProperties", JSONArray(droppedProperties))
-}.toString(2)
+/** The spec JSON of one captured event, masked, for pasting into a bug report / chat. */
+internal fun EventEntry.toShareableJson(): String = toSpecJson(masked = true).toString(2)
 
-/** A JSON dump of the registered global properties, for pasting into a bug report / chat. */
+/** A JSON dump of the registered global properties, masked by property name, for pasting into a bug report / chat. */
 internal fun Map<String, String>.toShareableJson(): String =
-    JSONObject(this.toSortedMap().toMap()).toString(2)
+    JSONObject(this.toSortedMap().mapValues { (key, value) -> if (Redactor.isSensitiveName(key)) Redactor.MASK else value }).toString(2)
 
 internal val logTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 internal val logDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)

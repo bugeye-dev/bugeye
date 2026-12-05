@@ -17,6 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
@@ -57,47 +62,76 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
     val readOnlyReason by store.readOnlyReason.collectAsState()
     val transfer = rememberTransfer(store)
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TitleText(text = "Mock rules", color = MockOnSurface, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onEdit(null) }) {
-                CaptionText(text = "New rule", color = MockAccent)
-            }
-            TransferMenu(transfer, hasRules = rules.isNotEmpty())
-        }
-        CaptionText(
-            text = "The first enabled rule that matches wins. A match is answered, failed or passed on as the rule says.",
-            color = MockOnSurfaceMuted,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        ReadOnlyNotice(readOnlyReason)
-        transfer.status?.let { CaptionText(text = it, color = MockOnSurfaceMuted, modifier = Modifier.padding(horizontal = 20.dp)) }
-        VGap.H8()
-
-        if (rules.isEmpty()) {
-            MockEmptyState(
-                "No mock rules",
-                "Create one here, or open a captured call and tap \"Mock this call\".",
-            )
-            return
-        }
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(rules, key = { it.id }) { rule ->
-                MockRuleRow(
-                    rule = rule,
-                    onToggle = { store.setEnabled(rule.id, it) },
-                    onClick = { onEdit(rule.id) },
-                    onDelete = { store.delete(rule.id) },
+    val snackbars = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val onDelete = { id: String ->
+        store.delete(id)?.let { deleted ->
+            scope.launch {
+                snackbars.currentSnackbarData?.dismiss()
+                val result = snackbars.showSnackbar(
+                    message = "Rule deleted",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Long,
                 )
+                if (result == SnackbarResult.ActionPerformed) store.restore(deleted)
             }
+        }
+        Unit
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TitleText(text = "Mock rules", color = MockOnSurface, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onEdit(null) }) {
+                    CaptionText(text = "New rule", color = MockAccent)
+                }
+                TransferMenu(transfer, hasRules = rules.isNotEmpty())
+            }
+            CaptionText(
+                text = "The first enabled rule that matches wins. A match is answered, failed or passed on as the rule says.",
+                color = MockOnSurfaceMuted,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            ReadOnlyNotice(readOnlyReason)
+            transfer.status?.let { CaptionText(text = it, color = MockOnSurfaceMuted, modifier = Modifier.padding(horizontal = 20.dp)) }
+            VGap.H8()
+
+            if (rules.isEmpty()) {
+                MockEmptyState(
+                    "No mock rules",
+                    "Create one here, or open a captured call and tap \"Mock this call\".",
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(rules, key = { it.id }) { rule ->
+                        MockRuleRow(
+                            rule = rule,
+                            onToggle = { store.setEnabled(rule.id, it) },
+                            onClick = { onEdit(rule.id) },
+                            onDelete = { onDelete(rule.id) },
+                        )
+                    }
+                }
+            }
+        }
+        SnackbarHost(
+            hostState = snackbars,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                containerColor = BugeyeTheme.surfaceRaised,
+                contentColor = MockOnSurface,
+                actionColor = MockAccent,
+            )
         }
     }
 }

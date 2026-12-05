@@ -7,6 +7,7 @@ import dev.bugeye.runtime.persist.LegacyMigration
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.ReadOnlyState
 import dev.bugeye.runtime.persist.SpecFile
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.UnknownContentException
 import java.io.File
@@ -106,7 +107,7 @@ internal class CrashLog(
     }
 
     private fun apply(entry: CrashRecord) {
-        val line = Line(entry, entry.toJson().toString())
+        val line = Line(entry, SpecJson.text(entry.toJson()))
         val combined = listOf(line) + persisted
         persisted = trim(combined)
         if (persisted.size < combined.size || needsRewrite) {

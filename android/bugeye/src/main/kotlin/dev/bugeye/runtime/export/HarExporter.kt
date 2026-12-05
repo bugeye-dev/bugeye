@@ -3,6 +3,7 @@ package dev.bugeye.runtime.export
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.mocking.MockRule
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
 import java.io.StringWriter
 import java.io.Writer
@@ -24,14 +25,14 @@ internal class HarExporter(
 
     /**
      * Streams one entry at a time, so memory holds about one exchange however many calls there are.
-     * Same bytes as `document(exchanges).toString(2)`. [isCancelled] is checked between entries.
+     * Same bytes as `SpecJson.text(document(exchanges), 2)`. [isCancelled] is checked between entries.
      */
     fun write(exchanges: List<HttpExchange>, out: Writer, isCancelled: () -> Boolean = { false }) {
         val order = orderOf(exchanges)
         // Render the frame around two stand-in lines and cut between them, to match the library's text.
-        val frame = frameWith(JSONArray().put(PLACEHOLDER).put(PLACEHOLDER)).toString(2)
+        val frame = SpecJson.text(frameWith(JSONArray().put(PLACEHOLDER).put(PLACEHOLDER)), 2)
         if (order.isEmpty()) {
-            out.write(frameWith(JSONArray()).toString(2))
+            out.write(SpecJson.text(frameWith(JSONArray()), 2))
             return
         }
         val marker = frame.indexOf("\"$PLACEHOLDER\"")
@@ -45,7 +46,7 @@ internal class HarExporter(
             if (!first) out.write(",\n")
             first = false
             out.write(indent)
-            out.write(entry(exchanges[index]).toString(2).replace("\n", "\n$indent"))
+            out.write(SpecJson.text(entry(exchanges[index]), 2).replace("\n", "\n$indent"))
         }
         out.write(frame, lineEnd, frame.length - lineEnd)
     }

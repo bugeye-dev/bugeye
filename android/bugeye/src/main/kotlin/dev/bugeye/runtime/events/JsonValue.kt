@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.events
 
 import android.annotation.SuppressLint
+import dev.bugeye.runtime.persist.SpecJson
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.text.SimpleDateFormat
@@ -40,8 +41,8 @@ internal sealed class JsonValue {
     }
 
     fun displayText(): String = when (this) {
-        is Arr -> (toJson() as JSONArray).toString(2)
-        is Obj -> (toJson() as JSONObject).toString(2)
+        is Arr -> SpecJson.text(toJson() as JSONArray, 2)
+        is Obj -> SpecJson.text(toJson() as JSONObject, 2)
         else -> searchText()
     }
 

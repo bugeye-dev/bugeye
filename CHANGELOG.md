@@ -55,6 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Edits made while saved data is still loading are kept, and frequent writes are batched.
 - Mock regex matching is bounded in length and time, and one broken rule never stops the others.
 - Android: secure windows are never captured in screenshots.
+- Android: exports and copied JSON write `/` plainly, as iOS does, so URLs in a HAR no longer read `https:\/\/`. The spec now says writers do not escape `/` and readers accept both.
 - The web trail is capped at 8 MiB on disk.
 - iOS: after a redirect, the final exchange shows the last request sent, not the original.
 

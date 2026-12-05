@@ -20,6 +20,7 @@ python3 spec/tools/validate.py
 ## Conventions
 
 - JSON, UTF-8, no BOM. Keys are camelCase; acronyms are words (`url`, `requestedUrl`, `id`).
+- **Slashes.** Writers do not escape `/` (write `https://x/y`, not `https:\/\/x\/y`); readers must accept both.
 - **Ids** are strings holding a UUID. Writers emit lowercase; readers compare case-insensitively.
 - **Instants** are integer epoch milliseconds (UTC). A record's own time is `timestamp`; any other instant ends in `At` (`startedAt`, `createdAt`).
 - **Durations** are non-negative integers ending in `Ms` (`durationMs`, `delayMs`).

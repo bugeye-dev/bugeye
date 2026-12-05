@@ -69,7 +69,7 @@ internal object LegacyMigration {
         }
         if (lines.isNotEmpty() && entries.isEmpty()) return
         val kept = CrashTrimPolicy.trim(entries.asReversed(), CrashLog.CAPACITY)
-        if (!to.rewrite(kept.asReversed().map { it.capped().toJson().toString() })) return
+        if (!to.rewrite(kept.asReversed().map { SpecJson.text(it.capped().toJson()) })) return
         legacy.delete()
     }
 

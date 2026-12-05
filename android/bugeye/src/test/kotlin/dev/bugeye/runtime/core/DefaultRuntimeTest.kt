@@ -53,6 +53,7 @@ class DefaultRuntimeTest {
         }
 
         override fun open(context: Context?) = Unit
+        override fun close() = Unit
         override fun recordExchange(exchange: HttpExchange) {
             calls += "exchange:${exchange.id}"
         }

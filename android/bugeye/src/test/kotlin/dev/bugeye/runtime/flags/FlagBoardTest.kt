@@ -107,6 +107,18 @@ class FlagBoardTest {
     }
 
     @Test
+    fun aFlagSetByKeyIsEnabledAndHeard() {
+        val board = board()
+        board.register(listOf(checkout, banner))
+        val heard = mutableListOf<Set<String>>()
+        board.addListener { heard += it }
+        board.set("checkout", true)
+        assertTrue(board.isEnabled("checkout"))
+        assertEquals(listOf(setOf("checkout", "banner")), heard)
+        settle()
+    }
+
+    @Test
     fun aNewerFlagsFileIsLeftAlone() {
         val file = File(folder.root, "flags.json")
         file.writeText("""{"format":"bugeye/flags","version":2,"overrides":{"checkout":true}}""")

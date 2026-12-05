@@ -47,6 +47,7 @@ class BugeyeInterceptorOnOkHttp4Test {
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun configure(config: BugeyeConfig) = Unit
         override fun open(context: Context?) = Unit
+        override fun close() = Unit
         override fun logEvent(
             name: String,
             properties: Map<String, Any?>,
@@ -58,6 +59,7 @@ class BugeyeInterceptorOnOkHttp4Test {
         override fun setGlobalProperties(properties: Map<String, Any?>) = Unit
         override fun registerFlags(flags: List<Flag>) = Unit
         override fun isEnabled(key: String): Boolean = false
+        override fun setFlag(key: String, enabled: Boolean) = Unit
         override fun addFlagsListener(listener: FlagsListener): AutoCloseable = AutoCloseable { }
         override fun setLinks(links: List<DevLink>) = Unit
         override fun recordWebStorage(key: String, value: String) = Unit

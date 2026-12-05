@@ -103,9 +103,11 @@ internal class FlagBoard(
      * Switches [flag] by hand. Listeners are called on this thread, after the change, with the keys
      * that are enabled at that moment.
      */
-    fun set(flag: Flag, isEnabled: Boolean) {
+    fun set(flag: Flag, isEnabled: Boolean) = set(flag.key, isEnabled)
+
+    fun set(key: String, isEnabled: Boolean) {
         val enabledKeys = synchronized(lock) {
-            val updated = _overrides.value + (flag.key to isEnabled)
+            val updated = _overrides.value + (key to isEnabled)
             _overrides.value = updated
             _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
         }

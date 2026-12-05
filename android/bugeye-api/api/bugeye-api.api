@@ -1,8 +1,10 @@
 public final class dev/bugeye/Bugeye {
 	public static final field INSTANCE Ldev/bugeye/Bugeye;
 	public static final fun addFlagsListener (Ldev/bugeye/FlagsListener;)Ljava/lang/AutoCloseable;
+	public static final fun close ()V
 	public static final fun configure (Ldev/bugeye/BugeyeConfig;)V
 	public static final synthetic fun configure (Lkotlin/jvm/functions/Function1;)V
+	public static final fun getVersion ()Ljava/lang/String;
 	public static final fun isEnabled (Ljava/lang/String;)Z
 	public static final fun isInstalled ()Z
 	public static final fun leaveBreadcrumb (Ljava/lang/String;)V
@@ -22,6 +24,7 @@ public final class dev/bugeye/Bugeye {
 	public static final fun open (Landroid/content/Context;)V
 	public static synthetic fun open$default (Landroid/content/Context;ILjava/lang/Object;)V
 	public static final fun registerFlags ([Ldev/bugeye/flags/Flag;)V
+	public static final fun setFlag (Ljava/lang/String;Z)V
 	public static final fun setGlobalProperties (Ljava/util/Map;)V
 	public static final fun setLinks (Ljava/util/List;)V
 }

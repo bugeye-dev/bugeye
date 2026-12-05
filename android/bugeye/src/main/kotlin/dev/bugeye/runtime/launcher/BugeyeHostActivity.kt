@@ -13,6 +13,7 @@ import dev.bugeye.runtime.export.ExportLifecycle
 internal class BugeyeHostActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        current = this
         // Edge-to-edge is mandatory at recent target SDKs, so it is opted into explicitly and the
         // bar icons pinned light: this UI is always dark, whatever the host theme resolves to.
         enableEdgeToEdge(
@@ -26,8 +27,15 @@ internal class BugeyeHostActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (current === this) current = null
         // Closed for good, not turned: the screenshot of the app is no longer needed.
         if (isFinishing) ExportLifecycle.onToolsClosed()
         super.onDestroy()
+    }
+
+    companion object {
+        /** The open tools, for [dev.bugeye.Bugeye.close]. Main thread only. */
+        var current: BugeyeHostActivity? = null
+            private set
     }
 }

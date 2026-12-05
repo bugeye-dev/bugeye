@@ -125,6 +125,10 @@ internal class DefaultRuntime(
         hub?.open(context)
     }
 
+    override fun close() {
+        hub?.close()
+    }
+
     override fun recordExchange(exchange: HttpExchange) =
         dispatch(weightOf(exchange)) { it.recordExchange(exchange) }
 
@@ -183,6 +187,8 @@ internal class DefaultRuntime(
     override fun registerFlags(flags: List<Flag>) = state.flagBoard.register(flags)
 
     override fun isEnabled(key: String): Boolean = state.flagBoard.isEnabled(key)
+
+    override fun setFlag(key: String, enabled: Boolean) = state.flagBoard.set(key, enabled)
 
     override fun addFlagsListener(listener: FlagsListener): AutoCloseable =
         state.flagBoard.addListener(listener)

@@ -1,31 +1,51 @@
 package dev.bugeye.runtime.flags
 
 import android.content.Context
-import androidx.core.content.edit
 import dev.bugeye.FlagsListener
 import dev.bugeye.flags.Flag
+import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.LoadGate
+import dev.bugeye.runtime.persist.SpecFile
+import dev.bugeye.runtime.persist.StorageDir
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
 
 /**
- * The flags the host registered plus which of them were switched on or off by hand. Those
- * choices are persisted, so a flag keeps its state across restarts while you test; a flag nobody
- * touched follows its declared default.
+ * The flags the host registered plus which of them were switched on or off by hand
+ * (`flags.json`, spec `bugeye/flags`, `overrides: {key: bool}`). Those choices are persisted, so a
+ * flag keeps its state across restarts while you test; a flag nobody touched follows its declared
+ * default.
+ *
+ * The overrides load first on the I/O thread. [isEnabled] by key waits on a bounded gate for that
+ * load, so an early read returns the persisted override instead of the default.
  */
-internal class FlagBoard(context: Context) {
+internal class FlagBoard(
+    private val dir: StorageDir,
+    private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
+) {
+    constructor(context: Context) : this(
+        dir = StorageDir(context),
+    )
 
-    private val prefs = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
     private val listeners = CopyOnWriteArrayList<FlagsListener>()
+    private val gate = LoadGate()
+    private val file: SpecFile by lazy { newFile(dir.file(FILE_NAME)) }
 
     private val _registered = MutableStateFlow<List<Flag>>(emptyList())
     val registered: StateFlow<List<Flag>> = _registered.asStateFlow()
 
-    private val _overrides = MutableStateFlow(load())
+    private val _overrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
     /** The state chosen by hand per flag key; absent keys follow their default. */
     val overrides: StateFlow<Map<String, Boolean>> = _overrides.asStateFlow()
+
+    init {
+        BugeyeStorage.post { load() }
+    }
 
     /** Adds flags to the board; a flag whose key is already registered is replaced in place. */
     @Synchronized
@@ -36,20 +56,25 @@ internal class FlagBoard(context: Context) {
         }
     }
 
-    fun isEnabled(flag: Flag, overrides: Map<String, Boolean> = _overrides.value): Boolean =
+    fun isEnabled(flag: Flag, overrides: Map<String, Boolean>): Boolean =
         overrides[flag.key] ?: flag.defaultEnabled
 
+    /** The override if there is one, else the registered default. Waits (bounded) for the first load. */
     fun isEnabled(key: String): Boolean {
+        gate.await()
         val flag = _registered.value.firstOrNull { it.key == key }
         return _overrides.value[key] ?: flag?.defaultEnabled ?: false
     }
 
+    fun isEnabled(flag: Flag): Boolean {
+        gate.await()
+        return isEnabled(flag, _overrides.value)
+    }
+
     fun set(flag: Flag, isEnabled: Boolean) {
+        gate.await()
         val updated = synchronized(this) { (_overrides.value + (flag.key to isEnabled)).also { _overrides.value = it } }
-        prefs.edit {
-            putStringSet(KEY_ENABLED, updated.filterValues { it }.keys)
-            putStringSet(KEY_DISABLED, updated.filterValues { !it }.keys)
-        }
+        BugeyeStorage.post { file.writeDocument(documentOf(updated)) }
         val enabledKeys = _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
         listeners.forEach { it.onFlagsChanged(enabledKeys) }
     }
@@ -59,15 +84,32 @@ internal class FlagBoard(context: Context) {
         return AutoCloseable { listeners -= listener }
     }
 
-    private fun load(): Map<String, Boolean> {
-        val on = prefs.getStringSet(KEY_ENABLED, emptySet()).orEmpty().associateWith { true }
-        val off = prefs.getStringSet(KEY_DISABLED, emptySet()).orEmpty().associateWith { false }
-        return on + off
+    private fun load() {
+        try {
+            val read = file.readDocument { parse(it) }
+            if (read is SpecFile.DocumentRead.Loaded) {
+                // Anything set before the load finished (a gate timeout) wins over what was on disk.
+                synchronized(this) { _overrides.value = read.value + _overrides.value }
+            }
+        } finally {
+            gate.open()
+        }
     }
 
-    private companion object {
-        const val PREFS_FILE = "bugeye_flags"
-        const val KEY_ENABLED = "enabled"
-        const val KEY_DISABLED = "disabled"
+    companion object {
+        const val FORMAT = "bugeye/flags"
+        const val FILE_NAME = "flags.json"
+
+        /** The overrides of a `flags.json` document; anything but a boolean value is an error. */
+        fun parse(root: JSONObject): Map<String, Boolean> {
+            val map = root.optJSONObject("overrides") ?: throw IllegalArgumentException("overrides missing")
+            return map.keys().asSequence().associateWith { key ->
+                map.opt(key) as? Boolean ?: throw IllegalArgumentException("override $key is not a boolean")
+            }
+        }
+
+        /** The `flags.json` body (without the envelope). */
+        fun documentOf(overrides: Map<String, Boolean>): JSONObject =
+            JSONObject().put("overrides", JSONObject().also { out -> overrides.forEach { (k, v) -> out.put(k, v) } })
     }
 }

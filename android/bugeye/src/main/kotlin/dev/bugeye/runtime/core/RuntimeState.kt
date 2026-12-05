@@ -17,8 +17,10 @@ internal class RuntimeState(val application: Application) {
     @Volatile
     var config: BugeyeConfig = BugeyeConfig()
 
+    // Created first: the store queues its first load on the one I/O thread, so the flags (which the
+    // host reads on its first calls) are loaded before anything else.
+    val flagBoard = FlagBoard(application)
     val crashLog: CrashLog by lazy { CrashLog(application) }
-    val flagBoard: FlagBoard by lazy { FlagBoard(application) }
 
     val links = MutableStateFlow<List<DevLink>>(emptyList())
     val prefsSource = MutableStateFlow<PrefsSource?>(null)

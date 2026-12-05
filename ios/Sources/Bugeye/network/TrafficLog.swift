@@ -36,6 +36,15 @@ final class TrafficLog: ObservableObject {
         }
     }
 
+    /// A later leg of the same call has started, so this exchange was a redirect hop.
+    func markRedirectHop(_ id: UUID) {
+        onMain {
+            if let index = self.transactions.firstIndex(where: { $0.id == id }) {
+                self.transactions[index].isRedirectHop = true
+            }
+        }
+    }
+
     func clear() {
         onMain {
             self.transactions.removeAll()

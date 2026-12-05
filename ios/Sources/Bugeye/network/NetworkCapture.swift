@@ -2,8 +2,19 @@ import Foundation
 
 final class NetworkCapture: URLProtocol {
     private static let handledKey = "dev.bugeye.handled"
+    // Each redirect leg is a new load, so this tells the next one which exchange became a hop.
+    private static let redirectedFromKey = "dev.bugeye.redirectedFrom"
     // Chunked responses report Content-Length -1, so bound what we keep.
     static let bodyCap = 1_048_576
+    // A 3xx sent as the app follows can leak into its response, so let the loader stop us first.
+    static let redirectGrace: TimeInterval = 0.1
+
+    private struct PendingRedirect {
+        let request: URLRequest
+        let response: HTTPURLResponse
+        var body = Data()
+        var error: Error?
+    }
 
     private let lock = NSLock()
     private var innerSession: URLSession?
@@ -17,6 +28,7 @@ final class NetworkCapture: URLProtocol {
     private var clientThread: Thread?
     private var clientModes = [RunLoop.Mode.default.rawValue]
     private var pendingChallenge: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
+    private var pendingRedirect: PendingRedirect?
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -67,6 +79,11 @@ final class NetworkCapture: URLProtocol {
             if case .passthrough = rule.action { transaction.mockReachedNetwork = true }
         }
         withLock { record = transaction }
+        if let previous = (URLProtocol.property(forKey: Self.redirectedFromKey, in: request) as? String)
+            .flatMap(UUID.init(uuidString:))
+        {
+            TrafficLog.shared.markRedirectHop(previous)
+        }
         TrafficLog.shared.insert(transaction)
 
         guard let rule else {
@@ -345,25 +362,33 @@ extension NetworkCapture: URLSessionDataDelegate {
             updateRecord { transaction in
                 transaction.statusCode = http.statusCode
                 transaction.responseHeaders = headers
-                transaction.timeToHeadersMs = Self.elapsedMs(since: transaction.startedAt)
+                transaction.timeToHeadersMs =
+                    transaction.timeToHeadersMs ?? Self.elapsedMs(since: transaction.startedAt)
             }
         }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if withLock({ pendingRedirect == nil && !isStopped }) {
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        }
         completionHandler(.allow)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        withLock {
+        let relay: Bool = withLock {
             totalBytes += data.count
             let remaining = Self.bodyCap - accumulated.count
             if remaining > 0 {
                 accumulated.append(data.prefix(remaining))
             }
+            pendingRedirect?.body.append(data)
+            return pendingRedirect == nil && !isStopped
         }
         // Capture must never alter real traffic.
-        client?.urlProtocol(self, didLoad: data)
+        if relay {
+            client?.urlProtocol(self, didLoad: data)
+        }
     }
 
+    // The app's session decides, so read the 3xx here in case it refuses the redirect.
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -371,10 +396,24 @@ extension NetworkCapture: URLSessionDataDelegate {
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        // Let the inner session follow the redirect, since short-circuiting can break redirects.
-        recordRedirectHop(response, sentRequest: task.currentRequest ?? task.originalRequest)
-        retargetRecord(to: request)
-        completionHandler(request)
+        guard let next = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
+            completionHandler(request)
+            return
+        }
+        URLProtocol.removeProperty(forKey: Self.handledKey, in: next)
+        let headers = HeaderPair.pairs(fromResponseFields: response.allHeaderFields)
+        withLock {
+            if let id = record?.id {
+                URLProtocol.setProperty(id.uuidString, forKey: Self.redirectedFromKey, in: next)
+            }
+            pendingRedirect = PendingRedirect(request: next as URLRequest, response: response)
+        }
+        updateRecord { transaction in
+            transaction.statusCode = response.statusCode
+            transaction.responseHeaders = headers
+            transaction.timeToHeadersMs = Self.elapsedMs(since: transaction.startedAt)
+        }
+        completionHandler(nil)
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
@@ -384,14 +423,63 @@ extension NetworkCapture: URLSessionDataDelegate {
         }
         session.finishTasksAndInvalidate()
 
-        let stoppedByLoader = withLock { isStopped }
+        let (stoppedByLoader, redirected): (Bool, Bool) = withLock {
+            pendingRedirect?.error = error
+            return (isStopped, pendingRedirect != nil)
+        }
+        if redirected && !stoppedByLoader {
+            let target = withLock { Self.relayTarget(clientThread: clientThread, clientModes: clientModes) }
+            perform(
+                #selector(reportRedirect(_:)), on: target.thread, with: target.modes, waitUntilDone: false,
+                modes: target.modes)
+            return
+        }
+        let updated = finishRecord(error: error, cancelled: stoppedByLoader)
+        // After `stopLoading` the client must not be messaged.
+        guard !stoppedByLoader, updated != nil else { return }
+        if let error {
+            client?.urlProtocol(self, didFailWithError: error)
+        } else {
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    @objc private func reportRedirect(_ modes: [String]) {
+        let (pending, stopped) = withLock { (pendingRedirect, isStopped) }
+        guard let pending else { return }
+        // Recorded first, so the next leg always starts after this one ends.
+        let updated = finishRecord(error: pending.error, cancelled: stopped)
+        guard !stopped, updated != nil else { return }
+        client?.urlProtocol(self, wasRedirectedTo: pending.request, redirectResponse: pending.response)
+        perform(
+            #selector(deliverRefusedRedirect), with: nil, afterDelay: Self.redirectGrace,
+            inModes: modes.map { RunLoop.Mode($0) })
+    }
+
+    // Not stopped by now, so the app's session kept the 3xx or is still deciding.
+    @objc private func deliverRefusedRedirect() {
+        let (pending, stopped) = withLock { (pendingRedirect, isStopped) }
+        guard let pending, !stopped else { return }
+        client?.urlProtocol(self, didReceive: pending.response, cacheStoragePolicy: .notAllowed)
+        if !pending.body.isEmpty {
+            client?.urlProtocol(self, didLoad: pending.body)
+        }
+        if let error = pending.error {
+            client?.urlProtocol(self, didFailWithError: error)
+        } else {
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    @discardableResult
+    private func finishRecord(error: Error?, cancelled: Bool) -> HttpExchange? {
         let updated = completeRecord { transaction in
             transaction.durationMs = Self.elapsedMs(since: transaction.startedAt)
             transaction.responseBytes = self.totalBytes
             transaction.responseBody = self.lockedResponseBodyState(
                 contentType: transaction.responseHeader("Content-Type"),
                 contentEncoding: transaction.responseHeader("Content-Encoding"))
-            if stoppedByLoader {
+            if cancelled {
                 transaction.state = .failed
                 transaction.errorDescription = "Cancelled"
             } else if let error {
@@ -402,40 +490,7 @@ extension NetworkCapture: URLSessionDataDelegate {
             }
         }
         if let updated { CrashCapture.networkBreadcrumb(for: updated) }
-        // After `stopLoading` the client must not be messaged.
-        guard !stoppedByLoader, updated != nil else { return }
-        if let error {
-            client?.urlProtocol(self, didFailWithError: error)
-        } else {
-            client?.urlProtocolDidFinishLoading(self)
-        }
-    }
-
-    // The spec shows the last request actually sent, so the exchange follows each redirect.
-    private func retargetRecord(to next: URLRequest) {
-        let hasBody = next.httpBody?.isEmpty == false || next.httpBodyStream != nil
-        updateRecord { transaction in
-            transaction.retarget(to: next, requestBody: hasBody ? transaction.requestBody : .absent)
-        }
-    }
-
-    private func recordRedirectHop(_ response: HTTPURLResponse, sentRequest: URLRequest?) {
-        guard let current = withLock({ record }) else { return }
-        var hop = HttpExchange(
-            request: sentRequest ?? request,
-            requestBody: current.requestBody,
-            startedAt: current.startedAt)
-        hop.state = .completed
-        hop.isRedirectHop = true
-        hop.statusCode = response.statusCode
-        hop.responseHeaders = HeaderPair.pairs(fromResponseFields: response.allHeaderFields)
-        let elapsed = Self.elapsedMs(since: current.startedAt)
-        hop.timeToHeadersMs = elapsed
-        hop.durationMs = elapsed
-        hop.mockRuleName = current.mockRuleName
-        hop.mockRuleId = current.mockRuleId
-        hop.mockReachedNetwork = current.mockReachedNetwork
-        TrafficLog.shared.insert(hop)
+        return updated
     }
 }
 

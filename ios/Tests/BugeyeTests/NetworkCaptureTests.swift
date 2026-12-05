@@ -89,6 +89,11 @@ private final class ScriptedServer {
 private final class RedirectingServer {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "bugeye.tests.redirecting")
+    private let lock = NSLock()
+    private var lines: [String] = []
+
+    /// Request lines in arrival order, such as `GET /a`.
+    var requests: [String] { lock.lock(); defer { lock.unlock() }; return lines }
 
     func url(_ path: String) -> URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)\(path)")! }
 
@@ -105,15 +110,66 @@ private final class RedirectingServer {
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, _, _ in
-            let head = String(decoding: data ?? Data(), as: UTF8.self)
-            let redirects = head.hasPrefix("POST /start")
-            let reply =
-                redirects
-                ? "HTTP/1.1 302 Found\r\nLocation: /final?ok=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                : "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-            connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
+        read(connection, Data())
+    }
+
+    private func read(_ connection: NWConnection, _ buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [weak self] data, _, done, _ in
+            guard let self else { return connection.cancel() }
+            let buffer = buffer + (data ?? Data())
+            guard let end = buffer.range(of: Data("\r\n\r\n".utf8)) else {
+                return done || data == nil ? connection.cancel() : self.read(connection, buffer)
+            }
+            let head = String(decoding: buffer[..<end.lowerBound], as: UTF8.self)
+            let length =
+                head.components(separatedBy: "\r\n")
+                .first { $0.lowercased().hasPrefix("content-length:") }
+                .flatMap { Int($0.dropFirst("content-length:".count).trimmingCharacters(in: .whitespaces)) } ?? 0
+            let body = Data(buffer[end.upperBound...])
+            if body.count < length && !done { return self.read(connection, buffer) }
+            self.answer(head, body, on: connection)
         }
+    }
+
+    private func answer(_ head: String, _ body: Data, on connection: NWConnection) {
+        let parts = (head.components(separatedBy: "\r\n").first ?? "").split(separator: " ").map(String.init)
+        let line = parts.prefix(2).joined(separator: " ")
+        lock.lock(); lines.append(line); lock.unlock()
+        let (status, location, content): (String, String?, String)
+        switch line {
+        case "POST /start": (status, location, content) = ("302 Found", "/final?ok=1", "")
+        case "POST /keep": (status, location, content) = ("307 Temporary Redirect", "/echo", "")
+        case "GET /a": (status, location, content) = ("302 Found", "/b", "moved")
+        case "GET /b": (status, location, content) = ("302 Found", "/c", "moved again")
+        case "POST /echo": (status, location, content) = ("200 OK", nil, String(decoding: body, as: UTF8.self))
+        default: (status, location, content) = ("200 OK", nil, "ok")
+        }
+        var reply = "HTTP/1.1 \(status)\r\nContent-Length: \(content.utf8.count)\r\nConnection: close\r\n"
+        if let location { reply += "Location: \(location)\r\n" }
+        reply += "\r\n" + content
+        connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
+    }
+}
+
+private final class RedirectPolicy: NSObject, URLSessionTaskDelegate {
+    private let lock = NSLock()
+    private var asked: [Int] = []
+    let follows: Bool
+
+    /// Status codes of the redirects the app's session was asked about.
+    var redirects: [Int] { lock.lock(); defer { lock.unlock() }; return asked }
+
+    init(follows: Bool) { self.follows = follows }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        lock.lock(); asked.append(response.statusCode); lock.unlock()
+        completionHandler(follows ? request : nil)
     }
 }
 
@@ -263,26 +319,121 @@ final class NetworkCaptureTests: XCTestCase {
         return try XCTUnwrap((log["entries"] as? [[String: Any]])?.first)
     }
 
+    // MARK: - Redirects
+
+    private struct Loaded {
+        var status: Int?
+        var body = ""
+        var location: String?
+        var error: Error?
+    }
+
+    private func load(_ request: URLRequest, delegate: URLSessionDelegate? = nil) -> Loaded {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [NetworkCapture.self]
+        let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let done = expectation(description: "response")
+        var loaded = Loaded()
+        session.dataTask(with: request) { data, response, error in
+            let http = response as? HTTPURLResponse
+            loaded = Loaded(
+                status: http?.statusCode, body: String(decoding: data ?? Data(), as: UTF8.self),
+                location: http?.value(forHTTPHeaderField: "Location"), error: error)
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        return loaded
+    }
+
+    /// Oldest first, once `count` exchanges have ended and a duplicate has had time to show up.
+    private func settledExchanges(_ count: Int) -> [HttpExchange] {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline, TrafficLog.shared.transactions.filter({ $0.state != .inFlight }).count < count {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        return TrafficLog.shared.transactions.sorted { $0.startedAt < $1.startedAt }
+    }
+
+    func testEachRedirectIsAHopOfItsOwnBeforeTheFinalExchange() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let loaded = load(URLRequest(url: server.url("/a")))
+        XCTAssertNil(loaded.error)
+        XCTAssertEqual(loaded.status, 200)
+        XCTAssertEqual(loaded.body, "ok")
+        XCTAssertEqual(server.requests, ["GET /a", "GET /b", "GET /c"])
+
+        let all = settledExchanges(3)
+        XCTAssertEqual(all.map(\.path), ["/a", "/b", "/c"])
+        XCTAssertEqual(all.map(\.isRedirectHop), [true, true, false])
+        XCTAssertEqual(all.map(\.statusCode), [302, 302, 200])
+        XCTAssertEqual(all.map(\.state), [.completed, .completed, .completed])
+        XCTAssertEqual(all.first?.responseHeader("Location"), "/b")
+        for (leg, next) in zip(all, all.dropFirst()) {
+            let duration = try XCTUnwrap(leg.durationMs)
+            XCTAssertLessThanOrEqual(try XCTUnwrap(leg.timeToHeadersMs), duration)
+            let end = leg.startedAt.addingTimeInterval(Double(duration) / 1000)
+            XCTAssertLessThanOrEqual(end, next.startedAt, "\(leg.path) overlaps \(next.path)")
+        }
+
+        let har = HarExporter(masked: false).document(for: TrafficLog.shared.transactions)
+        let entries = try XCTUnwrap((har["log"] as? [String: Any])?["entries"] as? [[String: Any]])
+        XCTAssertEqual(
+            entries.map { ($0["request"] as? [String: Any])?["url"] as? String },
+            ["/a", "/b", "/c"].map { server.url($0).absoluteString })
+        XCTAssertEqual(entries.map { ($0["_bugeye"] as? [String: Any])?["redirectHop"] as? Bool }, [true, true, nil])
+    }
+
+    func testAnAppThatRefusesARedirectGetsThe302AndItIsTheFinalExchange() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let policy = RedirectPolicy(follows: false)
+        let loaded = load(URLRequest(url: server.url("/a")), delegate: policy)
+        XCTAssertNil(loaded.error)
+        XCTAssertEqual(loaded.status, 302)
+        XCTAssertEqual(loaded.location, "/b")
+        XCTAssertEqual(loaded.body, "moved")
+        XCTAssertEqual(policy.redirects, [302])
+        XCTAssertEqual(server.requests, ["GET /a"])
+
+        let all = settledExchanges(1)
+        XCTAssertEqual(all.count, 1)
+        let final = try XCTUnwrap(all.first)
+        XCTAssertFalse(final.isRedirectHop)
+        XCTAssertEqual(final.state, .completed)
+        XCTAssertEqual(final.statusCode, 302)
+        XCTAssertEqual(final.responseBody, .captured(text: "moved", bytes: 5))
+    }
+
+    func testFollowedRedirectsDeliverOnlyTheFinalResponse() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        for round in 0..<30 {
+            let policy = round.isMultiple(of: 2) ? nil : RedirectPolicy(follows: true)
+            let loaded = load(URLRequest(url: server.url("/a")), delegate: policy)
+            XCTAssertNil(loaded.error, "round \(round)")
+            XCTAssertEqual(loaded.status, 200, "round \(round)")
+            XCTAssertEqual(loaded.body, "ok", "round \(round)")
+            if let policy { XCTAssertEqual(policy.redirects, [302, 302], "round \(round)") }
+        }
+        XCTAssertEqual(server.requests.count, 90)
+    }
+
     func testTheFinalExchangeShowsTheRequestSentAfterARedirect() throws {
         let server = try RedirectingServer()
         defer { server.stop() }
         TrafficLog.shared.clear()
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [NetworkCapture.self]
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
         var request = URLRequest(url: server.url("/start"))
         request.httpMethod = "POST"
         request.httpBody = Data("a=1".utf8)
         request.setValue("yes", forHTTPHeaderField: "X-Probe")
-        let done = expectation(description: "response")
-        session.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()
-        wait(for: [done], timeout: 15)
-        let deadline = Date().addingTimeInterval(5)
-        while Date() < deadline, TrafficLog.shared.transactions.filter({ $0.state != .inFlight }).count < 2 {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
-        }
-        let all = TrafficLog.shared.transactions
+        XCTAssertEqual(load(request).status, 200)
+        let all = settledExchanges(2)
+        XCTAssertEqual(all.count, 2)
         let hop = try XCTUnwrap(all.first { $0.isRedirectHop })
         let final = try XCTUnwrap(all.first { !$0.isRedirectHop })
         XCTAssertEqual(hop.url, server.url("/start").absoluteString)
@@ -293,6 +444,46 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertEqual(final.requestHeader("X-Probe"), "yes")
         XCTAssertEqual(final.requestBody, .absent)
         XCTAssertEqual(final.statusCode, 200)
+    }
+
+    func testA307KeepsTheMethodAndBodyOnTheNextLeg() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        var request = URLRequest(url: server.url("/keep"))
+        request.httpMethod = "POST"
+        request.httpBody = Data("a=1".utf8)
+        let loaded = load(request)
+        XCTAssertEqual(loaded.status, 200)
+        XCTAssertEqual(loaded.body, "a=1")
+        XCTAssertEqual(server.requests, ["POST /keep", "POST /echo"])
+        let all = settledExchanges(2)
+        XCTAssertEqual(all.map(\.isRedirectHop), [true, false])
+        XCTAssertEqual(all.last?.method, "POST")
+        XCTAssertEqual(all.last?.requestBody, .captured(text: "a=1", bytes: 3))
+    }
+
+    func testAMockForARedirectTargetStillApplies() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let rule = MockRule(
+            name: "redirect target", url: .init(type: .exact, value: server.url("/c").absoluteString),
+            action: .respond(status: 200, headers: [], body: "mocked"))
+        MockBook.shared.upsert(rule)
+        defer {
+            drainMain()
+            if let index = MockBook.shared.rules.firstIndex(where: { $0.id == rule.id }) {
+                MockBook.shared.delete(at: [index])
+            }
+        }
+        let loaded = load(URLRequest(url: server.url("/a")))
+        XCTAssertEqual(loaded.status, 200)
+        XCTAssertEqual(loaded.body, "mocked")
+        XCTAssertEqual(server.requests, ["GET /a", "GET /b"])
+        let all = settledExchanges(3)
+        XCTAssertEqual(all.map(\.isRedirectHop), [true, true, false])
+        XCTAssertEqual(all.map(\.mockRuleId), [nil, nil, rule.id])
     }
 
     func testDuplicateSetCookieSurvivesIntoTheHarAsTwoHeadersAndTwoCookies() throws {

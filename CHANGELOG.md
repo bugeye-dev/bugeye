@@ -75,5 +75,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: exports and copied JSON write `/` plainly, as iOS does, so URLs in a HAR no longer read `https:\/\/`. The spec now says writers do not escape `/` and readers accept both.
 - The web trail is capped at 8 MiB on disk.
 - iOS: after a redirect, the final exchange shows the last request sent, not the original.
+- iOS: the app's own session decides each redirect, so a delegate that refuses one gets the 3xx, and each hop is recorded as its own leg, oldest first.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

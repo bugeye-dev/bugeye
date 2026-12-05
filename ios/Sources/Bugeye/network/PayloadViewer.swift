@@ -81,7 +81,7 @@ struct PayloadViewer: View {
             Spacer()
             if let data = state.binaryData {
                 Button(action: { shareRaw(data) }) {
-                    Label("Share", systemImage: "square.and.arrow.up")
+                    Label("Share bytes (not masked)", systemImage: "square.and.arrow.up")
                         .font(.caption2.weight(.semibold))
                         .foregroundColor(BugeyeTheme.accent)
                 }

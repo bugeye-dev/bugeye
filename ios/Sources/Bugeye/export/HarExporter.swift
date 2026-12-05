@@ -71,8 +71,8 @@ struct HarExporter {
             return nil
         case .captured(let text, _):
             return ["mimeType": contentType ?? "", "text": shown(text, contentType: contentType)]
-        case .binary(_, let base64, _):
-            guard let base64 else { return nil }
+        case .binary(_, let base64, let reason):
+            guard let base64 = shownBinary(base64, reason: reason, contentType: contentType) else { return nil }
             return ["mimeType": contentType ?? "", "text": base64, "_encoding": "base64"]
         }
     }
@@ -101,9 +101,11 @@ struct HarExporter {
         switch exchange.responseBody {
         case .captured(let text, _):
             content["text"] = shown(text, contentType: contentType)
-        case .binary(_, let base64?, _):
-            content["text"] = base64
-            content["encoding"] = "base64"
+        case .binary(_, let base64, let reason):
+            if let base64 = shownBinary(base64, reason: reason, contentType: contentType) {
+                content["text"] = base64
+                content["encoding"] = "base64"
+            }
         default:
             break
         }
@@ -220,6 +222,18 @@ struct HarExporter {
 
     private func shown(_ text: String, contentType: String?) -> String {
         masked ? Redactor.maskBody(text, contentType: contentType) : text
+    }
+
+    /// The base64 a binary body is written with. Unmasked, the bytes as kept. Masked, bytes that are
+    /// valid UTF-8 go through the body rule and come back as base64 (other bytes, such as images,
+    /// are written as they are), and a body still content-encoded is not written at all.
+    private func shownBinary(_ base64: String?, reason: String?, contentType: String?) -> String? {
+        guard let base64 else { return nil }
+        guard masked else { return base64 }
+        if reason != nil { return nil }
+        guard let bytes = Data(base64Encoded: base64), let text = String(data: bytes, encoding: .utf8) else { return base64 }
+        let maskedText = Redactor.maskBody(text, contentType: contentType)
+        return maskedText == text ? base64 : Data(maskedText.utf8).base64EncodedString()
     }
 
     /// Headers in order, sensitive values masked when exporting masked.

@@ -35,7 +35,7 @@ final class FlagBoard: ObservableObject {
     @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let lock = NSLock()
-    private var listeners: [UUID: () -> Void] = [:]
+    private var listeners: [UUID: (Set<String>) -> Void] = [:]
     /// Readable from any thread, since `flags` is main-actor state.
     private var defaults: [String: Bool] = [:]
     private let overrides = StoreState<[String: Bool]>([:])
@@ -103,7 +103,7 @@ final class FlagBoard: ObservableObject {
     }
 
     /// `listener` runs on the main queue.
-    func addListener(_ listener: @escaping () -> Void) -> FlagsObservation {
+    func addListener(_ listener: @escaping (Set<String>) -> Void) -> FlagsObservation {
         let id = UUID()
         lock.lock()
         listeners[id] = listener
@@ -121,8 +121,11 @@ final class FlagBoard: ObservableObject {
             self.objectWillChange.send()
             self.lock.lock()
             let current = Array(self.listeners.values)
+            let registered = self.defaults
             self.lock.unlock()
-            current.forEach { $0() }
+            let overrides = self.overrides.read()
+            let enabled = Set(registered.filter { overrides[$0.key] ?? $0.value }.keys)
+            current.forEach { $0(enabled) }
         }
         if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
     }

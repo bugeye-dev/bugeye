@@ -82,7 +82,7 @@ Bugeye.attach(to: configuration)                         // each custom URLSessi
 Bugeye.logEvent("purchase", properties: ["amount": 19.99, "items": ["a", "b"]], category: "commerce")
 Bugeye.logError(error, outcome: .suppressed)
 Bugeye.leaveBreadcrumb("opened cart")
-let observation = Bugeye.addFlagsListener { refresh() }  // keep it while you listen
+let observation = Bugeye.addFlagsListener { enabled in refresh(enabled) }  // main thread; stops when released
 ```
 
 A runnable app that uses every feature is in [`ios/Example`](ios/Example).

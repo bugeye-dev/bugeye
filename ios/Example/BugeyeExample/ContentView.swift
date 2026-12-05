@@ -49,8 +49,8 @@ final class ExampleModel: ObservableObject {
     private var observation: FlagsObservation?
 
     init() {
-        observation = Bugeye.addFlagsListener { [weak self] in
-            DispatchQueue.main.async { self?.newLayout = Bugeye.isEnabled("new_layout") }
+        observation = Bugeye.addFlagsListener { [weak self] enabled in
+            MainActor.assumeIsolated { self?.newLayout = enabled.contains("new_layout") }
         }
     }
 

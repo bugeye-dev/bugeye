@@ -1,6 +1,8 @@
 package dev.bugeye.runtime.flags
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import dev.bugeye.FlagsListener
 import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.persist.BugeyeStorage
@@ -31,6 +33,7 @@ internal class FlagBoard(
     private val dir: StorageDir,
     private val legacyPrefs: (() -> LegacyPrefs?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
+    private val runOnMain: (Runnable) -> Unit = ::postToMain,
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
@@ -84,7 +87,7 @@ internal class FlagBoard(
         return isEnabled(flag, _overrides.value)
     }
 
-    /** Listeners are called on this thread, after the change. */
+    /** Listeners run on the main thread, after the change. */
     fun set(flag: Flag, isEnabled: Boolean) = set(flag.key, isEnabled)
 
     fun set(key: String, isEnabled: Boolean) {
@@ -94,7 +97,8 @@ internal class FlagBoard(
             _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
         }
         writer.markDirty()
-        listeners.forEach { it.onFlagsChanged(enabledKeys) }
+        if (listeners.isEmpty()) return
+        runOnMain { listeners.forEach { it.onFlagsChanged(enabledKeys) } }
     }
 
     fun addListener(listener: FlagsListener): AutoCloseable {
@@ -126,6 +130,12 @@ internal class FlagBoard(
         const val LEGACY_PREFS = "bugeye_flags"
         const val LEGACY_KEY_ENABLED = "enabled"
         const val LEGACY_KEY_DISABLED = "disabled"
+
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+        private fun postToMain(task: Runnable) {
+            if (Looper.myLooper() == Looper.getMainLooper()) task.run() else mainHandler.post(task)
+        }
 
         private val ROOT_KEYS = setOf("format", "version", "overrides")
 

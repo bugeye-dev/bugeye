@@ -134,8 +134,8 @@ public enum Bugeye {
         return FlagBoard.shared.isEnabled(key)
     }
 
-    /// Calls `listener` on the main queue after each toggle; keep the result while you listen.
-    public static func addFlagsListener(_ listener: @escaping () -> Void) -> FlagsObservation {
+    /// Calls `listener` on the main thread after each toggle; it stops when the result is released.
+    public static func addFlagsListener(_ listener: @escaping (Set<String>) -> Void) -> FlagsObservation {
         guard BugeyeHub.isAllowedInThisBuild else { return FlagsObservation {} }
         return FlagBoard.shared.addListener(listener)
     }

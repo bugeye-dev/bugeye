@@ -184,7 +184,7 @@ public object Bugeye {
         }
     }
 
-    /** Calls [listener] on each toggle. Close the result to stop. No-op without a runtime. */
+    /** Calls [listener] on the main thread after each toggle; close the result to stop. */
     @JvmStatic
     public fun addFlagsListener(listener: FlagsListener): AutoCloseable {
         if (!runtimePresent) return AutoCloseable { }

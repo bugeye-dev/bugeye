@@ -129,6 +129,37 @@ struct KeyValueList: View {
     }
 }
 
+/// `key  value` rows for event properties: each row names the value's type, and objects and
+/// arrays are shown as indented JSON.
+struct TypedValueList: View {
+    let pairs: [(key: String, value: EventValue)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(pairs.enumerated()), id: \.offset) { _, pair in
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(pair.key)
+                            .font(.caption.weight(.semibold).monospaced())
+                            .foregroundColor(BugeyeTheme.accent)
+                        Text(pair.value.typeName)
+                            .font(.caption2)
+                            .foregroundColor(BugeyeTheme.textMuted)
+                    }
+                    Text(pair.value.displayText.isEmpty ? "\"\"" : pair.value.displayText)
+                        .font(.caption.monospaced())
+                        .foregroundColor(BugeyeTheme.textPrimary)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(BugeyeTheme.surface)
+        .cornerRadius(8)
+    }
+}
+
 /// Hosts a detail screen inside a full-screen cover with its own navigation bar and a Back
 /// button. Lists that receive live data present details this way rather than pushing them: a
 /// rebuilt row tears down an active NavigationLink and pops the screen mid-inspection.

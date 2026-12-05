@@ -109,21 +109,36 @@ final class MemoryBudgetTests: XCTestCase {
         XCTAssertTrue(value.hasSuffix(" …[truncated]"))
     }
 
+    private func size(_ map: [String: EventValue]) -> Int {
+        map.reduce(0) { total, pair in
+            guard case .string(let text) = pair.value else { return total + pair.key.utf8.count }
+            return total + pair.key.utf8.count + text.utf8.count
+        }
+    }
+
     func testEventPropertyMapsAreCappedAt64KiBInTotal() {
         let properties = Dictionary(uniqueKeysWithValues: (0..<10).map { ("key\($0)", String(repeating: "p", count: 20_000)) })
-        let capped = FieldCap.capProperties(properties)
-        let total = capped.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
-        XCTAssertLessThanOrEqual(total, 64 * 1024)
-        XCTAssertTrue(capped.values.contains { $0.hasSuffix(" …[truncated]") })
+        let capped = EventValue.properties(from: properties)
+        XCTAssertLessThanOrEqual(size(capped), 64 * 1024)
+        XCTAssertTrue(capped.values.contains { $0 == .string(String(repeating: "p", count: 20_000)) })
+        XCTAssertTrue(capped.values.contains { if case .string(let text) = $0 { return text.hasSuffix(" …[truncated]") } else { return false } })
 
         Bugeye.logEvent("big", properties: properties)
         settle()
         let logged = EventLog.shared.records.first { $0.name == "big" }
-        XCTAssertLessThanOrEqual(logged?.properties.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count } ?? .max, 64 * 1024)
+        XCTAssertLessThanOrEqual(logged.map { size($0.properties) } ?? .max, 64 * 1024)
         EventLog.shared.clear()
     }
 
+    func testStringLeavesInsideNestedValuesAreCappedToo() {
+        let capped = EventValue.properties(from: ["deep": ["list": [String(repeating: "x", count: 100_000)]]])
+        guard case .object(let inner)? = capped["deep"], case .array(let items)? = inner["list"],
+              case .string(let text)? = items.first else { return XCTFail("shape changed") }
+        XCTAssertLessThanOrEqual(text.utf8.count, 64 * 1024)
+        XCTAssertTrue(text.hasSuffix(" …[truncated]"))
+    }
+
     func testSmallMapsAreUntouched() {
-        XCTAssertEqual(FieldCap.capProperties(["a": "1"]), ["a": "1"])
+        XCTAssertEqual(EventValue.properties(from: ["a": "1"]), ["a": .string("1")])
     }
 }

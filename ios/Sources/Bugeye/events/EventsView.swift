@@ -16,7 +16,7 @@ struct EventsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(text: $query, placeholder: "Search name, kind, destination")
+            SearchField(text: $query, placeholder: "Search name, kind, destination, property")
             HStack {
                 Text("\(filtered.count) of \(store.records.count) events")
                     .font(.caption)
@@ -180,7 +180,7 @@ struct EventDetailView: View {
                         .font(.footnote)
                         .foregroundColor(BugeyeTheme.textSecondary)
                 } else {
-                    KeyValueList(pairs: event.properties.sorted { $0.key < $1.key })
+                    TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
                 }
 
                 Text("Global properties are merged onto events by the host after this point, so they may not be listed here — see Global properties.")
@@ -265,7 +265,7 @@ struct GlobalPropertiesView: View {
                             .font(.footnote)
                             .foregroundColor(BugeyeTheme.textSecondary)
                     } else {
-                        KeyValueList(pairs: properties.sorted { $0.key < $1.key })
+                        TypedValueList(pairs: properties.sorted { $0.key < $1.key })
                     }
                 } else {
                     Banner(text: "The host app has not reported any global properties yet.")
@@ -277,7 +277,7 @@ struct GlobalPropertiesView: View {
         .bugeyeToast($toast)
     }
 
-    private static func json(_ properties: [String: String]) -> String {
+    private static func json(_ properties: [String: EventValue]) -> String {
         EventsExporter(masked: true).json(properties: properties)
     }
 }

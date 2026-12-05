@@ -93,15 +93,15 @@ public enum Bugeye {
                                 kind: String = "event",
                                 deliveries: [EventDelivery] = []) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
-        let flat = FieldCap.capProperties(properties.mapValues { "\($0)" })
         EventLog.shared.insert(EventEntry(name: name, kind: kind, timestamp: Date(),
-                                          properties: flat, deliveries: deliveries))
+                                          properties: EventValue.properties(from: properties),
+                                          deliveries: deliveries))
     }
 
     /// Reports the properties the host merges onto every event. Shown under Logs → Global properties.
     public static func setGlobalProperties(_ properties: [String: Any]) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
-        GlobalProperties.shared.set(properties.mapValues { "\($0)" })
+        GlobalProperties.shared.set(EventValue.properties(from: properties))
     }
 
     /// Records an event as an analytics SDK queued it, in Live events. `properties` are grouped

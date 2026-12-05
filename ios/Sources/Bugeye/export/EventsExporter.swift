@@ -23,7 +23,7 @@ struct EventsExporter {
             "id": SpecJSON.string(entry.id),
             "timestamp": SpecJSON.milliseconds(entry.timestamp),
             "name": entry.name,
-            "properties": properties(entry.properties.map { ($0.key, $0.value) }),
+            "properties": properties(entry.properties),
             "source": "app"
         ]
         if entry.kind != "event" { record["category"] = entry.kind }
@@ -36,9 +36,9 @@ struct EventsExporter {
 
     func json(for event: SdkEvent) -> String { Self.text(record(for: event), fallback: event.name) }
 
-    /// A flat string map as JSON text, sensitive keys masked like event properties.
-    func json(properties: [String: String]) -> String {
-        Self.text(self.properties(properties.map { ($0.key, $0.value) }), fallback: "{}")
+    /// A property map as JSON text, masked like event properties.
+    func json(properties: [String: EventValue]) -> String {
+        Self.text(self.properties(properties), fallback: "{}")
     }
 
     private static func text(_ object: [String: Any], fallback: String) -> String {
@@ -64,18 +64,14 @@ struct EventsExporter {
             "id": SpecJSON.string(event.id),
             "timestamp": SpecJSON.milliseconds(event.timestamp),
             "name": event.name,
-            "properties": properties(event.properties.map { ($0.key, $0.value) }),
+            "properties": properties(Dictionary(event.properties.map { ($0.key, EventValue.string($0.value)) },
+                                                uniquingKeysWith: { _, last in last })),
             "source": event.sdk,
             "meta": meta
         ]
     }
 
-    /// Flat `key: value`; a key reported twice keeps its last value. Sensitive keys are masked.
-    private func properties(_ pairs: [(String, String)]) -> [String: Any] {
-        var result: [String: Any] = [:]
-        for (key, value) in pairs {
-            result[key] = masked && Redactor.isSensitiveName(key) ? Redactor.mask : value
-        }
-        return result
+    private func properties(_ map: [String: EventValue]) -> [String: Any] {
+        EventValue.foundation(masked ? EventValue.masked(map) : map)
     }
 }

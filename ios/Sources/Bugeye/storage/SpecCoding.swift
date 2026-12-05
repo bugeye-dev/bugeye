@@ -176,20 +176,4 @@ enum FieldCap {
     static func truncate(_ text: String?, toBytes limit: Int) -> String? {
         text.map { truncate($0, toBytes: limit) }
     }
-
-    static func capProperties(_ properties: [String: String], toBytes limit: Int = propertyMap) -> [String: String] {
-        let total = properties.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
-        guard total > limit else { return properties }
-        var kept: [String: String] = [:]
-        var remaining = limit
-        for key in properties.keys.sorted() {
-            let keySize = key.utf8.count
-            guard remaining > keySize else { break }
-            remaining -= keySize
-            let value = truncate(properties[key] ?? "", toBytes: remaining)
-            kept[key] = value
-            remaining -= value.utf8.count
-        }
-        return kept
-    }
 }

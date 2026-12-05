@@ -209,6 +209,15 @@ final class WebTrailTests: XCTestCase {
         }
     }
 
+    func testAttachingTwiceToOneControllerReusesTheTracker() {
+        let store = WebTrail(fileURL: fileURL)
+        let controller = WKUserContentController()
+        let first = WebViewTracker.attach(to: controller, store: store)
+        let second = WebViewTracker.attach(to: controller, store: store)
+        XCTAssertTrue(first === second)
+        XCTAssertEqual(controller.userScripts.count, 1)
+    }
+
     func testStartedOpensAVisitWithAttributes() {
         let store = WebTrail(fileURL: fileURL)
         let tracker = WebViewTracker.attach(to: WKUserContentController(), store: store)

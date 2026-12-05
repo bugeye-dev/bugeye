@@ -128,6 +128,23 @@ class WebTrailTest {
     }
 
     @Test
+    fun aSelfOpenedVisitNeverCarriesTheUrlAsATitle() {
+        val trail = trail()
+        val url = "https://app.test/cb?access_token=abc"
+        trail.addNavigation(url, NavigationPhase.STARTED, Any())
+        settle()
+
+        val session = trail.sessions.value.single()
+        assertEquals("", session.title)
+        assertEquals("app.test", session.displayTitle)
+        assertFalse(file.readText().contains("abc"))
+        assertFalse(JSONObject(file.readText()).getJSONArray("visits").getJSONObject(0).has("title"))
+        assertFalse(session.persistable().toJson().toString().contains("abc"))
+        assertFalse(session.toShareableJson(masked = true).contains("abc"))
+        assertFalse(session.toShareableJson(masked = true).contains("\"title\""))
+    }
+
+    @Test
     fun aWebViewClaimsTheVisitOpenedForItAndNoSecondOneAppears() {
         val trail = trail()
         val view = Any()

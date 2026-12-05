@@ -14,7 +14,7 @@ internal fun WebSession.toShareableJson(masked: Boolean): String {
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
     fun url(value: String) = if (masked) Redactor.maskUrl(value) else value
     return JSONObject().apply {
-        put("title", title)
+        if (title.isNotEmpty()) put("title", title)
         put("when", dateFormat.format(Date(timestampMillis)))
         put("requestedUrl", url(requestedUrl))
         put("loadedUrl", url(loadedUrl))

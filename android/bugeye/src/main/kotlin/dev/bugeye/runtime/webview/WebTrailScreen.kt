@@ -70,7 +70,7 @@ internal fun WebTrailScreen(onSelect: (String) -> Unit) {
             sessions
         } else {
             sessions.filter { session ->
-                session.title.contains(query, true) ||
+                session.displayTitle.contains(query, true) ||
                     session.loadedUrl.contains(query, true) ||
                     session.localStorage.any {
                         it.label.contains(query, true) || it.text.contains(query, true)
@@ -131,7 +131,7 @@ private fun WebSessionRow(session: WebSession, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SubtitleText(
-                text = session.title.ifBlank { "(no title)" },
+                text = session.displayTitle,
                 color = WebOnSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -190,7 +190,7 @@ internal fun WebVisitDetailScreen(sessionId: String) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TitleText(
-                text = session.title.ifBlank { "(no title)" },
+                text = session.displayTitle,
                 color = WebOnSurface,
                 modifier = Modifier.weight(1f),
             )

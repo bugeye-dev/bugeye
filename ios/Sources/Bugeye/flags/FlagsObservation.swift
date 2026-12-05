@@ -1,6 +1,6 @@
 import Foundation
 
-/// Token returned by `Bugeye.addFlagsListener(_:)`. Keep it for as long as you want callbacks.
+/// Handle for a flags listener; it stops listening on `cancel()` or when released.
 public final class FlagsObservation: @unchecked Sendable {
     private let lock = NSLock()
     private var onCancel: (() -> Void)?
@@ -9,7 +9,6 @@ public final class FlagsObservation: @unchecked Sendable {
         self.onCancel = onCancel
     }
 
-    /// Stops the callbacks. Calling it again does nothing.
     public func cancel() {
         lock.lock()
         let work = onCancel

@@ -61,4 +61,28 @@ Bugeye.logEvent("purchase", properties);
 For OkHttp add `.addInterceptor(new BugeyeInterceptor())` to the client; for a WebView use
 `webView.webViewClient = WebViewTracker.client()` and `webView.setLocalStorageTracked(json, key)`.
 
+## iOS setup
+
+Add the Swift package. Bugeye switches itself off in App Store builds, so it is safe to ship linked.
+
+```swift
+import Bugeye
+
+@main struct MyApp: App {
+    init() {
+        Bugeye.install { $0.badgeText = "QA" }          // as early as possible
+        Bugeye.registerFlags([Flag(key: "new_home", title: "New home", defaultEnabled: true)])
+    }
+}
+
+Bugeye.attach(to: configuration)                         // each custom URLSessionConfiguration
+Bugeye.logEvent("purchase", properties: ["amount": 19.99, "items": ["a", "b"]], category: "commerce")
+Bugeye.logError(error, outcome: .suppressed)
+Bugeye.leaveBreadcrumb("opened cart")
+let observation = Bugeye.addFlagsListener { refresh() }  // keep it while you listen
+```
+
+`Bugeye.install` does nothing in App Store builds unless the config sets `allowsAppStoreBuilds`.
+Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`.
+
 Licensed under Apache 2.0.

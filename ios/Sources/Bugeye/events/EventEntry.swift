@@ -1,6 +1,6 @@
 import Foundation
 
-/// How one destination (analytics backend, logger, …) handled an event.
+/// How one destination handled an event.
 public struct EventDelivery: Equatable {
     public enum Status: String {
         case sent
@@ -13,9 +13,9 @@ public struct EventDelivery: Equatable {
     public var notes: [String]
     /// Property keys the destination did not receive.
     public var droppedKeys: [String]
-    /// The name the destination received, when it differs from the declared one.
+    /// The name the destination received, when it differs.
     public var sentName: String?
-    /// The complete property set the destination received, when it differs.
+    /// Everything the destination received, when it differs from the declared properties.
     var sentProperties: [String: EventValue]?
 
     public init(destination: String, status: Status = .sent, notes: [String] = [], droppedKeys: [String] = [],

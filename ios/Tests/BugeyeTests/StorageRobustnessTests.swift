@@ -72,7 +72,7 @@ final class StorageRobustnessTests: XCTestCase {
         return writes
     }
 
-    // MARK: - M2-02 release guard on the facade
+    // MARK: - Release guard on the facade
 
     func testARefusedBuildTouchesNoStoreAndNoDisk() {
         BugeyeHub.environmentProvider = {
@@ -129,7 +129,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(asked, 1)
     }
 
-    // MARK: - M2-03 edits outlive a slow load
+    // MARK: - Edits outlive a slow load
 
     func testAnEditMadeWhileTheLoadIsStuckKeepsTheOldRules() throws {
         let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
@@ -190,7 +190,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(try names(inMockFile: url), ["a", "first", "second"])
     }
 
-    // MARK: - M2-04 a failed read is not "no such file"
+    // MARK: - A failed read is not "no such file"
 
     private func fileSystem(reading: @escaping (URL) throws -> Data) -> SpecFileSystem {
         SpecFileSystem(writeTemp: SpecFileSystem.live.writeTemp, replace: SpecFileSystem.live.replace, read: reading)
@@ -281,7 +281,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(object["overrides"] as? [String: Bool], ["old": true, "new": true])
     }
 
-    // MARK: - M2-05 content this build does not understand
+    // MARK: - Content this build does not understand
 
     func testARuleWithAnUnknownActionTypeMakesTheRulesReadOnlyAndTheFileUntouched() throws {
         let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
@@ -474,7 +474,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(written.split(separator: "\n").count, 1 + CrashLog.capacity)
     }
 
-    // MARK: - M2-06 coalesced writes and the critical queue
+    // MARK: - Coalesced writes and the critical queue
 
     func testAThousandWebEventsMakeAHandfulOfWrites() {
         let url = makeTempDirectory().appendingPathComponent("web-trail.json")
@@ -542,7 +542,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("Boom"), "and the line is on disk")
     }
 
-    // MARK: - M2-10 read-only notices
+    // MARK: - Read-only notices
 
     func testEveryStoreSaysWhenAFileIsFromANewerBugeye() throws {
         let directory = makeTempDirectory()
@@ -576,7 +576,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertNil(board.readOnlyReason)
     }
 
-    // MARK: - M2-11 flags from any thread
+    // MARK: - Flags from any thread
 
     func testARegisteredDefaultIsReadableFromAnyThreadAtOnce() {
         let board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
@@ -610,7 +610,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(offMain, 0)
     }
 
-    // MARK: - M2-15 migration and file hygiene
+    // MARK: - Migration and file hygiene
 
     func testALegacyRuleThatCannotBeConvertedIsKept() throws {
         let defaults = makeDefaults()

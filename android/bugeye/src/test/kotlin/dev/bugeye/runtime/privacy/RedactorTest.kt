@@ -79,7 +79,7 @@ class RedactorTest {
         }
     }
 
-    // M2-07: masking must stay linear and never throw or fail open on long text.
+    // Masking must stay linear and never throw or fail open on long text.
     @Test(timeout = 5_000)
     fun longValueBeforeSensitiveKeyIsStillMasked() {
         val text = "{\"blob\":\"" + "a".repeat(200_000) + "\",\"access_token\":\"zzz\","

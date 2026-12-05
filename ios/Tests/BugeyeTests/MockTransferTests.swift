@@ -27,7 +27,7 @@ final class MockTransferTests: XCTestCase {
         settle()
         let summary = try target.importDocument(data)
         settle()
-        XCTAssertEqual(summary, MockImportSummary(added: 3, skipped: 0, renumbered: 0))
+        XCTAssertEqual(summary, MockImportSummary(added: 3, skipped: 0, renumbered: 0, names: ["one", "down", "slow"]))
         XCTAssertEqual(target.rules, source.rules)
     }
 
@@ -89,7 +89,7 @@ final class MockTransferTests: XCTestCase {
         let summary = try target.importDocument(data)
         settle()
 
-        XCTAssertEqual(summary, MockImportSummary(added: 3, skipped: 0, renumbered: 2))
+        XCTAssertEqual(summary, MockImportSummary(added: 3, skipped: 0, renumbered: 2, names: ["clash", "a", "b"]))
         XCTAssertEqual(target.rules.map(\.name), ["existing", "clash", "a", "b"], "appended after what was there")
         XCTAssertEqual(Set(target.rules.map(\.id)).count, 4, "every id is unique")
         XCTAssertEqual(target.rules[0].id, shared, "the existing rule keeps its id")

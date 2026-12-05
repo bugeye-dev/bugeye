@@ -6,6 +6,7 @@ struct MockListView: View {
     @State private var pickingFile = false
     @State private var importMessage: String?
     @State private var confirmingUnmaskedExport = false
+    @State private var isImporting = false
     @State private var toast: String?
 
     var body: some View {
@@ -62,7 +63,9 @@ struct MockListView: View {
                     Button { confirmingUnmaskedExport = true } label: { Label("Export with secrets", systemImage: "exclamationmark.triangle") }
                         .disabled(store.rules.isEmpty)
                     Button { pickingFile = true } label: { Label("Import from file", systemImage: "doc") }
+                        .disabled(isImporting)
                     Button { importClipboard() } label: { Label("Paste from clipboard", systemImage: "doc.on.clipboard") }
+                        .disabled(isImporting)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .foregroundColor(BugeyeTheme.accent)
@@ -103,34 +106,42 @@ struct MockListView: View {
         }
     }
 
+    /// The picker's copy is read and deleted off the main thread, within the size limit.
     private func importFile(_ url: URL) {
-        guard let data = try? Data(contentsOf: url) else {
-            importMessage = "Could not read that file."
-            return
-        }
-        importRules(from: data)
+        runImport { try MockRulesTransfer.readPickedCopy(at: url) }
     }
 
     private func importClipboard() {
-        guard let text = UIPasteboard.general.string, let data = text.data(using: .utf8) else {
+        guard let text = UIPasteboard.general.string else {
             importMessage = "The clipboard has no text."
             return
         }
-        importRules(from: data)
+        runImport {
+            guard text.utf8.count <= MockRulesTransfer.maxImportBytes else { throw MockImportError.tooLarge }
+            return Data(text.utf8)
+        }
     }
 
-    private func importRules(from data: Data) {
-        do {
-            let summary = try store.importDocument(data)
-            if summary.skipped > 0 {
-                importMessage = summary.message
-            } else {
-                toast = summary.message
+    /// `load` and the parse run off the main thread; the answer comes back on it.
+    private func runImport(_ load: @escaping () throws -> Data) {
+        isImporting = true
+        let store = store
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try store.importDocument(try load()) }
+            DispatchQueue.main.async {
+                isImporting = false
+                switch result {
+                case .success(let summary):
+                    // A clean import of a few rules is a toast; anything with names to read, skips or new ids is an alert.
+                    if summary.skipped > 0 || summary.renumbered > 0 || summary.added > 1 {
+                        importMessage = summary.detail
+                    } else {
+                        toast = summary.message
+                    }
+                case .failure(let error):
+                    importMessage = (error as? MockImportError)?.message ?? MockImportError.unreadable.message
+                }
             }
-        } catch let error as MockImportError {
-            importMessage = error.message
-        } catch {
-            importMessage = MockImportError.unreadable.message
         }
     }
 }

@@ -243,11 +243,70 @@ final class ExportHardeningTests: XCTestCase {
         }
         let bad = try MockRulesTransfer.parse(document("@@@"))
         XCTAssertTrue(bad.rules.isEmpty)
-        XCTAssertEqual(bad.skipped, 1)
+        XCTAssertEqual(bad.skips.count, 1)
+        XCTAssertEqual(bad.skips.first?.name, "img")
+        XCTAssertTrue(try XCTUnwrap(bad.skips.first?.reason).contains("base64"))
         XCTAssertEqual(try MockRulesTransfer.parse(document("aGk=")).rules.count, 1)
 
         // On read: the file's other rules load, the bad one is skipped.
         let read = try SpecJSON.makeDecoder().decode(MockRulesDocument.self, from: document("@@@"))
         XCTAssertTrue(read.rules.isEmpty)
+    }
+
+    // MARK: M2-16
+
+    private func tempFile(bytes: Int) throws -> URL {
+        let url = makeTempDirectory().appendingPathComponent("rules.json")
+        try Data(repeating: 0x20, count: bytes).write(to: url)
+        return url
+    }
+
+    func testAFilePastTheLimitIsRefusedAndTheCopyDeleted() throws {
+        let url = try tempFile(bytes: MockRulesTransfer.maxImportBytes + 1)
+        XCTAssertThrowsError(try MockRulesTransfer.readPickedCopy(at: url)) { XCTAssertEqual($0 as? MockImportError, .tooLarge) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertThrowsError(try MockRulesTransfer.parse(Data(count: MockRulesTransfer.maxImportBytes + 1))) {
+            XCTAssertEqual($0 as? MockImportError, .tooLarge)
+        }
+    }
+
+    func testReadingThePickedCopyDeletesIt() throws {
+        let url = makeTempDirectory().appendingPathComponent("rules.json")
+        try Data("{}".utf8).write(to: url)
+        XCTAssertEqual(try MockRulesTransfer.readPickedCopy(at: url), Data("{}".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertThrowsError(try MockRulesTransfer.readPickedCopy(at: url)) { XCTAssertEqual($0 as? MockImportError, .unreadableSource) }
+    }
+
+    func testImportKeepsEachRulesOwnEnabledStateAndSummarisesNamesSkipsAndNewIds() throws {
+        let book = MockBook(fileURL: makeTempDirectory().appendingPathComponent("mock-rules.json"))
+        let shared = UUID()
+        var on = tokenRule(); on.id = shared; on.name = "On rule"
+        var off = tokenRule(enabled: false); off.name = "Off rule"
+        book.upsert(on)
+        settle()
+        let good = try XCTUnwrap(String(data: try XCTUnwrap(MockRulesTransfer.exportData([on, off], masked: false)), encoding: .utf8))
+        let bad = #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"Broken","match":{"url":{"type":"nope","value":"/x"}},"action":{"type":"passthrough"}}"#
+        let mixed = good.replacingOccurrences(of: #""rules":["#, with: #""rules":[\#(bad),"#)
+        let summary = try book.importDocument(Data(mixed.utf8))
+        settle()
+
+        XCTAssertEqual(summary.names, ["On rule", "Off rule"])
+        XCTAssertEqual(summary.renumbered, 1)
+        XCTAssertEqual(summary.skips.count, 1)
+        XCTAssertEqual(book.rules.map(\.enabled), [true, true, false], "imported rules keep their own state")
+        let detail = summary.detail
+        XCTAssertTrue(detail.contains("• On rule") && detail.contains("• Off rule"))
+        XCTAssertTrue(detail.contains("#1 “Broken”"), detail)
+        XCTAssertTrue(detail.contains("1 rule got a new id"), detail)
+    }
+
+    func testSkipReasonsNameTheProblem() throws {
+        let rules = #"{"format":"bugeye/mock-rules","version":1,"rules":[{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"half","match":{"url":{"type":"contains","value":"/x"}}},42]}"#
+        let parsed = try MockRulesTransfer.parse(Data(rules.utf8))
+        XCTAssertEqual(parsed.skips.map(\.position), [1, 2])
+        XCTAssertEqual(parsed.skips[0].reason, "missing “action”")
+        XCTAssertEqual(parsed.skips[0].name, "half")
+        XCTAssertNil(parsed.skips[1].name)
     }
 }

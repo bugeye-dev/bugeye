@@ -81,11 +81,8 @@ class LaunchStatsTest {
         stats.add(LaunchSample(LaunchMetric.COLD_START, 800, 2))
         settle()
         assertEquals(listOf(800L, 900L), stats.samples.value.getValue(LaunchMetric.COLD_START).map { it.durationMillis })
-        // The flag the screen does not show is kept on disk.
         assertEquals(true, JSONObject(file.readText()).getJSONArray("samples").getJSONObject(0).getBoolean("prewarmed"))
     }
-
-    // ---- Write load, not understood ----
 
     private class CountingOps : FileOps {
         val replaces = AtomicInteger()
@@ -107,7 +104,6 @@ class LaunchStatsTest {
         val samples = JSONObject(file.readText()).getJSONArray("samples")
         assertEquals(LaunchStats.MAX_SAMPLES, samples.length())
         assertEquals(1_099L, samples.getJSONObject(samples.length() - 1).getLong("durationMs"))
-        // The screen sees every sample at once, not after the write.
         assertEquals(LaunchStats.MAX_SAMPLES, stats.samples.value.getValue(LaunchMetric.HOT_START).size)
     }
 

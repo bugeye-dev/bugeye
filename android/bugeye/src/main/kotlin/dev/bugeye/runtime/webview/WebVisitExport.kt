@@ -7,11 +7,7 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * A self-contained JSON dump of one session, for pasting into a bug report / chat. With [masked],
- * the token, payload, sensitive keys and URL parameters (also in the navigation list) are replaced by
- * a mask.
- */
+/** With [masked], the token, payload, sensitive keys and URL parameters are replaced by a mask. */
 internal fun WebSession.toShareableJson(masked: Boolean): String {
     val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
     val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
@@ -68,4 +64,3 @@ internal fun WebSession.toShareableJson(masked: Boolean): String {
         )
     }.toString(2)
 }
-

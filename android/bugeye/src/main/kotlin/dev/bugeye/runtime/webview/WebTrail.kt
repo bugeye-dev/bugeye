@@ -21,16 +21,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The last [MAX_SESSIONS] WebViews the app opened, newest first, oldest evicted
- * (`web-trail.json`, spec `bugeye/web-trail`).
- *
- * Persisted, unlike the network and analytics buffers, so a host that relaunches itself does not
- * throw away exactly the session being investigated. The in-memory sessions update at once; the
- * file is rewritten whole on the I/O thread (a session keeps growing after it is first recorded),
- * at most about once a second however many events arrive, and when the app goes to the background
- * ([flush]). It only ever holds masked data: no auth token, no payload, URLs, attribute values and storage
- * values masked by [dev.bugeye.runtime.privacy.Redactor]. Migrating the legacy file scrubs it the
- * same way, and the legacy file is deleted on every start once the new one exists.
+ * Persisted so a host that relaunches itself keeps the session being investigated.
+ * Rewritten whole on the I/O thread, at most about once a second, and on [flush].
+ * Holds masked data only. The legacy file is scrubbed the same way and deleted on every start.
  */
 internal class WebTrail(
     private val dir: StorageDir,
@@ -48,15 +41,12 @@ internal class WebTrail(
 
     private val _sessions = MutableStateFlow<List<WebSession>>(emptyList())
 
-    /** Newest first. */
     val sessions: StateFlow<List<WebSession>> = _sessions.asStateFlow()
 
-    /** On the I/O thread only: the visits as last seen on disk, newest first (masked copies). */
     private var onDisk: List<WebSession> = emptyList()
 
     private val readOnly = ReadOnlyState()
 
-    /** Why changes are not saved, or null. Shown on the Web screen. */
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
     private val writer = WriteCoalescer(coalesceMs) { writeNow() }
@@ -65,7 +55,6 @@ internal class WebTrail(
         BugeyeStorage.post { load() }
     }
 
-    /** Writes pending changes now (the app is going to the background). Any thread, not blocking. */
     fun flush() = writer.flush()
 
     fun open(incoming: WebVisit) {
@@ -85,9 +74,8 @@ internal class WebTrail(
     }
 
     /**
-     * Attached to the newest session. Assumes one WebView is on screen at a time, and the
-     * session is opened at `loadUrl()` — before the page starts and any injection runs — so the
-     * newest session is always the one doing the writing. Writes with no session are dropped.
+     * Attaches to the newest session, assuming one WebView is on screen at a time.
+     * The session opens at `loadUrl()`, before any injection runs. Writes with no session are dropped.
      */
     fun addLocalStorage(key: String, value: String) {
         val write = if (key == WebVisit.CLEAR_KEY) {
@@ -101,8 +89,7 @@ internal class WebTrail(
     fun addNavigation(url: String, phase: NavigationPhase) {
         val spec = phase.toSpec()
         updateNewest { session ->
-            // onPageStarted/onPageFinished fire repeatedly for the same URL on some pages; keeping
-            // only distinct consecutive entries keeps the trail readable.
+            // onPageStarted/onPageFinished repeat for the same URL on some pages, so keep distinct entries.
             val last = session.navigations.lastOrNull()
             if (last?.url == url && last.phase == spec) {
                 session
@@ -121,8 +108,7 @@ internal class WebTrail(
             onDisk = emptyList()
             file.remove()
             readOnly.update(file)
-            // A visit opened after the clear above (but before this job ran) marked the writer dirty,
-            // and the discard just forgot it. It is in memory only, so write it.
+            // A visit opened after the clear marked the writer dirty and the discard forgot it, so write it.
             if (_sessions.value.isNotEmpty()) writer.markDirty()
         }
     }
@@ -141,15 +127,10 @@ internal class WebTrail(
         if (changed) writer.markDirty()
     }
 
-    /**
-     * Whole-file rewrite on the I/O thread, from the sessions as they are now (not a snapshot taken
-     * when the change happened), so a burst of changes is one write. Masking happens here too, so
-     * no secret reaches the queue's copy either.
-     */
+    /** Reads the sessions as they are now, so a burst of changes is one write. Masks here too. */
     private fun writeNow() {
         val masked = _sessions.value.map { it.persistable() }
-        // Visits still on disk that this process has not seen (a write racing the first load)
-        // stay, older than everything in memory.
+        // Visits still on disk that this process has not seen (a write racing the first load) stay.
         val known = masked.mapTo(HashSet()) { it.id }
         onDisk = (masked + onDisk.filter { it.id !in known }).take(MAX_SESSIONS)
         file.writeDocument(documentOf(capped(onDisk.asReversed())))
@@ -161,7 +142,7 @@ internal class WebTrail(
             legacyFile?.invoke()?.let { LegacyMigration.migrateWebTrail(it, file) }
             val read = file.readDocument { root, notes -> parse(root, notes) }
             if (read is SpecFile.DocumentRead.Loaded) {
-                // On disk oldest first; held newest first. Re-masked, in case another writer left something behind.
+                // On disk oldest first, held newest first. Re-masked in case another writer left something.
                 val loaded = read.value.map { it.persistable() }.asReversed().take(MAX_SESSIONS)
                 onDisk = loaded
                 synchronized(lock) {
@@ -186,16 +167,13 @@ internal class WebTrail(
         const val MAX_SESSIONS = 20
         const val MAX_ENTRIES_PER_SESSION = 200
 
-        /** The file holds at most this much encoded JSON (8 MiB). Only what is persisted is capped. */
+        /** The file holds at most this much encoded JSON (8 MiB). */
         const val MAX_FILE_BYTES = 8 * 1024 * 1024
 
         private fun encodedBytes(visits: List<WebSession>): Int =
             SpecFile.encodeDocument(FORMAT, documentOf(visits)).toByteArray(Charsets.UTF_8).size
 
-        /**
-         * [oldestFirst] cut to fit [limit] bytes of encoded JSON: the oldest visits go first. When the
-         * newest visit alone is still over, its oldest storage entries and navigations (by time) go first.
-         */
+        /** Oldest visits go first. If the newest alone is over [limit], its oldest entries go first. */
         fun capped(oldestFirst: List<WebSession>, limit: Int = MAX_FILE_BYTES): List<WebSession> {
             var visits = oldestFirst
             var size = encodedBytes(visits)
@@ -208,7 +186,7 @@ internal class WebTrail(
             var storage = newest.localStorage
             var navigations = newest.navigations
             var over = size - limit
-            // Drop by an estimate of each entry's encoded size, then check the real size once and go on if needed.
+            // Drop by an estimate of each entry's size, then check the real size once and go on if needed.
             while (storage.isNotEmpty() || navigations.isNotEmpty()) {
                 if (over <= 0) {
                     val candidate = visits.dropLast(1) + newest.copy(localStorage = storage, navigations = navigations)
@@ -226,18 +204,15 @@ internal class WebTrail(
             return visits.dropLast(1) + newest.copy(localStorage = storage, navigations = navigations)
         }
 
-        /** Changes within this window go out as one write. */
         const val COALESCE_MS = 1_000L
 
         private val ROOT_KEYS = setOf("format", "version", "visits")
 
-        /** The visits of a `web-trail.json` document, oldest first. A bad visit is skipped; what is not understood goes in [notes]. */
         fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): List<WebSession> {
             SpecJson.checkKeys(root, ROOT_KEYS, notes)
             return SpecJson.lossy(SpecJson.requiredArray(root, "visits"), notes) { WebSession.fromJson(it, notes) }
         }
 
-        /** The `web-trail.json` body (without the envelope); [visits] oldest first. */
         fun documentOf(visits: List<WebSession>): JSONObject =
             JSONObject().put("visits", JSONArray().also { array -> visits.forEach { array.put(it.toJson()) } })
 

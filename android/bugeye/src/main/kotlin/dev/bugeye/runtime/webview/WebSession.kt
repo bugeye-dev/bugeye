@@ -8,7 +8,6 @@ import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Where in its life a navigation was observed, by the spec's `phase` names. */
 internal enum class WebPhase(val specName: String, val label: String) {
     STARTED("started", "started"),
     COMMITTED("committed", "committed"),
@@ -23,7 +22,6 @@ internal enum class WebPhase(val specName: String, val label: String) {
     }
 }
 
-/** What happened to a storage key, by the spec's `op` names. */
 internal enum class StorageOp(val specName: String) {
     SET("set"),
     REMOVE("remove"),
@@ -34,52 +32,37 @@ internal enum class StorageOp(val specName: String) {
     }
 }
 
-/**
- * One WebView visit, shaped like a spec v1 `web-trail` visit plus what only lives in memory: the
- * auth token, the load payload and the URL that went into `loadUrl()`. Those three are never
- * written ([persistable] drops them). The id is a UUID string that stays the same across restarts.
- */
+/** The auth token, load payload and loaded URL stay in memory, and [persistable] drops them. */
 internal data class WebSession(
     val title: String,
-    /** The URL as the caller passed it, before any extra parameters were appended. */
     val requestedUrl: String,
-    /** The URL that actually went into `loadUrl()`; after a restart, the last navigation's URL. */
     val loadedUrl: String,
     val attributes: Map<String, String> = emptyMap(),
-    /** In memory only. */
     val authToken: String = "",
-    /** In memory only. */
     val payload: String? = null,
     val localStorage: List<StorageWrite> = emptyList(),
     val navigations: List<Navigation> = emptyList(),
     val id: String = SpecJson.newId(),
     val timestampMillis: Long = System.currentTimeMillis(),
 ) {
-    /** One `localStorage` write by the host, in order. */
     data class StorageWrite(
         val op: StorageOp,
         val key: String?,
         val value: String?,
         val timestampMillis: Long = System.currentTimeMillis(),
     ) {
-        /** What the lists show for the write: its key, or the call for a clear. */
         val label: String get() = if (op == StorageOp.CLEAR) CLEAR_LABEL else key.orEmpty()
 
-        /** The value, or empty when the write has none. */
         val text: String get() = value.orEmpty()
     }
 
-    /** One page navigation observed while the visit was open. */
     data class Navigation(
         val url: String,
         val phase: WebPhase,
         val timestampMillis: Long = System.currentTimeMillis(),
     )
 
-    /**
-     * The visit as it may reach disk or an export: no token, no payload, URLs and attribute and
-     * storage values masked by the redaction rule.
-     */
+    /** No token or payload, and URLs, attributes and storage values masked. */
     fun persistable(): WebSession = copy(
         authToken = "",
         payload = null,
@@ -131,7 +114,7 @@ internal data class WebSession(
         /** The sentinel the public API uses for a cleared storage; shown for a `clear` op. */
         const val CLEAR_LABEL = "localStorage.clear()"
 
-        /** Spec v1 visit. Any bad navigation or storage entry makes the whole visit invalid. */
+        /** Any bad navigation or storage entry makes the whole visit invalid. */
         private val VISIT_KEYS = setOf("id", "startedAt", "title", "requestedUrl", "attributes", "navigations", "storage")
         private val NAVIGATION_KEYS = setOf("phase", "timestamp", "url")
         private val STORAGE_KEYS = setOf("key", "op", "timestamp", "value")

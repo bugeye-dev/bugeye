@@ -67,7 +67,6 @@ class CrashLogTest {
         settle()
         log.record(record(message = "fresh"))
         settle()
-        // The bad line was dropped by the rewrite the load asked for.
         val lines = file.readLines()
         assertTrue(lines.all { runCatching { JSONObject(it) }.isSuccess })
         assertEquals(listOf("m1", "fresh"), lines.drop(1).map { JSONObject(it).getString("message") })
@@ -173,20 +172,16 @@ class CrashLogTest {
         assertTrue(file.readText().contains("not json"))
     }
 
-    // ---- Not understood, critical lane, read errors ----
-
     private fun unknownKind(id: String, at: Long) =
         """{"id":"$id","timestamp":$at,"kind":"anr","type":"T","message":"from a newer build","region":"eu"}"""
 
     @Test
     fun aRewriteCopiesKeptLinesByteForByteAndStillDropsCorruptOnes() {
         val future = unknownKind(id2, 2)
-        // Unknown key on a known kind, odd spacing: all must come back exactly as written.
         val spaced = """{ "id": "$id1", "timestamp": 1, "kind": "handledError", "type": "T", "extra": [1, 2] }"""
         file.writeText("$header\n$spaced\n$future\nnot json\n${line(id3, 3)}\n")
         val log = log()
         settle()
-        // Only what is understood is shown.
         assertEquals(listOf(id3, id1), log.records.value.map { it.id })
         log.record(record(message = "fresh"))
         settle()

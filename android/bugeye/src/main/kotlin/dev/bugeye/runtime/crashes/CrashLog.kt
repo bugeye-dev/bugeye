@@ -135,8 +135,15 @@ internal class CrashLog(
 
     private fun trim(newestFirst: List<Line>): List<Line> = CrashTrimPolicy.trim(newestFirst, CAPACITY) { it.isFatal }
 
+    @Volatile
+    private var stored: List<String> = emptyList()
+
+    /** The log's lines as stored, oldest first, header excluded; for session exports. Any thread. */
+    fun storedLines(): List<String> = stored
+
     private fun publish() {
         _records.value = persisted.mapNotNull { it.record }
+        stored = persisted.asReversed().map { it.raw }
         readOnly.update(file)
     }
 

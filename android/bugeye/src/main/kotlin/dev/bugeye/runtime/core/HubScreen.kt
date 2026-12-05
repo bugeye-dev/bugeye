@@ -37,6 +37,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.bugeye.runtime.crashes.CrashDetailScreen
 import dev.bugeye.runtime.crashes.CrashesList
+import dev.bugeye.runtime.export.ShareSessionScreen
 import dev.bugeye.runtime.events.EventDetailScreen
 import dev.bugeye.runtime.events.EventsList
 import dev.bugeye.runtime.events.GlobalPropertiesScreen
@@ -160,6 +161,8 @@ internal fun HubScreen() {
 
                 ROUTE_PREFS -> PrefsEditorScreen()
 
+                ROUTE_SHARE -> ShareSessionScreen()
+
                 else -> HomeContent(
                     onOpenNetwork = { route = ROUTE_NETWORK },
                     onOpenMocks = { route = ROUTE_MOCKS },
@@ -169,6 +172,7 @@ internal fun HubScreen() {
                     onOpenLaunchStats = { route = ROUTE_LAUNCH_STATS },
                     onOpenFlags = { route = ROUTE_FLAGS },
                     onOpenPrefs = { route = ROUTE_PREFS },
+                    onOpenShare = { route = ROUTE_SHARE },
                 )
             }
         }
@@ -185,6 +189,7 @@ private fun HomeContent(
     onOpenLaunchStats: () -> Unit,
     onOpenFlags: () -> Unit,
     onOpenPrefs: () -> Unit,
+    onOpenShare: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -253,6 +258,13 @@ private fun HomeContent(
             subtitle = "View, edit or delete any stored preference",
             status = null,
             onClick = onOpenPrefs,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Share session",
+            subtitle = "Bundle network calls, events, crashes and more into one file to send",
+            status = null,
+            onClick = onOpenShare,
         )
     }
 }
@@ -351,6 +363,7 @@ private const val ROUTE_LINKS = "links"
 private const val ROUTE_LAUNCH_STATS = "launch_stats"
 private const val ROUTE_FLAGS = "flags"
 private const val ROUTE_PREFS = "prefs"
+private const val ROUTE_SHARE = "share"
 
 private val SurfaceColor: Color get() = BugeyeTheme.background
 private val CardColor: Color get() = BugeyeTheme.surfaceRaised

@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dev.bugeye.runtime.core.HubScreen
+import dev.bugeye.runtime.export.ExportLifecycle
 
 /** Hosts the tools UI in a single activity; each tool is a destination inside [HubScreen]. */
 internal class BugeyeHostActivity : ComponentActivity() {
@@ -22,5 +23,11 @@ internal class BugeyeHostActivity : ComponentActivity() {
         setContent {
             HubScreen()
         }
+    }
+
+    override fun onDestroy() {
+        // Closed for good, not turned: the screenshot of the app is no longer needed.
+        if (isFinishing) ExportLifecycle.onToolsClosed()
+        super.onDestroy()
     }
 }

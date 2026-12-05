@@ -189,4 +189,12 @@ class MockRulesTransferTest {
         assertTrue(summary.detail.contains("…and 2 more"))
         assertEquals("Imported 10 rules", summary.message)
     }
+
+    @Test
+    fun onlyASingleCleanImportSkipsTheDialog() {
+        assertFalse(MockImportSummary(added = 1, names = listOf("a")).needsDialog)
+        assertTrue(MockImportSummary(added = 2, names = listOf("a", "b")).needsDialog)
+        assertTrue(MockImportSummary(added = 1, renumbered = 1).needsDialog)
+        assertTrue(MockImportSummary(added = 1, skips = listOf(MockImportSkip(2, null, "bad"))).needsDialog)
+    }
 }

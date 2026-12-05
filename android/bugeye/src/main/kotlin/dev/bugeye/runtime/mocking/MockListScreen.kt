@@ -207,8 +207,8 @@ private fun rememberTransfer(store: MockBook): Transfer {
     var importing by remember { mutableStateOf(false) }
     var summary by remember { mutableStateOf<String?>(null) }
 
-    // Parses off the main thread. A clean import of a few rules is a status line; anything with names
-    // to read, skips or new ids is a dialog.
+    // Parses off the main thread. A clean import of one rule is a status line; more than one rule,
+    // skips or new ids is a dialog, so the names can be read.
     fun runImport(load: () -> ByteArray) {
         importing = true
         status = null
@@ -216,7 +216,7 @@ private fun rememberTransfer(store: MockBook): Transfer {
             val result = withContext(Dispatchers.IO) { runCatching { store.importDocument(load()) } }
             importing = false
             result.onSuccess { done ->
-                if (done.skipped == 0 && done.renumbered == 0 && done.added <= 3) status = done.message + "." else summary = done.detail
+                if (done.needsDialog) summary = done.detail else status = done.message + "."
             }.onFailure { error ->
                 status = (error as? MockImportError)?.message ?: MockImportError.Unreadable.message
             }

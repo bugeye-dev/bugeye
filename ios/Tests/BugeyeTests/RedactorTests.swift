@@ -121,7 +121,7 @@ final class RedactorTests: XCTestCase {
         XCTAssertTrue(raw.contains("hunter2"))
     }
 
-    // M2-07: ICU returned no matches for strings of 64 KiB or more, so everything came back unmasked.
+    // ICU returned no matches for strings of 64 KiB or more, so everything came back unmasked.
     func testLongValueBeforeASensitiveKeyIsStillMasked() {
         let text = "{\"blob\":\"" + String(repeating: "a", count: 200_000) + "\",\"access_token\":\"zzz\","
         let out = Redactor.maskBody(text)

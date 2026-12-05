@@ -30,7 +30,7 @@ python3 spec/tools/validate.py
 
 ## Files on disk
 
-Both platforms store these in a directory named `bugeye/`, excluded from backups (Android: `noBackupFilesDir/bugeye/`, which the system never backs up, so no host backup rules are needed; iOS: `Application Support/Bugeye/` with `isExcludedFromBackup = true` and complete file protection).
+Both platforms store these in a directory named `bugeye/`, excluded from backups (Android: `noBackupFilesDir/bugeye/`, which the system never backs up, so no host backup rules are needed; iOS: `Application Support/Bugeye/` with `isExcludedFromBackup = true`, re-asserted at every load, and `completeUntilFirstUserAuthentication` protection, so background launches after the first unlock can still record).
 
 | File | Content | Format name |
 |---|---|---|
@@ -50,8 +50,12 @@ Readers:
 2. A whole file that does not parse (not JSON, wrong `format`, header unreadable): rename it to `<name>.unreadable-<timestamp>` (epoch ms) and start empty.
 3. A single bad record (a JSONL line that does not parse, a rule or visit that fails validation): skip that record, keep the rest.
 4. `version` below the supported maximum: read it (older versions stay readable forever).
+5. **Content the reader does not understand** (a record skipped for an unknown enum value or `type`, or an unknown key anywhere in a document) makes a **document** read-only for that run, exactly like rule 1: the reader uses what it understood but never rewrites the file, so an older build cannot delete what a newer one wrote. A JSON Lines file stays appendable; when it is rewritten (trimming), every kept line, understood or not, is copied byte-for-byte.
+6. A read that fails for any reason other than "file does not exist" (permissions, protected data not yet available, I/O error) also makes the store read-only for that run. Retry the load when the data becomes available (iOS: `protectedDataDidBecomeAvailable`).
 
-Writers write the full content to a temp file in the same directory, then atomically rename over the target. JSON Lines files may be appended to by a single writer, but any rewrite (trimming) uses the temp-and-rename path.
+Stores that are read-only show a one-line notice where their data is shown ("Saved with a newer Bugeye. Changes are not saved." or "Could not read saved data. Changes are not saved.").
+
+Writers write the full content to a temp file in the same directory, then atomically rename over the target. JSON Lines files may be appended to by a single writer, but any rewrite (trimming) uses the temp-and-rename path. Edits are applied in order after the first load completes, never to a store that has not loaded yet (an edit applied before the load would replace the file with only that edit). Frequent changes (web trail, launch stats) may be coalesced into one write per second. At load, delete leftover temp files older than a day and keep only the newest 3 `.unreadable-*` files.
 
 ## Redaction
 
@@ -78,7 +82,7 @@ Test vectors in `fixtures/redaction/`: `names.json` (`{name, sensitive}`), `urls
 Each type has a schema of the same name. Required fields are exactly the schema's `required`.
 
 ### exchange
-In-memory model of one HTTP call (used in session bundles and by agents). `id`, `startedAt`, `state` (`inFlight|completed|failed`), `request {method, url, headers, body}`; `durationMs` is absent while in flight. `host`, `path` and `query` are **not stored**; derive them from `url` (full URL including the query). `method` is uppercase.
+In-memory model of one HTTP call (used in session bundles and by agents). `id`, `startedAt`, `state` (`inFlight|completed|failed`), `request {method, url, headers, body}`; `durationMs` (total, to the end of the body) is absent while in flight; optional `timeToHeadersMs` is the time from start to the response headers, never more than `durationMs`. `host`, `path` and `query` are **not stored**; derive them from `url` (full URL including the query). `method` is uppercase.
 
 - `inFlight`: no `durationMs`, no `response`.
 - `completed`: `durationMs` and `response {status, statusText?, headers, body}` required. HTTP error statuses (4xx/5xx) are still `completed`.
@@ -108,11 +112,11 @@ Semantics:
 - `method` is uppercase; absent matches any method.
 - `url.value` is compared with the **full URL** (scheme, host, path, query). `contains` is a substring test; `exact` is equality; `prefix` is starts-with; `regex` is an unanchored find. Matching is case-insensitive unless `caseSensitive` is true.
 - An empty `url.value` never matches. An invalid regex never matches.
-- `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). Names and values are compared **percent-decoded and case-sensitively**; `+` is not turned into a space. An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value. Header conditions see the request **as sent**, after the app's own interceptors (auth, user agent) have run.
-- `delayMs` is applied before the outcome is produced.
+- `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). Names and values are compared **percent-decoded and case-sensitively**; `+` is not turned into a space. An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value. Header conditions see the request **as the app sends it** at the capture point, after the app's own interceptors (auth, user agent) have run. Headers the HTTP stack adds later (OkHttp's default `User-Agent`, `Accept-Encoding`, `Host`, cookie-jar cookies; URLSession's equivalents) are not visible. An empty `value` (`""`) means present and empty; editors may only offer "any value" and an exact value.
+- `delayMs` is applied before the outcome is produced. Readers clamp it to at most `60000`.
 
 `action` is tagged by `type`:
-- `respond {status, headers, body, bodyEncoding? (utf8|base64)}`. **No implicit Content-Type**: only the listed headers are sent.
+- `respond {status, headers, body, bodyEncoding? (utf8|base64)}`. **No implicit Content-Type**: only the listed headers are sent. A rule whose `body` is not valid base64 when `bodyEncoding` is `base64` is a bad record: skipped on read and on import, and counted.
 - `fail {error, message?}`; `error: custom` requires `message`.
 - `passthrough`: send the request on the network (the `delayMs` still applies).
 
@@ -120,12 +124,12 @@ Semantics:
 
 | `error` | Android exception | iOS `URLError` |
 |---|---|---|
-| `timeout` | `java.net.SocketTimeoutException` | `-1001` timedOut |
+| `timeout` | `java.net.SocketTimeoutException("timeout")` | `-1001` timedOut |
 | `offline` | `java.net.ConnectException("Network is unreachable")` | `-1009` notConnectedToInternet |
 | `connectionLost` | `java.net.SocketException("Connection reset")` | `-1005` networkConnectionLost |
 | `cannotConnect` | `java.net.ConnectException("Failed to connect")` | `-1004` cannotConnectToHost |
-| `dnsFailure` | `java.net.UnknownHostException` | `-1003` cannotFindHost |
-| `tls` | `javax.net.ssl.SSLHandshakeException` | `-1200` secureConnectionFailed |
+| `dnsFailure` | `java.net.UnknownHostException("Unable to resolve host")` | `-1003` cannotFindHost |
+| `tls` | `javax.net.ssl.SSLHandshakeException("Handshake failed")` | `-1200` secureConnectionFailed |
 | `cancelled` | `java.io.IOException("Canceled")` (OkHttp convention) | `-999` cancelled |
 | `custom` | `java.io.IOException(message)` | `-1` unknown, `NSLocalizedDescription` = message |
 
@@ -156,7 +160,7 @@ Semantics:
 ### crash-log
 JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-log","version":1}`. Record: `{id, timestamp, kind, type, message?, stackTrace?, thread?, details?: {string: string}}`.
 
-`kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries** (drop the oldest non-protected records first; if only protected and fatal records remain, drop the oldest fatal one). The outcome ("crashed the app", "handled", ...) is derived from `kind` and never stored.
+`kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries**: every other record, fatal or not, ages out oldest first. (Dropping all non-fatal records first would stop the log recording breadcrumbs once 200 crashes had piled up.) The outcome ("crashed the app", "handled", ...) is derived from `kind` and never stored.
 
 | Android raw | iOS raw | Spec `kind` |
 |---|---|---|
@@ -205,7 +209,7 @@ Android's `LocalStorageEntry` with key `"localStorage.clear()"` becomes `{op: "c
 | `SECONDARY_CONTENT` | | `milestone`, `name: "secondaryContent"` |
 
 ### session bundle
-A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale?, timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked. Writers always write it explicitly. `false` means secrets were included in `network.har` and `events.json`; the web trail is masked regardless, and web auth tokens and payloads are never exported. `files` lists the entries present. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `screenshot.png`. Exports are **masked by default** with the redaction rule above.
+A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale?, timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked. Writers always write it explicitly. `false` means secrets were included in `network.har` and `events.json`; the web trail is masked regardless, and web auth tokens and payloads are never exported. `files` lists the entries present. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `screenshot.png`. Exports are **masked by default** with the redaction rule above. In a masked export, mock rules are masked too: `respond` bodies through the body rule (by the rule's `Content-Type`) and the values of sensitive headers in `respond.headers` and `match.headers`. The rule on the device stays unmasked. `masked` covers text data only: `screenshot.png` is the screen as it was shown, and crash messages and stack traces are the host's own text; the share screen says so.
 
 ## Versioning policy
 

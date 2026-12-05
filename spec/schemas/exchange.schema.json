@@ -7,6 +7,7 @@
     "id": { "$ref": "common.schema.json#/$defs/uuid" },
     "startedAt": { "$ref": "common.schema.json#/$defs/timestamp" },
     "durationMs": { "$ref": "common.schema.json#/$defs/durationMs" },
+    "timeToHeadersMs": { "$ref": "common.schema.json#/$defs/durationMs" },
     "state": { "enum": ["inFlight", "completed", "failed"] },
     "request": {
       "type": "object",

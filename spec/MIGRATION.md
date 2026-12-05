@@ -10,7 +10,7 @@ For M2 implementers. "Today" is the code in this repo before M2. Ids: Android `L
 | Crashes | `filesDir/bugeye_crashes.jsonl` | `Application Support/bugeye_exceptions.jsonl` | `bugeye/crashes.jsonl` |
 | Web trail | `filesDir/bugeye_web_trail.json` (array) | `Application Support/bugeye_webviews.json` (array) | `bugeye/web-trail.json` |
 | Launch stats | `filesDir/bugeye_launch_stats.json` (map) | `Application Support/bugeye_benchmarks.json` (map) | `bugeye/launch-stats.json` |
-| Flags | SharedPreferences `bugeye_flags`, key `enabled` (string set of enabled keys) | UserDefaults `bugeye.flag.<key>` (Bool) | `bugeye/flags.json` |
+| Flags | SharedPreferences `bugeye_flags`, keys `enabled` and `disabled` (string sets of keys) | UserDefaults `bugeye.flag.<key>` (Bool) | `bugeye/flags.json` |
 | Exit watch (iOS) | | `bugeye_session.json` | not part of the spec; keep as internal state |
 
 Migration procedure: on first launch with the spec build, if the new file does not exist and the old store does, convert, write the new file atomically, then delete the old store. If conversion fails, leave the old store in place and start empty (do not retry forever). Exception for stores that may hold secrets (the legacy web trail): once the new file exists, delete the legacy file on every start, even if an earlier delete failed, so an old token file cannot linger.
@@ -98,7 +98,7 @@ Old files are JSONL without a header: write the new file with the header line fi
 | `description` | `description` | `summary` |
 | `defaultValue` | `defaultEnabled` | `defaultValue` |
 | `note` | none | `appliesWhen` |
-| `overrides[key]` | each key in the `enabled` string set to `true`; (a default-on flag that is not in the set cannot be told apart from "no override": treat as no override) | each stored `bugeye.flag.<key>` Bool to `overrides[key]` |
+| `overrides[key]` | each key in the `enabled` set to `true`, each key in the `disabled` set to `false` (so a default-on flag switched off by hand stays off) | each stored `bugeye.flag.<key>` Bool to `overrides[key]` |
 
 ## link
 

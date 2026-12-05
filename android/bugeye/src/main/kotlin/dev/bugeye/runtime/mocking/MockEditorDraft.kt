@@ -97,7 +97,7 @@ internal data class MockEditorDraft(
          */
         internal fun callMatch(call: HttpExchange): Pair<MockMatchType, String> {
             val withoutQuery = call.url.substringBefore('#').substringBefore('?')
-            return if (call.path.length > 1) MockMatchType.PREFIX to withoutQuery else MockMatchType.EXACT to call.url.substringBefore('#')
+            return if (call.path.length > 1) MockMatchType.PREFIX to withoutQuery else MockMatchType.EXACT to call.url
         }
 
         const val ANY = "ANY"

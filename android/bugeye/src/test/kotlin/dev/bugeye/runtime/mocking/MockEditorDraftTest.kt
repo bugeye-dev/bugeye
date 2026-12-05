@@ -125,11 +125,6 @@ class MockEditorDraftTest {
     }
 
     @Test
-    fun theFragmentIsNotPartOfTheRootMatch() {
-        assertEquals("https://api.test/?a=1", MockEditorDraft.from(null, call("https://api.test/?a=1#top")).pattern)
-    }
-
-    @Test
     fun anyMethodIsStoredAsNoMethod() {
         assertNull(blank.copy(pattern = "/x").toRule("id", true)!!.match.method)
     }

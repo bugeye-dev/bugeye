@@ -36,10 +36,10 @@
 | `response.content.text` | `body.text` when present |
 | `response.content.encoding` | `"base64"` only when `body.encoding` is `base64` |
 | `response.redirectURL` | `Location` response header, else `""` |
-| `response.headersSize`, `response.bodySize` | `headersSize` is `-1`. `bodySize` is `byteCount` when known, `0` when the response has no body, and `-1` when there is no response (failed call) |
+| `response.headersSize`, `response.bodySize` | `headersSize` is `-1`. `bodySize` is `byteCount` when known, `0` when the response has no body, and `-1` when the size is unknown (no response, or a body that was not read) |
 | `response._error` | `error` when `failed` (Chrome DevTools convention) |
 | `cache` | `{}` |
-| `timings` | `{"blocked": -1, "dns": -1, "connect": -1, "ssl": -1, "send": 0, "wait": durationMs, "receive": 0}`; all three of `send`, `wait`, `receive` are `0` while in flight. Unknown phases are `-1`. `time` equals the sum of the non-negative phases. |
+| `timings` | `{"blocked": -1, "dns": -1, "connect": -1, "ssl": -1, "send": 0, "wait": timeToHeadersMs, "receive": durationMs - timeToHeadersMs}`. Without a time to headers, `wait` is `durationMs` and `receive` is `0`. All three of `send`, `wait`, `receive` are `0` while in flight. Unknown phases are `-1`. `time` equals the sum of the non-negative phases. iOS reports headers only with the first body bytes, so its `wait` can include part of the download. |
 
 ## Masked exports
 

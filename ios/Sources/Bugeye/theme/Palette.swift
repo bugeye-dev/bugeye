@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The colours every Bugeye screen draws with. Override `Bugeye.palette` (or just
-/// `Bugeye.accent`) from the host app to restyle the tools.
+/// The colours every Bugeye screen draws with. The host app changes only the accent,
+/// through `BugeyeConfig.accent`.
 public struct Palette {
     public var background: Color
     public var surface: Color

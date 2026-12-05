@@ -8,14 +8,14 @@ struct ConnectivityView: View {
     @State private var copied = false
 
     private static let customTag = "__custom__"
-    private let hosts = BugeyeConfig.shared.probeHosts
+    private let hosts = BugeyeHub.config.probeHosts
 
     private var targetHost: String? {
         selection == Self.customTag ? ConnectivityRunner.host(from: customTarget) : selection
     }
 
     init() {
-        _selection = State(initialValue: BugeyeConfig.shared.probeHosts.first ?? ConnectivityView.customTag)
+        _selection = State(initialValue: BugeyeHub.config.probeHosts.first ?? ConnectivityView.customTag)
     }
 
     var body: some View {

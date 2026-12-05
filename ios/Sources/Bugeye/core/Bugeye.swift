@@ -6,7 +6,7 @@ import WebKit
 ///
 /// Link the package in debug builds only, then:
 /// ```swift
-/// Bugeye.install()                                   // as early as possible at launch
+/// Bugeye.install { $0.badgeText = "QA" }             // as early as possible at launch
 /// Bugeye.attach(to: configuration)                   // for each custom URLSessionConfiguration
 /// ```
 /// Nothing runs until `install()` is called, and `install()` refuses to start in App Store builds
@@ -28,11 +28,19 @@ public enum Bugeye {
     /// `Session(configuration: configuration)`.
     ///
     /// Does nothing, after logging one line, in App Store builds. Debug, Ad Hoc, Enterprise and
-    /// TestFlight builds and the simulator are unaffected. Set
-    /// ``BugeyeConfig/allowsAppStoreBuilds`` to `true` before calling this to override. Apps with
+    /// TestFlight builds and the simulator are unaffected. Pass a config with
+    /// ``BugeyeConfig/allowsAppStoreBuilds`` set to `true` to override. Apps with
     /// or without `UIScene` are both supported.
-    public static func install() {
-        BugeyeHub.install()
+    public static func install(_ config: BugeyeConfig = .init()) {
+        BugeyeHub.install(config: config)
+    }
+
+    /// `install(_:)` with a closure that edits a default config:
+    /// `Bugeye.install { $0.badgeText = "QA" }`.
+    public static func install(_ configure: (inout BugeyeConfig) -> Void) {
+        var config = BugeyeConfig()
+        configure(&config)
+        install(config)
     }
 
     /// Shows the tools above the app. Does nothing unless Bugeye is installed.
@@ -54,26 +62,6 @@ public enum Bugeye {
     public static func handleQuickAction(_ item: UIApplicationShortcutItem) -> Bool {
         guard BugeyeHub.isAllowedInThisBuild else { return false }
         return QuickActionTrigger.handle(item)
-    }
-
-    // MARK: - Appearance
-
-    /// Accent colour used for buttons, links and highlights. Default: teal #2DD4BF.
-    public static var accent: Color {
-        get { BugeyeConfig.shared.palette.accent }
-        set { BugeyeConfig.shared.palette.accent = newValue }
-    }
-
-    /// Full colour palette. Replace it to restyle every screen.
-    public static var palette: Palette {
-        get { BugeyeConfig.shared.palette }
-        set { BugeyeConfig.shared.palette = newValue }
-    }
-
-    /// Short label shown on the bubble and in the tools' header (default "DEV").
-    public static var badgeText: String {
-        get { BugeyeConfig.shared.badgeText }
-        set { BugeyeConfig.shared.badgeText = newValue }
     }
 
     // MARK: - Network
@@ -187,20 +175,6 @@ public enum Bugeye {
     public static func setFlag(_ key: String, enabled: Bool) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         FlagBoard.shared.set(key, enabled: enabled)
-    }
-
-    // MARK: - Links and connectivity
-
-    /// Links the tools can open from the Links screen.
-    public static func setLinks(_ links: [DevLink]) {
-        guard BugeyeHub.isAllowedInThisBuild else { return }
-        BugeyeConfig.shared.links = links
-    }
-
-    /// Hosts offered by the connectivity probe.
-    public static func setProbeHosts(_ hosts: [String]) {
-        guard BugeyeHub.isAllowedInThisBuild else { return }
-        BugeyeConfig.shared.probeHosts = hosts
     }
 
     // MARK: - Launch timing

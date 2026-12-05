@@ -20,10 +20,12 @@ final class LinkLauncherTests: XCTestCase {
                        "myapp://detail?tab=2&id=12")
     }
 
-    func testRegisteredLinksAreKept() {
-        let previous = BugeyeConfig.shared.links
-        defer { BugeyeConfig.shared.links = previous }
-        Bugeye.setLinks([DevLink(title: "Home", url: "myapp://home")])
-        XCTAssertEqual(BugeyeConfig.shared.links, [DevLink(title: "Home", url: "myapp://home")])
+    func testLinksFromTheInstalledConfigAreKept() {
+        defer { BugeyeHub.resetForTesting() }
+        let refused = BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
+        BugeyeHub.environmentProvider = { refused }
+        Bugeye.install { $0.links = [DevLink(title: "Home", url: "myapp://home")]; $0.probeHosts = ["example.test"] }
+        XCTAssertEqual(BugeyeHub.config.links, [DevLink(title: "Home", url: "myapp://home")])
+        XCTAssertEqual(BugeyeHub.config.probeHosts, ["example.test"])
     }
 }

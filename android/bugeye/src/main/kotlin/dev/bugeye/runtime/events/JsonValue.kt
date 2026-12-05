@@ -12,7 +12,6 @@ import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A JSON value as the spec's event properties hold it. */
 internal sealed class JsonValue {
     object Null : JsonValue()
     class Str(val text: String) : JsonValue()
@@ -23,7 +22,6 @@ internal sealed class JsonValue {
 
     val isContainer: Boolean get() = this is Arr || this is Obj
 
-    /** The org.json form, for writers. */
     fun toJson(): Any = when (this) {
         is Null -> JSONObject.NULL
         is Str -> text
@@ -33,7 +31,6 @@ internal sealed class JsonValue {
         is Obj -> JSONObject().also { obj -> fields.forEach { (key, value) -> obj.put(key, value.toJson()) } }
     }
 
-    /** Plain text for search: scalars as written, containers as compact JSON. */
     fun searchText(): String = when (this) {
         is Null -> "null"
         is Str -> text
@@ -42,7 +39,6 @@ internal sealed class JsonValue {
         is Arr, is Obj -> toJson().toString()
     }
 
-    /** Text for the UI: containers indented. */
     fun displayText(): String = when (this) {
         is Arr -> (toJson() as JSONArray).toString(2)
         is Obj -> (toJson() as JSONObject).toString(2)
@@ -56,13 +52,13 @@ internal sealed class JsonValue {
     override fun toString(): String = searchText()
 }
 
-/** Turns what the host passed in into [JsonValue]s the way `spec/README.md` says. */
+/** Follows `spec/README.md` for what becomes a [JsonValue]. */
 internal object EventValues {
 
-    /** Containers deeper than this below the top-level object are written as JSON text. */
+    /** Containers below this depth are written as JSON text. */
     const val MAX_DEPTH = 4
 
-    /** Stops runaway or cyclic structures once they are being written as text. */
+    /** Stops cyclic structures once they are being written as text. */
     private const val MAX_TEXT_DEPTH = 64
 
     fun properties(raw: Map<String, Any?>): Map<String, JsonValue> {

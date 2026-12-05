@@ -4,10 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Bounded in-memory ring buffer of analytics events, newest first. Not persisted: event volume is
- * high and stale events from a previous run are noise rather than evidence.
- */
+/** Memory only: stale events from a previous run are noise, not evidence. */
 internal class EventLog(private val capacity: Int = DEFAULT_CAPACITY) {
 
     private val lock = Any()

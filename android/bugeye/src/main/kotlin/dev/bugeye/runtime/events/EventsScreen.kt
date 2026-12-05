@@ -297,10 +297,8 @@ internal fun LogEmptyState(title: String, detail: String) {
     }
 }
 
-/** The spec JSON of one captured event, masked, for pasting into a bug report / chat. */
 internal fun EventEntry.toShareableJson(): String = toSpecJson(masked = true).toString(2)
 
-/** A JSON dump of the registered global properties, masked by property name, for pasting into a bug report / chat. */
 internal fun Map<String, JsonValue>.toShareableJson(): String =
     JSONObject().also { out ->
         EventProperties.mask(this).toSortedMap().forEach { (key, value) -> out.put(key, value.toJson()) }

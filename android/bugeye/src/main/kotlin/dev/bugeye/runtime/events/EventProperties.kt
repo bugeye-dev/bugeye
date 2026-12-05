@@ -3,10 +3,8 @@ package dev.bugeye.runtime.events
 import dev.bugeye.runtime.persist.FieldCap
 import dev.bugeye.runtime.privacy.Redactor
 
-/** Masking and size caps for event property maps. */
 internal object EventProperties {
 
-    /** Sensitive keys at any depth become the mask; strings holding JSON go through the body rule. */
     fun mask(properties: Map<String, JsonValue>): Map<String, JsonValue> =
         properties.mapValuesTo(LinkedHashMap()) { (key, value) -> maskEntry(key, value) }
 
@@ -21,10 +19,7 @@ internal object EventProperties {
         else -> value
     }
 
-    /**
-     * Keeps keys and values within [limit] UTF-8 bytes. Keys go in sorted order; the value that
-     * crosses the budget is cut and the rest are dropped.
-     */
+    /** Keys go in sorted order. The value that crosses the budget is cut and the rest are dropped. */
     fun cap(properties: Map<String, JsonValue>, limit: Int = FieldCap.PROPERTY_MAP): Map<String, JsonValue> {
         val capped = properties.mapValues { (_, value) -> capLeaves(value, limit) }
         val total = capped.entries.sumOf { FieldCap.utf8Length(it.key) + size(it.value) }

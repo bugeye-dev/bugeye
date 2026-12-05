@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
                 client.newCall(Request.Builder().url("https://httpbin.org/get").build())
                     .execute()
                     .use { it.body.string() }
-            }.onFailure { Bugeye.logCrash(it) }
+            }.onFailure { Bugeye.logError(it) }
         }
     }
 }
@@ -73,7 +73,7 @@ private fun SampleScreen(onFireRequest: () -> Unit) {
                 try {
                     error("Sample failure")
                 } catch (e: IllegalStateException) {
-                    Bugeye.logCrash(e)
+                    Bugeye.logError(e)
                 }
             },
         ) { Text("Throw & log crash") }

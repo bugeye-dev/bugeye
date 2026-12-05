@@ -2,6 +2,7 @@ package dev.bugeye
 
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventEntry
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
@@ -27,6 +28,7 @@ class BugeyeFacadeTest {
         var receivedPrefs: PrefsSource? = null
         val listeners = mutableListOf<FlagsListener>()
         var events = 0
+        val crashes = mutableListOf<CrashEntry>()
 
         override fun configure(config: BugeyeConfig) {
             receivedConfig = config
@@ -56,7 +58,9 @@ class BugeyeFacadeTest {
         override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) = Unit
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun setGlobalProperties(properties: Map<String, String>) = Unit
-        override fun logCrash(entry: CrashEntry) = Unit
+        override fun logCrash(entry: CrashEntry) {
+            crashes += entry
+        }
         override fun setPrefsSource(source: PrefsSource) {
             receivedPrefs = source
         }
@@ -136,5 +140,22 @@ class BugeyeFacadeTest {
 
         Bugeye.logEvent("recorded")
         assertEquals(1, runtime.events)
+    }
+
+    @Test
+    fun logErrorRecordsAHandledErrorWithTheOutcomeAndMessage() {
+        val runtime = FakeRuntime()
+        Bugeye.attachRuntime(runtime)
+
+        Bugeye.logError(IllegalStateException("original"))
+        Bugeye.logError(IllegalStateException("original"), ErrorOutcome.SUPPRESSED, message = "while syncing")
+
+        val (reported, suppressed) = runtime.crashes
+        assertEquals(CrashEntry.Kind.HANDLED, reported.kind)
+        assertEquals(CrashEntry.Outcome.REPORTED, reported.outcome)
+        assertEquals("original", reported.message)
+        assertEquals("IllegalStateException", reported.type)
+        assertEquals(CrashEntry.Outcome.SUPPRESSED, suppressed.outcome)
+        assertEquals("while syncing", suppressed.message)
     }
 }

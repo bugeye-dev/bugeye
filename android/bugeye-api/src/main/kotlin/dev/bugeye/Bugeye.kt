@@ -2,6 +2,7 @@ package dev.bugeye
 
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventEntry
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
@@ -164,27 +165,33 @@ public object Bugeye {
 
     // ---- Crashes ----
 
-    /** Records a handled error. */
+    /**
+     * Records a handled error: one the app caught and carried on from, or reported elsewhere.
+     * [outcome] says which, and shows in the crash log. [message] replaces the throwable's own
+     * message when given, for example to add context the exception does not carry. Uncaught
+     * exceptions are recorded for you; do not pass them here.
+     */
     @JvmStatic
     @JvmOverloads
-    public fun logCrash(throwable: Throwable, outcome: CrashEntry.Outcome = CrashEntry.Outcome.REPORTED) {
+    public fun logError(
+        throwable: Throwable,
+        outcome: ErrorOutcome = ErrorOutcome.REPORTED,
+        message: String? = null,
+    ) {
         val current = runtime ?: return
         current.logCrash(
             CrashEntry(
                 kind = CrashEntry.Kind.HANDLED,
                 type = throwable::class.java.simpleName,
-                message = throwable.message,
+                message = message ?: throwable.message,
                 stackTrace = throwable.stackTraceToString(),
                 threadName = Thread.currentThread().name,
-                outcome = outcome,
+                outcome = when (outcome) {
+                    ErrorOutcome.REPORTED -> CrashEntry.Outcome.REPORTED
+                    ErrorOutcome.SUPPRESSED -> CrashEntry.Outcome.SUPPRESSED
+                },
             )
         )
-    }
-
-    /** Records a prebuilt crash, error or breadcrumb. */
-    @JvmStatic
-    public fun logCrash(entry: CrashEntry) {
-        runtime?.logCrash(entry)
     }
 
     /** Records a breadcrumb: a note that explains what led up to a later crash. */

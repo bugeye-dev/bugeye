@@ -12,6 +12,8 @@ final class WebTrail: ObservableObject {
                                  legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_webviews.json"))
     static let maxSessions = 20
     static let maxEntriesPerSession = 200
+    /// The most text the trail keeps on disk: 8 MiB of encoded visits. The oldest visits go first.
+    static let maxPersistedBytes = 8 * 1024 * 1024
     /// One injected value (e.g. the whole currentUser JSON) is kept up to this many bytes.
     static let maxValueLength = FieldCap.storageValue
 
@@ -112,9 +114,36 @@ final class WebTrail: ObservableObject {
             // stay, older than everything in the snapshot.
             let known = Set(masked.map(\.id))
             let merged = masked + onDisk.filter { !known.contains($0.id) }
-            onDisk = Array(merged.prefix(Self.maxSessions))
+            onDisk = Self.capped(Array(merged.prefix(Self.maxSessions)), toBytes: Self.maxPersistedBytes)
             file?.writeDocument(WebTrailDocument(visits: onDisk.reversed()))
         }
+    }
+
+    /// `visits` (newest first) within `limit` encoded bytes: the oldest visits are dropped first. If
+    /// the newest visit alone is over the limit, its oldest storage writes and then its oldest
+    /// navigations go until it fits.
+    static func capped(_ visits: [WebVisit], toBytes limit: Int) -> [WebVisit] {
+        let encoder = SpecJSON.makeEncoder()
+        func size(_ visit: WebVisit) -> Int { (try? encoder.encode(visit).count) ?? 0 }
+        var kept: [WebVisit] = []
+        var total = 0
+        for visit in visits {
+            let bytes = size(visit)
+            if total + bytes > limit, !kept.isEmpty { break }
+            kept.append(visit)
+            total += bytes
+        }
+        guard var newest = kept.first, total > limit else { return kept }
+        // One visit over the limit: shed its oldest entries, a block at a time.
+        while size(newest) > limit, !(newest.localStorage.isEmpty && newest.navigations.isEmpty) {
+            if newest.localStorage.count >= newest.navigations.count {
+                newest.localStorage.removeFirst(max(1, newest.localStorage.count / 10))
+            } else {
+                newest.navigations.removeFirst(max(1, newest.navigations.count / 10))
+            }
+        }
+        kept[0] = newest
+        return kept
     }
 
     /// Writes any change not yet written, and waits for it. Tests only; call from the main thread.

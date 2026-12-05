@@ -25,12 +25,12 @@ final class MockBook: ObservableObject {
 
     /// UI-test launches (`-bugeyeUITest`) keep their rules in a separate directory and start empty:
     /// the smoke test saves a rule for whatever call is first in the list, and those rules must not
-    /// stay enabled on the simulator and keep answering real API calls in normal use.
+    /// stay enabled on the simulator and keep answering real API calls in normal use. The old file is
+    /// removed on the I/O queue, never on the main thread.
     private static func makeShared() -> MockBook {
         if BugeyeHub.isUITestRun {
-            let url = BugeyeStorage.uiTestDirectory?.appendingPathComponent("mock-rules.json")
-            if let url { try? FileManager.default.removeItem(at: url) }
-            return MockBook(fileURL: url)
+            return MockBook(fileURL: BugeyeStorage.uiTestDirectory?.appendingPathComponent("mock-rules.json"),
+                            startsEmpty: true)
         }
         return MockBook(fileURL: BugeyeStorage.fileURL("mock-rules.json"),
                         legacyDefaults: .standard)
@@ -46,9 +46,10 @@ final class MockBook: ObservableObject {
 
     /// Tests pass their own file and defaults; loading starts at once, off the main thread.
     /// `legacyDefaults` is searched for the pre-spec `bugeye.mockRules` key to migrate.
-    init(fileURL: URL?, legacyDefaults: UserDefaults? = nil) {
+    /// `startsEmpty` deletes the file first (UI tests).
+    init(fileURL: URL?, legacyDefaults: UserDefaults? = nil, startsEmpty: Bool = false) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
-        BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults) }
+        BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults, startsEmpty: startsEmpty) }
         observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
     }
 
@@ -123,8 +124,9 @@ final class MockBook: ObservableObject {
         file?.writeDocument(MockRulesDocument(rules: state.current))
     }
 
-    private func load(legacyDefaults: UserDefaults?) {
+    private func load(legacyDefaults: UserDefaults?, startsEmpty: Bool) {
         guard let file else { return state.finishLoad(nil, keepsEdits: false) }
+        if startsEmpty { try? FileManager.default.removeItem(at: file.url) }
         if let legacyDefaults { LegacyMigration.migrateMockRules(from: legacyDefaults, to: file) }
         var loaded: [MockRule]?
         if case .loaded(let document) = file.readDocument(MockRulesFile.self) { loaded = document.rules }

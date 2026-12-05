@@ -49,13 +49,25 @@ enum LegacyMigration {
     // MARK: - Mock rules
 
     static let legacyMockRulesKey = "bugeye.mockRules"
+    /// Legacy rules that could not be converted are kept here, as the original JSON list, so
+    /// migration never deletes a rule the user wrote.
+    static let unconvertedMockRulesKey = "bugeye.mockRules.unconverted"
 
     static func migrateMockRules(from defaults: UserDefaults, to file: SpecFile) {
         guard !file.exists, let data = defaults.data(forKey: legacyMockRulesKey) else { return }
         guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return }
-        let rules = list.compactMap(convertMockRule)
+        let converted = list.map(convertMockRule)
+        let rules = converted.compactMap { $0 }
         if !list.isEmpty && rules.isEmpty { return }
         guard file.writeDocument(MockRulesDocument(rules: rules)) else { return }
+        if rules.count != list.count {
+            let failed = zip(list, converted).filter { $1 == nil }.map(\.0)
+            var kept = (defaults.data(forKey: unconvertedMockRulesKey))
+                .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[String: Any]] } ?? []
+            kept += failed
+            guard let keptData = try? JSONSerialization.data(withJSONObject: kept) else { return }
+            defaults.set(keptData, forKey: unconvertedMockRulesKey)
+        }
         defaults.removeObject(forKey: legacyMockRulesKey)
     }
 

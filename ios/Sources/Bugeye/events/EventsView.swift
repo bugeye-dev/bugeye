@@ -278,9 +278,7 @@ struct GlobalPropertiesView: View {
     }
 
     private static func json(_ properties: [String: String]) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: properties,
-                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return "" }
-        return String(data: data, encoding: .utf8) ?? ""
+        EventsExporter(masked: true).json(properties: properties)
     }
 }
 

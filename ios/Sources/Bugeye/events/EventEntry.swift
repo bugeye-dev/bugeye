@@ -43,26 +43,8 @@ struct EventEntry: Identifiable {
         return haystacks.contains { $0.range(of: needle, options: .caseInsensitive) != nil }
     }
 
-    /// Copy JSON: the per-event export.
-    var json: String {
-        let object: [String: Any] = [
-            "kind": kind,
-            "name": name,
-            "when": Self.formatter.string(from: timestamp),
-            "properties": properties,
-            "deliveries": deliveries.map { delivery -> [String: Any] in
-                ["destination": delivery.destination,
-                 "status": delivery.status.rawValue,
-                 "notes": delivery.notes,
-                 "droppedProperties": delivery.droppedKeys]
-            }
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: object,
-                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else {
-            return name
-        }
-        return String(data: data, encoding: .utf8) ?? name
-    }
+    /// Copy JSON: the same record, masked the same way, as `events.json` holds.
+    var json: String { EventsExporter(masked: true).json(for: self) }
 
     static let formatter: DateFormatter = {
         let formatter = DateFormatter()

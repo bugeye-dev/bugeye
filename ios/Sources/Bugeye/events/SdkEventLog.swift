@@ -41,22 +41,8 @@ struct SdkEvent: Identifiable {
         return seen
     }
 
-    /// The payload as sent: name, identity and the final property map.
-    var json: String {
-        var object: [String: Any] = [
-            "sdk": sdk,
-            "event": name,
-            "time": Self.formatter.string(from: timestamp),
-            "properties": Dictionary(properties.map { ($0.key, $0.value) }, uniquingKeysWith: { _, last in last })
-        ]
-        if let distinctId { object["distinct_id"] = distinctId }
-        if let uuid { object["uuid"] = uuid }
-        guard let data = try? JSONSerialization.data(withJSONObject: object,
-                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else {
-            return name
-        }
-        return String(data: data, encoding: .utf8) ?? name
-    }
+    /// Copy JSON: the same record, masked the same way, as `events.json` holds.
+    var json: String { EventsExporter(masked: true).json(for: self) }
 
     static let formatter: DateFormatter = {
         let formatter = DateFormatter()

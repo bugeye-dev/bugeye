@@ -32,7 +32,7 @@ final class EventLogTests: XCTestCase {
         XCTAssertEqual(json["properties"] as? [String: String], ["k": "v"])
         let deliveries = try XCTUnwrap(json["deliveries"] as? [[String: Any]])
         XCTAssertEqual(deliveries.first?["status"] as? String, "sentWithChanges")
-        XCTAssertEqual(deliveries.first?["droppedProperties"] as? [String], ["x"])
+        XCTAssertEqual(deliveries.first?["droppedKeys"] as? [String], ["x"])
     }
 
     func testFacadeStoresValuesAsText() {

@@ -131,7 +131,9 @@ final class MockRegexCache: Equatable {
         let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(Self.matchBudget * 1_000_000_000)
         var found = false
         var timedOut = false
-        regex.enumerateMatches(in: text, options: [.reportProgress], range: NSRange(location: 0, length: (text as NSString).length)) { result, _, stop in
+        regex.enumerateMatches(
+            in: text, options: [.reportProgress], range: NSRange(location: 0, length: (text as NSString).length)
+        ) { result, _, stop in
             if result != nil {
                 found = true
                 stop.pointee = true
@@ -155,7 +157,9 @@ final class MockRegexCache: Equatable {
             self.pattern = pattern
             self.options = options
             tooSlow = false
-            compiled = pattern.count > Self.maxPatternLength ? nil : try? NSRegularExpression(pattern: pattern, options: options)
+            compiled =
+                pattern.count > Self.maxPatternLength
+                ? nil : try? NSRegularExpression(pattern: pattern, options: options)
         }
         return compiled
     }
@@ -209,9 +213,11 @@ struct MockRule: Identifiable, Equatable {
     var action: Action
     var delayMs: Int = 0
 
-    init(id: UUID = UUID(), name: String, enabled: Bool = true, method: String? = nil,
-         url: URLMatch, query: [MockCondition] = [], headers: [MockCondition] = [],
-         action: Action, delayMs: Int = 0) {
+    init(
+        id: UUID = UUID(), name: String, enabled: Bool = true, method: String? = nil,
+        url: URLMatch, query: [MockCondition] = [], headers: [MockCondition] = [],
+        action: Action, delayMs: Int = 0
+    ) {
         self.id = id
         self.name = name
         self.enabled = enabled
@@ -226,21 +232,26 @@ struct MockRule: Identifiable, Equatable {
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
         let withoutQuery = String(transaction.url.prefix { $0 != "?" && $0 != "#" })
         let isRoot = path.isEmpty || path == "/"
-        return MockRule(name: "Mock \(path.prefix(40))",
-                        method: transaction.method,
-                        url: isRoot ? URLMatch(type: .exact, value: transaction.url)
-                                    : URLMatch(type: .prefix, value: withoutQuery),
-                        action: .respond(status: transaction.statusCode ?? 200,
-                                         headers: [MockHeader(name: "Content-Type", value: contentType ?? "application/json")],
-                                         body: transaction.responseBody.capturedText ?? transaction.responseBody.binaryData?.base64EncodedString() ?? "",
-                                         bodyEncoding: transaction.responseBody.binaryData == nil ? .utf8 : .base64))
+        return MockRule(
+            name: "Mock \(path.prefix(40))",
+            method: transaction.method,
+            url: isRoot
+                ? URLMatch(type: .exact, value: transaction.url)
+                : URLMatch(type: .prefix, value: withoutQuery),
+            action: .respond(
+                status: transaction.statusCode ?? 200,
+                headers: [MockHeader(name: "Content-Type", value: contentType ?? "application/json")],
+                body: transaction.responseBody.capturedText ?? transaction.responseBody.binaryData?
+                    .base64EncodedString() ?? "",
+                bodyEncoding: transaction.responseBody.binaryData == nil ? .utf8 : .base64))
     }
 
     var outcomeSummary: String { action.summary }
 
     var isRegexTooSlow: Bool {
         guard match.url.type == .regex else { return false }
-        return match.url.regexCache.isTooSlow(for: match.url.value, options: match.url.caseSensitive ? [] : [.caseInsensitive])
+        return match.url.regexCache.isTooSlow(
+            for: match.url.value, options: match.url.caseSensitive ? [] : [.caseInsensitive])
     }
 
     // MARK: - Masking
@@ -249,7 +260,8 @@ struct MockRule: Identifiable, Equatable {
         var copy = self
         copy.match.headers = match.headers.map { condition in
             guard let value = condition.value else { return condition }
-            return MockCondition(name: condition.name, value: Redactor.maskHeaderValue(name: condition.name, value: value))
+            return MockCondition(
+                name: condition.name, value: Redactor.maskHeaderValue(name: condition.name, value: value))
         }
         copy.match.query = match.query.map { condition in
             guard condition.value != nil, Redactor.isSensitiveName(condition.name) else { return condition }
@@ -264,9 +276,10 @@ struct MockRule: Identifiable, Equatable {
             let maskedHeaders = headers.map { header in
                 MockHeader(name: header.name, value: Redactor.maskHeaderValue(name: header.name, value: header.value))
             }
-            copy.action = .respond(status: status, headers: maskedHeaders,
-                                   body: Self.maskedBody(body, encoding: encoding, contentType: contentType),
-                                   bodyEncoding: encoding)
+            copy.action = .respond(
+                status: status, headers: maskedHeaders,
+                body: Self.maskedBody(body, encoding: encoding, contentType: contentType),
+                bodyEncoding: encoding)
         }
         return copy
     }
@@ -276,7 +289,9 @@ struct MockRule: Identifiable, Equatable {
         case .utf8:
             return Redactor.maskBody(body, contentType: contentType)
         case .base64:
-            guard let data = MockBodyEncoding.bytes(base64: body), let text = String(data: data, encoding: .utf8) else { return body }
+            guard let data = MockBodyEncoding.bytes(base64: body), let text = String(data: data, encoding: .utf8) else {
+                return body
+            }
             let masked = Redactor.maskBody(text, contentType: contentType)
             return masked == text ? body : Data(masked.utf8).base64EncodedString()
         }
@@ -286,17 +301,22 @@ struct MockRule: Identifiable, Equatable {
 
     func matches(method requestMethod: String, url: String, headers requestHeaders: [HeaderPair] = []) -> Bool {
         guard enabled else { return false }
-        if let method = match.method, !method.isEmpty, method.uppercased() != requestMethod.uppercased() { return false }
+        if let method = match.method, !method.isEmpty, method.uppercased() != requestMethod.uppercased() {
+            return false
+        }
         guard urlMatches(url) else { return false }
         if !match.query.isEmpty {
             let items = Self.queryItems(of: url)
-            for condition in match.query where !items.contains(where: {
+            for condition in match.query
+            where !items.contains(where: {
                 $0.name == condition.name && (condition.value == nil || $0.value == condition.value)
             }) { return false }
         }
         for condition in match.headers {
-            let found = requestHeaders.contains { $0.name.caseInsensitiveCompare(condition.name) == .orderedSame
-                && (condition.value == nil || $0.value == condition.value) }
+            let found = requestHeaders.contains {
+                $0.name.caseInsensitiveCompare(condition.name) == .orderedSame
+                    && (condition.value == nil || $0.value == condition.value)
+            }
             if !found { return false }
         }
         return true
@@ -354,12 +374,14 @@ extension MockRule.Action: Codable {
             }
             let body = try c.decode(String.self, forKey: .body)
             guard encoding.accepts(body) else {
-                throw DecodingError.dataCorruptedError(forKey: .body, in: c, debugDescription: "body is not valid base64")
+                throw DecodingError.dataCorruptedError(
+                    forKey: .body, in: c, debugDescription: "body is not valid base64")
             }
-            self = .respond(status: status,
-                            headers: try c.decode([MockHeader].self, forKey: .headers),
-                            body: body,
-                            bodyEncoding: encoding)
+            self = .respond(
+                status: status,
+                headers: try c.decode([MockHeader].self, forKey: .headers),
+                body: body,
+                bodyEncoding: encoding)
         case "fail":
             let errorName = try c.decode(String.self, forKey: .error)
             guard let error = MockFailure(rawValue: errorName) else {
@@ -367,7 +389,8 @@ extension MockRule.Action: Codable {
             }
             let message = try c.decodeIfPresent(String.self, forKey: .message)
             if error == .custom, message == nil {
-                throw DecodingError.keyNotFound(Keys.message, .init(codingPath: c.codingPath, debugDescription: "custom needs a message"))
+                throw DecodingError.keyNotFound(
+                    Keys.message, .init(codingPath: c.codingPath, debugDescription: "custom needs a message"))
             }
             self = .fail(error: error, message: message)
         case "passthrough":
@@ -407,7 +430,8 @@ extension MockRule: Codable {
         let u = try m.nestedContainer(keyedBy: URLKeys.self, forKey: .url)
         let method = try m.decodeIfPresent(String.self, forKey: .method)
         if let method, method.isEmpty || method.contains(where: { !("A"..."Z").contains($0) }) {
-            throw DecodingError.dataCorruptedError(forKey: .method, in: m, debugDescription: "method must be uppercase letters")
+            throw DecodingError.dataCorruptedError(
+                forKey: .method, in: m, debugDescription: "method must be uppercase letters")
         }
         let typeName = try u.decode(String.self, forKey: .type)
         guard let type = MockMatchType(rawValue: typeName) else {
@@ -418,17 +442,19 @@ extension MockRule: Codable {
             throw DecodingError.dataCorruptedError(forKey: .delayMs, in: c, debugDescription: "negative delay")
         }
         let delay = min(rawDelay, Self.maxDelayMs)
-        self.init(id: try c.decodeUUID(forKey: .id),
-                  name: try c.decode(String.self, forKey: .name),
-                  enabled: try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true,
-                  method: method,
-                  url: URLMatch(type: type,
-                                value: try u.decode(String.self, forKey: .value),
-                                caseSensitive: try u.decodeIfPresent(Bool.self, forKey: .caseSensitive) ?? false),
-                  query: try m.decodeIfPresent([MockCondition].self, forKey: .query) ?? [],
-                  headers: try m.decodeIfPresent([MockCondition].self, forKey: .headers) ?? [],
-                  action: try c.decode(Action.self, forKey: .action),
-                  delayMs: delay)
+        self.init(
+            id: try c.decodeUUID(forKey: .id),
+            name: try c.decode(String.self, forKey: .name),
+            enabled: try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true,
+            method: method,
+            url: URLMatch(
+                type: type,
+                value: try u.decode(String.self, forKey: .value),
+                caseSensitive: try u.decodeIfPresent(Bool.self, forKey: .caseSensitive) ?? false),
+            query: try m.decodeIfPresent([MockCondition].self, forKey: .query) ?? [],
+            headers: try m.decodeIfPresent([MockCondition].self, forKey: .headers) ?? [],
+            action: try c.decode(Action.self, forKey: .action),
+            delayMs: delay)
     }
 
     func encode(to encoder: Encoder) throws {

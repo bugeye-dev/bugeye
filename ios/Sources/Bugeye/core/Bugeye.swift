@@ -60,16 +60,19 @@ public enum Bugeye {
 
     /// Records an event; a `source` other than `app` also lists it under Live events.
     /// Values keep their JSON type. Containers nest four levels deep, deeper ones become JSON text.
-    public static func logEvent(_ name: String,
-                                properties: [String: Any] = [:],
-                                category: String? = nil,
-                                source: String = "app",
-                                meta: [String: Any] = [:],
-                                deliveries: [EventDelivery] = []) {
+    public static func logEvent(
+        _ name: String,
+        properties: [String: Any] = [:],
+        category: String? = nil,
+        source: String = "app",
+        meta: [String: Any] = [:],
+        deliveries: [EventDelivery] = []
+    ) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
-        let entry = EventEntry(name: name, category: category, source: source, timestamp: Date(),
-                               properties: EventValue.properties(from: properties),
-                               meta: EventValue.properties(from: meta), deliveries: deliveries)
+        let entry = EventEntry(
+            name: name, category: category, source: source, timestamp: Date(),
+            properties: EventValue.properties(from: properties),
+            meta: EventValue.properties(from: meta), deliveries: deliveries)
         if entry.isFromApp { EventLog.shared.insert(entry) } else { SdkEventLog.shared.insert(entry) }
     }
 
@@ -89,22 +92,27 @@ public enum Bugeye {
     public static func logError(_ error: Error, outcome: ErrorOutcome = .reported, message: String? = nil) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         let nsError = error as NSError
-        record(type: "\(type(of: error))", message: message ?? nsError.localizedDescription,
-               stackTrace: Thread.callStackSymbols.joined(separator: "\n"), outcome: outcome)
+        record(
+            type: "\(type(of: error))", message: message ?? nsError.localizedDescription,
+            stackTrace: Thread.callStackSymbols.joined(separator: "\n"), outcome: outcome)
     }
 
     /// Records an error described by plain strings.
-    public static func logError(type: String, message: String?, stackTrace: String? = nil,
-                                outcome: ErrorOutcome = .reported) {
+    public static func logError(
+        type: String, message: String?, stackTrace: String? = nil,
+        outcome: ErrorOutcome = .reported
+    ) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         record(type: type, message: message, stackTrace: stackTrace, outcome: outcome)
     }
 
     private static func record(type: String, message: String?, stackTrace: String?, outcome: ErrorOutcome) {
-        CrashLog.shared.record(CrashEntry(kind: .handledError, type: type, message: message,
-                                          stackTrace: stackTrace, threadName: CrashLog.currentThreadName,
-                                          timestamp: Date(),
-                                          details: outcome == .reported ? [:] : ["outcome": outcome.rawValue]))
+        CrashLog.shared.record(
+            CrashEntry(
+                kind: .handledError, type: type, message: message,
+                stackTrace: stackTrace, threadName: CrashLog.currentThreadName,
+                timestamp: Date(),
+                details: outcome == .reported ? [:] : ["outcome": outcome.rawValue]))
     }
 
     /// Adds a breadcrumb to the crash log.
@@ -128,7 +136,7 @@ public enum Bugeye {
 
     /// Calls `listener` on the main queue after each toggle; keep the result while you listen.
     public static func addFlagsListener(_ listener: @escaping () -> Void) -> FlagsObservation {
-        guard BugeyeHub.isAllowedInThisBuild else { return FlagsObservation { } }
+        guard BugeyeHub.isAllowedInThisBuild else { return FlagsObservation {} }
         return FlagBoard.shared.addListener(listener)
     }
 

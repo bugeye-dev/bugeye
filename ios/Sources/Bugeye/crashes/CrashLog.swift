@@ -29,7 +29,9 @@ struct CrashEntry: Identifiable, Equatable {
             self = kind
         }
 
-        private static let allSpec: [Kind] = [.uncaught, .crash, .handledError, .diagnostic, .breadcrumb, .hang, .abnormalExit]
+        private static let allSpec: [Kind] = [
+            .uncaught, .crash, .handledError, .diagnostic, .breadcrumb, .hang, .abnormalExit
+        ]
     }
 
     /// A UUID, never a per-launch counter: these records outlive the process.
@@ -44,10 +46,11 @@ struct CrashEntry: Identifiable, Equatable {
 
     /// Message and stack trace are held to 64 KiB each.
     func capped() -> CrashEntry {
-        CrashEntry(id: id, kind: kind, type: type,
-                   message: FieldCap.truncate(message, toBytes: FieldCap.message),
-                   stackTrace: FieldCap.truncate(stackTrace, toBytes: FieldCap.stackTrace),
-                   threadName: threadName, timestamp: timestamp, details: details)
+        CrashEntry(
+            id: id, kind: kind, type: type,
+            message: FieldCap.truncate(message, toBytes: FieldCap.message),
+            stackTrace: FieldCap.truncate(stackTrace, toBytes: FieldCap.stackTrace),
+            threadName: threadName, timestamp: timestamp, details: details)
     }
 
     /// Records of the app dying. Eviction keeps these over everything else.
@@ -73,7 +76,9 @@ struct CrashEntry: Identifiable, Equatable {
     func matches(query: String) -> Bool {
         let needle = query.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return true }
-        return [type, message ?? "", kind.rawValue, outcome].contains { $0.range(of: needle, options: .caseInsensitive) != nil }
+        return [type, message ?? "", kind.rawValue, outcome].contains {
+            $0.range(of: needle, options: .caseInsensitive) != nil
+        }
     }
 }
 
@@ -89,14 +94,15 @@ extension CrashEntry: Codable {
         guard let kind = Kind(specName: rawKind) else {
             throw UnknownContentError(field: "kind", value: rawKind)
         }
-        self.init(id: try c.decodeUUID(forKey: .id),
-                  kind: kind,
-                  type: try c.decode(String.self, forKey: .type),
-                  message: try c.decodeIfPresent(String.self, forKey: .message),
-                  stackTrace: try c.decodeIfPresent(String.self, forKey: .stackTrace),
-                  threadName: try c.decodeIfPresent(String.self, forKey: .thread),
-                  timestamp: try c.decodeInstant(forKey: .timestamp),
-                  details: try c.decodeIfPresent([String: String].self, forKey: .details) ?? [:])
+        self.init(
+            id: try c.decodeUUID(forKey: .id),
+            kind: kind,
+            type: try c.decode(String.self, forKey: .type),
+            message: try c.decodeIfPresent(String.self, forKey: .message),
+            stackTrace: try c.decodeIfPresent(String.self, forKey: .stackTrace),
+            threadName: try c.decodeIfPresent(String.self, forKey: .thread),
+            timestamp: try c.decodeInstant(forKey: .timestamp),
+            details: try c.decodeIfPresent([String: String].self, forKey: .details) ?? [:])
     }
 
     func encode(to encoder: Encoder) throws {
@@ -114,8 +120,9 @@ extension CrashEntry: Codable {
 
 /// State lives on `criticalQueue`, apart from bulk stores, so the crash path never waits.
 final class CrashLog: ObservableObject {
-    static let shared = CrashLog(fileURL: BugeyeStorage.fileURL("crashes.jsonl"),
-                                 legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_exceptions.jsonl"))
+    static let shared = CrashLog(
+        fileURL: BugeyeStorage.fileURL("crashes.jsonl"),
+        legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_exceptions.jsonl"))
     static let capacity = 200
     /// The newest `fatalReserve` fatal entries are never pushed out by non-fatal ones.
     static let fatalReserve = 50
@@ -145,7 +152,9 @@ final class CrashLog: ObservableObject {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/crash-log") }
         self.legacyFileURL = legacyFileURL
         BugeyeStorage.criticalQueue.async { [self] in load() }
-        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.criticalQueue) { [weak self] in self?.retryLoad() }
+        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.criticalQueue) { [weak self] in
+            self?.retryLoad()
+        }
     }
 
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
@@ -163,8 +172,10 @@ final class CrashLog: ObservableObject {
     }
 
     func breadcrumb(_ message: String) {
-        record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: message, stackTrace: nil,
-                          threadName: Self.currentThreadName, timestamp: Date()))
+        record(
+            CrashEntry(
+                kind: .breadcrumb, type: "Breadcrumb", message: message, stackTrace: nil,
+                threadName: Self.currentThreadName, timestamp: Date()))
     }
 
     func clear() {

@@ -32,9 +32,11 @@ struct SelectedExchange: Identifiable {
 extension View {
     func exchangeDetail(_ selection: Binding<SelectedExchange?>) -> some View {
         fullScreenCover(item: selection) { selected in
-            CoverNavigation(onBack: { selection.wrappedValue = nil }, content: {
-                ExchangeDetailView(transactionId: selected.id)
-            })
+            CoverNavigation(
+                onBack: { selection.wrappedValue = nil },
+                content: {
+                    ExchangeDetailView(transactionId: selected.id)
+                })
         }
     }
 }

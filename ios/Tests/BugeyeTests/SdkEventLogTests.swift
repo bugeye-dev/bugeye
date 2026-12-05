@@ -3,8 +3,10 @@ import XCTest
 
 final class SdkEventLogTests: XCTestCase {
 
-    private func event(sdk: String, name: String, properties: [String: EventValue] = [:],
-                       meta: [String: EventValue] = [:]) -> EventEntry {
+    private func event(
+        sdk: String, name: String, properties: [String: EventValue] = [:],
+        meta: [String: EventValue] = [:]
+    ) -> EventEntry {
         EventEntry(name: name, source: sdk, timestamp: Date(), properties: properties, meta: meta)
     }
 
@@ -23,8 +25,9 @@ final class SdkEventLogTests: XCTestCase {
     }
 
     func testCopyJSONCarriesSourceMetaAndTypedProperties() throws {
-        let sdkEvent = event(sdk: "Alpha", name: "x", properties: ["a": 1, "b": true],
-                             meta: ["distinctId": "42", "isAutomatic": false])
+        let sdkEvent = event(
+            sdk: "Alpha", name: "x", properties: ["a": 1, "b": true],
+            meta: ["distinctId": "42", "isAutomatic": false])
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sdkEvent.json.utf8)) as? [String: Any])
         XCTAssertEqual(json["source"] as? String, "Alpha")
         XCTAssertEqual(json["properties"] as? NSDictionary, ["a": 1, "b": true])
@@ -49,8 +52,9 @@ final class SdkEventLogTests: XCTestCase {
     func testLogEventWithAnSdkSourceGoesToTheLiveStore() {
         let before = SdkEventLog.shared.records(for: "TestSDK").count
         let appBefore = EventLog.shared.records.count
-        Bugeye.logEvent("n", properties: ["k": 3], source: "TestSDK",
-                        meta: ["distinctId": "u", "uuid": "id-1", "isAutomatic": true])
+        Bugeye.logEvent(
+            "n", properties: ["k": 3], source: "TestSDK",
+            meta: ["distinctId": "u", "uuid": "id-1", "isAutomatic": true])
         drainMain()
         let latest = SdkEventLog.shared.records(for: "TestSDK").first
         XCTAssertEqual(SdkEventLog.shared.records(for: "TestSDK").count, before + 1)
@@ -60,9 +64,13 @@ final class SdkEventLogTests: XCTestCase {
     }
 
     func testLogEventRecordsCategoryAndDeliveries() {
-        Bugeye.logEvent("cat-event", properties: ["k": 1], category: "commerce",
-                        deliveries: [EventDelivery(destination: "a", status: .sentWithChanges,
-                                                   sentName: "Cat", sentProperties: ["k": 1, "extra": true])])
+        Bugeye.logEvent(
+            "cat-event", properties: ["k": 1], category: "commerce",
+            deliveries: [
+                EventDelivery(
+                    destination: "a", status: .sentWithChanges,
+                    sentName: "Cat", sentProperties: ["k": 1, "extra": true])
+            ])
         drainMain()
         let latest = EventLog.shared.records.first { $0.name == "cat-event" }
         XCTAssertEqual(latest?.category, "commerce")

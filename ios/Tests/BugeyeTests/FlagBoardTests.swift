@@ -11,8 +11,10 @@ final class FlagBoardTests: XCTestCase {
     }
 
     func testDefaultValueIsUsedUntilChanged() {
-        board.register([Flag(key: "newHome", title: "New home", defaultEnabled: true),
-                        Flag(key: "oldHome", title: "Old home")])
+        board.register([
+            Flag(key: "newHome", title: "New home", defaultEnabled: true),
+            Flag(key: "oldHome", title: "Old home")
+        ])
         drainMain()
         XCTAssertTrue(board.isEnabled("newHome"))
         XCTAssertFalse(board.isEnabled("oldHome"))

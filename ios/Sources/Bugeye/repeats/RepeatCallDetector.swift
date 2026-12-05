@@ -33,8 +33,9 @@ enum RepeatCallDetector {
             let isBurst = zip(ordered, ordered.dropFirst()).contains { earlier, later in
                 later.startedAt.timeIntervalSince(earlier.startedAt) <= burstWindow
             }
-            return RepeatGroup(key: key, method: first.method, path: first.path,
-                                          calls: ordered, isBurst: isBurst)
+            return RepeatGroup(
+                key: key, method: first.method, path: first.path,
+                calls: ordered, isBurst: isBurst)
         }
         .sorted { lhs, rhs in
             if lhs.isBurst != rhs.isBurst { return lhs.isBurst }

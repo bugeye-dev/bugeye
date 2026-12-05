@@ -31,8 +31,10 @@ enum EventValue: Equatable {
         if let dictionary = value as? [AnyHashable: Any] {
             guard let depth = depthCheck(level, limited: limited) else { return .string(String(describing: value)) }
             if depth { return .string(make(value, level: 1, limited: false).jsonText) }
-            return .object(Dictionary(dictionary.map { (String(describing: $0.key), make($0.value, level: level + 1, limited: limited)) },
-                                      uniquingKeysWith: { first, _ in first }))
+            return .object(
+                Dictionary(
+                    dictionary.map { (String(describing: $0.key), make($0.value, level: level + 1, limited: limited)) },
+                    uniquingKeysWith: { first, _ in first }))
         }
         if let array = value as? [Any] {
             guard let depth = depthCheck(level, limited: limited) else { return .string(String(describing: value)) }
@@ -53,8 +55,10 @@ enum EventValue: Equatable {
         if CFGetTypeID(number) == CFBooleanGetTypeID() { return .bool(number.boolValue) }
         switch String(cString: number.objCType) {
         case "d", "f":
-            let double = String(cString: number.objCType) == "f" ? Double("\(number.floatValue)") ?? number.doubleValue
-                                                                   : number.doubleValue
+            let double =
+                String(cString: number.objCType) == "f"
+                ? Double("\(number.floatValue)") ?? number.doubleValue
+                : number.doubleValue
             if double.isNaN { return .string("NaN") }
             if double.isInfinite { return .string(double < 0 ? "-Infinity" : "Infinity") }
             return .double(double)
@@ -117,9 +121,10 @@ enum EventValue: Equatable {
     func masked() -> EventValue {
         switch self {
         case .object(let map):
-            return .object(map.reduce(into: [:]) { result, pair in
-                result[pair.key] = Redactor.isSensitiveName(pair.key) ? .string(Redactor.mask) : pair.value.masked()
-            })
+            return .object(
+                map.reduce(into: [:]) { result, pair in
+                    result[pair.key] = Redactor.isSensitiveName(pair.key) ? .string(Redactor.mask) : pair.value.masked()
+                })
         case .array(let items):
             return .array(items.map { $0.masked() })
         case .string(let text):
@@ -157,7 +162,8 @@ enum EventValue: Equatable {
 
     private func text(options: JSONSerialization.WritingOptions) -> String {
         guard JSONSerialization.isValidJSONObject(foundation),
-              let data = try? JSONSerialization.data(withJSONObject: foundation, options: options) else { return "" }
+            let data = try? JSONSerialization.data(withJSONObject: foundation, options: options)
+        else { return "" }
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -190,15 +196,18 @@ enum EventValue: Equatable {
         case .string(let text): return text.range(of: needle, options: .caseInsensitive) != nil
         case .array(let items): return items.contains { $0.contains(needle) }
         case .object(let map):
-            return map.contains { $0.key.range(of: needle, options: .caseInsensitive) != nil || $0.value.contains(needle) }
+            return map.contains {
+                $0.key.range(of: needle, options: .caseInsensitive) != nil || $0.value.contains(needle)
+            }
         default: return displayText.range(of: needle, options: .caseInsensitive) != nil
         }
     }
 }
 
 extension EventValue: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral,
-                      ExpressibleByBooleanLiteral, ExpressibleByNilLiteral, ExpressibleByArrayLiteral,
-                      ExpressibleByDictionaryLiteral {
+    ExpressibleByBooleanLiteral, ExpressibleByNilLiteral, ExpressibleByArrayLiteral,
+    ExpressibleByDictionaryLiteral
+{
     init(stringLiteral value: String) { self = .string(value) }
     init(integerLiteral value: Int64) { self = .int(value) }
     init(floatLiteral value: Double) { self = .double(value) }

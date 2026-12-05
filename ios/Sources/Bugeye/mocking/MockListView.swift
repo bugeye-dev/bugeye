@@ -12,17 +12,25 @@ struct MockListView: View {
     var body: some View {
         List {
             ReadOnlyNotice(reason: store.readOnlyReason).listRowBackground(BugeyeTheme.background)
-            Button(action: { editorDraft = MockRule(name: "", url: .init(value: ""), action: .respond(status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}")) }) {
+            Button(action: {
+                editorDraft = MockRule(
+                    name: "", url: .init(value: ""),
+                    action: .respond(
+                        status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}")
+                )
+            }) {
                 Label("Add rule", systemImage: "plus.circle.fill")
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(BugeyeTheme.accent)
             }
             .listRowBackground(BugeyeTheme.background)
 
-            Text("The first enabled rule that matches wins. Matching calls never reach the network, except Pass through rules, which only add latency. Rules survive restarts.")
-                .font(.caption)
-                .foregroundColor(BugeyeTheme.textSecondary)
-                .listRowBackground(BugeyeTheme.background)
+            Text(
+                "The first enabled rule that matches wins. Matching calls never reach the network, except Pass through rules, which only add latency. Rules survive restarts."
+            )
+            .font(.caption)
+            .foregroundColor(BugeyeTheme.textSecondary)
+            .listRowBackground(BugeyeTheme.background)
 
             if store.rules.isEmpty {
                 Text("No mock rules. Create one here, or open a captured call and tap “Mock this call”.")
@@ -58,14 +66,30 @@ struct MockListView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
-                    Button { exportRules(masked: true) } label: { Label("Export (secrets masked)", systemImage: "square.and.arrow.up") }
-                        .disabled(store.rules.isEmpty)
-                    Button { confirmingUnmaskedExport = true } label: { Label("Export with secrets", systemImage: "exclamationmark.triangle") }
-                        .disabled(store.rules.isEmpty)
-                    Button { pickingFile = true } label: { Label("Import from file", systemImage: "doc") }
-                        .disabled(isImporting)
-                    Button { importClipboard() } label: { Label("Paste from clipboard", systemImage: "doc.on.clipboard") }
-                        .disabled(isImporting)
+                    Button {
+                        exportRules(masked: true)
+                    } label: {
+                        Label("Export (secrets masked)", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(store.rules.isEmpty)
+                    Button {
+                        confirmingUnmaskedExport = true
+                    } label: {
+                        Label("Export with secrets", systemImage: "exclamationmark.triangle")
+                    }
+                    .disabled(store.rules.isEmpty)
+                    Button {
+                        pickingFile = true
+                    } label: {
+                        Label("Import from file", systemImage: "doc")
+                    }
+                    .disabled(isImporting)
+                    Button {
+                        importClipboard()
+                    } label: {
+                        Label("Paste from clipboard", systemImage: "doc.on.clipboard")
+                    }
+                    .disabled(isImporting)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .foregroundColor(BugeyeTheme.accent)
@@ -78,10 +102,15 @@ struct MockListView: View {
             Button("Export") { exportRules(masked: false) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Tokens and passwords in these rules are NOT hidden. Share the file only with people who may see them.")
+            Text(
+                "Tokens and passwords in these rules are NOT hidden. Share the file only with people who may see them.")
         }
-        .alert("Import mock rules", isPresented: Binding(get: { importMessage != nil },
-                                                        set: { if !$0 { importMessage = nil } })) {
+        .alert(
+            "Import mock rules",
+            isPresented: Binding(
+                get: { importMessage != nil },
+                set: { if !$0 { importMessage = nil } })
+        ) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(importMessage ?? "")
@@ -100,7 +129,8 @@ struct MockListView: View {
             DispatchQueue.main.async {
                 switch result {
                 case .success(let url): OverlayPresenter.shared.share(fileURL: url)
-                case .failure(let error): importMessage = "Could not write the rules file: \(error.localizedDescription)"
+                case .failure(let error):
+                    importMessage = "Could not write the rules file: \(error.localizedDescription)"
                 }
             }
         }
@@ -185,10 +215,13 @@ struct MockRuleRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Toggle("", isOn: Binding(
-                get: { rule.enabled },
-                set: { store.setEnabled($0, for: rule.id) }
-            ))
+            Toggle(
+                "",
+                isOn: Binding(
+                    get: { rule.enabled },
+                    set: { store.setEnabled($0, for: rule.id) }
+                )
+            )
             .labelsHidden()
             .tint(BugeyeTheme.accent)
         }

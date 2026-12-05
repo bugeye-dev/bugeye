@@ -16,9 +16,10 @@ struct RepeatCallsView: View {
         let groups = RepeatCallDetector.groups(in: store.transactions)
         VStack(spacing: 0) {
             if groups.isEmpty {
-                EmptyState(systemImage: "checkmark.seal",
-                                   title: "No duplicates detected",
-                                   message: "Every captured call so far hit a distinct endpoint.")
+                EmptyState(
+                    systemImage: "checkmark.seal",
+                    title: "No duplicates detected",
+                    message: "Every captured call so far hit a distinct endpoint.")
             } else {
                 summary(groups)
                 List {
@@ -101,8 +102,9 @@ struct RepeatCallsView: View {
                 if let previous {
                     let gapMs = Int(call.startedAt.timeIntervalSince(previous.startedAt) * 1000)
                     Text("+\(gapMs) ms")
-                        .foregroundColor(Double(gapMs) <= RepeatCallDetector.burstWindow * 1000
-                                         ? BugeyeTheme.burst : BugeyeTheme.textSecondary)
+                        .foregroundColor(
+                            Double(gapMs) <= RepeatCallDetector.burstWindow * 1000
+                                ? BugeyeTheme.burst : BugeyeTheme.textSecondary)
                 }
                 Spacer()
                 Text(call.statusText)

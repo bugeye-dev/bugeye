@@ -23,12 +23,17 @@ enum ExportFiles {
         return url
     }
 
-    static func write(named name: String, in directory: URL = ExportFiles.directory,
-                      _ body: (FileHandle) throws -> Void) throws -> URL {
+    static func write(
+        named name: String, in directory: URL = ExportFiles.directory,
+        _ body: (FileHandle) throws -> Void
+    ) throws -> URL {
         let url = try makeSlot(named: name, in: directory)
         do {
-            guard FileManager.default.createFile(atPath: url.path, contents: nil,
-                                                 attributes: [.protectionKey: FileProtectionType.complete]) else {
+            guard
+                FileManager.default.createFile(
+                    atPath: url.path, contents: nil,
+                    attributes: [.protectionKey: FileProtectionType.complete])
+            else {
                 throw CocoaError(.fileWriteUnknown)
             }
             let handle = try FileHandle(forWritingTo: url)
@@ -55,7 +60,9 @@ enum ExportFiles {
     /// Deletes that export's folder only. A file not directly inside a folder of `directory` stays.
     static func discard(_ file: URL, in directory: URL = ExportFiles.directory) {
         let folder = file.deletingLastPathComponent()
-        guard folder.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path else { return }
+        guard folder.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path else {
+            return
+        }
         try? FileManager.default.removeItem(at: folder)
     }
 

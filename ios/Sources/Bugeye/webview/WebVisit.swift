@@ -56,9 +56,10 @@ struct WebVisit: Identifiable, Equatable {
         }
         copy.localStorage = localStorage.filter { $0.operation == .clear || $0.key != nil }.map {
             let masked = Redactor.maskStorageValue($0.value, forKey: $0.key)
-            return StorageWrite(operation: $0.operation, key: $0.key,
-                                value: FieldCap.truncate(masked, toBytes: FieldCap.storageValue),
-                                timestamp: $0.timestamp)
+            return StorageWrite(
+                operation: $0.operation, key: $0.key,
+                value: FieldCap.truncate(masked, toBytes: FieldCap.storageValue),
+                timestamp: $0.timestamp)
         }
         return copy
     }
@@ -68,7 +69,8 @@ struct WebVisit: Identifiable, Equatable {
     func matches(query: String) -> Bool {
         let needle = query.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return true }
-        let haystacks = [title ?? "", requestedURL, currentURL] + localStorage.flatMap { [$0.key ?? "", $0.value ?? ""] }
+        let haystacks =
+            [title ?? "", requestedURL, currentURL] + localStorage.flatMap { [$0.key ?? "", $0.value ?? ""] }
         return haystacks.contains { $0.range(of: needle, options: .caseInsensitive) != nil }
     }
 }
@@ -87,11 +89,19 @@ extension WebVisit.StorageWrite: Codable {
         let key = try c.decodeIfPresent(String.self, forKey: .key)
         let value = try c.decodeIfPresent(String.self, forKey: .value)
         switch op {
-        case .set: guard key != nil else { throw DecodingError.keyNotFound(Keys.key, .init(codingPath: c.codingPath, debugDescription: "set needs key")) }
+        case .set:
+            guard key != nil else {
+                throw DecodingError.keyNotFound(
+                    Keys.key, .init(codingPath: c.codingPath, debugDescription: "set needs key"))
+            }
         case .remove:
-            guard key != nil, value == nil else { throw DecodingError.dataCorruptedError(forKey: .key, in: c, debugDescription: "bad remove") }
+            guard key != nil, value == nil else {
+                throw DecodingError.dataCorruptedError(forKey: .key, in: c, debugDescription: "bad remove")
+            }
         case .clear:
-            guard key == nil, value == nil else { throw DecodingError.dataCorruptedError(forKey: .key, in: c, debugDescription: "bad clear") }
+            guard key == nil, value == nil else {
+                throw DecodingError.dataCorruptedError(forKey: .key, in: c, debugDescription: "bad clear")
+            }
         }
         self.init(operation: op, key: key, value: value, timestamp: try c.decodeInstant(forKey: .timestamp))
     }
@@ -114,8 +124,9 @@ extension WebVisit.Navigation: Codable {
         guard let phase = NavigationPhase(specName: phaseName) else {
             throw UnknownContentError(field: "phase", value: phaseName)
         }
-        self.init(url: try c.decode(String.self, forKey: .url), phase: phase,
-                  timestamp: try c.decodeInstant(forKey: .timestamp))
+        self.init(
+            url: try c.decode(String.self, forKey: .url), phase: phase,
+            timestamp: try c.decodeInstant(forKey: .timestamp))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -132,14 +143,15 @@ extension WebVisit: Codable {
     /// Spec v1 visit. The auth token and the load payload are never read or written.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        self.init(id: try c.decodeUUID(forKey: .id),
-                  startedAt: try c.decodeInstant(forKey: .startedAt),
-                  requestedURL: try c.decode(String.self, forKey: .requestedUrl),
-                  authToken: nil,
-                  title: try c.decodeIfPresent(String.self, forKey: .title),
-                  attributes: try c.decodeIfPresent([String: String].self, forKey: .attributes),
-                  localStorage: try c.decode([StorageWrite].self, forKey: .storage),
-                  navigations: try c.decode([Navigation].self, forKey: .navigations))
+        self.init(
+            id: try c.decodeUUID(forKey: .id),
+            startedAt: try c.decodeInstant(forKey: .startedAt),
+            requestedURL: try c.decode(String.self, forKey: .requestedUrl),
+            authToken: nil,
+            title: try c.decodeIfPresent(String.self, forKey: .title),
+            attributes: try c.decodeIfPresent([String: String].self, forKey: .attributes),
+            localStorage: try c.decode([StorageWrite].self, forKey: .storage),
+            navigations: try c.decode([Navigation].self, forKey: .navigations))
     }
 
     func encode(to encoder: Encoder) throws {

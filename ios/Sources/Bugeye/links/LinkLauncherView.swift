@@ -22,10 +22,12 @@ struct LinkLauncherView: View {
     var body: some View {
         ScrollView {
             if links.isEmpty {
-                EmptyState(systemImage: "link",
-                           title: "No links registered",
-                           message: "Call Bugeye.setLinks and they appear here.")
-                    .padding(.top, 40)
+                EmptyState(
+                    systemImage: "link",
+                    title: "No links registered",
+                    message: "Call Bugeye.setLinks and they appear here."
+                )
+                .padding(.top, 40)
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Pick a link and hit Trigger. The tools close and the link opens exactly as a real one would.")

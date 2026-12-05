@@ -28,9 +28,11 @@ struct StackView: View {
                     ForEach(frames, id: \.index) { frame in
                         FrameRow(frame: frame)
                     }
-                    Text("Symbols come from the binary's own tables. In a stripped (Release) build they may be approximate — the image offset (0x…) is exact and can be symbolicated with the dSYM.")
-                        .font(.caption2)
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                    Text(
+                        "Symbols come from the binary's own tables. In a stripped (Release) build they may be approximate — the image offset (0x…) is exact and can be symbolicated with the dSYM."
+                    )
+                    .font(.caption2)
+                    .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
             .padding(16)
@@ -99,12 +101,14 @@ struct ProfileView: View {
         } else {
             Text(result.summary)
                 .font(.caption.weight(.semibold))
-                .foregroundColor(result.percent(result.blockedSamples) > 10 ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
+                .foregroundColor(
+                    result.percent(result.blockedSamples) > 10 ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
             if result.threadName == "main", result.percent(result.blockedSamples) > 10 {
-                Banner(text: """
-                    The main thread spent time blocked outside its run loop — waiting on a lock, semaphore or \
-                    I/O. That is a freeze: check Total for the app function that was waiting.
-                    """)
+                Banner(
+                    text: """
+                        The main thread spent time blocked outside its run loop — waiting on a lock, semaphore or \
+                        I/O. That is a freeze: check Total for the app function that was waiting.
+                        """)
             }
         }
         SwiftUI.Picker("Rank by", selection: $bySelf) {
@@ -116,10 +120,13 @@ struct ProfileView: View {
             .font(.footnote)
             .foregroundColor(BugeyeTheme.textPrimary)
             .tint(BugeyeTheme.accent)
-        Text(bySelf ? "Self: the function was on top of the stack — doing the work itself. Waiting in the kernel is left out."
-                    : "Total: it was anywhere in the stack — it, or something it called, was doing the work.")
-            .font(.caption)
-            .foregroundColor(BugeyeTheme.textSecondary)
+        Text(
+            bySelf
+                ? "Self: the function was on top of the stack — doing the work itself. Waiting in the kernel is left out."
+                : "Total: it was anywhere in the stack — it, or something it called, was doing the work."
+        )
+        .font(.caption)
+        .foregroundColor(BugeyeTheme.textSecondary)
         Button {
             UIPasteboard.general.string = result.report
             withAnimation { toast = "Profile copied" }

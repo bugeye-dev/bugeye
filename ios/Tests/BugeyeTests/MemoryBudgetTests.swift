@@ -4,9 +4,11 @@ import XCTest
 final class MemoryBudgetTests: XCTestCase {
 
     private func exchange(_ path: String, requestBytes: Int = 0, responseBytes: Int = 0) -> HttpExchange {
-        var call = HttpExchange(request: URLRequest(url: URL(string: "https://x.test/\(path)")!),
-                                requestBody: requestBytes == 0 ? .absent
-                                    : .captured(text: String(repeating: "a", count: requestBytes), bytes: requestBytes))
+        var call = HttpExchange(
+            request: URLRequest(url: URL(string: "https://x.test/\(path)")!),
+            requestBody: requestBytes == 0
+                ? .absent
+                : .captured(text: String(repeating: "a", count: requestBytes), bytes: requestBytes))
         if responseBytes > 0 {
             call.state = .completed
             call.responseBody = .captured(text: String(repeating: "b", count: responseBytes), bytes: responseBytes)
@@ -69,7 +71,7 @@ final class MemoryBudgetTests: XCTestCase {
     }
 
     func testATruncatedFieldEndsWithTheMarkerAndFitsTheLimit() {
-        let text = String(repeating: "é", count: 100)   // 2 bytes each
+        let text = String(repeating: "é", count: 100)  // 2 bytes each
         let cut = FieldCap.truncate(text, toBytes: 51)
         XCTAssertTrue(cut.hasSuffix(" …[truncated]"))
         XCTAssertLessThanOrEqual(cut.utf8.count, 51)
@@ -78,8 +80,10 @@ final class MemoryBudgetTests: XCTestCase {
 
     func testCrashMessagesAndStackTracesAreCappedAt64KiB() {
         let big = String(repeating: "x", count: 200_000)
-        let entry = CrashEntry(kind: .handledError, type: "T", message: big, stackTrace: big, threadName: nil,
-                               timestamp: Date()).capped()
+        let entry = CrashEntry(
+            kind: .handledError, type: "T", message: big, stackTrace: big, threadName: nil,
+            timestamp: Date()
+        ).capped()
         XCTAssertLessThanOrEqual(entry.message?.utf8.count ?? 0, 64 * 1024)
         XCTAssertLessThanOrEqual(entry.stackTrace?.utf8.count ?? 0, 64 * 1024)
         XCTAssertTrue(entry.message?.hasSuffix(" …[truncated]") == true)
@@ -88,8 +92,10 @@ final class MemoryBudgetTests: XCTestCase {
     func testTheCrashLogCapsOnTheWayInAndOnDisk() throws {
         let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
         let log = CrashLog(fileURL: url)
-        log.record(CrashEntry(kind: .handledError, type: "T", message: String(repeating: "m", count: 300_000),
-                              stackTrace: nil, threadName: nil, timestamp: Date()))
+        log.record(
+            CrashEntry(
+                kind: .handledError, type: "T", message: String(repeating: "m", count: 300_000),
+                stackTrace: nil, threadName: nil, timestamp: Date()))
         settle()
         XCTAssertLessThanOrEqual(log.records.first?.message?.utf8.count ?? 0, 64 * 1024)
         XCTAssertLessThan(try Data(contentsOf: url).count, 80 * 1024)
@@ -114,11 +120,15 @@ final class MemoryBudgetTests: XCTestCase {
     }
 
     func testEventPropertyMapsAreCappedAt64KiBInTotal() {
-        let properties = Dictionary(uniqueKeysWithValues: (0..<10).map { ("key\($0)", String(repeating: "p", count: 20_000)) })
+        let properties = Dictionary(
+            uniqueKeysWithValues: (0..<10).map { ("key\($0)", String(repeating: "p", count: 20_000)) })
         let capped = EventValue.properties(from: properties)
         XCTAssertLessThanOrEqual(size(capped), 64 * 1024)
         XCTAssertTrue(capped.values.contains { $0 == .string(String(repeating: "p", count: 20_000)) })
-        XCTAssertTrue(capped.values.contains { if case .string(let text) = $0 { return text.hasSuffix(" …[truncated]") } else { return false } })
+        XCTAssertTrue(
+            capped.values.contains {
+                if case .string(let text) = $0 { return text.hasSuffix(" …[truncated]") } else { return false }
+            })
 
         Bugeye.logEvent("big", properties: properties)
         settle()
@@ -130,7 +140,8 @@ final class MemoryBudgetTests: XCTestCase {
     func testStringLeavesInsideNestedValuesAreCappedToo() {
         let capped = EventValue.properties(from: ["deep": ["list": [String(repeating: "x", count: 100_000)]]])
         guard case .object(let inner)? = capped["deep"], case .array(let items)? = inner["list"],
-              case .string(let text)? = items.first else { return XCTFail("shape changed") }
+            case .string(let text)? = items.first
+        else { return XCTFail("shape changed") }
         XCTAssertLessThanOrEqual(text.utf8.count, 64 * 1024)
         XCTAssertTrue(text.hasSuffix(" …[truncated]"))
     }

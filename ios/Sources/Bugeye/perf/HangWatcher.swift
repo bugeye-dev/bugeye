@@ -71,8 +71,9 @@ final class HangWatcher {
             }
             let duration = (ping.answeredAt ?? Date()).timeIntervalSince(sentAt)
             guard duration >= threshold else { continue }
-            let context = FreezeContext(mainCPU: threads.first(where: \.isMain)?.cpuPercent, footprint: footprint,
-                                        debuggerAttached: MachStats.isDebuggerAttached())
+            let context = FreezeContext(
+                mainCPU: threads.first(where: \.isMain)?.cpuPercent, footprint: footprint,
+                debuggerAttached: MachStats.isDebuggerAttached())
             store.record(Self.record(duration: duration, startedAt: sentAt, stack: stack, context: context))
         }
     }
@@ -83,8 +84,10 @@ final class HangWatcher {
         var debuggerAttached = false
     }
 
-    static func record(duration: TimeInterval, startedAt: Date, stack: [StackFrame],
-                       context: FreezeContext) -> CrashEntry {
+    static func record(
+        duration: TimeInterval, startedAt: Date, stack: [StackFrame],
+        context: FreezeContext
+    ) -> CrashEntry {
         let mainCPU = context.mainCPU
         let footprint = context.footprint
         let debugger = context.debuggerAttached
@@ -96,7 +99,8 @@ final class HangWatcher {
             "debugger-attached": debugger ? "yes — a breakpoint pause also looks like a freeze" : "no"
         ]
         if let mainCPU {
-            details["main-thread-cpu"] = String(format: "%.0f%% (%@)", mainCPU, mainCPU > 50 ? "busy computing" : "waiting/blocked")
+            details["main-thread-cpu"] = String(
+                format: "%.0f%% (%@)", mainCPU, mainCPU > 50 ? "busy computing" : "waiting/blocked")
         }
         if let footprint { details["memory-mb"] = String(format: "%.0f", Double(footprint) / 1_048_576) }
         return CrashEntry(
@@ -112,12 +116,16 @@ final class HangWatcher {
 
     private func observeAppState() {
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.locked { self?.appIsActive = true }
-        })
-        observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.locked { self?.appIsActive = false }
-        })
+        observers.append(
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                self?.locked { self?.appIsActive = true }
+            })
+        observers.append(
+            center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                self?.locked { self?.appIsActive = false }
+            })
     }
 
     private func locked<T>(_ body: () -> T) -> T {

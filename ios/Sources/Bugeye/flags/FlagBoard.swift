@@ -47,7 +47,9 @@ final class FlagBoard: ObservableObject {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/flags") }
         file?.onNoticeChange = { [weak self] in self?.publishNotice() }
         BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults) }
-        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
+        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in
+            self?.retryLoad()
+        }
     }
 
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }

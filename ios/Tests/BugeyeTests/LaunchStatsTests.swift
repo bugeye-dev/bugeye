@@ -26,7 +26,7 @@ final class LaunchStatsTests: XCTestCase {
         XCTAssertEqual(durations?.count, LaunchStats.maxSamples)
         XCTAssertEqual(durations?.first, 1300)
         XCTAssertEqual(durations?.last, 300)
-        XCTAssertEqual(store.average(.coldStart), 800)   // mean of 300…1300
+        XCTAssertEqual(store.average(.coldStart), 800)  // mean of 300…1300
         XCTAssertNil(store.average(.hotStart))
     }
 
@@ -51,7 +51,8 @@ final class LaunchStatsTests: XCTestCase {
     }
 
     func testAnUnknownMetricInTheFileIsSkippedNotFatal() throws {
-        let json = #"{"format":"bugeye/launch-stats","version":1,"samples":[{"metric":"coldStart","durationMs":900,"timestamp":1800000000000},{"metric":"warpDrive","durationMs":1,"timestamp":1}]}"#
+        let json =
+            #"{"format":"bugeye/launch-stats","version":1,"samples":[{"metric":"coldStart","durationMs":900,"timestamp":1800000000000},{"metric":"warpDrive","durationMs":1,"timestamp":1}]}"#
         try Data(json.utf8).write(to: fileURL)
         let store = LaunchStats(fileURL: fileURL)
         settle()

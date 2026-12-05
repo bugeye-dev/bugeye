@@ -13,17 +13,21 @@ enum ShakeTrigger {
     static func start() {
         isActive = true
         guard observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: .bugeyeShakeDetected,
-                                                          object: nil,
-                                                          queue: .main) { _ in
+        observer = NotificationCenter.default.addObserver(
+            forName: .bugeyeShakeDetected,
+            object: nil,
+            queue: .main
+        ) { _ in
             OverlayPresenter.shared.toggle()
         }
     }
 
     @discardableResult
-    static func notifyIfShake(_ motion: UIEvent.EventSubtype,
-                              isActive: Bool = ShakeTrigger.isActive,
-                              openOnShake: Bool = BugeyeHub.config.openOnShake) -> Bool {
+    static func notifyIfShake(
+        _ motion: UIEvent.EventSubtype,
+        isActive: Bool = ShakeTrigger.isActive,
+        openOnShake: Bool = BugeyeHub.config.openOnShake
+    ) -> Bool {
         guard motion == .motionShake, isActive, openOnShake else { return false }
         NotificationCenter.default.post(name: .bugeyeShakeDetected, object: nil)
         return true

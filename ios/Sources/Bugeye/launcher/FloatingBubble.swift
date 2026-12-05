@@ -150,8 +150,10 @@ final class FloatingBubble {
         guard let window, let bubble else { return }
         wake()
         let translation = gesture.translation(in: bubble)
-        window.frame = Self.frame(centeredAt: CGPoint(x: window.center.x + translation.x,
-                                                      y: window.center.y + translation.y))
+        window.frame = Self.frame(
+            centeredAt: CGPoint(
+                x: window.center.x + translation.x,
+                y: window.center.y + translation.y))
         gesture.setTranslation(.zero, in: bubble)
         guard gesture.state == .ended || gesture.state == .cancelled else { return }
         let target = snappedToEdge(window.center, in: sceneBounds)
@@ -176,8 +178,9 @@ final class FloatingBubble {
     }
 
     private static func frame(centeredAt center: CGPoint) -> CGRect {
-        CGRect(x: center.x - windowSide / 2, y: center.y - windowSide / 2,
-               width: windowSide, height: windowSide)
+        CGRect(
+            x: center.x - windowSide / 2, y: center.y - windowSide / 2,
+            width: windowSide, height: windowSide)
     }
 
     private func snappedToEdge(_ center: CGPoint, in bounds: CGRect) -> CGPoint {

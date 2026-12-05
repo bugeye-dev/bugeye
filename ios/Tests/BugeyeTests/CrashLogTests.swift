@@ -17,8 +17,9 @@ final class CrashLogTests: XCTestCase {
     }
 
     private func entry(_ index: Int) -> CrashEntry {
-        CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "crumb \(index)", stackTrace: nil,
-                                threadName: "main", timestamp: Date(timeIntervalSince1970: TimeInterval(1_800_000_000 + index)))
+        CrashEntry(
+            kind: .breadcrumb, type: "Breadcrumb", message: "crumb \(index)", stackTrace: nil,
+            threadName: "main", timestamp: Date(timeIntervalSince1970: TimeInterval(1_800_000_000 + index)))
     }
 
     func testRecordsSurviveARelaunchNewestFirstWithTheirIds() {
@@ -57,7 +58,7 @@ final class CrashLogTests: XCTestCase {
         settle()
         let handle = try FileHandle(forWritingTo: fileURL)
         handle.seekToEndOfFile()
-        handle.write(Data(#"{"kind":"UNCAUGHT","ty"#.utf8))   // the process died mid-write
+        handle.write(Data(#"{"kind":"UNCAUGHT","ty"#.utf8))  // the process died mid-write
         handle.closeFile()
 
         let relaunched = CrashLog(fileURL: fileURL)
@@ -76,8 +77,10 @@ final class CrashLogTests: XCTestCase {
         XCTAssertTrue(relaunched.records.isEmpty)
     }
 
-    private func transaction(status: Int?, failed: String? = nil, mockRule: String? = nil,
-                             reachedNetwork: Bool = false) -> HttpExchange {
+    private func transaction(
+        status: Int?, failed: String? = nil, mockRule: String? = nil,
+        reachedNetwork: Bool = false
+    ) -> HttpExchange {
         var request = URLRequest(url: URL(string: "https://x.test/api/v1/items?page=2")!)
         request.httpMethod = "POST"
         var call = HttpExchange(request: request, requestBody: .absent)
@@ -90,18 +93,21 @@ final class CrashLogTests: XCTestCase {
     }
 
     func testNetworkBreadcrumbsUseThePlainWording() {
-        XCTAssertEqual(CrashCapture.breadcrumbMessage(for: transaction(status: 404)),
-                       "net 404: POST /api/v1/items")
-        XCTAssertEqual(CrashCapture.breadcrumbMessage(for: transaction(status: nil, failed: "The request timed out.")),
-                       "net err: POST /api/v1/items (The request timed out.)")
+        XCTAssertEqual(
+            CrashCapture.breadcrumbMessage(for: transaction(status: 404)),
+            "net 404: POST /api/v1/items")
+        XCTAssertEqual(
+            CrashCapture.breadcrumbMessage(for: transaction(status: nil, failed: "The request timed out.")),
+            "net err: POST /api/v1/items (The request timed out.)")
         XCTAssertNil(CrashCapture.breadcrumbMessage(for: transaction(status: 200)))
         XCTAssertNil(CrashCapture.breadcrumbMessage(for: transaction(status: nil, failed: "Cancelled")))
     }
 
     func testMockServedFailuresAreNotBreadcrumbsButPassThroughOnesAre() {
         XCTAssertNil(CrashCapture.breadcrumbMessage(for: transaction(status: 500, mockRule: "Force 500")))
-        XCTAssertNotNil(CrashCapture.breadcrumbMessage(
-            for: transaction(status: 500, mockRule: "Slow", reachedNetwork: true)))
+        XCTAssertNotNil(
+            CrashCapture.breadcrumbMessage(
+                for: transaction(status: 500, mockRule: "Slow", reachedNetwork: true)))
     }
 
     func testMetricKitCrashBecomesACrashRecord() {
@@ -129,8 +135,9 @@ final class CrashLogTests: XCTestCase {
     }
 
     private func fatal(_ index: Int) -> CrashEntry {
-        CrashEntry(kind: .uncaught, type: "NSRangeException", message: "fatal \(index)", stackTrace: nil,
-                   threadName: "main", timestamp: Date(timeIntervalSince1970: TimeInterval(1_800_000_000 + index)))
+        CrashEntry(
+            kind: .uncaught, type: "NSRangeException", message: "fatal \(index)", stackTrace: nil,
+            threadName: "main", timestamp: Date(timeIntervalSince1970: TimeInterval(1_800_000_000 + index)))
     }
 
     func testBreadcrumbsNeverEvictRealCrashes() {
@@ -151,8 +158,10 @@ final class CrashLogTests: XCTestCase {
         let store = CrashLog(fileURL: fileURL)
         store.record(fatal(1))
         for _ in 1...CrashLog.capacity {
-            store.record(CrashEntry(kind: .handledError, type: "E", message: nil, stackTrace: nil,
-                                    threadName: nil, timestamp: Date()))
+            store.record(
+                CrashEntry(
+                    kind: .handledError, type: "E", message: nil, stackTrace: nil,
+                    threadName: nil, timestamp: Date()))
         }
         settle()
         XCTAssertEqual(store.records.count, CrashLog.capacity)

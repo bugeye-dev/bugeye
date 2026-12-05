@@ -31,12 +31,16 @@ final class PerfMonitor: ObservableObject {
 
     private init() {
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.memoryWarnings.append(Date())
-        })
-        observers.append(center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.thermalState = ProcessInfo.processInfo.thermalState
-        })
+        observers.append(
+            center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                self?.memoryWarnings.append(Date())
+            })
+        observers.append(
+            center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                self?.thermalState = ProcessInfo.processInfo.thermalState
+            })
     }
 
     /// Main thread. Balanced by `release()`.
@@ -63,8 +67,9 @@ final class PerfMonitor: ObservableObject {
         let threads = MachStats.threads()
         let footprint = MachStats.memoryFootprint().map { Double($0) / 1_048_576 } ?? 0
         let available = MachStats.availableMemory().map { Double($0) / 1_048_576 }
-        let sample = Sample(date: Date(), cpu: MachStats.totalCPU(threads), footprintMB: footprint,
-                            availableMB: available, fps: frameCounter.framesLastSecond)
+        let sample = Sample(
+            date: Date(), cpu: MachStats.totalCPU(threads), footprintMB: footprint,
+            availableMB: available, fps: frameCounter.framesLastSecond)
         DispatchQueue.main.async {
             self.threads = threads
             self.peakFootprintMB = max(self.peakFootprintMB, footprint)

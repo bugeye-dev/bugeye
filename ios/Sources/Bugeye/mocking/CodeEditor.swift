@@ -56,8 +56,9 @@ enum CodeText {
         var ranges: [NSRange] = []
         var location = 0
         while ranges.count < limit, location < text.length {
-            let found = text.range(of: trimmed, options: .caseInsensitive,
-                                   range: NSRange(location: location, length: text.length - location))
+            let found = text.range(
+                of: trimmed, options: .caseInsensitive,
+                range: NSRange(location: location, length: text.length - location))
             guard found.location != NSNotFound else { break }
             ranges.append(found)
             location = found.location + max(found.length, 1)
@@ -112,14 +113,17 @@ enum CodeText {
         for word in ["true", "false", "null"] {
             let length = word.utf16.count
             guard index + length <= text.length,
-                  text.substring(with: NSRange(location: index, length: length)) == word else { continue }
+                text.substring(with: NSRange(location: index, length: length)) == word
+            else { continue }
             return length
         }
         return nil
     }
 
     private static func isDigit(_ unit: unichar) -> Bool { unit >= 0x30 && unit <= 0x39 }
-    private static func isWhitespace(_ unit: unichar) -> Bool { unit == 0x20 || unit == 0x0A || unit == 0x0D || unit == 0x09 }
+    private static func isWhitespace(_ unit: unichar) -> Bool {
+        unit == 0x20 || unit == 0x0A || unit == 0x0D || unit == 0x09
+    }
     private static func isNumberPart(_ unit: unichar) -> Bool {
         isDigit(unit) || unit == 0x2E || unit == 0x65 || unit == 0x45 || unit == 0x2B || unit == minus
     }
@@ -192,9 +196,10 @@ struct CodeEditor: UIViewRepresentable {
             let newline = CodeText.newline(in: textView.text as NSString, replacing: range)
             // A bare newline needs nothing, and replacing it ourselves would call back here.
             guard newline.insertion != "\n",
-                  let start = textView.position(from: textView.beginningOfDocument, offset: range.location),
-                  let end = textView.position(from: start, offset: range.length),
-                  let textRange = textView.textRange(from: start, to: end) else { return true }
+                let start = textView.position(from: textView.beginningOfDocument, offset: range.location),
+                let end = textView.position(from: start, offset: range.length),
+                let textRange = textView.textRange(from: start, to: end)
+            else { return true }
             textView.replace(textRange, withText: newline.insertion)
             textView.selectedRange = NSRange(location: range.location + newline.caret, length: 0)
             return false
@@ -211,7 +216,8 @@ struct CodeEditor: UIViewRepresentable {
                 }
             }
             for range in parent.matches where NSMaxRange(range) <= storage.length {
-                storage.addAttribute(.backgroundColor, value: UIColor.systemYellow.withAlphaComponent(0.35), range: range)
+                storage.addAttribute(
+                    .backgroundColor, value: UIColor.systemYellow.withAlphaComponent(0.35), range: range)
             }
             storage.endEditing()
             textView.typingAttributes = base
@@ -282,10 +288,18 @@ struct PayloadEditorView: View {
                 Text(counter(matches))
                     .font(.caption.monospacedDigit())
                     .foregroundColor(matches.isEmpty ? BugeyeTheme.warning : BugeyeTheme.textSecondary)
-                Button { step(-1, matches.count) } label: { Image(systemName: "chevron.up") }
-                    .disabled(matches.isEmpty)
-                Button { step(1, matches.count) } label: { Image(systemName: "chevron.down") }
-                    .disabled(matches.isEmpty)
+                Button {
+                    step(-1, matches.count)
+                } label: {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled(matches.isEmpty)
+                Button {
+                    step(1, matches.count)
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .disabled(matches.isEmpty)
             }
         }
         .foregroundColor(BugeyeTheme.accent)

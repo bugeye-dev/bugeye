@@ -51,7 +51,8 @@ struct MockEditorView: View {
         _pattern = State(initialValue: rule.match.url.value)
         _caseSensitive = State(initialValue: rule.match.url.caseSensitive)
         _queryRows = State(initialValue: rule.match.query.map { PairRow(name: $0.name, value: $0.value ?? "") })
-        _headerConditionRows = State(initialValue: rule.match.headers.map { PairRow(name: $0.name, value: $0.value ?? "") })
+        _headerConditionRows = State(
+            initialValue: rule.match.headers.map { PairRow(name: $0.name, value: $0.value ?? "") })
         _delayMs = State(initialValue: String(rule.delayMs))
         switch rule.action {
         case .respond(let status, let headers, let body, let encoding):
@@ -88,7 +89,9 @@ struct MockEditorView: View {
     private var canSave: Bool {
         guard bodyIsValid else { return false }
         guard !pattern.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
-        if actionKind == .fail, failure == .custom { return !failureMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if actionKind == .fail, failure == .custom {
+            return !failureMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         return true
     }
 
@@ -131,7 +134,9 @@ struct MockEditorView: View {
                             }
                             .pickerStyle(.segmented)
                             textField("e.g. /api/v1/config", text: $pattern)
-                            if urlType == .regex, original.isRegexTooSlow, pattern.trimmingCharacters(in: .whitespaces) == original.match.url.value {
+                            if urlType == .regex, original.isRegexTooSlow,
+                                pattern.trimmingCharacters(in: .whitespaces) == original.match.url.value
+                            {
                                 Text("This pattern is too slow and is ignored.")
                                     .font(.footnote)
                                     .foregroundColor(BugeyeTheme.textSecondary)
@@ -145,12 +150,14 @@ struct MockEditorView: View {
                         }
                     }
                     field("Query must include") {
-                        pairEditor($queryRows, addLabel: "Add query condition",
-                                   namePlaceholder: "name", valuePlaceholder: "any value")
+                        pairEditor(
+                            $queryRows, addLabel: "Add query condition",
+                            namePlaceholder: "name", valuePlaceholder: "any value")
                     }
                     field("Request headers must include") {
-                        pairEditor($headerConditionRows, addLabel: "Add header condition",
-                                   namePlaceholder: "name", valuePlaceholder: "any value")
+                        pairEditor(
+                            $headerConditionRows, addLabel: "Add header condition",
+                            namePlaceholder: "name", valuePlaceholder: "any value")
                     }
                     field("Action") {
                         SwiftUI.Picker("Action", selection: $actionKind) {
@@ -164,18 +171,21 @@ struct MockEditorView: View {
                                 .keyboardType(.numberPad)
                         }
                         field("Response headers") {
-                            pairEditor($responseHeaders, addLabel: "Add header",
-                                       namePlaceholder: "Content-Type", valuePlaceholder: "application/json")
+                            pairEditor(
+                                $responseHeaders, addLabel: "Add header",
+                                namePlaceholder: "Content-Type", valuePlaceholder: "application/json")
                         }
-                        field("Response body", accessory: { bodyTools }, content: {
-                            bodyPreview
-                            if !bodyIsValid {
-                                Text("The body is not valid base64. Fix it to save.")
-                                    .font(.caption)
-                                    .foregroundColor(BugeyeTheme.error)
-                                    .accessibilityIdentifier("bugeye.mock.base64Error")
-                            }
-                        })
+                        field(
+                            "Response body", accessory: { bodyTools },
+                            content: {
+                                bodyPreview
+                                if !bodyIsValid {
+                                    Text("The body is not valid base64. Fix it to save.")
+                                        .font(.caption)
+                                        .foregroundColor(BugeyeTheme.error)
+                                        .accessibilityIdentifier("bugeye.mock.base64Error")
+                                }
+                            })
                     }
                     if actionKind == .fail {
                         field("Error") {
@@ -187,8 +197,10 @@ struct MockEditorView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         field(failure == .custom ? "Error message (required)" : "Error message") {
-                            textField(failure == .custom ? "shown as the error’s description"
-                                                         : "blank = the system’s wording", text: $failureMessage)
+                            textField(
+                                failure == .custom
+                                    ? "shown as the error’s description"
+                                    : "blank = the system’s wording", text: $failureMessage)
                         }
                     }
                     field("Delay (ms, up to \(MockRule.maxDelayMs))") {
@@ -210,9 +222,11 @@ struct MockEditorView: View {
         field(label, accessory: { EmptyView() }, content: content)
     }
 
-    private func field<Accessory: View, Content: View>(_ label: String,
-                                                       @ViewBuilder accessory: () -> Accessory,
-                                                       @ViewBuilder content: () -> Content) -> some View {
+    private func field<Accessory: View, Content: View>(
+        _ label: String,
+        @ViewBuilder accessory: () -> Accessory,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(label.uppercased())
@@ -242,7 +256,9 @@ struct MockEditorView: View {
 
     /// Read-only, since an editable field nested in this form's scroll would fight it.
     private var bodyPreview: some View {
-        Button { editingBody = true } label: {
+        Button {
+            editingBody = true
+        } label: {
             Group {
                 if mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text("No response body. Tap to add one.")
@@ -263,8 +279,10 @@ struct MockEditorView: View {
 
     private static let previewCharacters = 1_200
 
-    private func pairEditor(_ rows: Binding<[PairRow]>, addLabel: String,
-                            namePlaceholder: String, valuePlaceholder: String) -> some View {
+    private func pairEditor(
+        _ rows: Binding<[PairRow]>, addLabel: String,
+        namePlaceholder: String, valuePlaceholder: String
+    ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(rows) { $row in
                 HStack(spacing: 6) {
@@ -307,11 +325,13 @@ struct MockEditorView: View {
         let action: MockRule.Action
         switch actionKind {
         case .respond:
-            let headers = responseHeaders
+            let headers =
+                responseHeaders
                 .filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
                 .map { MockHeader(name: $0.name.trimmingCharacters(in: .whitespaces), value: $0.value) }
-            action = .respond(status: min(max(Int(statusCode) ?? 200, 100), 599), headers: headers,
-                              body: mockBody, bodyEncoding: bodyEncoding)
+            action = .respond(
+                status: min(max(Int(statusCode) ?? 200, 100), 599), headers: headers,
+                body: mockBody, bodyEncoding: bodyEncoding)
         case .fail:
             action = .fail(error: failure, message: Self.nilIfBlank(failureMessage))
         case .passthrough:
@@ -320,19 +340,24 @@ struct MockEditorView: View {
         let trimmedName = name.trimmingCharacters(in: .whitespaces)
         func conditions(_ rows: [PairRow]) -> [MockCondition] {
             rows.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
-                .map { MockCondition(name: $0.name.trimmingCharacters(in: .whitespaces),
-                                     value: $0.value.isEmpty ? nil : $0.value) }
+                .map {
+                    MockCondition(
+                        name: $0.name.trimmingCharacters(in: .whitespaces),
+                        value: $0.value.isEmpty ? nil : $0.value)
+                }
         }
-        return MockRule(id: ruleId,
-                        name: trimmedName.isEmpty ? "Rule \(pattern.prefix(30))" : trimmedName,
-                        enabled: wasEnabled,
-                        method: method == "ANY" ? nil : method,
-                        url: .init(type: urlType, value: pattern.trimmingCharacters(in: .whitespaces),
-                                   caseSensitive: caseSensitive),
-                        query: conditions(queryRows),
-                        headers: conditions(headerConditionRows),
-                        action: action,
-                        delayMs: Self.clampedDelay(delayMs))
+        return MockRule(
+            id: ruleId,
+            name: trimmedName.isEmpty ? "Rule \(pattern.prefix(30))" : trimmedName,
+            enabled: wasEnabled,
+            method: method == "ANY" ? nil : method,
+            url: .init(
+                type: urlType, value: pattern.trimmingCharacters(in: .whitespaces),
+                caseSensitive: caseSensitive),
+            query: conditions(queryRows),
+            headers: conditions(headerConditionRows),
+            action: action,
+            delayMs: Self.clampedDelay(delayMs))
     }
 
     static func clampedDelay(_ text: String) -> Int {

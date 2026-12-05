@@ -13,9 +13,11 @@ struct Palette {
     var error: Color
     var accent: Color
 
-    init(background: Color, surface: Color, surfaceRaised: Color,
-                textPrimary: Color, textSecondary: Color, textMuted: Color,
-                success: Color, warning: Color, error: Color, accent: Color) {
+    init(
+        background: Color, surface: Color, surfaceRaised: Color,
+        textPrimary: Color, textSecondary: Color, textMuted: Color,
+        success: Color, warning: Color, error: Color, accent: Color
+    ) {
         self.background = background
         self.surface = surface
         self.surfaceRaised = surfaceRaised

@@ -28,7 +28,8 @@ final class NetworkCapture: URLProtocol {
 
     override class func canInit(with request: URLRequest) -> Bool {
         guard URLProtocol.property(forKey: handledKey, in: request) == nil,
-              let scheme = request.url?.scheme?.lowercased() else { return false }
+            let scheme = request.url?.scheme?.lowercased()
+        else { return false }
         guard scheme == "http" || scheme == "https" else { return false }
         // CFNetwork sends a WebSocket handshake as http(s) with an upgrade header.
         let upgrade = request.value(forHTTPHeaderField: "Upgrade")?.trimmingCharacters(in: .whitespaces)
@@ -47,15 +48,18 @@ final class NetworkCapture: URLProtocol {
         // A bare GCD worker has no run loop for the relay hop, so use main.
         let mode = RunLoop.current.currentMode?.rawValue
         let thread: Thread? = mode == nil ? nil : Thread.current
-        withLock { clientThread = thread; clientModes = [mode ?? RunLoop.Mode.default.rawValue] }
+        withLock {
+            clientThread = thread; clientModes = [mode ?? RunLoop.Mode.default.rawValue]
+        }
         guard let mutableRequest = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
             client?.urlProtocol(self, didFailWithError: URLError(.unknown))
             return
         }
         let bodyState = Self.extractBody(from: request, substitutingInto: mutableRequest)
         var transaction = HttpExchange(request: request, requestBody: bodyState)
-        let rule = MockBook.shared.firstMatch(method: transaction.method, url: transaction.url,
-                                              headers: transaction.requestHeaders)
+        let rule = MockBook.shared.firstMatch(
+            method: transaction.method, url: transaction.url,
+            headers: transaction.requestHeaders)
         if let rule {
             transaction.mockRuleName = rule.name
             transaction.mockRuleId = rule.id
@@ -121,8 +125,9 @@ final class NetworkCapture: URLProtocol {
 
     /// Call with `lock` held.
     private func lockedResponseBodyState(contentType: String?, contentEncoding: String?) -> PayloadState {
-        Self.payloadState(of: accumulated, totalBytes: totalBytes, contentType: contentType,
-                          contentEncoding: contentEncoding)
+        Self.payloadState(
+            of: accumulated, totalBytes: totalBytes, contentType: contentType,
+            contentEncoding: contentEncoding)
     }
 
     // MARK: - Body classification
@@ -134,7 +139,8 @@ final class NetworkCapture: URLProtocol {
 
     static func bodyKind(contentType: String?) -> BodyKind {
         guard let essence = contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased(),
-              !essence.isEmpty else { return .sniff }
+            !essence.isEmpty
+        else { return .sniff }
         let parts = essence.split(separator: "/", maxSplits: 1).map(String.init)
         let type = parts.first ?? ""
         let subtype = parts.count > 1 ? parts[1] : ""
@@ -176,8 +182,10 @@ final class NetworkCapture: URLProtocol {
         return nil
     }
 
-    static func payloadState(of data: Data, totalBytes: Int, contentType: String?,
-                             contentEncoding: String? = nil) -> PayloadState {
+    static func payloadState(
+        of data: Data, totalBytes: Int, contentType: String?,
+        contentEncoding: String? = nil
+    ) -> PayloadState {
         if totalBytes == 0 { return .absent }
         let base64 = totalBytes <= bodyCap ? data.base64EncodedString() : nil
         if let name = remainingEncoding(header: contentEncoding, data: data) {
@@ -227,12 +235,16 @@ final class NetworkCapture: URLProtocol {
             }
         }
         guard let url = request.url,
-              let response = HTTPURLResponse(url: url,
-                                             statusCode: statusCode,
-                                             httpVersion: "HTTP/1.1",
-                                             headerFields: fields) else {
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: statusCode,
+                httpVersion: "HTTP/1.1",
+                headerFields: fields)
+        else {
             let error = URLError(.badServerResponse)
-            if completeRecord({ $0.state = .failed; $0.errorDescription = error.localizedDescription }) != nil {
+            if completeRecord({
+                $0.state = .failed; $0.errorDescription = error.localizedDescription
+            }) != nil {
                 client?.urlProtocol(self, didFailWithError: error)
             }
             return
@@ -243,8 +255,9 @@ final class NetworkCapture: URLProtocol {
         } else {
             bodyData = Data(body.utf8)
         }
-        let bodyState = Self.payloadState(of: bodyData.prefix(Self.bodyCap), totalBytes: bodyData.count,
-                                          contentType: fields.first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?.value)
+        let bodyState = Self.payloadState(
+            of: bodyData.prefix(Self.bodyCap), totalBytes: bodyData.count,
+            contentType: fields.first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?.value)
         let finished = completeRecord { transaction in
             transaction.state = .completed
             transaction.statusCode = statusCode
@@ -289,7 +302,9 @@ final class NetworkCapture: URLProtocol {
     // MARK: - Request body capture
 
     // CFNetwork turns `httpBody` into `httpBodyStream`, so read the stream and put the bytes back.
-    private static func extractBody(from request: URLRequest, substitutingInto inner: NSMutableURLRequest) -> PayloadState {
+    private static func extractBody(from request: URLRequest, substitutingInto inner: NSMutableURLRequest)
+        -> PayloadState
+    {
         let contentType = request.value(forHTTPHeaderField: "Content-Type")
         if let body = request.httpBody, !body.isEmpty {
             return bodyState(from: body, contentType: contentType)
@@ -319,10 +334,12 @@ final class NetworkCapture: URLProtocol {
 // MARK: - Inner session delegate
 
 extension NetworkCapture: URLSessionDataDelegate {
-    func urlSession(_ session: URLSession,
-                    dataTask: URLSessionDataTask,
-                    didReceive response: URLResponse,
-                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
         if let http = response as? HTTPURLResponse {
             let headers = HeaderPair.pairs(fromResponseFields: http.allHeaderFields)
             updateRecord { transaction in
@@ -347,11 +364,13 @@ extension NetworkCapture: URLSessionDataDelegate {
         client?.urlProtocol(self, didLoad: data)
     }
 
-    func urlSession(_ session: URLSession,
-                    task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest,
-                    completionHandler: @escaping (URLRequest?) -> Void) {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
         // Let the inner session follow the redirect, since short-circuiting can break redirects.
         recordRedirectHop(response)
         completionHandler(request)
@@ -393,9 +412,10 @@ extension NetworkCapture: URLSessionDataDelegate {
 
     private func recordRedirectHop(_ response: HTTPURLResponse) {
         guard let current = withLock({ record }) else { return }
-        var hop = HttpExchange(request: request,
-                                          requestBody: current.requestBody,
-                                          startedAt: current.startedAt)
+        var hop = HttpExchange(
+            request: request,
+            requestBody: current.requestBody,
+            startedAt: current.startedAt)
         hop.state = .completed
         hop.isRedirectHop = true
         hop.statusCode = response.statusCode
@@ -414,10 +434,12 @@ extension NetworkCapture: URLSessionDataDelegate {
 // Servers challenge the inner session, so park its handler and relay to the app's session.
 
 extension NetworkCapture: URLAuthenticationChallengeSender {
-    func urlSession(_ session: URLSession,
-                    task: URLSessionTask,
-                    didReceive challenge: URLAuthenticationChallenge,
-                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
         var superseded: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
         let target: (thread: Thread, modes: [String])? = withLock {
             guard !isStopped else { return nil }
@@ -431,13 +453,16 @@ extension NetworkCapture: URLAuthenticationChallengeSender {
         }
         superseded?(.cancelAuthenticationChallenge, nil)
         // Rebuilt with our sender and no failureResponse or error, or the load hangs (iOS 26 simulator).
-        let forwarded = URLAuthenticationChallenge(protectionSpace: challenge.protectionSpace,
-                                                   proposedCredential: challenge.proposedCredential,
-                                                   previousFailureCount: challenge.previousFailureCount,
-                                                   failureResponse: nil,
-                                                   error: nil,
-                                                   sender: self)
-        perform(#selector(deliverChallenge(_:)), on: target.thread, with: forwarded, waitUntilDone: false, modes: target.modes)
+        let forwarded = URLAuthenticationChallenge(
+            protectionSpace: challenge.protectionSpace,
+            proposedCredential: challenge.proposedCredential,
+            previousFailureCount: challenge.previousFailureCount,
+            failureResponse: nil,
+            error: nil,
+            sender: self)
+        perform(
+            #selector(deliverChallenge(_:)), on: target.thread, with: forwarded, waitUntilDone: false,
+            modes: target.modes)
     }
 
     /// Same thread as `startLoading`, or main when there is no live run loop.

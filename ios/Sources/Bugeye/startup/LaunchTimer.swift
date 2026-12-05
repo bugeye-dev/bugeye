@@ -17,16 +17,19 @@ enum LaunchTimer {
         origin = prewarmed ? Date() : (processStartDate() ?? Date())
 
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
-            sceneDidActivate()
-        })
+        observers.append(
+            center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
+                sceneDidActivate()
+            })
         // Apps without scenes never post the scene notification.
-        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            if UIApplication.shared.connectedScenes.isEmpty { sceneDidActivate() }
-        })
-        observers.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
-            backgroundedAt = Date()
-        })
+        observers.append(
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                if UIApplication.shared.connectedScenes.isEmpty { sceneDidActivate() }
+            })
+        observers.append(
+            center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+                backgroundedAt = Date()
+            })
     }
 
     /// Records once per metric per process, on the next frame so it ends when content is drawn.

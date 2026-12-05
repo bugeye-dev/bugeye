@@ -31,7 +31,8 @@ private final class BasicAuthServer {
             let authorized = head.contains("authorization: basic")
             let status = authorized ? 200 : 401
             lock.lock(); served.append(status); lock.unlock()
-            let reply = authorized
+            let reply =
+                authorized
                 ? "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
                 : "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"t\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
@@ -74,11 +75,13 @@ private final class ScriptedServer {
             head += "\r\n"
             let first = reply.body.prefix(reply.body.count / 2)
             let rest = reply.body.dropFirst(first.count)
-            connection.send(content: Data(head.utf8) + first, completion: .contentProcessed { _ in
-                queue.asyncAfter(deadline: .now() + reply.bodyDelay) {
-                    connection.send(content: rest, completion: .contentProcessed { _ in connection.cancel() })
-                }
-            })
+            connection.send(
+                content: Data(head.utf8) + first,
+                completion: .contentProcessed { _ in
+                    queue.asyncAfter(deadline: .now() + reply.bodyDelay) {
+                        connection.send(content: rest, completion: .contentProcessed { _ in connection.cancel() })
+                    }
+                })
         }
     }
 }
@@ -89,10 +92,12 @@ private final class CountingDelegate: NSObject, URLSessionTaskDelegate {
     var challengeCount: Int { lock.lock(); defer { lock.unlock() }; return count }
     var methods: [String] = []
 
-    func urlSession(_ session: URLSession,
-                    task: URLSessionTask,
-                    didReceive challenge: URLAuthenticationChallenge,
-                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
         lock.lock(); count += 1; methods.append(challenge.protectionSpace.authenticationMethod); lock.unlock()
         completionHandler(.useCredential, URLCredential(user: "user", password: "pass", persistence: .none))
     }
@@ -103,10 +108,12 @@ private final class StallingDelegate: NSObject, URLSessionTaskDelegate {
     private(set) var handler: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
     let challenged = XCTestExpectation(description: "challenged")
 
-    func urlSession(_ session: URLSession,
-                    task: URLSessionTask,
-                    didReceive challenge: URLAuthenticationChallenge,
-                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) {
         lock.lock(); handler = completionHandler; lock.unlock()
         challenged.fulfill()
     }
@@ -226,9 +233,11 @@ final class NetworkCaptureTests: XCTestCase {
     }
 
     func testDuplicateSetCookieSurvivesIntoTheHarAsTwoHeadersAndTwoCookies() throws {
-        let record = try capture(.init(contentType: "text/plain",
-                                       extraHeaders: ["Set-Cookie: a=1; Path=/", "Set-Cookie: b=2; Path=/x; Secure"],
-                                       body: Data("ok".utf8)))
+        let record = try capture(
+            .init(
+                contentType: "text/plain",
+                extraHeaders: ["Set-Cookie: a=1; Path=/", "Set-Cookie: b=2; Path=/x; Secure"],
+                body: Data("ok".utf8)))
         XCTAssertEqual(record.responseHeaders.values(of: "set-cookie"), ["a=1; Path=/", "b=2; Path=/x; Secure"])
         let response = try XCTUnwrap(try harEntry(record)["response"] as? [String: Any])
         let headers = try XCTUnwrap(response["headers"] as? [[String: String]])
@@ -263,17 +272,20 @@ final class NetworkCaptureTests: XCTestCase {
     }
 
     func testBinaryExactlyOneMiBIsStillKept() {
-        let state = NetworkCapture.payloadState(of: Data(repeating: 0, count: NetworkCapture.bodyCap),
-                                                totalBytes: NetworkCapture.bodyCap, contentType: "application/zip")
+        let state = NetworkCapture.payloadState(
+            of: Data(repeating: 0, count: NetworkCapture.bodyCap),
+            totalBytes: NetworkCapture.bodyCap, contentType: "application/zip")
         guard case .binary(_, let base64?, _) = state else { return XCTFail("\(state)") }
         XCTAssertEqual(Data(base64Encoded: base64)?.count, NetworkCapture.bodyCap)
     }
 
     func testTextTypesAreTextAndOtherTypesAreSniffed() {
-        for type in ["text/html; charset=utf-8", "application/json", "application/problem+json", "application/xml",
-                     "image/svg+xml", "application/x-www-form-urlencoded", "application/javascript", "TEXT/Plain",
-                     "application/x-amz-json-1.1", "application/jwt", "application/graphql", "application/x-ndjson",
-                     "text/event-stream", "application/vnd.api+json"] {
+        for type in [
+            "text/html; charset=utf-8", "application/json", "application/problem+json", "application/xml",
+            "image/svg+xml", "application/x-www-form-urlencoded", "application/javascript", "TEXT/Plain",
+            "application/x-amz-json-1.1", "application/jwt", "application/graphql", "application/x-ndjson",
+            "text/event-stream", "application/vnd.api+json"
+        ] {
             XCTAssertEqual(NetworkCapture.bodyKind(contentType: type), .text, type)
         }
         for type in ["image/png", "application/octet-stream", "application/pdf", "video/mp4"] {
@@ -286,16 +298,18 @@ final class NetworkCaptureTests: XCTestCase {
     func testJsonUnderAnOctetStreamTypeIsText() {
         let json = Data(#"{"token":"abc"}"#.utf8)
         for type in ["application/octet-stream", "application/x-amz-json-1.1", "application/jwt", nil] as [String?] {
-            XCTAssertEqual(NetworkCapture.payloadState(of: json, totalBytes: json.count, contentType: type),
-                           .captured(text: #"{"token":"abc"}"#, bytes: json.count), type ?? "none")
+            XCTAssertEqual(
+                NetworkCapture.payloadState(of: json, totalBytes: json.count, contentType: type),
+                .captured(text: #"{"token":"abc"}"#, bytes: json.count), type ?? "none")
         }
     }
 
     func testPngBytesStayBinaryWhateverTheType() {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D])
         for type in ["image/png", "application/octet-stream", nil] as [String?] {
-            XCTAssertEqual(NetworkCapture.payloadState(of: png, totalBytes: png.count, contentType: type),
-                           .binary(bytes: png.count, base64: png.base64EncodedString()), type ?? "none")
+            XCTAssertEqual(
+                NetworkCapture.payloadState(of: png, totalBytes: png.count, contentType: type),
+                .binary(bytes: png.count, base64: png.base64EncodedString()), type ?? "none")
         }
     }
 
@@ -315,15 +329,18 @@ final class NetworkCaptureTests: XCTestCase {
 
     func testTextBodyOverTheCapIsTooLargeEvenUnderAnOctetStreamType() {
         let head = Data(repeating: 0x61, count: NetworkCapture.bodyCap)
-        XCTAssertEqual(NetworkCapture.payloadState(of: head, totalBytes: head.count + 9, contentType: "application/octet-stream"),
-                       .tooLarge(bytes: head.count + 9))
+        XCTAssertEqual(
+            NetworkCapture.payloadState(of: head, totalBytes: head.count + 9, contentType: "application/octet-stream"),
+            .tooLarge(bytes: head.count + 9))
     }
 
     func testStillEncodedBodiesAreBinaryWithTheEncodingAsTheReason() {
         let bytes = Data([0x28, 0xb5, 0x2f, 0xfd, 0x01, 0x02])
-        XCTAssertEqual(NetworkCapture.payloadState(of: bytes, totalBytes: bytes.count, contentType: "application/json",
-                                                   contentEncoding: "zstd"),
-                       .binary(bytes: bytes.count, base64: bytes.base64EncodedString(), reason: "encoded: zstd"))
+        XCTAssertEqual(
+            NetworkCapture.payloadState(
+                of: bytes, totalBytes: bytes.count, contentType: "application/json",
+                contentEncoding: "zstd"),
+            .binary(bytes: bytes.count, base64: bytes.base64EncodedString(), reason: "encoded: zstd"))
         let gzip = Data([0x1f, 0x8b, 0x08, 0x00])
         XCTAssertEqual(NetworkCapture.remainingEncoding(header: "gzip", data: gzip), "gzip")
         XCTAssertEqual(NetworkCapture.remainingEncoding(header: "compress", data: Data("x".utf8)), "compress")
@@ -333,33 +350,40 @@ final class NetworkCaptureTests: XCTestCase {
     }
 
     func testUrlSessionDecodesGzipAndBrotliBeforeTheCaptureSeesThem() throws {
-        let gzip = Data([0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0x02, 0xff, 0xab, 0x56, 0x4a, 0x54, 0xb2, 0x32, 0xac, 0x05, 0x00,
-                         0xaf, 0xac, 0x1b, 0x56, 0x07, 0, 0, 0])
-        let record = try capture(.init(contentType: "application/octet-stream", extraHeaders: ["Content-Encoding: gzip"], body: gzip))
+        let gzip = Data([
+            0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0x02, 0xff, 0xab, 0x56, 0x4a, 0x54, 0xb2, 0x32, 0xac, 0x05, 0x00,
+            0xaf, 0xac, 0x1b, 0x56, 0x07, 0, 0, 0
+        ])
+        let record = try capture(
+            .init(contentType: "application/octet-stream", extraHeaders: ["Content-Encoding: gzip"], body: gzip))
         XCTAssertEqual(record.responseBody, .captured(text: #"{"a":1}"#, bytes: 7))
         let raw = Array(#"{"a":1}"#.utf8)
         let head = ((raw.count - 1) << 4) | (1 << 20)
         let brotli = Data([UInt8(head & 255), UInt8((head >> 8) & 255), UInt8((head >> 16) & 255)] + raw + [0x03])
-        let decoded = try capture(.init(contentType: "application/json", extraHeaders: ["Content-Encoding: br"], body: brotli))
+        let decoded = try capture(
+            .init(contentType: "application/json", extraHeaders: ["Content-Encoding: br"], body: brotli))
         XCTAssertEqual(decoded.responseBody, .captured(text: #"{"a":1}"#, bytes: 7))
     }
 
     func testAnEncodingURLSessionCannotUndoIsRecordedAsEncoded() throws {
         let zstd = Data([0x28, 0xb5, 0x2f, 0xfd, 0x01, 0x02, 0x03])
-        let record = try capture(.init(contentType: "application/json", extraHeaders: ["Content-Encoding: zstd"], body: zstd))
+        let record = try capture(
+            .init(contentType: "application/json", extraHeaders: ["Content-Encoding: zstd"], body: zstd))
         if case .binary(_, _, let reason) = record.responseBody {
             XCTAssertEqual(reason, "encoded: zstd")
         }
     }
 
     func testTextOverOneMiBIsTooLarge() {
-        let state = NetworkCapture.payloadState(of: Data(repeating: 0x61, count: NetworkCapture.bodyCap),
-                                                totalBytes: NetworkCapture.bodyCap + 5, contentType: "text/plain")
+        let state = NetworkCapture.payloadState(
+            of: Data(repeating: 0x61, count: NetworkCapture.bodyCap),
+            totalBytes: NetworkCapture.bodyCap + 5, contentType: "text/plain")
         XCTAssertEqual(state, .tooLarge(bytes: NetworkCapture.bodyCap + 5))
     }
 
     func testTimeToHeadersIsNoMoreThanTheTotalDuration() throws {
-        let record = try capture(.init(contentType: "text/plain", body: Data(repeating: 0x61, count: 40_000), bodyDelay: 0.4))
+        let record = try capture(
+            .init(contentType: "text/plain", body: Data(repeating: 0x61, count: 40_000), bodyDelay: 0.4))
         let toHeaders = try XCTUnwrap(record.timeToHeadersMs)
         let total = try XCTUnwrap(record.durationMs)
         XCTAssertLessThanOrEqual(toHeaders, total)
@@ -372,9 +396,12 @@ final class NetworkCaptureTests: XCTestCase {
     }
 
     func testHeaderLookupIsCaseInsensitive() {
-        var call = HttpExchange(request: request("https://a.test/", headers: ["X-Trace-Id": "t1"]), requestBody: .absent)
-        call.responseHeaders = [HeaderPair(name: "Content-Type", value: "text/plain"),
-                                HeaderPair(name: "set-cookie", value: "a=1"), HeaderPair(name: "Set-Cookie", value: "b=2")]
+        var call = HttpExchange(
+            request: request("https://a.test/", headers: ["X-Trace-Id": "t1"]), requestBody: .absent)
+        call.responseHeaders = [
+            HeaderPair(name: "Content-Type", value: "text/plain"),
+            HeaderPair(name: "set-cookie", value: "a=1"), HeaderPair(name: "Set-Cookie", value: "b=2")
+        ]
         XCTAssertEqual(call.requestHeader("x-trace-id"), "t1")
         XCTAssertEqual(call.requestHeader("X-TRACE-ID"), "t1")
         XCTAssertEqual(call.responseHeader("CONTENT-TYPE"), "text/plain")
@@ -385,40 +412,48 @@ final class NetworkCaptureTests: XCTestCase {
 
     func testCurlRepeatsTheHeaderFlagForDuplicates() {
         var call = HttpExchange(request: request("https://a.test/"), requestBody: .absent)
-        call.requestHeaders = [HeaderPair(name: "Accept", value: "a"), HeaderPair(name: "X-Tag", value: "1"),
-                               HeaderPair(name: "X-Tag", value: "2")]
+        call.requestHeaders = [
+            HeaderPair(name: "Accept", value: "a"), HeaderPair(name: "X-Tag", value: "1"),
+            HeaderPair(name: "X-Tag", value: "2")
+        ]
         let lines = call.curlCommand.components(separatedBy: "\n")
         XCTAssertEqual(lines.filter { $0.contains("-H 'X-Tag:") }, ["  -H 'X-Tag: 1' \\", "  -H 'X-Tag: 2'"])
         XCTAssertEqual(lines.firstIndex { $0.contains("Accept") }, 1, "order kept")
     }
 
     func testRequestHeadersAreKeptAsPairsSortedByName() {
-        let call = HttpExchange(request: request("https://a.test/", headers: ["b": "2", "A": "1", "C": "3"]), requestBody: .absent)
+        let call = HttpExchange(
+            request: request("https://a.test/", headers: ["b": "2", "A": "1", "C": "3"]), requestBody: .absent)
         XCTAssertEqual(call.requestHeaders.map(\.name), ["A", "b", "C"])
     }
 
     func testFoldedSetCookieIsSplitWithoutBreakingExpires() {
         let pairs = HeaderPair.pairs(fromResponseFields: [
             "Set-Cookie": "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly, b=2; Path=/x",
-            "Vary": "Accept, Accept-Encoding"])
+            "Vary": "Accept, Accept-Encoding"
+        ])
         XCTAssertEqual(pairs.map(\.name), ["Set-Cookie", "Set-Cookie", "Vary"])
         XCTAssertEqual(pairs[0].value, "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly")
         XCTAssertEqual(pairs[1].value, "b=2; Path=/x")
-        XCTAssertEqual(pairs[2].value, "Accept, Accept-Encoding", "other folded headers are kept as Foundation gives them")
+        XCTAssertEqual(
+            pairs[2].value, "Accept, Accept-Encoding", "other folded headers are kept as Foundation gives them")
     }
 
     // MARK: - Challenge lifecycle
 
     func testStopLoadingResolvesAParkedChallengeExactlyOnceWithCancel() {
-        let capture = NetworkCapture(request: URLRequest(url: URL(string: "http://a.test/x")!), cachedResponse: nil, client: nil)
+        let capture = NetworkCapture(
+            request: URLRequest(url: URL(string: "http://a.test/x")!), cachedResponse: nil, client: nil)
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         let task = session.dataTask(with: URL(string: "http://a.test/x")!)
-        let space = URLProtectionSpace(host: "a.test", port: 80, protocol: "http", realm: "r",
-                                       authenticationMethod: NSURLAuthenticationMethodHTTPBasic)
-        let challenge = URLAuthenticationChallenge(protectionSpace: space, proposedCredential: nil,
-                                                   previousFailureCount: 0, failureResponse: nil, error: nil,
-                                                   sender: InertSender())
+        let space = URLProtectionSpace(
+            host: "a.test", port: 80, protocol: "http", realm: "r",
+            authenticationMethod: NSURLAuthenticationMethodHTTPBasic)
+        let challenge = URLAuthenticationChallenge(
+            protectionSpace: space, proposedCredential: nil,
+            previousFailureCount: 0, failureResponse: nil, error: nil,
+            sender: InertSender())
         var answers: [URLSession.AuthChallengeDisposition] = []
         let lock = NSLock()
         capture.urlSession(session, task: task, didReceive: challenge) { disposition, _ in
@@ -489,7 +524,9 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertTrue(NetworkCapture.relayTarget(clientThread: notStarted, clientModes: ["x"]).thread === Thread.main)
         let finished = Thread {}
         let ended = expectation(description: "thread ended")
-        let watcher = Thread { while !finished.isFinished { usleep(1_000) }; ended.fulfill() }
+        let watcher = Thread {
+            while !finished.isFinished { usleep(1_000) }; ended.fulfill()
+        }
         finished.start()
         watcher.start()
         wait(for: [ended], timeout: 5)

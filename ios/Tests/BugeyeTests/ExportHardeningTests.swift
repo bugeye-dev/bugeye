@@ -4,15 +4,23 @@ import XCTest
 final class ExportHardeningTests: XCTestCase {
 
     private func tokenRule(enabled: Bool = true) -> MockRule {
-        MockRule(name: "Login", enabled: enabled, method: "POST", url: .init(value: "/login"),
-                 headers: [MockCondition(name: "Authorization", value: "Bearer abc"), MockCondition(name: "X-Trace", value: "t1")],
-                 action: .respond(status: 200,
-                                  headers: [MockHeader(name: "Content-Type", value: "application/json"),
-                                            MockHeader(name: "Set-Cookie", value: "sid=zzz")],
-                                  body: #"{"token":"eyJsecret","user":"ann"}"#))
+        MockRule(
+            name: "Login", enabled: enabled, method: "POST", url: .init(value: "/login"),
+            headers: [
+                MockCondition(name: "Authorization", value: "Bearer abc"), MockCondition(name: "X-Trace", value: "t1")
+            ],
+            action: .respond(
+                status: 200,
+                headers: [
+                    MockHeader(name: "Content-Type", value: "application/json"),
+                    MockHeader(name: "Set-Cookie", value: "sid=zzz")
+                ],
+                body: #"{"token":"eyJsecret","user":"ann"}"#))
     }
 
-    private func respondParts(_ rule: MockRule) throws -> (headers: [MockHeader], body: String, encoding: MockBodyEncoding) {
+    private func respondParts(_ rule: MockRule) throws -> (
+        headers: [MockHeader], body: String, encoding: MockBodyEncoding
+    ) {
         guard case .respond(_, let headers, let body, let encoding) = rule.action else {
             XCTFail("not a respond rule")
             throw CocoaError(.fileReadUnknown)
@@ -30,36 +38,44 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertEqual(parts.headers.map(\.value), ["application/json", Redactor.mask])
         XCTAssertEqual(masked.match.headers.map { $0.value }, [Redactor.mask, "t1"])
         XCTAssertEqual(masked.id, original.id)
-        XCTAssertTrue(try respondParts(original).body.contains("eyJsecret"), "the rule on the device is a value copy, untouched")
+        XCTAssertTrue(
+            try respondParts(original).body.contains("eyJsecret"), "the rule on the device is a value copy, untouched")
     }
 
     func testMaskedRuleHidesQueryConditionsURLsAndURLValuedHeaders() throws {
-        let rule = MockRule(name: "Callback", url: .init(type: .exact, value: "https://api.example.com/cb?access_token=abc&page=2"),
-                            query: [MockCondition(name: "code", value: "c1"), MockCondition(name: "otp", value: "123456")],
-                            action: .respond(status: 302,
-                                             headers: [MockHeader(name: "Location", value: "https://app.example.com/#id_token=xyz&state=s")],
-                                             body: ""))
+        let rule = MockRule(
+            name: "Callback", url: .init(type: .exact, value: "https://api.example.com/cb?access_token=abc&page=2"),
+            query: [MockCondition(name: "code", value: "c1"), MockCondition(name: "otp", value: "123456")],
+            action: .respond(
+                status: 302,
+                headers: [MockHeader(name: "Location", value: "https://app.example.com/#id_token=xyz&state=s")],
+                body: ""))
         let masked = rule.masked()
         XCTAssertEqual(masked.match.url.value, "https://api.example.com/cb?access_token=\(Redactor.mask)&page=2")
         XCTAssertEqual(masked.match.query.map { $0.value }, ["c1", Redactor.mask])
         let parts = try respondParts(masked)
         XCTAssertEqual(parts.headers.first?.value, "https://app.example.com/#id_token=\(Redactor.mask)&state=s")
         let pattern = MockRule(name: "Pattern", url: .init(value: "/login?token=abc"), action: .passthrough)
-        XCTAssertEqual(pattern.masked().match.url.value, "/login?token=abc", "only absolute URLs go through the URL rule")
+        XCTAssertEqual(
+            pattern.masked().match.url.value, "/login?token=abc", "only absolute URLs go through the URL rule")
     }
 
     func testMaskedBase64BodyThatHoldsTextIsMaskedAndStaysBase64() throws {
         let encoded = Data(#"{"access_token":"zzz9"}"#.utf8).base64EncodedString()
-        let rule = MockRule(name: "b", url: .init(value: "/b"),
-                            action: .respond(status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")],
-                                             body: encoded, bodyEncoding: .base64))
+        let rule = MockRule(
+            name: "b", url: .init(value: "/b"),
+            action: .respond(
+                status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")],
+                body: encoded, bodyEncoding: .base64))
         let parts = try respondParts(rule.masked())
         XCTAssertEqual(parts.encoding, .base64)
         let text = String(decoding: try XCTUnwrap(Data(base64Encoded: parts.body)), as: UTF8.self)
         XCTAssertFalse(text.contains("zzz9"))
         XCTAssertTrue(text.contains(Redactor.mask))
-        let binary = MockRule(name: "p", url: .init(value: "/p"),
-                              action: .respond(status: 200, headers: [], body: Data([0xFF, 0xFE, 0x00]).base64EncodedString(), bodyEncoding: .base64))
+        let binary = MockRule(
+            name: "p", url: .init(value: "/p"),
+            action: .respond(
+                status: 200, headers: [], body: Data([0xFF, 0xFE, 0x00]).base64EncodedString(), bodyEncoding: .base64))
         XCTAssertEqual(binary.masked(), binary)
     }
 
@@ -73,7 +89,9 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertFalse(text.contains("Bearer abc"))
         XCTAssertFalse(text.contains("sid=zzz"))
         XCTAssertTrue(text.contains(Redactor.mask))
-        let open = String(decoding: try XCTUnwrap(try exporter.documents(for: snapshot, masked: false)["mock-rules.json"]), as: UTF8.self)
+        let open = String(
+            decoding: try XCTUnwrap(try exporter.documents(for: snapshot, masked: false)["mock-rules.json"]),
+            as: UTF8.self)
         XCTAssertTrue(open.contains("eyJsecret"))
 
         let url = try exporter.export(snapshot, options: SessionExportOptions())
@@ -128,7 +146,8 @@ final class ExportHardeningTests: XCTestCase {
     }
 
     func testTwoSessionExportsDoNotDeleteEachOther() throws {
-        let exporter = SessionExporter(clock: { ExportFixtures.base }, outputDirectory: makeTempDirectory().appendingPathComponent("out"))
+        let exporter = SessionExporter(
+            clock: { ExportFixtures.base }, outputDirectory: makeTempDirectory().appendingPathComponent("out"))
         let first = try exporter.export(SessionSnapshot(), options: SessionExportOptions())
         let second = try exporter.export(SessionSnapshot(), options: SessionExportOptions())
         XCTAssertTrue(FileManager.default.fileExists(atPath: first.path))
@@ -141,22 +160,27 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertFalse(job.isCancelled)
         job.cancel()
         XCTAssertTrue(job.isCancelled)
-        XCTAssertEqual(ShareSessionView.failureText(ZipArchive.Failure.tooLarge),
-                       "Could not build the session file: the session is too large for one .bugeye file.")
-        XCTAssertEqual(ShareSessionView.failureText(SessionExportError.manifestFailed),
-                       "Could not build the session file: the manifest could not be written.")
+        XCTAssertEqual(
+            ShareSessionView.failureText(ZipArchive.Failure.tooLarge),
+            "Could not build the session file: the session is too large for one .bugeye file.")
+        XCTAssertEqual(
+            ShareSessionView.failureText(SessionExportError.manifestFailed),
+            "Could not build the session file: the manifest could not be written.")
     }
 
     func testDiscardingTheScreenshotClearsIt() {
-        let presenter = OverlayPresenter(resolver: PresentationHostResolver(scenes: { [] }, appWindow: { nil }), center: NotificationCenter())
+        let presenter = OverlayPresenter(
+            resolver: PresentationHostResolver(scenes: { [] }, appWindow: { nil }), center: NotificationCenter())
         presenter.discardScreenshot()
         XCTAssertNil(presenter.appScreenshot)
     }
 
     func testCopyJSONIsTheMaskedExportRecord() throws {
-        let entry = EventEntry(name: "login", category: "screen", timestamp: ExportFixtures.base,
-                               properties: ["authToken": "t-1", "plan": "pro"],
-                               deliveries: [EventDelivery(destination: "ads", status: .notSent, notes: ["consent"], droppedKeys: ["plan"])])
+        let entry = EventEntry(
+            name: "login", category: "screen", timestamp: ExportFixtures.base,
+            properties: ["authToken": "t-1", "plan": "pro"],
+            deliveries: [EventDelivery(destination: "ads", status: .notSent, notes: ["consent"], droppedKeys: ["plan"])]
+        )
         let copied = try jsonObject(Data(entry.json.utf8))
         let expected = EventsExporter(masked: true).record(for: entry)
         XCTAssertEqual(copied["properties"] as? [String: String], ["authToken": Redactor.mask, "plan": "pro"])
@@ -168,9 +192,10 @@ final class ExportHardeningTests: XCTestCase {
     }
 
     func testSdkEventCopyJSONUsesTheSameShapeAndMasks() throws {
-        let event = EventEntry(name: "Tap", source: "mixpanel", timestamp: ExportFixtures.base,
-                               properties: ["password": "hunter2", "button": "buy"],
-                               meta: ["distinctId": "u-9", "isAutomatic": false])
+        let event = EventEntry(
+            name: "Tap", source: "mixpanel", timestamp: ExportFixtures.base,
+            properties: ["password": "hunter2", "button": "buy"],
+            meta: ["distinctId": "u-9", "isAutomatic": false])
         let copied = try jsonObject(Data(event.json.utf8))
         XCTAssertEqual(copied["source"] as? String, "mixpanel")
         XCTAssertEqual(copied["properties"] as? [String: String], ["password": Redactor.mask, "button": "buy"])
@@ -181,7 +206,8 @@ final class ExportHardeningTests: XCTestCase {
     func testAQuestionMarkInTheFragmentIsNotAQuery() {
         XCTAssertTrue(MockRule.queryItems(of: "https://x.test/#/a?b=1").isEmpty)
         XCTAssertEqual(MockRule.queryItems(of: "https://x.test/p?a=1#/f?b=2").map(\.name), ["a"])
-        let rule = MockRule(name: "q", url: .init(value: "x.test"), query: [MockCondition(name: "b")], action: .passthrough)
+        let rule = MockRule(
+            name: "q", url: .init(value: "x.test"), query: [MockCondition(name: "b")], action: .passthrough)
         XCTAssertFalse(rule.matches(method: "GET", url: "https://x.test/#/a?b=1"))
     }
 
@@ -204,7 +230,8 @@ final class ExportHardeningTests: XCTestCase {
 
     func testDelayIsClampedOnDecodeAndInTheEditor() throws {
         func decoded(_ delay: String) throws -> MockRule {
-            let json = #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"d","delayMs":\#(delay),"match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#
+            let json =
+                #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"d","delayMs":\#(delay),"match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#
             return try SpecJSON.makeDecoder().decode(MockRule.self, from: Data(json.utf8))
         }
         XCTAssertEqual(try decoded("9000000000000000").delayMs, 60_000)
@@ -225,7 +252,9 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertTrue(MockBodyEncoding.utf8.accepts("not base64!"))
 
         func document(_ body: String) -> Data {
-            Data(#"{"format":"bugeye/mock-rules","version":1,"rules":[{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"img","match":{"url":{"type":"contains","value":"/i"}},"action":{"type":"respond","status":200,"headers":[],"body":"\#(body)","bodyEncoding":"base64"}}]}"#.utf8)
+            Data(
+                #"{"format":"bugeye/mock-rules","version":1,"rules":[{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"img","match":{"url":{"type":"contains","value":"/i"}},"action":{"type":"respond","status":200,"headers":[],"body":"\#(body)","bodyEncoding":"base64"}}]}"#
+                    .utf8)
         }
         let bad = try MockRulesTransfer.parse(document("@@@"))
         XCTAssertTrue(bad.rules.isEmpty)
@@ -246,7 +275,9 @@ final class ExportHardeningTests: XCTestCase {
 
     func testAFilePastTheLimitIsRefusedAndTheCopyDeleted() throws {
         let url = try tempFile(bytes: MockRulesTransfer.maxImportBytes + 1)
-        XCTAssertThrowsError(try MockRulesTransfer.readPickedCopy(at: url)) { XCTAssertEqual($0 as? MockImportError, .tooLarge) }
+        XCTAssertThrowsError(try MockRulesTransfer.readPickedCopy(at: url)) {
+            XCTAssertEqual($0 as? MockImportError, .tooLarge)
+        }
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
         XCTAssertThrowsError(try MockRulesTransfer.parse(Data(count: MockRulesTransfer.maxImportBytes + 1))) {
             XCTAssertEqual($0 as? MockImportError, .tooLarge)
@@ -258,7 +289,9 @@ final class ExportHardeningTests: XCTestCase {
         try Data("{}".utf8).write(to: url)
         XCTAssertEqual(try MockRulesTransfer.readPickedCopy(at: url), Data("{}".utf8))
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
-        XCTAssertThrowsError(try MockRulesTransfer.readPickedCopy(at: url)) { XCTAssertEqual($0 as? MockImportError, .unreadableSource) }
+        XCTAssertThrowsError(try MockRulesTransfer.readPickedCopy(at: url)) {
+            XCTAssertEqual($0 as? MockImportError, .unreadableSource)
+        }
     }
 
     func testImportKeepsEachRulesOwnEnabledStateAndSummarisesNamesSkipsAndNewIds() throws {
@@ -268,8 +301,10 @@ final class ExportHardeningTests: XCTestCase {
         var off = tokenRule(enabled: false); off.name = "Off rule"
         book.upsert(on)
         settle()
-        let good = try XCTUnwrap(String(data: try XCTUnwrap(MockRulesTransfer.exportData([on, off], masked: false)), encoding: .utf8))
-        let bad = #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"Broken","match":{"url":{"type":"nope","value":"/x"}},"action":{"type":"passthrough"}}"#
+        let good = try XCTUnwrap(
+            String(data: try XCTUnwrap(MockRulesTransfer.exportData([on, off], masked: false)), encoding: .utf8))
+        let bad =
+            #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"Broken","match":{"url":{"type":"nope","value":"/x"}},"action":{"type":"passthrough"}}"#
         let mixed = good.replacingOccurrences(of: #""rules":["#, with: #""rules":[\#(bad),"#)
         let summary = try book.importDocument(Data(mixed.utf8))
         settle()
@@ -285,7 +320,8 @@ final class ExportHardeningTests: XCTestCase {
     }
 
     func testSkipReasonsNameTheProblem() throws {
-        let rules = #"{"format":"bugeye/mock-rules","version":1,"rules":[{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"half","match":{"url":{"type":"contains","value":"/x"}}},42]}"#
+        let rules =
+            #"{"format":"bugeye/mock-rules","version":1,"rules":[{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"half","match":{"url":{"type":"contains","value":"/x"}}},42]}"#
         let parsed = try MockRulesTransfer.parse(Data(rules.utf8))
         XCTAssertEqual(parsed.skips.map(\.position), [1, 2])
         XCTAssertEqual(parsed.skips[0].reason, "missing “action”")
@@ -309,8 +345,9 @@ final class ExportHardeningTests: XCTestCase {
     }
 
     func testBodyStatesCarryByteCountAndReasonWhenKnown() throws {
-        let big = ExportFixtures.completed(ExportFixtures.exchange("POST", url: "https://a.test/b", body: .tooLarge(bytes: 9_000_000)),
-                                           body: .binary(bytes: 7_000_000, base64: nil))
+        let big = ExportFixtures.completed(
+            ExportFixtures.exchange("POST", url: "https://a.test/b", body: .tooLarge(bytes: 9_000_000)),
+            body: .binary(bytes: 7_000_000, base64: nil))
         let custom = try XCTUnwrap(try harEntry(big)["_bugeye"] as? [String: Any])
         let request = try XCTUnwrap(custom["requestBodyState"] as? [String: Any])
         XCTAssertEqual(request["byteCount"] as? Int, 9_000_000)
@@ -319,9 +356,12 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertEqual(response["byteCount"] as? Int, 7_000_000)
         XCTAssertNotNil(response["reason"] as? String)
 
-        let unread = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/u"), body: .notReadable(reason: "stream"))
+        let unread = ExportFixtures.completed(
+            ExportFixtures.exchange(url: "https://a.test/u"), body: .notReadable(reason: "stream"))
         let entry = try harEntry(unread)
         XCTAssertEqual((entry["response"] as? [String: Any])?["bodySize"] as? Int, -1, "unknown size")
-        XCTAssertEqual(((entry["_bugeye"] as? [String: Any])?["responseBodyState"] as? [String: Any])?["reason"] as? String, "stream")
+        XCTAssertEqual(
+            ((entry["_bugeye"] as? [String: Any])?["responseBodyState"] as? [String: Any])?["reason"] as? String,
+            "stream")
     }
 }

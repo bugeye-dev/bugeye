@@ -41,7 +41,7 @@ final class FlagsListenerTests: XCTestCase {
     }
 
     func testCancelTwiceIsHarmless() {
-        let observation = Bugeye.addFlagsListener { }
+        let observation = Bugeye.addFlagsListener {}
         observation.cancel()
         observation.cancel()
     }

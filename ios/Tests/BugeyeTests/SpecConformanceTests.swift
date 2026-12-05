@@ -23,8 +23,10 @@ final class SpecConformanceTests: XCTestCase {
         return target
     }
 
-    private static let defaults: [String: Any] = ["enabled": true, "delayMs": 0, "caseSensitive": false,
-                                                  "bodyEncoding": "utf8", "prewarmed": false]
+    private static let defaults: [String: Any] = [
+        "enabled": true, "delayMs": 0, "caseSensitive": false,
+        "bodyEncoding": "utf8", "prewarmed": false
+    ]
 
     private func normalized(_ value: Any, key: String? = nil) -> Any {
         if let dictionary = value as? [String: Any] {
@@ -34,7 +36,10 @@ final class SpecConformanceTests: XCTestCase {
                 if let fallback = Self.defaults[k], (fallback as AnyObject).isEqual(v) { continue }
                 let inner = normalized(v, key: k)
                 if let list = inner as? [Any], list.isEmpty, ["query", "headers", "details", "attributes"].contains(k),
-                   !(k == "headers" && dictionary["type"] as? String == "respond") { continue }
+                    !(k == "headers" && dictionary["type"] as? String == "respond")
+                {
+                    continue
+                }
                 if let map = inner as? [String: Any], map.isEmpty, ["details", "attributes"].contains(k) { continue }
                 out[k] = inner
             }
@@ -44,9 +49,11 @@ final class SpecConformanceTests: XCTestCase {
         return value
     }
 
-    private func assertEqualJSON(_ a: Any, _ b: Any, _ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue((normalized(a) as AnyObject).isEqual(normalized(b)), "\(name) changed on round trip\n\(a)\n\(b)",
-                      file: file, line: line)
+    private func assertEqualJSON(_ a: Any, _ b: Any, _ name: String, file: StaticString = #filePath, line: UInt = #line)
+    {
+        XCTAssertTrue(
+            (normalized(a) as AnyObject).isEqual(normalized(b)), "\(name) changed on round trip\n\(a)\n\(b)",
+            file: file, line: line)
     }
 
     private struct DocumentCase {
@@ -56,7 +63,9 @@ final class SpecConformanceTests: XCTestCase {
     }
 
     private func documentCases() -> [DocumentCase] {
-        func make<Body: Codable>(_ prefix: String, _ format: String, _ type: Body.Type, count: @escaping (Body) -> Int) -> DocumentCase {
+        func make<Body: Codable>(_ prefix: String, _ format: String, _ type: Body.Type, count: @escaping (Body) -> Int)
+            -> DocumentCase
+        {
             DocumentCase(prefix: prefix, format: format) { source, target in
                 guard case .loaded(let body) = source.readDocument(type) else { return nil }
                 XCTAssertTrue(target.writeDocument(body))
@@ -92,7 +101,8 @@ final class SpecConformanceTests: XCTestCase {
                 let source = SpecFile(url: try copy(fixture, into: directory), format: testCase.format)
                 let target = SpecFile(url: directory.appendingPathComponent("out.json"), format: testCase.format)
                 let kept = testCase.roundTrip(source, target)
-                XCTAssertTrue(kept == nil || kept == 0, "\(fixture.lastPathComponent) was accepted with \(kept ?? -1) records")
+                XCTAssertTrue(
+                    kept == nil || kept == 0, "\(fixture.lastPathComponent) was accepted with \(kept ?? -1) records")
             }
         }
     }

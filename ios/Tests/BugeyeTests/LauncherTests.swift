@@ -6,7 +6,9 @@ final class LauncherTests: XCTestCase {
 
     func testShakeIsIgnoredUntilInstalled() {
         var posted = 0
-        let token = NotificationCenter.default.addObserver(forName: .bugeyeShakeDetected, object: nil, queue: nil) { _ in posted += 1 }
+        let token = NotificationCenter.default.addObserver(forName: .bugeyeShakeDetected, object: nil, queue: nil) {
+            _ in posted += 1
+        }
         defer { NotificationCenter.default.removeObserver(token) }
 
         XCTAssertFalse(ShakeTrigger.notifyIfShake(.motionShake, isActive: false, openOnShake: true))
@@ -25,7 +27,9 @@ final class LauncherTests: XCTestCase {
         ShakeTrigger.isActive = false
         defer { ShakeTrigger.isActive = was }
         var posted = 0
-        let token = NotificationCenter.default.addObserver(forName: .bugeyeShakeDetected, object: nil, queue: nil) { _ in posted += 1 }
+        let token = NotificationCenter.default.addObserver(forName: .bugeyeShakeDetected, object: nil, queue: nil) {
+            _ in posted += 1
+        }
         defer { NotificationCenter.default.removeObserver(token) }
 
         UIWindow(frame: .zero).motionEnded(.motionShake, with: nil)
@@ -43,7 +47,8 @@ final class LauncherTests: XCTestCase {
     }
 
     private func item(_ type: String, subtitle: String? = nil) -> UIApplicationShortcutItem {
-        UIApplicationShortcutItem(type: type, localizedTitle: type, localizedSubtitle: subtitle, icon: nil, userInfo: nil)
+        UIApplicationShortcutItem(
+            type: type, localizedTitle: type, localizedSubtitle: subtitle, icon: nil, userInfo: nil)
     }
 
     func testQuickActionIsAppendedAfterAppItems() {
@@ -101,7 +106,7 @@ final class LauncherTests: XCTestCase {
         presenter.onFirstActiveScene { received.append($0) }
         XCTAssertTrue(received.isEmpty)
 
-        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)   // no window yet
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)  // no window yet
         XCTAssertTrue(received.isEmpty)
 
         window = UIWindow(frame: .zero)

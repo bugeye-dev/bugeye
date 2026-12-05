@@ -10,9 +10,9 @@ struct BuildEnvironment: Equatable {
 
     static var current: BuildEnvironment {
         #if targetEnvironment(simulator)
-        let simulator = true
+            let simulator = true
         #else
-        let simulator = false
+            let simulator = false
         #endif
         return BuildEnvironment(
             isSimulator: simulator,

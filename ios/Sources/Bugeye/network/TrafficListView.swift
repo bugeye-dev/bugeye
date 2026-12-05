@@ -89,7 +89,8 @@ struct TrafficListView: View {
     private func exportHAR(_ calls: [HttpExchange]) {
         let app = SessionManifest.App.current()
         DispatchQueue.global(qos: .userInitiated).async {
-            let url = try? ExportFiles.write(named: ExportFiles.name(app: app, at: Date(), extension: "har")) { handle in
+            let url = try? ExportFiles.write(named: ExportFiles.name(app: app, at: Date(), extension: "har")) {
+                handle in
                 try HarExporter(masked: true).write(calls) { try handle.write(contentsOf: $0) }
             }
             DispatchQueue.main.async {
@@ -103,9 +104,10 @@ struct TrafficListView: View {
     }
 
     private var emptyState: some View {
-        EmptyState(systemImage: "network",
-                           title: query.isEmpty ? "No calls captured yet" : "No matches",
-                           message: query.isEmpty ? "Use the app and they will appear here." : "Nothing matches “\(query)”.")
+        EmptyState(
+            systemImage: "network",
+            title: query.isEmpty ? "No calls captured yet" : "No matches",
+            message: query.isEmpty ? "Use the app and they will appear here." : "Nothing matches “\(query)”.")
     }
 
     private var transactionList: some View {

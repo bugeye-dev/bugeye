@@ -41,9 +41,12 @@ struct LiveEventsView: View {
             SearchField(text: $query, placeholder: "Search event or property")
 
             if frozen != nil, arrivedWhilePaused > 0 {
-                Button { frozen = nil } label: {
-                    Banner(text: "\(arrivedWhilePaused) new event\(arrivedWhilePaused == 1 ? "" : "s") — tap to resume",
-                                   color: BugeyeTheme.accent)
+                Button {
+                    frozen = nil
+                } label: {
+                    Banner(
+                        text: "\(arrivedWhilePaused) new event\(arrivedWhilePaused == 1 ? "" : "s") — tap to resume",
+                        color: BugeyeTheme.accent)
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 16)
@@ -51,13 +54,18 @@ struct LiveEventsView: View {
             }
 
             if shown.isEmpty {
-                EmptyState(systemImage: "dot.radiowaves.left.and.right",
-                                   title: query.isEmpty ? "Waiting for events" : "No matches",
-                                   message: query.isEmpty ? "Events logged with another source than app land here the moment they are queued." : "Nothing matches “\(query)”.")
+                EmptyState(
+                    systemImage: "dot.radiowaves.left.and.right",
+                    title: query.isEmpty ? "Waiting for events" : "No matches",
+                    message: query.isEmpty
+                        ? "Events logged with another source than app land here the moment they are queued."
+                        : "Nothing matches “\(query)”.")
             } else {
                 List {
                     ForEach(shown) { record in
-                        Button { selected = record } label: {
+                        Button {
+                            selected = record
+                        } label: {
                             LiveEventRow(record: record)
                         }
                         .buttonStyle(.plain)
@@ -80,9 +88,11 @@ struct LiveEventsView: View {
             Text("Discards all \(live.count) captured events. Nothing is unsent.")
         }
         .fullScreenCover(item: $selected) { record in
-            CoverNavigation(onBack: { selected = nil }, content: {
-                LiveEventDetailView(record: record)
-            })
+            CoverNavigation(
+                onBack: { selected = nil },
+                content: {
+                    LiveEventDetailView(record: record)
+                })
         }
     }
 
@@ -188,9 +198,11 @@ struct LiveEventDetailView: View {
                         .font(.headline)
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .textSelection(.enabled)
-                    Text("\(event.source)\(event.isAutomatic ? " · fired by the SDK" : "") · \(EventEntry.formatter.string(from: event.timestamp))")
-                        .font(.caption)
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                    Text(
+                        "\(event.source)\(event.isAutomatic ? " · fired by the SDK" : "") · \(EventEntry.formatter.string(from: event.timestamp))"
+                    )
+                    .font(.caption)
+                    .foregroundColor(BugeyeTheme.textSecondary)
                 }
 
                 Button {

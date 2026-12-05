@@ -44,7 +44,6 @@ enum BugeyeHub {
         ReleaseGuard.allowsInstall(in: environment, allowsAppStoreBuilds: config.allowsAppStoreBuilds)
     }
 
-
     private static let refusedLock = NSLock()
     private static var refusedDefaults: [String: Bool] = [:]
 
@@ -84,8 +83,11 @@ enum BugeyeHub {
     @discardableResult
     static func install(environment: BuildEnvironment) -> Bool {
         guard !installed else { return true }
-        guard ReleaseGuard.allowsInstall(in: environment,
-                                         allowsAppStoreBuilds: config.allowsAppStoreBuilds) else {
+        guard
+            ReleaseGuard.allowsInstall(
+                in: environment,
+                allowsAppStoreBuilds: config.allowsAppStoreBuilds)
+        else {
             refuse()
             return false
         }
@@ -101,7 +103,9 @@ enum BugeyeHub {
         QuickActionTrigger.unregister()
         guard !refused else { return }
         refused = true
-        NSLog("Bugeye: not starting in an App Store build. Pass a BugeyeConfig with allowsAppStoreBuilds = true to Bugeye.install to override.")
+        NSLog(
+            "Bugeye: not starting in an App Store build. Pass a BugeyeConfig with allowsAppStoreBuilds = true to Bugeye.install to override."
+        )
     }
 
     private static func startEverything() {

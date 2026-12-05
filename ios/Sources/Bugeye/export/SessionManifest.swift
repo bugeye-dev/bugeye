@@ -14,10 +14,11 @@ struct SessionManifest: Encodable {
             func text(_ key: String) -> String? {
                 (info[key] as? String).flatMap { $0.isEmpty ? nil : $0 }
             }
-            return App(id: bundle.bundleIdentifier ?? "unknown",
-                       name: text("CFBundleDisplayName") ?? text("CFBundleName"),
-                       version: text("CFBundleShortVersionString"),
-                       build: text("CFBundleVersion"))
+            return App(
+                id: bundle.bundleIdentifier ?? "unknown",
+                name: text("CFBundleDisplayName") ?? text("CFBundleName"),
+                version: text("CFBundleShortVersionString"),
+                build: text("CFBundleVersion"))
         }
     }
 
@@ -29,8 +30,9 @@ struct SessionManifest: Encodable {
         var timeZone: String?
 
         static func current() -> Device {
-            Device(osVersion: UIDevice.current.systemVersion, model: machineIdentifier(),
-                   locale: Locale.current.identifier, timeZone: TimeZone.current.identifier)
+            Device(
+                osVersion: UIDevice.current.systemVersion, model: machineIdentifier(),
+                locale: Locale.current.identifier, timeZone: TimeZone.current.identifier)
         }
 
         /// On the simulator `utsname.machine` is the Mac's CPU, so the simulated device id is used.

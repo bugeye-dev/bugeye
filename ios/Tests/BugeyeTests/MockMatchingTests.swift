@@ -3,11 +3,14 @@ import XCTest
 
 final class MockMatchingTests: XCTestCase {
 
-    private func rule(_ type: MockMatchType, _ value: String, caseSensitive: Bool = false, method: String? = nil,
-                      query: [MockCondition] = [], headers: [MockCondition] = [], enabled: Bool = true) -> MockRule {
-        MockRule(name: "r", enabled: enabled, method: method,
-                 url: .init(type: type, value: value, caseSensitive: caseSensitive),
-                 query: query, headers: headers, action: .passthrough)
+    private func rule(
+        _ type: MockMatchType, _ value: String, caseSensitive: Bool = false, method: String? = nil,
+        query: [MockCondition] = [], headers: [MockCondition] = [], enabled: Bool = true
+    ) -> MockRule {
+        MockRule(
+            name: "r", enabled: enabled, method: method,
+            url: .init(type: type, value: value, caseSensitive: caseSensitive),
+            query: query, headers: headers, action: .passthrough)
     }
 
     private let url = "https://api.example.com/v1/items/42?page=2&debug&q=red%20shoes"
@@ -28,7 +31,9 @@ final class MockMatchingTests: XCTestCase {
         for type in [MockMatchType.contains, .prefix, .exact, .regex] {
             let value = type == .exact ? url.uppercased() : (type == .prefix ? "HTTPS://API" : "/V1/ITEMS")
             XCTAssertTrue(rule(type, value).matches(method: "GET", url: url), "\(type) should ignore case")
-            XCTAssertFalse(rule(type, value, caseSensitive: true).matches(method: "GET", url: url), "\(type) should honour caseSensitive")
+            XCTAssertFalse(
+                rule(type, value, caseSensitive: true).matches(method: "GET", url: url),
+                "\(type) should honour caseSensitive")
         }
     }
 
@@ -54,7 +59,9 @@ final class MockMatchingTests: XCTestCase {
     }
 
     func testQueryConditionsAllMustHoldAndAbsentValueMeansAny() {
-        func matches(_ query: [MockCondition]) -> Bool { rule(.contains, "items", query: query).matches(method: "GET", url: url) }
+        func matches(_ query: [MockCondition]) -> Bool {
+            rule(.contains, "items", query: query).matches(method: "GET", url: url)
+        }
         XCTAssertTrue(matches([MockCondition(name: "page", value: "2")]))
         XCTAssertTrue(matches([MockCondition(name: "page")]), "any value")
         XCTAssertTrue(matches([MockCondition(name: "debug")]), "a name without a value is present")
@@ -62,18 +69,27 @@ final class MockMatchingTests: XCTestCase {
         XCTAssertTrue(matches([MockCondition(name: "page", value: "2"), MockCondition(name: "debug")]))
         XCTAssertFalse(matches([MockCondition(name: "page", value: "3")]))
         XCTAssertFalse(matches([MockCondition(name: "missing")]))
-        XCTAssertFalse(matches([MockCondition(name: "page", value: "2"), MockCondition(name: "missing")]), "all must hold")
+        XCTAssertFalse(
+            matches([MockCondition(name: "page", value: "2"), MockCondition(name: "missing")]), "all must hold")
     }
 
     func testARepeatedQueryNameIsSatisfiedByAnyOccurrence() {
         let repeated = "https://a.test/s?tag=a&tag=b"
-        XCTAssertTrue(rule(.contains, "/s", query: [MockCondition(name: "tag", value: "b")]).matches(method: "GET", url: repeated))
-        XCTAssertTrue(rule(.contains, "/s", query: [MockCondition(name: "tag", value: "a")]).matches(method: "GET", url: repeated))
-        XCTAssertFalse(rule(.contains, "/s", query: [MockCondition(name: "tag", value: "c")]).matches(method: "GET", url: repeated))
+        XCTAssertTrue(
+            rule(.contains, "/s", query: [MockCondition(name: "tag", value: "b")]).matches(method: "GET", url: repeated)
+        )
+        XCTAssertTrue(
+            rule(.contains, "/s", query: [MockCondition(name: "tag", value: "a")]).matches(method: "GET", url: repeated)
+        )
+        XCTAssertFalse(
+            rule(.contains, "/s", query: [MockCondition(name: "tag", value: "c")]).matches(method: "GET", url: repeated)
+        )
     }
 
     func testQueryIgnoresTheFragment() {
-        XCTAssertFalse(rule(.contains, "/s", query: [MockCondition(name: "x")]).matches(method: "GET", url: "https://a.test/s#x=1"))
+        XCTAssertFalse(
+            rule(.contains, "/s", query: [MockCondition(name: "x")]).matches(method: "GET", url: "https://a.test/s#x=1")
+        )
     }
 
     func testHeaderConditionsAreCaseInsensitiveOnNameAndExactOnValue() {
@@ -107,8 +123,10 @@ final class MockMatchingTests: XCTestCase {
         let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
         let book = MockBook(fileURL: url)
         let ids = (1...3).map { index -> UUID in
-            let rule = MockRule(name: "rule \(index)", url: .init(value: "/\(index)"),
-                                action: .respond(status: 200, headers: [MockHeader(name: "Content-Type", value: "text/plain")], body: "b"))
+            let rule = MockRule(
+                name: "rule \(index)", url: .init(value: "/\(index)"),
+                action: .respond(
+                    status: 200, headers: [MockHeader(name: "Content-Type", value: "text/plain")], body: "b"))
             book.upsert(rule)
             return rule.id
         }
@@ -141,19 +159,25 @@ final class MockMatchingTests: XCTestCase {
     }
 
     func testTheSpecNamesAreTheRawValues() {
-        XCTAssertEqual(MockFailure.allCases.map(\.rawValue),
-                       ["timeout", "offline", "connectionLost", "cannotConnect", "dnsFailure", "tls", "cancelled", "custom"])
+        XCTAssertEqual(
+            MockFailure.allCases.map(\.rawValue),
+            ["timeout", "offline", "connectionLost", "cannotConnect", "dnsFailure", "tls", "cancelled", "custom"])
     }
 
     func testRulesRoundTripThroughTheirSpecJSON() throws {
-        let original = MockRule(name: "Full", method: "POST",
-                                url: .init(type: .regex, value: "/a/\\d+", caseSensitive: true),
-                                query: [MockCondition(name: "q", value: "1"), MockCondition(name: "debug")],
-                                headers: [MockHeader2.pair("X-A", "1")],
-                                action: .respond(status: 201, headers: [MockHeader(name: "Set-Cookie", value: "a=1"),
-                                                                        MockHeader(name: "Set-Cookie", value: "b=2")],
-                                                 body: "aGk=", bodyEncoding: .base64),
-                                delayMs: 40)
+        let original = MockRule(
+            name: "Full", method: "POST",
+            url: .init(type: .regex, value: "/a/\\d+", caseSensitive: true),
+            query: [MockCondition(name: "q", value: "1"), MockCondition(name: "debug")],
+            headers: [MockHeader2.pair("X-A", "1")],
+            action: .respond(
+                status: 201,
+                headers: [
+                    MockHeader(name: "Set-Cookie", value: "a=1"),
+                    MockHeader(name: "Set-Cookie", value: "b=2")
+                ],
+                body: "aGk=", bodyEncoding: .base64),
+            delayMs: 40)
         let data = try SpecJSON.makeEncoder().encode(original)
         XCTAssertEqual(try SpecJSON.makeDecoder().decode(MockRule.self, from: data), original)
     }

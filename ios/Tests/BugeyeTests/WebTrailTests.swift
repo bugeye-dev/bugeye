@@ -36,7 +36,8 @@ final class WebTrailTests: XCTestCase {
 
     func testSecretsNeverReachTheDisk() throws {
         let store = WebTrail(fileURL: fileURL)
-        let id = store.startSession(requestedURL: URL(string: "https://a.test/?isapp=1")!, authToken: "jwt-secret-value")
+        let id = store.startSession(
+            requestedURL: URL(string: "https://a.test/?isapp=1")!, authToken: "jwt-secret-value")
         store.storage(.set, key: "authToken", value: "stored-secret", for: id)
         store.storage(.set, key: "currentUser", value: #"{"id":7,"accessToken":"nested-secret"}"#, for: id)
         store.storage(.set, key: "theme", value: "dark", for: id)
@@ -56,11 +57,11 @@ final class WebTrailTests: XCTestCase {
 
     func testABadVisitCostsOnlyItself() throws {
         let doc = #"""
-        {"format":"bugeye/web-trail","version":1,"visits":[
-          {"id":"6a1f9f0e-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedUrl":"https://a.test",
-           "title":"Old","navigations":[],"storage":[],"authToken":"ignored-secret"},
-          {"broken":true}]}
-        """#
+            {"format":"bugeye/web-trail","version":1,"visits":[
+              {"id":"6a1f9f0e-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedUrl":"https://a.test",
+               "title":"Old","navigations":[],"storage":[],"authToken":"ignored-secret"},
+              {"broken":true}]}
+            """#
         try Data(doc.utf8).write(to: fileURL)
         let store = WebTrail(fileURL: fileURL)
         settle()
@@ -106,7 +107,9 @@ final class WebTrailTests: XCTestCase {
     private func visit(_ name: String, writes: Int, valueBytes: Int) -> WebVisit {
         var visit = WebVisit(startedAt: Date(), requestedURL: "https://a.test/\(name)", authToken: nil)
         let value = String(repeating: "x", count: valueBytes)
-        visit.localStorage = (0..<writes).map { WebVisit.StorageWrite(operation: .set, key: "\(name)\($0)", value: value, timestamp: Date()) }
+        visit.localStorage = (0..<writes).map {
+            WebVisit.StorageWrite(operation: .set, key: "\(name)\($0)", value: value, timestamp: Date())
+        }
         return visit
     }
 
@@ -140,7 +143,9 @@ final class WebTrailTests: XCTestCase {
         settle()
         for index in 0..<8 {
             let id = store.startSession(requestedURL: URL(string: "https://a.test/\(index)")!, authToken: nil)
-            for write in 0..<100 { store.storage(.set, key: "k\(write)", value: String(repeating: "y", count: 30_000), for: id) }
+            for write in 0..<100 {
+                store.storage(.set, key: "k\(write)", value: String(repeating: "y", count: 30_000), for: id)
+            }
         }
         store.flush()
         let size = try FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? Int ?? 0
@@ -182,7 +187,8 @@ final class WebTrailTests: XCTestCase {
         store.storage(.set, key: "b", value: "2", for: id)
         store.storage(.set, key: "b", value: "3", for: id)
         let session = try XCTUnwrap(store.sessions.first)
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(WebVisitDetailView.json(session).utf8)) as? [String: Any])
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(WebVisitDetailView.json(session).utf8)) as? [String: Any])
         XCTAssertEqual(json["localStorage"] as? [String: String], ["b": "3"])
     }
 
@@ -195,7 +201,9 @@ final class WebTrailTests: XCTestCase {
             XCTFail("navigation failed: \(error)")
             loaded.fulfill()
         }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        func webView(
+            _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
+        ) {
             XCTFail("provisional navigation failed: \(error)")
             loaded.fulfill()
         }
@@ -228,15 +236,15 @@ final class WebTrailTests: XCTestCase {
         wait(for: [loaded], timeout: 60)
 
         let script = """
-          localStorage.setItem('currentUser', '{"id":7}');
-          sessionStorage.setItem('ignored', 'x');
-          localStorage.removeItem('currentUser');
-          localStorage.setItem('stepDone', '1');
-          document.title = localStorage.getItem('stepDone') === '1' ? 'write-kept' : 'write-lost';
-          var result = document.title;
-          localStorage.clear();
-          result;
-        """
+              localStorage.setItem('currentUser', '{"id":7}');
+              sessionStorage.setItem('ignored', 'x');
+              localStorage.removeItem('currentUser');
+              localStorage.setItem('stepDone', '1');
+              document.title = localStorage.getItem('stepDone') === '1' ? 'write-kept' : 'write-lost';
+              var result = document.title;
+              localStorage.clear();
+              result;
+            """
         let evaluated = expectation(description: "script evaluated")
         var title: String?
         webView.evaluateJavaScript(script) { value, error in

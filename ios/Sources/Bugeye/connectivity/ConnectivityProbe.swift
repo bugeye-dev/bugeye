@@ -75,8 +75,10 @@ final class ConnectivityRunner: ObservableObject {
         status = "Resolving \(host)…"
         resolvedIPs = await ConnectivityProbe.resolve(host)
         if resolvedIPs.isEmpty {
-            attempts.append(ProbeAttempt(index: 1, kind: .realPath, target: host, remoteIP: nil, ok: false,
-                                         detail: "DNS", error: "could not resolve \(host)", ms: 0))
+            attempts.append(
+                ProbeAttempt(
+                    index: 1, kind: .realPath, target: host, remoteIP: nil, ok: false,
+                    detail: "DNS", error: "could not resolve \(host)", ms: 0))
         }
 
         for i in 1...max(1, attemptsPerProbe) where !cancelled {
@@ -102,9 +104,10 @@ final class ConnectivityRunner: ObservableObject {
 
     private func append(_ attempt: ProbeAttempt) {
         var numbered = attempt
-        numbered = ProbeAttempt(index: attempts.count + 1, kind: attempt.kind, target: attempt.target,
-                                remoteIP: attempt.remoteIP, ok: attempt.ok, detail: attempt.detail,
-                                error: attempt.error, ms: attempt.ms)
+        numbered = ProbeAttempt(
+            index: attempts.count + 1, kind: attempt.kind, target: attempt.target,
+            remoteIP: attempt.remoteIP, ok: attempt.ok, detail: attempt.detail,
+            error: attempt.error, ms: attempt.ms)
         attempts.append(numbered)
     }
 
@@ -144,16 +147,18 @@ final class ConnectivityRunner: ObservableObject {
     }
 
     func perIPComparison() -> [IPComparison] {
-        let ips = resolvedIPs.isEmpty
+        let ips =
+            resolvedIPs.isEmpty
             ? Array(Set(attempts.filter { $0.kind == .perIP || $0.kind == .perIPTLS12 }.map { $0.target })).sorted()
             : resolvedIPs
         return ips.compactMap { ip in
             let rows13 = attempts.filter { $0.kind == .perIP && $0.target == ip }
             let rows12 = attempts.filter { $0.kind == .perIPTLS12 && $0.target == ip }
             guard !rows13.isEmpty || !rows12.isEmpty else { return nil }
-            return IPComparison(id: ip,
-                                tls13: Tally(id: ip + "-13", ok: rows13.filter { $0.ok }.count, total: rows13.count),
-                                tls12: Tally(id: ip + "-12", ok: rows12.filter { $0.ok }.count, total: rows12.count))
+            return IPComparison(
+                id: ip,
+                tls13: Tally(id: ip + "-13", ok: rows13.filter { $0.ok }.count, total: rows13.count),
+                tls12: Tally(id: ip + "-12", ok: rows12.filter { $0.ok }.count, total: rows12.count))
         }
     }
 
@@ -170,9 +175,10 @@ final class ConnectivityRunner: ObservableObject {
         return order.map { prefix in
             let r13 = rows13[prefix] ?? []
             let r12 = rows12[prefix] ?? []
-            return IPComparison(id: prefix,
-                                tls13: Tally(id: prefix + "-13", ok: r13.filter { $0.ok }.count, total: r13.count),
-                                tls12: Tally(id: prefix + "-12", ok: r12.filter { $0.ok }.count, total: r12.count))
+            return IPComparison(
+                id: prefix,
+                tls13: Tally(id: prefix + "-13", ok: r13.filter { $0.ok }.count, total: r13.count),
+                tls12: Tally(id: prefix + "-12", ok: r12.filter { $0.ok }.count, total: r12.count))
         }
     }
 
@@ -193,7 +199,8 @@ final class ConnectivityRunner: ObservableObject {
         }
         let appIPs12 = tallyByIP(kind: .realPathTLS12)
         if !appIPs12.isEmpty {
-            lines.append("  URLSession path TLS1.2 by IP: " + appIPs12.map { "\($0.id) \($0.text)" }.joined(separator: ", "))
+            lines.append(
+                "  URLSession path TLS1.2 by IP: " + appIPs12.map { "\($0.id) \($0.text)" }.joined(separator: ", "))
         }
         let comparison = perIPComparison()
         if !comparison.isEmpty {
@@ -211,8 +218,9 @@ final class ConnectivityRunner: ObservableObject {
         for a in attempts {
             let mark = a.ok ? "ok " : "FAIL"
             let where_ = a.remoteIP ?? a.target
-            lines.append("  #\(a.index) \(a.kind.short) → \(where_) \(mark) \(a.ms)ms  \(a.error ?? a.detail)"
-                         + (a.error != nil ? "  [\(a.detail)]" : ""))
+            lines.append(
+                "  #\(a.index) \(a.kind.short) → \(where_) \(mark) \(a.ms)ms  \(a.error ?? a.detail)"
+                    + (a.error != nil ? "  [\(a.detail)]" : ""))
         }
         return lines.joined(separator: "\n")
     }
@@ -236,7 +244,8 @@ enum ConnectivityProbe {
 
     private final class MetricsSink: NSObject, URLSessionTaskDelegate {
         var metrics: URLSessionTaskMetrics?
-        func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics)
+        {
             self.metrics = metrics
         }
     }
@@ -246,10 +255,15 @@ enum ConnectivityProbe {
     static func environmentLines(systemVersion: String) async -> [String] {
         let path = await currentPath()
         let interface: String
-        if path.usesInterfaceType(.wifi) { interface = "Wi-Fi" }
-        else if path.usesInterfaceType(.cellular) { interface = "Cellular" }
-        else if path.usesInterfaceType(.wiredEthernet) { interface = "Ethernet" }
-        else { interface = "\(path.availableInterfaces.map { "\($0.type)" })" }
+        if path.usesInterfaceType(.wifi) {
+            interface = "Wi-Fi"
+        } else if path.usesInterfaceType(.cellular) {
+            interface = "Cellular"
+        } else if path.usesInterfaceType(.wiredEthernet) {
+            interface = "Ethernet"
+        } else {
+            interface = "\(path.availableInterfaces.map { "\($0.type)" })"
+        }
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
@@ -293,8 +307,9 @@ enum ConnectivityProbe {
     }
 
     private static func resolveSync(_ host: String) -> [String] {
-        var hints = addrinfo(ai_flags: AI_ADDRCONFIG, ai_family: AF_UNSPEC, ai_socktype: SOCK_STREAM,
-                             ai_protocol: IPPROTO_TCP, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+        var hints = addrinfo(
+            ai_flags: AI_ADDRCONFIG, ai_family: AF_UNSPEC, ai_socktype: SOCK_STREAM,
+            ai_protocol: IPPROTO_TCP, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
         var result: UnsafeMutablePointer<addrinfo>?
         guard getaddrinfo(host, "443", &hints, &result) == 0, let first = result else { return [] }
         defer { freeaddrinfo(first) }
@@ -302,8 +317,10 @@ enum ConnectivityProbe {
         var cursor: UnsafeMutablePointer<addrinfo>? = first
         while let entry = cursor {
             var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            if getnameinfo(entry.pointee.ai_addr, entry.pointee.ai_addrlen,
-                           &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
+            if getnameinfo(
+                entry.pointee.ai_addr, entry.pointee.ai_addrlen,
+                &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0
+            {
                 let ip = String(cString: buffer)
                 if !ips.contains(ip) { ips.append(ip) }
             }
@@ -312,13 +329,16 @@ enum ConnectivityProbe {
         return ips
     }
 
-    // MARK: URLSession path 
+    // MARK: URLSession path
 
-    static func dialURLSession(host: String, kind: ProbeAttempt.Kind,
-                               maxTLS: tls_protocol_version_t?) async -> ProbeAttempt {
+    static func dialURLSession(
+        host: String, kind: ProbeAttempt.Kind,
+        maxTLS: tls_protocol_version_t?
+    ) async -> ProbeAttempt {
         guard let url = URL(string: "https://\(host)/") else {
-            return ProbeAttempt(index: 0, kind: kind, target: host, remoteIP: nil, ok: false,
-                                detail: "", error: "bad host", ms: 0)
+            return ProbeAttempt(
+                index: 0, kind: kind, target: host, remoteIP: nil, ok: false,
+                detail: "", error: "bad host", ms: 0)
         }
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -346,18 +366,22 @@ enum ConnectivityProbe {
         let remote = sink.metrics?.transactionMetrics.last?.remoteAddress
         let stages = DialDescriber.stages(for: sink.metrics)
         if let error = outcome.error {
-            return ProbeAttempt(index: 0, kind: kind, target: host, remoteIP: remote, ok: false,
-                                detail: stages, error: DialDescriber.describe(error), ms: elapsed)
+            return ProbeAttempt(
+                index: 0, kind: kind, target: host, remoteIP: remote, ok: false,
+                detail: stages, error: DialDescriber.describe(error), ms: elapsed)
         }
-        return ProbeAttempt(index: 0, kind: kind, target: host, remoteIP: remote, ok: true,
-                            detail: "HTTP \(outcome.status) · \(stages)", error: nil, ms: elapsed)
+        return ProbeAttempt(
+            index: 0, kind: kind, target: host, remoteIP: remote, ok: true,
+            detail: "HTTP \(outcome.status) · \(stages)", error: nil, ms: elapsed)
     }
 
     // MARK: Direct TLS dial (NWConnection)
 
     /// `maxTLS = .TLSv12` forces the small classical handshake.
-    static func dialTLS(kind: ProbeAttempt.Kind, endpoint: String, sni: String,
-                        maxTLS: tls_protocol_version_t?) async -> ProbeAttempt {
+    static func dialTLS(
+        kind: ProbeAttempt.Kind, endpoint: String, sni: String,
+        maxTLS: tls_protocol_version_t?
+    ) async -> ProbeAttempt {
         let tlsOptions = NWProtocolTLS.Options()
         sec_protocol_options_set_tls_server_name(tlsOptions.securityProtocolOptions, sni)
         if let maxTLS {
@@ -368,15 +392,20 @@ enum ConnectivityProbe {
         let start = Date()
         let once = Once()
 
-        let outcome: (ok: Bool, detail: String, error: String?, remote: String?) = await withCheckedContinuation { continuation in
+        let outcome: (ok: Bool, detail: String, error: String?, remote: String?) = await withCheckedContinuation {
+            continuation in
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
                     guard once.first() else { return }
                     var detail = "TLS ok"
-                    if let metadata = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata {
-                        let version = sec_protocol_metadata_get_negotiated_tls_protocol_version(metadata.securityProtocolMetadata)
-                        let suite = sec_protocol_metadata_get_negotiated_tls_ciphersuite(metadata.securityProtocolMetadata)
+                    if let metadata = connection.metadata(definition: NWProtocolTLS.definition)
+                        as? NWProtocolTLS.Metadata
+                    {
+                        let version = sec_protocol_metadata_get_negotiated_tls_protocol_version(
+                            metadata.securityProtocolMetadata)
+                        let suite = sec_protocol_metadata_get_negotiated_tls_ciphersuite(
+                            metadata.securityProtocolMetadata)
                         detail = "TLSv\(DialDescriber.tlsName(version)) · \(DialDescriber.cipherName(suite))"
                     }
                     let remote = remoteIP(of: connection)
@@ -403,8 +432,9 @@ enum ConnectivityProbe {
             }
         }
         let elapsed = Int(Date().timeIntervalSince(start) * 1000)
-        return ProbeAttempt(index: 0, kind: kind, target: endpoint, remoteIP: outcome.remote, ok: outcome.ok,
-                            detail: outcome.detail, error: outcome.error, ms: elapsed)
+        return ProbeAttempt(
+            index: 0, kind: kind, target: endpoint, remoteIP: outcome.remote, ok: outcome.ok,
+            detail: outcome.detail, error: outcome.error, ms: elapsed)
     }
 
     private static func remoteIP(of connection: NWConnection) -> String? {

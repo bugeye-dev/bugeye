@@ -5,13 +5,16 @@ import XCTest
 final class ExportCrossCheckTests: XCTestCase {
 
     func testWritesTheDocumentsForTheSpecValidator() throws {
-        let exporter = SessionExporter(app: SessionManifest.App(id: "com.example.shop", name: "Shop", version: "2.1", build: "77"),
-                                       device: SessionManifest.Device(osVersion: "26.1", model: "iPhone17,1",
-                                                                      locale: "en_IN", timeZone: "Asia/Kolkata"),
-                                       clock: { ExportFixtures.base },
-                                       outputDirectory: makeTempDirectory().appendingPathComponent("out"))
-        let bundle = try exporter.export(ExportFixtures.snapshot(),
-                                         options: SessionExportOptions(notes: "cross-check", screenshot: Data([0x89, 0x50, 0x4E, 0x47])))
+        let exporter = SessionExporter(
+            app: SessionManifest.App(id: "com.example.shop", name: "Shop", version: "2.1", build: "77"),
+            device: SessionManifest.Device(
+                osVersion: "26.1", model: "iPhone17,1",
+                locale: "en_IN", timeZone: "Asia/Kolkata"),
+            clock: { ExportFixtures.base },
+            outputDirectory: makeTempDirectory().appendingPathComponent("out"))
+        let bundle = try exporter.export(
+            ExportFixtures.snapshot(),
+            options: SessionExportOptions(notes: "cross-check", screenshot: Data([0x89, 0x50, 0x4E, 0x47])))
         let zip = try ZipReader(url: bundle)
 
         let har = try jsonObject(zip.contents(of: "network.har"))

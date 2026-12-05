@@ -11,9 +11,10 @@ struct FlagsView: View {
                     .font(.footnote)
                     .foregroundColor(BugeyeTheme.textSecondary)
                 if board.flags.isEmpty {
-                    EmptyState(systemImage: "flag",
-                               title: "No flags registered",
-                               message: "Register flags with Bugeye.registerFlags(_:) and they appear here.")
+                    EmptyState(
+                        systemImage: "flag",
+                        title: "No flags registered",
+                        message: "Register flags with Bugeye.registerFlags(_:) and they appear here.")
                 }
                 ForEach(board.flags) { flag in
                     flagCard(flag)
@@ -31,8 +32,11 @@ struct FlagsView: View {
 
     private func flagCard(_ flag: Flag) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: Binding(get: { board.isEnabled(flag.key) },
-                                 set: { board.set(flag.key, enabled: $0) })) {
+            Toggle(
+                isOn: Binding(
+                    get: { board.isEnabled(flag.key) },
+                    set: { board.set(flag.key, enabled: $0) })
+            ) {
                 Text(flag.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(BugeyeTheme.textPrimary)

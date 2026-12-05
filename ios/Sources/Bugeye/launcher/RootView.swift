@@ -13,55 +13,87 @@ struct RootView: View {
                         .foregroundColor(BugeyeTheme.textSecondary)
                         .padding(.bottom, 4)
 
-                    card(Card(id: "network", title: "Network", icon: "network",
-                              subtitle: "Inspect API calls, find duplicates, mock and tweak responses"),
-                         destination: TrafficView()) {
+                    card(
+                        Card(
+                            id: "network", title: "Network", icon: "network",
+                            subtitle: "Inspect API calls, find duplicates, mock and tweak responses"),
+                        destination: TrafficView()
+                    ) {
                         TrafficBadge()
                     }
-                    card(Card(id: "mocks", title: "Mock rules", icon: "wand.and.stars",
-                              subtitle: "Serve canned responses, errors and latency without a backend"),
-                         destination: MockListView().bugeyeScreen(title: "Mock rules")) {
+                    card(
+                        Card(
+                            id: "mocks", title: "Mock rules", icon: "wand.and.stars",
+                            subtitle: "Serve canned responses, errors and latency without a backend"),
+                        destination: MockListView().bugeyeScreen(title: "Mock rules")
+                    ) {
                         MockBadge()
                     }
-                    card(Card(id: "logs", title: "Logs", icon: "list.bullet.rectangle",
-                              subtitle: "Reported events, crashes and exceptions"),
-                         destination: LogsHubView()) {
+                    card(
+                        Card(
+                            id: "logs", title: "Logs", icon: "list.bullet.rectangle",
+                            subtitle: "Reported events, crashes and exceptions"),
+                        destination: LogsHubView()
+                    ) {
                         EventsBadge()
                     }
-                    card(Card(id: "liveEvents", title: "Live events", icon: "dot.radiowaves.left.and.right",
-                              subtitle: "Every SDK event the moment it is queued, with the final properties sent"),
-                         destination: LiveEventsView()) {
+                    card(
+                        Card(
+                            id: "liveEvents", title: "Live events", icon: "dot.radiowaves.left.and.right",
+                            subtitle: "Every SDK event the moment it is queued, with the final properties sent"),
+                        destination: LiveEventsView()
+                    ) {
                         LiveEventsBadge()
                     }
-                    card(Card(id: "performance", title: "Performance", icon: "gauge",
-                              subtitle: "Live CPU, memory and fps; what is using the CPU; freezes with their stack; crashes and silent kills"),
-                         destination: PerfView()) {
+                    card(
+                        Card(
+                            id: "performance", title: "Performance", icon: "gauge",
+                            subtitle:
+                                "Live CPU, memory and fps; what is using the CPU; freezes with their stack; crashes and silent kills"
+                        ),
+                        destination: PerfView()
+                    ) {
                         FreezeBadge()
                     }
-                    card(Card(id: "webviews", title: "WebView history", icon: "safari",
-                              subtitle: "Every web screen the app opened: URL, local storage and navigations"),
-                         destination: WebTrailView()) {
+                    card(
+                        Card(
+                            id: "webviews", title: "WebView history", icon: "safari",
+                            subtitle: "Every web screen the app opened: URL, local storage and navigations"),
+                        destination: WebTrailView()
+                    ) {
                         WebTrailBadge()
                     }
-                    card(Card(id: "links", title: "Links", icon: "link",
-                              subtitle: "Open any link the host app registered"),
-                         destination: LinkLauncherView()) {
+                    card(
+                        Card(
+                            id: "links", title: "Links", icon: "link",
+                            subtitle: "Open any link the host app registered"),
+                        destination: LinkLauncherView()
+                    ) {
                         EmptyView()
                     }
-                    card(Card(id: "launch", title: "Launch timing", icon: "speedometer",
-                              subtitle: "Cold start, hot start and time to fully drawn"),
-                         destination: LaunchStatsView()) {
+                    card(
+                        Card(
+                            id: "launch", title: "Launch timing", icon: "speedometer",
+                            subtitle: "Cold start, hot start and time to fully drawn"),
+                        destination: LaunchStatsView()
+                    ) {
                         EmptyView()
                     }
-                    card(Card(id: "flags", title: "Flags", icon: "flag",
-                              subtitle: "Switch registered flags on for this device"),
-                         destination: FlagsView()) {
+                    card(
+                        Card(
+                            id: "flags", title: "Flags", icon: "flag",
+                            subtitle: "Switch registered flags on for this device"),
+                        destination: FlagsView()
+                    ) {
                         EmptyView()
                     }
 
-                    card(Card(id: "connectivity", title: "Connectivity", icon: "antenna.radiowaves.left.and.right",
-                              subtitle: "Run TLS handshake probes against hosts from this device, on this network"),
-                         destination: ConnectivityView().bugeyeScreen(title: "Connectivity")) {
+                    card(
+                        Card(
+                            id: "connectivity", title: "Connectivity", icon: "antenna.radiowaves.left.and.right",
+                            subtitle: "Run TLS handshake probes against hosts from this device, on this network"),
+                        destination: ConnectivityView().bugeyeScreen(title: "Connectivity")
+                    ) {
                         EmptyView()
                     }
                 }
@@ -79,7 +111,9 @@ struct RootView: View {
                     .accessibilityLabel("Close Bugeye")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { sharingSession = true } label: {
+                    Button {
+                        sharingSession = true
+                    } label: {
                         Image(systemName: "square.and.arrow.up")
                             .foregroundColor(BugeyeTheme.accent)
                     }
@@ -103,9 +137,11 @@ struct RootView: View {
         let subtitle: String
     }
 
-    private func card<Destination: View, Badge: View>(_ card: Card,
-                                                      destination: Destination,
-                                                      @ViewBuilder badge: () -> Badge) -> some View {
+    private func card<Destination: View, Badge: View>(
+        _ card: Card,
+        destination: Destination,
+        @ViewBuilder badge: () -> Badge
+    ) -> some View {
         NavigationLink(destination: destination) {
             HStack(spacing: 14) {
                 Image(systemName: card.icon)

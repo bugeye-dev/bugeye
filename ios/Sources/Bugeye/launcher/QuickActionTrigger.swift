@@ -17,7 +17,9 @@ enum QuickActionTrigger {
         DispatchQueue.main.async {
             let current = UIApplication.shared.shortcutItems ?? []
             let merged = merged(current, adding: item)
-            let signature: ([UIApplicationShortcutItem]) -> [String] = { $0.map { "\($0.type)|\($0.localizedSubtitle ?? "")" } }
+            let signature: ([UIApplicationShortcutItem]) -> [String] = {
+                $0.map { "\($0.type)|\($0.localizedSubtitle ?? "")" }
+            }
             if signature(merged) != signature(current) { UIApplication.shared.shortcutItems = merged }
         }
     }
@@ -33,8 +35,10 @@ enum QuickActionTrigger {
     }
 
     /// Appends only under `maxItems`, refreshes a same-type entry in place, keeps the app's own order.
-    static func merged(_ existing: [UIApplicationShortcutItem],
-                       adding item: UIApplicationShortcutItem) -> [UIApplicationShortcutItem] {
+    static func merged(
+        _ existing: [UIApplicationShortcutItem],
+        adding item: UIApplicationShortcutItem
+    ) -> [UIApplicationShortcutItem] {
         if let index = existing.firstIndex(where: { $0.type == item.type }) {
             var result = existing
             result[index] = item

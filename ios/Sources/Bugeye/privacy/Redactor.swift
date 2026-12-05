@@ -32,7 +32,8 @@ enum Redactor {
             if let previous, !current.isEmpty {
                 let camel = previous.isLowercase && character.isUppercase
                 // Last capital of an acronym followed by a lowercase letter: `OTPCode` -> `OTP`, `Code`.
-                let acronym = previous.isUppercase && character.isUppercase
+                let acronym =
+                    previous.isUppercase && character.isUppercase
                     && offset + 1 < characters.count && characters[offset + 1].isLowercase
                 if camel || acronym {
                     result.append(current)
@@ -89,7 +90,8 @@ enum Redactor {
         let authorityStart = scheme.upperBound
         let authorityEnd = locator[authorityStart...].firstIndex(of: "/") ?? locator.endIndex
         guard let at = locator[authorityStart..<authorityEnd].lastIndex(of: "@"),
-              let colon = locator[authorityStart..<at].firstIndex(of: ":") else { return String(locator) }
+            let colon = locator[authorityStart..<at].firstIndex(of: ":")
+        else { return String(locator) }
         return String(locator[..<locator.index(after: colon)]) + mask + String(locator[at...])
     }
 
@@ -111,7 +113,10 @@ enum Redactor {
             return maskPairs(text[...])
         }
         if text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth),
-           let masked = maskParsedJSON(text) { return masked }
+            let masked = maskParsedJSON(text)
+        {
+            return masked
+        }
         return maskStringPairs(text)
     }
 
@@ -147,7 +152,9 @@ enum Redactor {
     }
 
     static func isJSONContainer(_ text: String) -> Bool {
-        guard text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth) else { return false }
+        guard text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth) else {
+            return false
+        }
         return StrictJSON.isContainer(Array(text.utf8))
     }
 
@@ -175,7 +182,8 @@ enum Redactor {
             let valueEnd = quotedEnd(bytes, from: at + 1, quote: valueQuote)
             let next = valueEnd.map { $0 + 1 } ?? bytes.count
             if let name = String(bytes: bytes[(index + 1)..<nameEnd], encoding: .utf8),
-               isSensitiveName(jsonUnescaped(name)) {
+                isSensitiveName(jsonUnescaped(name))
+            {
                 if !changed { output.reserveCapacity(bytes.count) }
                 changed = true
                 output.append(contentsOf: bytes[cursor..<at])
@@ -217,9 +225,10 @@ enum Redactor {
 
     fileprivate static func jsonUnescaped(_ raw: String) -> String {
         guard raw.contains("\\"),
-              let data = "[\"\(raw)\"]".data(using: .utf8),
-              let array = try? JSONSerialization.jsonObject(with: data) as? [String],
-              let first = array.first else { return raw }
+            let data = "[\"\(raw)\"]".data(using: .utf8),
+            let array = try? JSONSerialization.jsonObject(with: data) as? [String],
+            let first = array.first
+        else { return raw }
         return first
     }
 
@@ -262,8 +271,9 @@ private enum JSONKeyScanner {
             }
             output.append(contentsOf: bytes[start..<end])
             guard isKey,
-                  let key = String(bytes: bytes[(start + 1)..<(end - 1)], encoding: .utf8),
-                  Redactor.isSensitiveName(Redactor.jsonUnescaped(key)) else { continue }
+                let key = String(bytes: bytes[(start + 1)..<(end - 1)], encoding: .utf8),
+                Redactor.isSensitiveName(Redactor.jsonUnescaped(key))
+            else { continue }
             let valueStart = skipSpace(bytes, from: colonIndex + 1)
             output.append(contentsOf: bytes[end..<valueStart])
             output.append(contentsOf: replacement)
@@ -275,12 +285,14 @@ private enum JSONKeyScanner {
     /// Nil when the string is not JSON or nothing was masked.
     private static func maskedEmbedded(_ literal: ArraySlice<UInt8>, level: Int) -> [UInt8]? {
         guard literal.count > 2, literal.last == quote,
-              let raw = String(bytes: literal.dropFirst().dropLast(), encoding: .utf8) else { return nil }
+            let raw = String(bytes: literal.dropFirst().dropLast(), encoding: .utf8)
+        else { return nil }
         let text = Redactor.jsonUnescaped(raw)
         let inner = Array(text.utf8)
         guard let first = inner.first(where: { !space.contains($0) }), opening.contains(first),
-              let last = inner.last(where: { !space.contains($0) }), closing.contains(last),
-              Redactor.isJSONContainer(text) else { return nil }
+            let last = inner.last(where: { !space.contains($0) }), closing.contains(last),
+            Redactor.isJSONContainer(text)
+        else { return nil }
         let masked = mask(inner, with: Redactor.mask, level: level + 1)
         guard masked != inner else { return nil }
         var output: [UInt8] = [quote]
@@ -289,11 +301,16 @@ private enum JSONKeyScanner {
         while index < masked.count {
             let byte = masked[index]
             if inString {
-                if byte == backslash, index + 1 < masked.count { output.append(contentsOf: escaped(byte)); index += 1
-                    output.append(contentsOf: escaped(masked[index])); index += 1; continue }
+                if byte == backslash, index + 1 < masked.count {
+                    output.append(contentsOf: escaped(byte)); index += 1
+                    output.append(contentsOf: escaped(masked[index])); index += 1; continue
+                }
                 if byte == quote { inString = false }
-            } else if byte == quote { inString = true }
-            else if space.contains(byte) { index += 1; continue }
+            } else if byte == quote {
+                inString = true
+            } else if space.contains(byte) {
+                index += 1; continue
+            }
             output.append(contentsOf: escaped(byte))
             index += 1
         }
@@ -402,7 +419,9 @@ enum StrictJSON {
                 if c == UInt8(ascii: ",") {
                     state = top == UInt8(ascii: "{") ? .key : .value
                     i += 1
-                } else if (c == UInt8(ascii: "}") && top == UInt8(ascii: "{")) || (c == UInt8(ascii: "]") && top == UInt8(ascii: "[")) {
+                } else if (c == UInt8(ascii: "}") && top == UInt8(ascii: "{"))
+                    || (c == UInt8(ascii: "]") && top == UInt8(ascii: "["))
+                {
                     stack.removeLast(); i += 1
                 } else {
                     return false
@@ -425,7 +444,7 @@ enum StrictJSON {
                 guard i + 1 < b.count else { return nil }
                 switch b[i + 1] {
                 case UInt8(ascii: "\""), UInt8(ascii: "\\"), UInt8(ascii: "/"), UInt8(ascii: "b"), UInt8(ascii: "f"),
-                     UInt8(ascii: "n"), UInt8(ascii: "r"), UInt8(ascii: "t"):
+                    UInt8(ascii: "n"), UInt8(ascii: "r"), UInt8(ascii: "t"):
                     i += 2
                 case UInt8(ascii: "u"):
                     guard i + 5 < b.count, b[(i + 2)...(i + 5)].allSatisfy(isHex) else { return nil }

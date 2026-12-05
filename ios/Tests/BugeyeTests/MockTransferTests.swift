@@ -9,17 +9,20 @@ final class MockTransferTests: XCTestCase {
     }
 
     private func rule(_ name: String, id: UUID = UUID()) -> MockRule {
-        MockRule(id: id, name: name, method: "GET", url: .init(type: .prefix, value: "https://a.test/\(name)"),
-                 query: [MockCondition(name: "v", value: "1")],
-                 action: .respond(status: 201, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}"),
-                 delayMs: 300)
+        MockRule(
+            id: id, name: name, method: "GET", url: .init(type: .prefix, value: "https://a.test/\(name)"),
+            query: [MockCondition(name: "v", value: "1")],
+            action: .respond(
+                status: 201, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}"),
+            delayMs: 300)
     }
 
     func testExportThenImportRoundTripsEveryRule() throws {
         let (source, _) = book()
         source.upsert(rule("one"))
         source.upsert(MockRule(name: "down", url: .init(value: "/x"), action: .fail(error: .custom, message: "boom")))
-        source.upsert(MockRule(name: "slow", enabled: false, url: .init(value: "/y"), action: .passthrough, delayMs: 2000))
+        source.upsert(
+            MockRule(name: "slow", enabled: false, url: .init(value: "/y"), action: .passthrough, delayMs: 2000))
         settle()
         let data = try XCTUnwrap(MockRulesTransfer.exportData(source.rules, masked: false))
 
@@ -55,8 +58,10 @@ final class MockTransferTests: XCTestCase {
 
     func testAnotherFormatOrGarbageIsRejected() throws {
         let (target, _) = book()
-        for text in ["not json", #"{"format":"bugeye/flags","version":1,"overrides":{}}"#,
-                     #"{"format":"bugeye/mock-rules","version":1}"#, "[]"] {
+        for text in [
+            "not json", #"{"format":"bugeye/flags","version":1,"overrides":{}}"#,
+            #"{"format":"bugeye/mock-rules","version":1}"#, "[]"
+        ] {
             XCTAssertThrowsError(try target.importDocument(Data(text.utf8)), text) { error in
                 XCTAssertEqual(error as? MockImportError, .unreadable)
             }
@@ -64,9 +69,12 @@ final class MockTransferTests: XCTestCase {
     }
 
     func testABadRuleIsSkippedAndCounted() throws {
-        let good = try XCTUnwrap(String(data: try XCTUnwrap(MockRulesTransfer.exportData([rule("good")], masked: false)), encoding: .utf8))
-        let bad = #"{"id":"not-a-uuid","name":"bad","match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#
-        let noAction = #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"half","match":{"url":{"type":"contains","value":"/x"}}}"#
+        let good = try XCTUnwrap(
+            String(data: try XCTUnwrap(MockRulesTransfer.exportData([rule("good")], masked: false)), encoding: .utf8))
+        let bad =
+            #"{"id":"not-a-uuid","name":"bad","match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#
+        let noAction =
+            #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"half","match":{"url":{"type":"contains","value":"/x"}}}"#
         let mixed = good.replacingOccurrences(of: #""rules":["#, with: #""rules":[\#(bad),\#(noAction),"#)
         let (target, _) = book()
         settle()
@@ -85,7 +93,9 @@ final class MockTransferTests: XCTestCase {
         settle()
         // Two incoming rules: one reuses the existing id, and a second pair shares an id between themselves.
         let twin = UUID()
-        let data = try XCTUnwrap(MockRulesTransfer.exportData([rule("clash", id: shared), rule("a", id: twin), rule("b", id: twin)], masked: false))
+        let data = try XCTUnwrap(
+            MockRulesTransfer.exportData(
+                [rule("clash", id: shared), rule("a", id: twin), rule("b", id: twin)], masked: false))
         let summary = try target.importDocument(data)
         settle()
 

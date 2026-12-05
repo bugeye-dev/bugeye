@@ -50,10 +50,9 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 import java.util.Date
-import dev.bugeye.crashes.CrashEntry
 
 @Composable
-internal fun CrashesList(onSelect: (Long) -> Unit) {
+internal fun CrashesList(onSelect: (String) -> Unit) {
     val store = BugeyeHub.instance?.crashLog
     if (store == null) {
         LogEmptyState("Bugeye not running", "The controller did not register.")
@@ -71,8 +70,8 @@ internal fun CrashesList(onSelect: (Long) -> Unit) {
             records.filter {
                 it.type.contains(query, true) ||
                     it.message.orEmpty().contains(query, true) ||
-                    it.kind.name.contains(query, true) ||
-                    it.outcome.name.contains(query, true)
+                    it.kind.specName.contains(query, true) ||
+                    it.outcomeLabel.contains(query, true)
             }
         }
     }
@@ -130,12 +129,12 @@ internal fun CrashesList(onSelect: (Long) -> Unit) {
 }
 
 @Composable
-private fun CrashRow(record: CrashEntry, onClick: () -> Unit) {
+private fun CrashRow(record: CrashRecord, onClick: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SubtitleText(text = record.kind.name, color = record.outcome.color())
+            SubtitleText(text = record.kind.specName, color = record.color())
             HGap.W8()
             SubtitleText(
                 text = record.type,
@@ -155,14 +154,14 @@ private fun CrashRow(record: CrashEntry, onClick: () -> Unit) {
         VGap.H4()
         CaptionText(
             text = "${logTimeFormat.format(Date(record.timestampMillis))}  ·  " +
-                "${record.outcome.label()}  ·  ${record.threadName.orEmpty()}",
+                "${record.outcomeLabel}  ·  ${record.threadName.orEmpty()}",
             color = LogOnSurfaceMuted,
         )
     }
 }
 
 @Composable
-internal fun CrashDetailScreen(recordId: Long) {
+internal fun CrashDetailScreen(recordId: String) {
     val record = remember(recordId) { BugeyeHub.instance?.crashLog?.findById(recordId) }
     if (record == null) {
         LogEmptyState("Entry no longer available", "It was cleared.")
@@ -185,13 +184,13 @@ internal fun CrashDetailScreen(recordId: Long) {
         VGap.H16()
 
         LogSection("Summary") {
-            LogKeyValue("Kind", record.kind.name)
-            LogKeyValue("Outcome", record.outcome.label())
+            LogKeyValue("Kind", record.kind.specName)
+            LogKeyValue("Outcome", record.outcomeLabel)
             LogKeyValue("Thread", record.threadName.orEmpty())
             LogKeyValue("When", logDateFormat.format(Date(record.timestampMillis)))
         }
 
-        if (record.outcome == CrashEntry.Outcome.SUPPRESSED) {
+        if (record.isSuppressed) {
             VGap.H8()
             CaptionText(
                 text = "This was suppressed by the host app's own handler, so the app did not crash.",
@@ -211,17 +210,10 @@ internal fun CrashDetailScreen(recordId: Long) {
     }
 }
 
-private fun CrashEntry.Outcome.color(): Color = when (this) {
-    CrashEntry.Outcome.FATAL -> LogError
-    CrashEntry.Outcome.SUPPRESSED -> LogWarning
-
-    CrashEntry.Outcome.REPORTED -> LogAccent
-    CrashEntry.Outcome.NONE -> LogOnSurfaceMuted
-}
-
-private fun CrashEntry.Outcome.label(): String = when (this) {
-    CrashEntry.Outcome.FATAL -> "crashed the app"
-    CrashEntry.Outcome.SUPPRESSED -> "suppressed"
-    CrashEntry.Outcome.REPORTED -> "reported"
-    CrashEntry.Outcome.NONE -> "breadcrumb"
+private fun CrashRecord.color(): Color = when {
+    isSuppressed -> LogWarning
+    isFatal -> LogError
+    kind == CrashKind.HANDLED_ERROR -> LogAccent
+    kind == CrashKind.HANG -> LogWarning
+    else -> LogOnSurfaceMuted
 }

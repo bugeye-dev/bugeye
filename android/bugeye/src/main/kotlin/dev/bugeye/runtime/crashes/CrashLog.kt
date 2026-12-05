@@ -1,116 +1,119 @@
 package dev.bugeye.runtime.crashes
 
 import android.content.Context
+import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.SpecFile
+import dev.bugeye.runtime.persist.StorageDir
 import java.io.File
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
-import dev.bugeye.crashes.CrashEntry
 
 /**
- * Exceptions persisted as JSON lines.
+ * The crash log (`crashes.jsonl`, spec `bugeye/crash-log`).
  *
- * This is the one store that writes to disk. A fatal exception is recorded microseconds before the
- * process is torn down, so the write has to complete synchronously on the crashing thread —
- * anything deferred to a coroutine or a background flush would be lost with the process.
+ * All state lives on [BugeyeStorage]'s I/O thread; [records] is the published view, newest first.
+ * An uncaught exception is recorded microseconds before the process is torn down, so that one
+ * write ([record] with `synchronous = true`) waits until the line is on disk. Everything else is
+ * queued.
  *
- * Append-only, with a rewrite once the file exceeds [MAX_RECORDS], which keeps the crash path to a
- * single small append in the common case. Eviction follows [CrashTrimPolicy]: breadcrumbs and
- * handled errors go before uncaught crashes.
+ * Append-only, with an atomic temp-and-rename rewrite once the log outgrows [CAPACITY] or a bad
+ * line was found. Eviction follows [CrashTrimPolicy].
  */
-internal class CrashLog(context: Context) {
+internal class CrashLog(
+    private val dir: StorageDir,
+    private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
+) {
+    constructor(context: Context) : this(
+        dir = StorageDir(context),
+    )
 
-    private val file = File(context.filesDir, FILE_NAME)
-    private val lock = Any()
+    private val _records = MutableStateFlow<List<CrashRecord>>(emptyList())
 
-    /**
-     * Ids are reassigned on load, and again on every insert.
-     *
-     * [CrashEntry]'s own id counter restarts at zero with each process, but this file
-     * accumulates across runs — so the persisted records themselves contain duplicate ids before
-     * anything new is added. Duplicate ids are fatal in a `LazyColumn` keyed by id, and this is
-     * the only persisted store, so it is the only place that can happen. Ids only need to be
-     * unique within a session, so reassigning them on load is both safe and sufficient.
-     */
-    private val idSequence: AtomicLong
+    /** Newest first. The file is the source of truth across launches. */
+    val records: StateFlow<List<CrashRecord>> = _records.asStateFlow()
 
-    private val _records: MutableStateFlow<List<CrashEntry>>
-    val records: StateFlow<List<CrashEntry>> get() = _records.asStateFlow()
+    private val file: SpecFile by lazy { newFile(dir.file(FILE_NAME)) }
+
+    /** On the I/O thread only. Newest first, mirrors the file. */
+    private var persisted: List<CrashRecord> = emptyList()
+
+    /** On the I/O thread only. True when the file holds more than [CAPACITY] lines or a bad one. */
+    private var needsRewrite = false
 
     init {
-        val loaded = load()
-        val restamped = loaded.mapIndexed { index, record ->
-            record.copy(id = (loaded.size - index).toLong())
-        }
-        idSequence = AtomicLong(loaded.size.toLong())
-        _records = MutableStateFlow(restamped)
+        BugeyeStorage.post { load() }
     }
 
-    fun add(incoming: CrashEntry) {
-        val record = incoming.copy(id = idSequence.incrementAndGet())
-        synchronized(lock) {
-            // Update the in-memory view first so the UI is correct even if the disk write fails.
-            val combined = listOf(record) + _records.value
-            val updated = CrashTrimPolicy.trim(combined, MAX_RECORDS)
-            _records.value = updated
-            runCatching {
-                if (updated.size < combined.size) {
-                    // Entries have been evicted; rewrite rather than append.
-                    file.writeText(updated.reversed().joinToString("") { it.toJson().toString() + "\n" })
-                } else {
-                    file.appendText(record.toJson().toString() + "\n")
-                }
-            }
+    /** Records what the host handed over; see [record]. */
+    fun add(entry: CrashEntry, synchronous: Boolean = false) = record(CrashRecord.of(entry), synchronous)
+
+    /**
+     * Records [record]. Asynchronous, except `synchronous = true` for the crash path, where the
+     * line must be on disk before this returns (bounded wait). Safe from any thread.
+     */
+    fun record(record: CrashRecord, synchronous: Boolean = false) {
+        val entry = record.capped()
+        if (synchronous) {
+            BugeyeStorage.sync { apply(entry) }
+        } else {
+            BugeyeStorage.post { apply(entry) }
         }
     }
 
     fun clear() {
-        synchronized(lock) {
-            _records.value = emptyList()
-            runCatching { file.delete() }
+        BugeyeStorage.post {
+            persisted = emptyList()
+            needsRewrite = false
+            file.remove()
+            publish()
         }
     }
 
-    fun findById(id: Long): CrashEntry? = _records.value.firstOrNull { it.id == id }
+    fun findById(id: String): CrashRecord? = _records.value.firstOrNull { it.id == id }
 
-    private fun load(): List<CrashEntry> = runCatching {
-        if (!file.exists()) return emptyList()
-        file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line -> runCatching { JSONObject(line).toRecord() }.getOrNull() }
-            .reversed()
-            .let { CrashTrimPolicy.trim(it, MAX_RECORDS) }
-    }.getOrDefault(emptyList())
-
-    private fun CrashEntry.toJson(): JSONObject = JSONObject().apply {
-        put("id", id)
-        put("timestampMillis", timestampMillis)
-        put("kind", kind.name)
-        put("type", type)
-        put("message", message ?: JSONObject.NULL)
-        put("stackTrace", stackTrace ?: JSONObject.NULL)
-        put("threadName", threadName ?: JSONObject.NULL)
-        put("outcome", outcome.name)
+    private fun load() {
+        when (val read = file.readLines()) {
+            is SpecFile.LinesRead.Loaded -> {
+                // A torn last line (the process died mid-write) or any bad line is skipped, not fatal.
+                val decoded = read.lines.mapNotNull { line ->
+                    try {
+                        CrashRecord.fromJson(JSONObject(line)).capped()
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                needsRewrite = decoded.size != read.lines.size || decoded.size > CAPACITY
+                val loaded = CrashTrimPolicy.trim(decoded.asReversed(), CAPACITY)
+                // Anything recorded before the load finished is already in `persisted`, newest first.
+                persisted = CrashTrimPolicy.trim(persisted + loaded, CAPACITY)
+            }
+            else -> Unit
+        }
+        publish()
     }
 
-    private fun JSONObject.toRecord(): CrashEntry = CrashEntry(
-        kind = runCatching { CrashEntry.Kind.valueOf(getString("kind")) }
-            .getOrDefault(CrashEntry.Kind.HANDLED),
-        type = optString("type"),
-        message = if (isNull("message")) null else optString("message"),
-        stackTrace = if (isNull("stackTrace")) null else optString("stackTrace"),
-        threadName = if (isNull("threadName")) null else optString("threadName"),
-        outcome = runCatching {
-            CrashEntry.Outcome.valueOf(getString("outcome"))
-        }.getOrDefault(CrashEntry.Outcome.NONE),
-        id = optLong("id"),
-        timestampMillis = optLong("timestampMillis"),
-    )
+    private fun apply(entry: CrashRecord) {
+        val combined = listOf(entry) + persisted
+        persisted = CrashTrimPolicy.trim(combined, CAPACITY)
+        if (persisted.size < combined.size || needsRewrite) {
+            file.rewrite(persisted.asReversed().map { it.toJson().toString() })
+            needsRewrite = false
+        } else {
+            file.append(entry.toJson().toString())
+        }
+        publish()
+    }
 
-    private companion object {
-        const val FILE_NAME = "bugeye_crashes.jsonl"
-        const val MAX_RECORDS = 200
+    private fun publish() {
+        _records.value = persisted
+    }
+
+    companion object {
+        const val FORMAT = "bugeye/crash-log"
+        const val FILE_NAME = "crashes.jsonl"
+        const val CAPACITY = 200
     }
 }

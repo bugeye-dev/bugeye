@@ -23,7 +23,7 @@ internal class RuntimeState(val application: Application) {
     // mock rules (which the host reads on its first calls) are loaded before anything else.
     val flagBoard = FlagBoard(application)
     val mockBook = MockBook(application)
-    val crashLog: CrashLog by lazy { CrashLog(application) }
+    val crashLog = CrashLog(application)
 
     val links = MutableStateFlow<List<DevLink>>(emptyList())
     val prefsSource = MutableStateFlow<PrefsSource?>(null)

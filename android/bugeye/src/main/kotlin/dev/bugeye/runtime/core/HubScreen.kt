@@ -66,6 +66,7 @@ internal fun HubScreen() {
     var prefillExchangeId by rememberSaveable { mutableStateOf(-1L) }
 
     var selectedLogId by rememberSaveable { mutableStateOf(-1L) }
+    var selectedCrashId by rememberSaveable { mutableStateOf("") }
     var selectedWebVisitId by rememberSaveable { mutableStateOf(-1L) }
 
     BackHandler(enabled = route != ROUTE_HOME) {
@@ -125,7 +126,7 @@ internal fun HubScreen() {
                         route = ROUTE_EVENT_DETAIL
                     },
                     onSelectCrash = { id ->
-                        selectedLogId = id
+                        selectedCrashId = id
                         route = ROUTE_CRASH_DETAIL
                     },
                     onOpenGlobalProperties = { route = ROUTE_GLOBAL_PROPERTIES },
@@ -135,7 +136,7 @@ internal fun HubScreen() {
 
                 ROUTE_EVENT_DETAIL -> EventDetailScreen(selectedLogId)
 
-                ROUTE_CRASH_DETAIL -> CrashDetailScreen(selectedLogId)
+                ROUTE_CRASH_DETAIL -> CrashDetailScreen(selectedCrashId)
 
                 ROUTE_WEB_TRAIL -> WebTrailScreen(
                     onSelect = { id ->
@@ -346,7 +347,7 @@ private val PendingColor: Color get() = BugeyeTheme.accent
 @Composable
 private fun ActivityScreen(
     onSelectEvent: (Long) -> Unit,
-    onSelectCrash: (Long) -> Unit,
+    onSelectCrash: (String) -> Unit,
     onOpenGlobalProperties: () -> Unit,
 ) {
     // Saveable so returning from a detail screen lands back on the tab you came from.

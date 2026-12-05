@@ -309,4 +309,38 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertEqual(parsed.skips[0].name, "half")
         XCTAssertNil(parsed.skips[1].name)
     }
+
+    // MARK: M2-18
+
+    private func harEntry(_ exchange: HttpExchange) throws -> [String: Any] {
+        let log = try XCTUnwrap(HarExporter(masked: true).document(for: [exchange])["log"] as? [String: Any])
+        return try XCTUnwrap((log["entries"] as? [[String: Any]])?.first)
+    }
+
+    func testMockIsWrittenWheneverTheRuleIdIsKnown() throws {
+        var call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/m"))
+        let id = UUID()
+        call.mockRuleId = id
+        let mock = try XCTUnwrap((try harEntry(call)["_bugeye"] as? [String: Any])?["mock"] as? [String: Any])
+        XCTAssertEqual(mock["ruleId"] as? String, SpecJSON.string(id))
+        XCTAssertEqual(mock["ruleName"] as? String, "")
+        XCTAssertEqual(mock["action"] as? String, "respond")
+    }
+
+    func testBodyStatesCarryByteCountAndReasonWhenKnown() throws {
+        let big = ExportFixtures.completed(ExportFixtures.exchange("POST", url: "https://a.test/b", body: .tooLarge(bytes: 9_000_000)),
+                                           body: .binary(bytes: 7_000_000, base64: nil))
+        let custom = try XCTUnwrap(try harEntry(big)["_bugeye"] as? [String: Any])
+        let request = try XCTUnwrap(custom["requestBodyState"] as? [String: Any])
+        XCTAssertEqual(request["byteCount"] as? Int, 9_000_000)
+        XCTAssertNotNil(request["reason"] as? String)
+        let response = try XCTUnwrap(custom["responseBodyState"] as? [String: Any])
+        XCTAssertEqual(response["byteCount"] as? Int, 7_000_000)
+        XCTAssertNotNil(response["reason"] as? String)
+
+        let unread = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/u"), body: .notReadable(reason: "stream"))
+        let entry = try harEntry(unread)
+        XCTAssertEqual((entry["response"] as? [String: Any])?["bodySize"] as? Int, -1, "unknown size")
+        XCTAssertEqual(((entry["_bugeye"] as? [String: Any])?["responseBodyState"] as? [String: Any])?["reason"] as? String, "stream")
+    }
 }

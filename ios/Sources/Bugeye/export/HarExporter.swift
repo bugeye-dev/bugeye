@@ -171,8 +171,9 @@ struct HarExporter {
         custom["state"] = Self.stateName(exchange.state)
         custom["requestBodyState"] = Self.bodyState(exchange.requestBody)
         custom["responseBodyState"] = responseState
-        if let name = exchange.mockRuleName {
-            var mock: [String: Any] = ["ruleName": name, "action": Self.mockAction(of: exchange),
+        // Written whenever the rule is known by name or by id; the schema wants both, so a missing name is "".
+        if exchange.mockRuleName != nil || exchange.mockRuleId != nil {
+            var mock: [String: Any] = ["ruleName": exchange.mockRuleName ?? "", "action": Self.mockAction(of: exchange),
                                        "delayMs": exchange.injectedLatencyMs]
             if let id = exchange.mockRuleId { mock["ruleId"] = SpecJSON.string(id) }
             custom["mock"] = mock
@@ -195,14 +196,22 @@ struct HarExporter {
         return exchange.state == .failed ? "fail" : "respond"
     }
 
-    /// The body-capture object without `text` and `encoding`.
+    /// The body-capture object without `text` and `encoding`. `byteCount` and `reason` are written
+    /// whenever they are known.
     private static func bodyState(_ body: PayloadState) -> [String: Any] {
         switch body {
-        case .absent: return ["state": "absent"]
-        case .captured(_, let bytes): return ["state": "captured", "byteCount": bytes]
-        case .tooLarge(let bytes): return ["state": "tooLarge", "byteCount": bytes]
-        case .notReadable(let reason): return ["state": "notReadable", "reason": reason]
-        case .binary(let bytes, _): return ["state": "binary", "byteCount": bytes]
+        case .absent:
+            return ["state": "absent"]
+        case .captured(_, let bytes):
+            return ["state": "captured", "byteCount": bytes]
+        case .tooLarge(let bytes):
+            return ["state": "tooLarge", "byteCount": bytes, "reason": "larger than the capture limit"]
+        case .notReadable(let reason):
+            return ["state": "notReadable", "reason": reason]
+        case .binary(let bytes, let base64):
+            var state: [String: Any] = ["state": "binary", "byteCount": bytes]
+            if base64 == nil { state["reason"] = "binary body larger than the capture limit, not kept" }
+            return state
         }
     }
 
@@ -225,7 +234,7 @@ struct HarExporter {
         headers.firstValue(of: name)
     }
 
-    /// `bodySize`: the known byte count, else the text length, else -1 (0 for no body).
+    /// `bodySize`: the known byte count, 0 for no body, and -1 when the size is unknown.
     private static func bodySize(_ body: PayloadState) -> Int {
         switch body {
         case .absent: return 0

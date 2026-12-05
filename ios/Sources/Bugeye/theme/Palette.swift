@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The colours every Bugeye screen draws with. Hosts change only the accent, through `BugeyeConfig.accent`.
+/// Hosts change only the accent, through `BugeyeConfig.accent`.
 struct Palette {
     var background: Color
     var surface: Color
@@ -28,7 +28,6 @@ struct Palette {
         self.accent = accent
     }
 
-    /// Default accent: teal #2DD4BF.
     static let defaultAccent = Color(red: 45 / 255, green: 212 / 255, blue: 191 / 255)
 
     static let dark = Palette(

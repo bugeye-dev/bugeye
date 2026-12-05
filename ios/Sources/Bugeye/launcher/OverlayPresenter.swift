@@ -6,7 +6,6 @@ final class OverlayPresenter {
 
     private var window: UIWindow?
     private weak var previousKeyWindow: UIWindow?
-    /// The app as it looked just before the tools were last opened (for "Attach screenshot").
     private(set) var appScreenshot: UIImage?
     private var sweptExports = false
 
@@ -22,23 +21,21 @@ final class OverlayPresenter {
         self.center = center
     }
 
-    /// Waits for the app to become active, then shows the tools after a short delay so that
-    /// startup traffic has been captured and there is something in the list.
+    /// Waits for the app to be active, then a short delay so startup traffic is captured.
     func openOnFirstActiveScene(delay: TimeInterval = 3) {
         onFirstActiveScene { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.show() }
         }
     }
 
-    /// The floating bubble needs a window to attach to, which does not exist yet at install() time.
+    /// The bubble needs a window to attach to, which does not exist yet at install() time.
     func showFloatingButtonOnFirstActiveScene() {
         onFirstActiveScene { host in
             FloatingBubble.shared.show(in: host)
         }
     }
 
-    /// Runs `work` once, as soon as there is somewhere to attach: the first active scene, or, in an
-    /// app without scenes, the app's window once the app becomes active.
+    /// Runs `work` once: on the first active scene, or the app's window in apps without scenes.
     func onFirstActiveScene(_ work: @escaping (PresentationHost) -> Void) {
         if let host = resolver.resolve() {
             work(host)
@@ -77,8 +74,7 @@ final class OverlayPresenter {
         onMain { self.dismissWindow() }
     }
 
-    /// Presents the system share sheet above the tools window (used for "Share cURL").
-    /// Shares `text` as given: callers pass masked text unless the user asked otherwise.
+    /// Callers pass masked text unless the user asked otherwise.
     func share(text: String) {
         onMain {
             guard let root = self.window?.rootViewController else { return }
@@ -90,9 +86,7 @@ final class OverlayPresenter {
         }
     }
 
-    /// Presents the system share sheet for files (a HAR, a session bundle, a rules document).
-    /// The export's folder is deleted when the sheet finishes (or at once when it cannot be shown),
-    /// because the file may hold secrets.
+    /// The export's folder is deleted when the sheet finishes, since the file may hold secrets.
     func share(fileURL: URL) {
         onMain {
             guard let root = self.window?.rootViewController else {
@@ -108,8 +102,7 @@ final class OverlayPresenter {
         }
     }
 
-    /// Forgets the picture of the app once it has been exported or the tools close: it is unmasked
-    /// and should not stay in memory.
+    /// Forgets the app picture once exported or the tools close: it is unmasked.
     func discardScreenshot() {
         onMain { self.appScreenshot = nil }
     }

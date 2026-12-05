@@ -17,26 +17,21 @@ final class FloatingBubble {
     private var idleTimer: Timer?
     private var orientationObserver: NSObjectProtocol?
 
-    /// For UI tests.
     static let accessibilityIdentifier = "Bubble"
     private static let positionKey = "bugeye.bubbleCenter"
-    /// Bugeye's own defaults suite; the position older builds saved in the app's standard defaults moves over once.
+    /// Bugeye's own defaults suite. The old key in standard defaults moves over once.
     private static let preferences: UserDefaults = {
         LegacyMigration.migratePreferences(keys: [positionKey])
         return BugeyeStorage.preferences
     }()
     private static let diameter: CGFloat = 52
-    /// Window side: the bubble plus room for its border and shadow.
     private static let windowSide: CGFloat = 68
     private static let margin: CGFloat = 8
     private static let idleAlpha: CGFloat = 0.45
-    /// Keeps the bubble clear of the status bar and the home indicator.
     private static let topInset: CGFloat = 60
     private static let bottomInset: CGFloat = 44
 
     private init() {}
-
-    // MARK: - Lifecycle
 
     func show(in host: PresentationHost) {
         guard window == nil, !hiddenForThisLaunch else { return }
@@ -65,7 +60,7 @@ final class FloatingBubble {
         scheduleIdleFade()
     }
 
-    /// Hidden while the tools themselves are on screen — the bubble would sit on top of them.
+    /// Hidden while the tools are on screen, or it would sit on top of them.
     func setHiddenWhileToolsVisible(_ hidden: Bool) {
         guard !hiddenForThisLaunch else { return }
         window?.isHidden = hidden
@@ -87,8 +82,7 @@ final class FloatingBubble {
 
     private func observeOrientationChanges() {
         guard orientationObserver == nil else { return }
-        // The app is portrait-locked today, but a scene resize would otherwise strand the bubble
-        // off-screen with no way back.
+        // The app is portrait-locked today, but a scene resize would strand the bubble off-screen.
         orientationObserver = NotificationCenter.default.addObserver(
             forName: UIDevice.orientationDidChangeNotification,
             object: nil,
@@ -98,8 +92,6 @@ final class FloatingBubble {
             window.frame = Self.frame(centeredAt: self.snappedToEdge(window.center, in: self.sceneBounds))
         }
     }
-
-    // MARK: - Bubble
 
     private func makeBubble() -> UIView {
         let diameter = Self.diameter
@@ -119,7 +111,6 @@ final class FloatingBubble {
         icon.font = .monospacedSystemFont(ofSize: 15, weight: .bold)
         icon.textColor = UIColor(BugeyeTheme.accent)
 
-        // The badge text tells builds apart at a glance.
         let label = UILabel()
         label.text = BugeyeHub.config.badgeText
         label.font = .systemFont(ofSize: 9, weight: .semibold)
@@ -150,8 +141,6 @@ final class FloatingBubble {
         return view
     }
 
-    // MARK: - Gestures
-
     @objc private func handleTap() {
         wake()
         OverlayPresenter.shared.show()
@@ -160,7 +149,6 @@ final class FloatingBubble {
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
         guard let window, let bubble else { return }
         wake()
-        // The window itself moves — the bubble always fills it.
         let translation = gesture.translation(in: bubble)
         window.frame = Self.frame(centeredAt: CGPoint(x: window.center.x + translation.x,
                                                       y: window.center.y + translation.y))
@@ -177,15 +165,12 @@ final class FloatingBubble {
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began else { return }
-        // Gone until the next launch — deliberately not persisted, so it is always rediscoverable.
-        // Shake, the profile row and the app-icon action all still work meanwhile.
+        // Gone until the next launch, deliberately not persisted so it stays rediscoverable.
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         hideForThisLaunch()
     }
 
-    // MARK: - Placement
-
-    /// The scene's own bounds — reliable immediately, unlike a freshly created window's bounds.
+    /// The scene's own bounds: reliable immediately, unlike a new window's.
     private var sceneBounds: CGRect {
         host?.bounds ?? UIScreen.main.bounds
     }
@@ -218,8 +203,6 @@ final class FloatingBubble {
     private func storeCenter(_ center: CGPoint) {
         Self.preferences.set(NSCoder.string(for: center), forKey: Self.positionKey)
     }
-
-    // MARK: - Idle fade
 
     private func wake() {
         idleTimer?.invalidate()

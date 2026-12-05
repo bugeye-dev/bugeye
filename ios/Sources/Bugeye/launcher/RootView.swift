@@ -97,7 +97,6 @@ struct RootView: View {
     }
 
     private struct Card {
-        /// Accessibility identifier suffix: `bugeye.card.<id>` .
         let id: String
         let title: String
         let icon: String

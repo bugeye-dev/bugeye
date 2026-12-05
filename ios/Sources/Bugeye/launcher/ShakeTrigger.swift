@@ -7,11 +7,9 @@ extension Notification.Name {
 enum ShakeTrigger {
     private static var observer: NSObjectProtocol?
 
-    /// True between `start()` and the end of the process. Shakes are ignored until then, so an
-    /// app that never calls `Bugeye.install()` is not affected by the `UIWindow` override below.
+    /// True from `start()`, so apps that never install Bugeye aren't affected by the `UIWindow` override.
     static var isActive = false
 
-    /// Toggles the tools whenever a shake is detected.
     static func start() {
         isActive = true
         guard observer == nil else { return }
@@ -22,8 +20,6 @@ enum ShakeTrigger {
         }
     }
 
-    /// Posts the shake notification when `motion` is a shake and shake handling is on.
-    /// Returns whether it was posted.
     @discardableResult
     static func notifyIfShake(_ motion: UIEvent.EventSubtype,
                               isActive: Bool = ShakeTrigger.isActive,
@@ -35,8 +31,7 @@ enum ShakeTrigger {
 }
 
 extension UIWindow {
-    // UIWindow is the last responder, so overriding here catches shakes no matter which view is focused.
-    // Inert unless Bugeye is installed and `BugeyeConfig.openOnShake` is on.
+    // UIWindow is the last responder, so this catches shakes whichever view is focused.
     open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         ShakeTrigger.notifyIfShake(motion)
         super.motionEnded(motion, with: event)

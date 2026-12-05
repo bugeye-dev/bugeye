@@ -102,8 +102,9 @@ extension WebVisit.StorageWrite: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        guard let op = StorageOperation(rawValue: try c.decode(String.self, forKey: .op)) else {
-            throw DecodingError.dataCorruptedError(forKey: .op, in: c, debugDescription: "unknown op")
+        let opName = try c.decode(String.self, forKey: .op)
+        guard let op = StorageOperation(rawValue: opName) else {
+            throw UnknownContentError(field: "op", value: opName)
         }
         let key = try c.decodeIfPresent(String.self, forKey: .key)
         let value = try c.decodeIfPresent(String.self, forKey: .value)
@@ -131,8 +132,9 @@ extension WebVisit.Navigation: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        guard let phase = NavigationPhase(specName: try c.decode(String.self, forKey: .phase)) else {
-            throw DecodingError.dataCorruptedError(forKey: .phase, in: c, debugDescription: "unknown phase")
+        let phaseName = try c.decode(String.self, forKey: .phase)
+        guard let phase = NavigationPhase(specName: phaseName) else {
+            throw UnknownContentError(field: "phase", value: phaseName)
         }
         self.init(url: try c.decode(String.self, forKey: .url), phase: phase,
                   timestamp: try c.decodeInstant(forKey: .timestamp))

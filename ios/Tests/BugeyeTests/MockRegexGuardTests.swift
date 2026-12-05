@@ -45,4 +45,32 @@ final class MockRegexGuardTests: XCTestCase {
         let ok = String(repeating: "a", count: 1_000)
         XCTAssertTrue(regexRule(ok).matches(method: "GET", url: ok))
     }
+
+    func testUnknownContentIsClassifiedByTheTypedError() throws {
+        func rule(action: String, matchType: String = "contains") -> Data {
+            Data("""
+            {"id":"6a1f9f0e-0000-4000-8000-0000000000b1","name":"n","match":{"url":{"type":"\(matchType)","value":"x"}},"action":\(action)}
+            """.utf8)
+        }
+        let decoder = SpecJSON.makeDecoder()
+
+        XCTAssertThrowsError(try decoder.decode(MockRule.self, from: rule(action: #"{"type":"teleport"}"#))) { error in
+            XCTAssertEqual(error as? UnknownContentError, UnknownContentError(field: "type", value: "teleport"))
+        }
+        XCTAssertThrowsError(try decoder.decode(MockRule.self, from: rule(action: #"{"type":"passthrough"}"#, matchType: "glob"))) { error in
+            XCTAssertEqual(error as? UnknownContentError, UnknownContentError(field: "match.url.type", value: "glob"))
+        }
+
+        struct Wrapper: Decodable { let records: [LossyRecord<MockRule>] }
+        let json = Data("""
+        {"records":[
+          {"id":"6a1f9f0e-0000-4000-8000-0000000000b1","name":"n","match":{"url":{"type":"glob","value":"x"}},"action":{"type":"passthrough"}},
+          {"id":"6a1f9f0e-0000-4000-8000-0000000000b2","name":"n","match":{"url":{"type":"contains","value":"x"}},"action":{"type":"teleport"}},
+          {"id":"6a1f9f0e-0000-4000-8000-0000000000b3","name":"n","match":{"url":{"type":"contains"}},"action":{"type":"passthrough"}}
+        ]}
+        """.utf8)
+        let records = try decoder.decode(Wrapper.self, from: json).records
+        XCTAssertEqual(records.map(\.isUnderstood), [false, false, true], "unknown match type and action type are not understood; a missing field is just corrupt")
+        XCTAssertTrue(records.allSatisfy { $0.value == nil })
+    }
 }

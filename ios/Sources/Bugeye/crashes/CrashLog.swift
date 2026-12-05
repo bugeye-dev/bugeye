@@ -96,7 +96,7 @@ extension CrashEntry: Codable {
         let c = try decoder.container(keyedBy: Keys.self)
         let rawKind = try c.decode(String.self, forKey: .kind)
         guard let kind = Kind(specName: rawKind) else {
-            throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "unknown kind")
+            throw UnknownContentError(field: "kind", value: rawKind)
         }
         self.init(id: try c.decodeUUID(forKey: .id),
                   kind: kind,
@@ -237,7 +237,7 @@ final class CrashLog: ObservableObject {
                 } catch {
                     // An unknown kind is newer content: keep its bytes. Anything else (a torn last
                     // line, bad JSON, a missing field) is corrupt and is dropped on the next rewrite.
-                    if NotUnderstood.isUnknownValue(error) {
+                    if error is UnknownContentError {
                         loaded.append(StoredLine(entry: nil, raw: raw))
                     } else {
                         droppedCorrupt = true

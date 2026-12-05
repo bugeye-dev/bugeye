@@ -33,16 +33,11 @@ struct Lossy<Value: Decodable>: Decodable {
     init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
 
-/// Decoders report content they do not know (an unknown enum value or `type`) with a
-/// `DecodingError.dataCorrupted` whose description starts with this prefix. Anything else that
-/// fails is a corrupt record.
-enum NotUnderstood {
-    static let prefix = "unknown "
-
-    static func isUnknownValue(_ error: Error) -> Bool {
-        guard case DecodingError.dataCorrupted(let context) = error else { return false }
-        return context.debugDescription.hasPrefix(prefix)
-    }
+/// Thrown by decoders for content this build does not know (an unknown enum value or `type`).
+/// Anything else that fails to decode is a corrupt record.
+struct UnknownContentError: Error, Equatable {
+    let field: String
+    let value: String
 }
 
 /// Like `Lossy`, but also tells whether this build understood the whole record (spec reader rule 5).
@@ -67,7 +62,7 @@ struct LossyRecord<Value: Codable>: Decodable {
             }
         } catch {
             value = nil
-            isUnderstood = !NotUnderstood.isUnknownValue(error)
+            isUnderstood = !(error is UnknownContentError)
         }
     }
 }

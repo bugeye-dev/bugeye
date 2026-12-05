@@ -17,7 +17,6 @@ struct LiveEventsView: View {
         (frozen ?? live).filter { (showAutomatic || !$0.isAutomatic) && $0.matches(query: query) }
     }
 
-    /// Events that arrived since Pause, shown as a count instead of moving the list.
     private var arrivedWhilePaused: Int {
         guard let frozen else { return 0 }
         guard let newestFrozen = frozen.first?.id else { return live.count }
@@ -125,9 +124,7 @@ struct LiveEventsView: View {
     }
 }
 
-/// Pulses while live. Opacity is computed from the clock rather than with a repeating implicit
-/// animation: started during the push transition, `repeatForever` also captured the dot's position
-/// and kept replaying it, so the dot floated above the navigation bar.
+/// Opacity comes from the clock: `repeatForever` started in a push also replays the dot's position.
 struct LiveDot: View {
     let isLive: Bool
 

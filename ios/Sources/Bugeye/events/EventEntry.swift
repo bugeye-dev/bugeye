@@ -11,9 +11,7 @@ public struct EventDelivery: Equatable {
     public var destination: String
     public var status: Status
     public var notes: [String]
-    /// Property keys the destination did not receive.
     public var droppedKeys: [String]
-    /// The name the destination received, when it differs.
     public var sentName: String?
     /// Everything the destination received, when it differs from the declared properties.
     var sentProperties: [String: EventValue]?
@@ -35,13 +33,12 @@ struct EventEntry: Identifiable {
 
     var id = UUID()
     let name: String
-    /// Free-form category shown next to the name ("screen", "commerce", …).
     let category: String?
     /// `app`, or the name of the analytics SDK that queued the event.
     let source: String
     let timestamp: Date
     let properties: [String: EventValue]
-    /// SDK-specific metadata that is not an event property (`distinctId`, `uuid`, `isAutomatic`).
+    /// Metadata that is not an event property (`distinctId`, `uuid`, `isAutomatic`).
     let meta: [String: EventValue]
     let deliveries: [EventDelivery]
 
@@ -60,7 +57,6 @@ struct EventEntry: Identifiable {
 
     var isFromApp: Bool { source == Self.appSource }
 
-    /// Fired by the SDK itself rather than by the host app.
     var isAutomatic: Bool { meta["isAutomatic"] == .bool(true) }
 
     var notDelivered: [EventDelivery] {
@@ -75,7 +71,7 @@ struct EventEntry: Identifiable {
         return EventValue.object(properties).contains(needle)
     }
 
-    /// Copy JSON: the same record, masked the same way, as `events.json` holds.
+    /// Copy JSON: masked the same way as the record in `events.json`.
     var json: String { EventsExporter(masked: true).json(for: self) }
 
     static let formatter: DateFormatter = {

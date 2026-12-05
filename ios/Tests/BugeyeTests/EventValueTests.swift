@@ -11,8 +11,6 @@ final class EventValueTests: XCTestCase {
         EventValue.properties(from: ["v": value])["v"] ?? .null
     }
 
-    // MARK: Types
-
     func testBooleansAreToldApartFromNumbers() {
         XCTAssertEqual(normalized(true), .bool(true))
         XCTAssertEqual(normalized(NSNumber(value: true)), .bool(true))
@@ -69,8 +67,6 @@ final class EventValueTests: XCTestCase {
         XCTAssertEqual(normalized([1: "a"] as [Int: Any]), ["1": "a"])
     }
 
-    // MARK: Nesting
-
     func testNestingIsKeptDownToFourLevels() {
         let value: [String: Any] = ["l1": ["l2": ["l3": ["l4": "leaf"]]]]
         XCTAssertEqual(EventValue.properties(from: value),
@@ -88,8 +84,6 @@ final class EventValueTests: XCTestCase {
         XCTAssertEqual(EventValue.properties(from: value),
                        ["l1": ["l2": ["l3": [[.string(#"["a",1]"#)]]]]])
     }
-
-    // MARK: Spec fixtures
 
     func testEventFixturesRoundTripExactly() throws {
         let directory = specDirectory.appendingPathComponent("fixtures/valid")
@@ -179,8 +173,6 @@ final class EventValueTests: XCTestCase {
         XCTAssertTrue(text.contains("9007199254740993"), text)
     }
 
-    // MARK: Masking
-
     func testSensitiveKeysAreMaskedAtAnyDepth() {
         let properties: [String: EventValue] = [
             "user": ["name": "ann", "auth": ["token": "t-1", "kind": "bearer"]],
@@ -214,8 +206,6 @@ final class EventValueTests: XCTestCase {
         let open = try XCTUnwrap(EventsExporter(masked: false).record(for: entry)["properties"] as? [String: Any])
         XCTAssertEqual(NSDictionary(dictionary: open), ["req": ["headers": ["authorization": "Bearer x", "n": 3]]] as NSDictionary)
     }
-
-    // MARK: Search
 
     func testSearchFindsPropertyKeysAndNestedValues() {
         let entry = EventEntry(name: "n", timestamp: Date(),

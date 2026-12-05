@@ -35,8 +35,6 @@ struct ConnectivityView: View {
         .background(BugeyeTheme.background)
     }
 
-    // MARK: - Sections
-
     private var targetSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !hosts.isEmpty {

@@ -87,7 +87,6 @@ final class ConnectivityRunner: ObservableObject {
             status = "URLSession path, TLS 1.2 cap \(i)/\(attemptsPerProbe)"
             append(await ConnectivityProbe.dialURLSession(host: host, kind: .realPathTLS12, maxTLS: .TLSv12))
         }
-        // Same address, both handshakes, back to back — the cleanest A/B there is.
         for ip in resolvedIPs.prefix(12) where !cancelled {
             for i in 1...2 where !cancelled {
                 status = "IP \(ip) \(i)/2"
@@ -127,7 +126,6 @@ final class ConnectivityRunner: ObservableObject {
         }
     }
 
-    /// Per-IP outcome, for the direct dials and (separately) for wherever the session path landed.
     func tallyByIP(kind: ProbeAttempt.Kind) -> [Tally] {
         let rows = attempts.filter { $0.kind == kind }
         let ips = rows.compactMap { $0.remoteIP ?? ($0.kind == .perIP ? $0.target : nil) }
@@ -139,7 +137,6 @@ final class ConnectivityRunner: ObservableObject {
         }
     }
 
-    /// One row per resolved address: TLS 1.3 vs TLS 1.2 outcome on that exact IP.
     struct IPComparison: Identifiable {
         let id: String
         let tls13: Tally
@@ -160,9 +157,7 @@ final class ConnectivityRunner: ObservableObject {
         }
     }
 
-    /// TLS 1.3 vs 1.2 outcome grouped by the address's first two octets — every reset
-    /// seen so far was on 3.5.x.x while 52.219.x.x / 16.x passed, which is the kind of
-    /// fleet-level pattern AWS can act on.
+    /// Grouped by first two octets: resets cluster by address range, which is what AWS can act on.
     func perPrefixComparison() -> [IPComparison] {
         var order: [String] = []
         var rows13: [String: [ProbeAttempt]] = [:]
@@ -288,8 +283,7 @@ enum ConnectivityProbe {
 
     // MARK: DNS
 
-    /// Every address the device's resolver returns for `host` (the same list the
-    /// session's connections choose from), IPv4 and IPv6, in resolver order.
+    /// Resolver order, IPv4 and IPv6: the same list the session's connections choose from.
     static func resolve(_ host: String) async -> [String] {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -361,8 +355,6 @@ enum ConnectivityProbe {
 
     // MARK: Direct TLS dial (NWConnection)
 
-    /// Opens a TLS connection to `endpoint` (an IP or a hostname) presenting `sni`
-    /// as the server name, reports the negotiated version + cipher, then closes.
     /// `maxTLS = .TLSv12` forces the small classical handshake.
     static func dialTLS(kind: ProbeAttempt.Kind, endpoint: String, sni: String,
                         maxTLS: tls_protocol_version_t?) async -> ProbeAttempt {

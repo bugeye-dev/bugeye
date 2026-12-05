@@ -2,10 +2,8 @@ import Foundation
 import Network
 import Security
 
-/// Formats URLSession task metrics and TLS errors as one-line summaries.
 enum DialDescriber {
 
-    /// "GET host/file → ip:port [stages] outcome · total"
     static func describe(_ metrics: URLSessionTaskMetrics?, error: Error?) -> String {
         guard let metrics, let t = metrics.transactionMetrics.last else {
             return "(no metrics)" + (error.map { " ✗ " + describe($0) } ?? "")
@@ -24,8 +22,6 @@ enum DialDescriber {
         return line
     }
 
-    /// "dns 8ms · connect 41ms · tls 130ms · TLSv1.3 · AES128-GCM · new" — or
-    /// "tls FAILED at 380ms" when the handshake started but never completed.
     static func stages(for metrics: URLSessionTaskMetrics?) -> String {
         guard let metrics, let t = metrics.transactionMetrics.last else { return "no metrics" }
         var parts: [String] = []
@@ -49,7 +45,6 @@ enum DialDescriber {
         return parts.joined(separator: " · ")
     }
 
-    /// "NSURLErrorDomain -1200 An SSL error… (-9816 errSSLClosedNoNotify)"
     static func describe(_ error: Error) -> String {
         let ns = error as NSError
         var text = "\(ns.domain) \(ns.code) \(ns.localizedDescription)"
@@ -109,9 +104,7 @@ enum DialDescriber {
         }
     }
 
-    // MARK: - Helpers
-
-    /// host + last path component only — signed URLs carry credentials in the query.
+    /// Host and last path component only: signed URLs carry credentials in the query.
     static func shortURL(_ url: URL?) -> String {
         guard let url else { return "?" }
         let last = url.lastPathComponent

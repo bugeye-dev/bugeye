@@ -89,6 +89,14 @@ public enum Bugeye {
         GlobalProperties.shared.set(EventValue.properties(from: properties))
     }
 
+    // MARK: - Links
+
+    /// Replaces the links on the Links screen; call it again whenever they change.
+    public static func setLinks(_ links: [DevLink]) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
+        LinkBook.links = links
+    }
+
     // MARK: - Errors and breadcrumbs
 
     /// Records an error the app handled.

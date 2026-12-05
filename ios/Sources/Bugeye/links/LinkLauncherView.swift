@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct LinkLauncherView: View {
-    private let links = BugeyeHub.config.links
+    private let links = LinkBook.links
 
     @State private var selection = 0
     @State private var params = ""
@@ -24,7 +24,7 @@ struct LinkLauncherView: View {
             if links.isEmpty {
                 EmptyState(systemImage: "link",
                            title: "No links registered",
-                           message: "Set BugeyeConfig.links when you install Bugeye and they appear here.")
+                           message: "Call Bugeye.setLinks and they appear here.")
                     .padding(.top, 40)
             } else {
                 VStack(alignment: .leading, spacing: 14) {

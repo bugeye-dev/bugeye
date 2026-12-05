@@ -1,20 +1,19 @@
 import SwiftUI
 
-/// The colours every Bugeye screen draws with. The host app changes only the accent,
-/// through `BugeyeConfig.accent`.
-public struct Palette {
-    public var background: Color
-    public var surface: Color
-    public var surfaceRaised: Color
-    public var textPrimary: Color
-    public var textSecondary: Color
-    public var textMuted: Color
-    public var success: Color
-    public var warning: Color
-    public var error: Color
-    public var accent: Color
+/// The colours every Bugeye screen draws with. Hosts change only the accent, through `BugeyeConfig.accent`.
+struct Palette {
+    var background: Color
+    var surface: Color
+    var surfaceRaised: Color
+    var textPrimary: Color
+    var textSecondary: Color
+    var textMuted: Color
+    var success: Color
+    var warning: Color
+    var error: Color
+    var accent: Color
 
-    public init(background: Color, surface: Color, surfaceRaised: Color,
+    init(background: Color, surface: Color, surfaceRaised: Color,
                 textPrimary: Color, textSecondary: Color, textMuted: Color,
                 success: Color, warning: Color, error: Color, accent: Color) {
         self.background = background
@@ -30,9 +29,9 @@ public struct Palette {
     }
 
     /// Default accent: teal #2DD4BF.
-    public static let defaultAccent = Color(red: 45 / 255, green: 212 / 255, blue: 191 / 255)
+    static let defaultAccent = Color(red: 45 / 255, green: 212 / 255, blue: 191 / 255)
 
-    public static let dark = Palette(
+    static let dark = Palette(
         background: Color(red: 0.07, green: 0.07, blue: 0.09),
         surface: Color(red: 0.13, green: 0.13, blue: 0.16),
         surfaceRaised: Color(red: 0.19, green: 0.19, blue: 0.23),

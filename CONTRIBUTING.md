@@ -68,6 +68,8 @@ If a feature changes stored or exported data, **change `spec/` first** (schema, 
 
 Until the formatters land, match the surrounding code.
 
+Comments: write one only when the code can't say why. A platform quirk, a spec rule, an ordering that matters. Keep it to a line and write it like you'd explain it to a teammate. Don't describe what the code does; name things well instead. Public API gets a one-line doc, plus a second line if there's a real gotcha like threading.
+
 ## API changes
 
 Android libraries use `explicitApi()`, so every public declaration needs an explicit visibility and type. Keep the public surface small; use internal APIs wherever you can. If you change the public API, update the ABI dump (`./gradlew apiDump`) and commit the changed `api/*.api` files. Reviewers read the dump diff. Before 1.0 a minor release may break the API, but breaking changes need a reason and a CHANGELOG entry.

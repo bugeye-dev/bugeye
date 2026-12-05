@@ -120,6 +120,9 @@ internal class WebTrail(
             onDisk = emptyList()
             file.remove()
             readOnly.update(file)
+            // A visit opened after the clear above (but before this job ran) marked the writer dirty,
+            // and the discard just forgot it. It is in memory only, so write it.
+            if (_sessions.value.isNotEmpty()) writer.markDirty()
         }
     }
 

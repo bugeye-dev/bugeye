@@ -318,7 +318,7 @@ final class CrashLog: ObservableObject {
 
     private func publish() {
         let snapshot = lines.compactMap(\.entry)
-        let reason = file?.readOnlyReason
+        let reason = file?.noticeReason
         DispatchQueue.main.async {
             self.records = snapshot
             self.readOnlyReason = reason

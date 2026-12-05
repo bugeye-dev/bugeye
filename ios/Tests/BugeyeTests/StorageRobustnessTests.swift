@@ -583,6 +583,89 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(ReadOnlyReason.unreadable.notice, "Could not read saved data. Changes are not saved.")
     }
 
+    func testTheSaveFailedNoticeWording() {
+        XCTAssertEqual(ReadOnlyReason.saveFailed.notice, "Changes could not be saved.")
+    }
+
+    // MARK: - A failed write says so until one succeeds
+
+    /// Makes the directory refuse new files (a stand-in for a full or protected disk).
+    private func blockWrites(in directory: URL) {
+        chmod(directory.path, 0o500)
+        addTeardownBlock { chmod(directory.path, 0o700) }
+    }
+
+    private func allowWrites(in directory: URL) { chmod(directory.path, 0o700) }
+
+    func testASpecFileReportsAFailedWriteUntilTheNextOneSucceeds() throws {
+        var failing = true
+        let system = SpecFileSystem(writeTemp: { data, url in
+            if failing { throw CocoaError(.fileWriteOutOfSpace) }
+            try SpecFileSystem.live.writeTemp(data, url)
+        }, replace: SpecFileSystem.live.replace)
+        let file = SpecFile(url: makeTempDirectory().appendingPathComponent("flags.json"), format: "bugeye/flags", fileSystem: system)
+        var changes = 0
+        file.onNoticeChange = { changes += 1 }
+        XCTAssertNil(file.noticeReason)
+        XCTAssertFalse(file.writeDocument(FlagsDocument(overrides: [:])))
+        XCTAssertEqual(file.noticeReason, .saveFailed)
+        XCTAssertNil(file.readOnlyReason, "a failed save never blocks the next try")
+        XCTAssertFalse(file.writeDocument(FlagsDocument(overrides: [:])))
+        failing = false
+        XCTAssertTrue(file.writeDocument(FlagsDocument(overrides: ["a": true])))
+        XCTAssertNil(file.noticeReason)
+        XCTAssertEqual(changes, 2, "told once when it failed and once when it recovered")
+    }
+
+    func testAWriteRefusedBecauseTheFileIsReadOnlyIsNotASaveFailure() throws {
+        let url = makeTempDirectory().appendingPathComponent("flags.json")
+        try write(#"{"format":"bugeye/flags","version":9,"overrides":{}}"#, to: url)
+        let file = SpecFile(url: url, format: "bugeye/flags")
+        XCTAssertFalse(file.writeDocument(FlagsDocument(overrides: [:])))
+        XCTAssertEqual(file.noticeReason, .newerVersion)
+        XCTAssertFalse(file.lastWriteFailed)
+    }
+
+    func testAStoreShowsChangesCouldNotBeSavedAndClearsItOnTheNextGoodWrite() throws {
+        let directory = makeTempDirectory()
+        let board = FlagBoard(fileURL: directory.appendingPathComponent("flags.json"))
+        settle()
+        XCTAssertNil(board.readOnlyReason)
+        blockWrites(in: directory)
+        board.set("a", enabled: true)
+        settle()
+        XCTAssertEqual(board.readOnlyReason, .saveFailed)
+        XCTAssertTrue(board.isEnabled("a"), "the change still applies in memory")
+        allowWrites(in: directory)
+        board.set("b", enabled: true)
+        settle()
+        XCTAssertNil(board.readOnlyReason)
+        let saved = try String(contentsOf: directory.appendingPathComponent("flags.json"), encoding: .utf8)
+        XCTAssertTrue(saved.contains("\"a\"") && saved.contains("\"b\""))
+    }
+
+    func testTheMockBookAndTheCrashLogShowTheSameNotice() throws {
+        let rulesDirectory = makeTempDirectory()
+        let book = MockBook(fileURL: rulesDirectory.appendingPathComponent("mock-rules.json"))
+        let crashDirectory = makeTempDirectory()
+        let crashes = CrashLog(fileURL: crashDirectory.appendingPathComponent("crashes.jsonl"))
+        settle()
+        blockWrites(in: rulesDirectory)
+        blockWrites(in: crashDirectory)
+        book.upsert(newRule("x"))
+        crashes.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "one", stackTrace: nil, threadName: nil, timestamp: Date()))
+        settle()
+        XCTAssertEqual(book.readOnlyReason, .saveFailed)
+        XCTAssertEqual(crashes.readOnlyReason, .saveFailed)
+        allowWrites(in: rulesDirectory)
+        allowWrites(in: crashDirectory)
+        book.upsert(newRule("y"))
+        crashes.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "two", stackTrace: nil, threadName: nil, timestamp: Date()))
+        settle()
+        XCTAssertNil(book.readOnlyReason)
+        XCTAssertNil(crashes.readOnlyReason)
+    }
+
     func testAWritableStoreShowsNoNotice() {
         let board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
         settle()

@@ -32,6 +32,7 @@ final class MockBook: ObservableObject {
     /// `startsEmpty` deletes the file first (UI tests).
     init(fileURL: URL?, legacyDefaults: UserDefaults? = nil, startsEmpty: Bool = false) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
+        file?.onNoticeChange = { [weak self] in self?.publishReadOnly() }
         BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults, startsEmpty: startsEmpty) }
         observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
     }
@@ -130,7 +131,7 @@ final class MockBook: ObservableObject {
     }
 
     private func publishReadOnly() {
-        let reason = file?.readOnlyReason
+        let reason = file?.noticeReason
         DispatchQueue.main.async { self.readOnlyReason = reason }
     }
 

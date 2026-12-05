@@ -21,7 +21,7 @@ final class MockTransferTests: XCTestCase {
         source.upsert(MockRule(name: "down", url: .init(value: "/x"), action: .fail(error: .custom, message: "boom")))
         source.upsert(MockRule(name: "slow", enabled: false, url: .init(value: "/y"), action: .passthrough, delayMs: 2000))
         settle()
-        let data = try XCTUnwrap(MockRulesTransfer.exportData(source.rules))
+        let data = try XCTUnwrap(MockRulesTransfer.exportData(source.rules, masked: false))
 
         let (target, _) = book()
         settle()
@@ -32,7 +32,7 @@ final class MockTransferTests: XCTestCase {
     }
 
     func testTheExportedDocumentIsTheSpecEnvelope() throws {
-        let data = try XCTUnwrap(MockRulesTransfer.exportData([rule("one")]))
+        let data = try XCTUnwrap(MockRulesTransfer.exportData([rule("one")], masked: false))
         let object = try jsonObject(data)
         XCTAssertEqual(object["format"] as? String, "bugeye/mock-rules")
         XCTAssertEqual(object["version"] as? Int, 1)
@@ -64,7 +64,7 @@ final class MockTransferTests: XCTestCase {
     }
 
     func testABadRuleIsSkippedAndCounted() throws {
-        let good = try XCTUnwrap(String(data: try XCTUnwrap(MockRulesTransfer.exportData([rule("good")])), encoding: .utf8))
+        let good = try XCTUnwrap(String(data: try XCTUnwrap(MockRulesTransfer.exportData([rule("good")], masked: false)), encoding: .utf8))
         let bad = #"{"id":"not-a-uuid","name":"bad","match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#
         let noAction = #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"half","match":{"url":{"type":"contains","value":"/x"}}}"#
         let mixed = good.replacingOccurrences(of: #""rules":["#, with: #""rules":[\#(bad),\#(noAction),"#)
@@ -85,7 +85,7 @@ final class MockTransferTests: XCTestCase {
         settle()
         // Two incoming rules: one reuses the existing id, and a second pair shares an id between themselves.
         let twin = UUID()
-        let data = try XCTUnwrap(MockRulesTransfer.exportData([rule("clash", id: shared), rule("a", id: twin), rule("b", id: twin)]))
+        let data = try XCTUnwrap(MockRulesTransfer.exportData([rule("clash", id: shared), rule("a", id: twin), rule("b", id: twin)], masked: false))
         let summary = try target.importDocument(data)
         settle()
 
@@ -103,7 +103,7 @@ final class MockTransferTests: XCTestCase {
 
     func testImportingTheSameDocumentTwiceAppendsACopy() throws {
         let (target, _) = book()
-        let data = try XCTUnwrap(MockRulesTransfer.exportData([rule("one")]))
+        let data = try XCTUnwrap(MockRulesTransfer.exportData([rule("one")], masked: false))
         _ = try target.importDocument(data)
         let second = try target.importDocument(data)
         settle()

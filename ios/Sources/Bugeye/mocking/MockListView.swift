@@ -5,6 +5,7 @@ struct MockListView: View {
     @State private var editorDraft: MockRule?
     @State private var pickingFile = false
     @State private var importMessage: String?
+    @State private var confirmingUnmaskedExport = false
     @State private var toast: String?
 
     var body: some View {
@@ -56,7 +57,9 @@ struct MockListView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
-                    Button { exportRules() } label: { Label("Export rules", systemImage: "square.and.arrow.up") }
+                    Button { exportRules(masked: true) } label: { Label("Export (secrets masked)", systemImage: "square.and.arrow.up") }
+                        .disabled(store.rules.isEmpty)
+                    Button { confirmingUnmaskedExport = true } label: { Label("Export with secrets", systemImage: "exclamationmark.triangle") }
                         .disabled(store.rules.isEmpty)
                     Button { pickingFile = true } label: { Label("Import from file", systemImage: "doc") }
                     Button { importClipboard() } label: { Label("Paste from clipboard", systemImage: "doc.on.clipboard") }
@@ -68,6 +71,12 @@ struct MockListView: View {
             }
         }
         .bugeyeToast($toast)
+        .alert("Export with secrets", isPresented: $confirmingUnmaskedExport) {
+            Button("Export") { exportRules(masked: false) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Tokens and passwords in these rules are NOT hidden. Share the file only with people who may see them.")
+        }
         .alert("Import mock rules", isPresented: Binding(get: { importMessage != nil },
                                                         set: { if !$0 { importMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -76,8 +85,8 @@ struct MockListView: View {
         }
     }
 
-    private func exportRules() {
-        guard let data = MockRulesTransfer.exportData(store.rules),
+    private func exportRules(masked: Bool) {
+        guard let data = MockRulesTransfer.exportData(store.rules, masked: masked),
               let url = try? ExportFiles.write(data, named: "mock-rules.json") else {
             importMessage = "Could not write the rules file."
             return

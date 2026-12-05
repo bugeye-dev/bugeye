@@ -34,9 +34,11 @@ struct MockImportSummary: Equatable {
 
 /// Reads and writes the `bugeye/mock-rules` document for sharing, by the same rules as the file on disk.
 enum MockRulesTransfer {
-    /// The document for `rules`.
-    static func exportData(_ rules: [MockRule]) -> Data? {
-        SpecFile.encodeDocument(format: "bugeye/mock-rules", body: MockRulesDocument(rules: rules))
+    /// The document for `rules`. A masked document hides secrets the way a masked session export does
+    /// (see ``MockRule/masked()``); the rules on the device are untouched either way.
+    static func exportData(_ rules: [MockRule], masked: Bool) -> Data? {
+        SpecFile.encodeDocument(format: "bugeye/mock-rules",
+                                body: MockRulesDocument(rules: masked ? rules.map { $0.masked() } : rules))
     }
 
     /// The valid rules in `data`, and how many entries were left out. A bad rule costs only itself;

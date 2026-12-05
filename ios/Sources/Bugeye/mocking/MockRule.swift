@@ -90,6 +90,12 @@ enum MockFailure: String, CaseIterable, Identifiable {
 /// How a mock response body string is turned into bytes.
 enum MockBodyEncoding: String {
     case utf8, base64
+
+    /// The bytes of a base64 `text`, or nil when it is not valid base64.
+    static func bytes(base64 text: String) -> Data? {
+        let compact = String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) })
+        return Data(base64Encoded: compact)
+    }
 }
 
 /// A mock rule, shaped like spec v1 `mock-rules`. The on-disk form is the spec JSON.
@@ -165,6 +171,50 @@ struct MockRule: Identifiable, Equatable {
     }
 
     var outcomeSummary: String { action.summary }
+
+    // MARK: - Masking
+
+    /// The rule as a masked export carries it: a `respond` body goes through ``Redactor/maskBody(_:contentType:)``
+    /// by the rule's own Content-Type, and the values of sensitive headers (`respond.headers` and
+    /// `match.headers`) become the mask. The rule on the device is never changed.
+    func masked() -> MockRule {
+        var copy = self
+        copy.match.headers = match.headers.map { condition in
+            guard let value = condition.value else { return condition }
+            return MockCondition(name: condition.name, value: Redactor.maskHeaderValue(name: condition.name, value: value))
+        }
+        copy.match.query = match.query.map { condition in
+            guard condition.value != nil, Redactor.isSensitiveName(condition.name) else { return condition }
+            return MockCondition(name: condition.name, value: Redactor.mask)
+        }
+        let lowerURL = match.url.value.lowercased()
+        if lowerURL.hasPrefix("http://") || lowerURL.hasPrefix("https://") {
+            copy.match.url.value = Redactor.maskURL(match.url.value)
+        }
+        if case .respond(let status, let headers, let body, let encoding) = action {
+            let contentType = headers.first { $0.name.caseInsensitiveCompare("Content-Type") == .orderedSame }?.value
+            let maskedHeaders = headers.map { header in
+                MockHeader(name: header.name, value: Redactor.maskHeaderValue(name: header.name, value: header.value))
+            }
+            copy.action = .respond(status: status, headers: maskedHeaders,
+                                   body: Self.maskedBody(body, encoding: encoding, contentType: contentType),
+                                   bodyEncoding: encoding)
+        }
+        return copy
+    }
+
+    /// A base64 body that holds text is masked as text and written back as base64; one that holds
+    /// other bytes has no keys to mask and stays as it is.
+    private static func maskedBody(_ body: String, encoding: MockBodyEncoding, contentType: String?) -> String {
+        switch encoding {
+        case .utf8:
+            return Redactor.maskBody(body, contentType: contentType)
+        case .base64:
+            guard let data = MockBodyEncoding.bytes(base64: body), let text = String(data: data, encoding: .utf8) else { return body }
+            let masked = Redactor.maskBody(text, contentType: contentType)
+            return masked == text ? body : Data(masked.utf8).base64EncodedString()
+        }
+    }
 
     // MARK: - Matching
 

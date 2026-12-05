@@ -2,6 +2,7 @@ package dev.bugeye.runtime.network
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
@@ -18,14 +21,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.export.ExportActions
 import dev.bugeye.runtime.repeats.RepeatCallsContent
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.CaptionText
@@ -36,6 +42,7 @@ import dev.bugeye.runtime.theme.SearchBarShape
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.VGap
 import java.util.Date
+import kotlinx.coroutines.launch
 import dev.bugeye.network.HttpExchange
 
 /** Calls rendered per page. The buffer holds 500, which is far too many rows to compose at once. */
@@ -73,6 +80,10 @@ private fun TrafficContent(
 ) {
     var query by remember { mutableStateOf("") }
     var visibleCount by remember { mutableIntStateOf(LIST_PAGE_SIZE) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exportMenuOpen by remember { mutableStateOf(false) }
+    var exportError by remember { mutableStateOf<String?>(null) }
 
     val filtered = remember(exchanges, query) {
         exchanges.filter { it.matchesQuery(query) }
@@ -114,6 +125,33 @@ private fun TrafficContent(
                 color = OnSurfaceMutedColor,
                 modifier = Modifier.weight(1f),
             )
+            Box {
+                TextButton(onClick = { exportMenuOpen = true }, enabled = exchanges.isNotEmpty()) {
+                    CaptionText(text = "Export HAR", color = AccentColor)
+                }
+                DropdownMenu(
+                    expanded = exportMenuOpen,
+                    onDismissRequest = { exportMenuOpen = false },
+                    containerColor = BugeyeTheme.surfaceRaised,
+                ) {
+                    fun export(calls: List<HttpExchange>) {
+                        exportMenuOpen = false
+                        exportError = null
+                        scope.launch { exportError = ExportActions.shareHar(context, calls) }
+                    }
+                    if (filtered.size != exchanges.size) {
+                        DropdownMenuItem(
+                            text = { CaptionText(text = "Export ${filtered.size} filtered calls", color = OnSurfaceColor) },
+                            onClick = { export(filtered) },
+                            enabled = filtered.isNotEmpty(),
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { CaptionText(text = "Export all ${exchanges.size} calls", color = OnSurfaceColor) },
+                        onClick = { export(exchanges) },
+                    )
+                }
+            }
             WipeDataButton(
                 dialogTitle = "Clear captured calls?",
                 dialogText = "Discards all ${exchanges.size} calls in the buffer. " +
@@ -123,6 +161,10 @@ private fun TrafficContent(
                     visibleCount = LIST_PAGE_SIZE
                 },
             )
+        }
+
+        exportError?.let {
+            CaptionText(text = it, color = ErrorColor, modifier = Modifier.padding(horizontal = 20.dp))
         }
 
         if (filtered.isEmpty()) {

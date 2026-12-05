@@ -3,7 +3,10 @@ package dev.bugeye.runtime.mocking
 import android.content.Context
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.LegacyMigration
+import dev.bugeye.runtime.persist.LegacyPrefs
 import dev.bugeye.runtime.persist.LoadGate
+import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
@@ -25,10 +28,12 @@ import org.json.JSONObject
  */
 internal class MockBook(
     private val dir: StorageDir,
+    private val legacyPrefs: (() -> LegacyPrefs?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
+        legacyPrefs = { SharedPreferencesLegacy(context, LEGACY_PREFS) },
     )
 
     private val lock = Any()
@@ -77,6 +82,7 @@ internal class MockBook(
 
     private fun load() {
         try {
+            legacyPrefs?.invoke()?.let { LegacyMigration.migrateMockRules(it, file) }
             val read = file.readDocument { parse(it) }
             if (read is SpecFile.DocumentRead.Loaded) {
                 synchronized(lock) { _rules.value = read.value }
@@ -89,6 +95,8 @@ internal class MockBook(
     companion object {
         const val FORMAT = "bugeye/mock-rules"
         const val FILE_NAME = "mock-rules.json"
+        const val LEGACY_PREFS = "bugeye_mocks"
+        const val LEGACY_KEY = "rules"
 
         /** The rules of a `mock-rules.json` document. A bad rule is skipped; a missing `rules` array is an error. */
         fun parse(root: JSONObject): List<MockRule> = SpecJson.lossy(SpecJson.requiredArray(root, "rules"), MockRule::fromJson)

@@ -4,7 +4,10 @@ import android.content.Context
 import dev.bugeye.FlagsListener
 import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.LegacyMigration
+import dev.bugeye.runtime.persist.LegacyPrefs
 import dev.bugeye.runtime.persist.LoadGate
+import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import java.io.File
@@ -25,10 +28,12 @@ import org.json.JSONObject
  */
 internal class FlagBoard(
     private val dir: StorageDir,
+    private val legacyPrefs: (() -> LegacyPrefs?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
+        legacyPrefs = { SharedPreferencesLegacy(context, LEGACY_PREFS) },
     )
 
     private val listeners = CopyOnWriteArrayList<FlagsListener>()
@@ -86,6 +91,7 @@ internal class FlagBoard(
 
     private fun load() {
         try {
+            legacyPrefs?.invoke()?.let { LegacyMigration.migrateFlags(it, file) }
             val read = file.readDocument { parse(it) }
             if (read is SpecFile.DocumentRead.Loaded) {
                 // Anything set before the load finished (a gate timeout) wins over what was on disk.
@@ -99,6 +105,9 @@ internal class FlagBoard(
     companion object {
         const val FORMAT = "bugeye/flags"
         const val FILE_NAME = "flags.json"
+        const val LEGACY_PREFS = "bugeye_flags"
+        const val LEGACY_KEY_ENABLED = "enabled"
+        const val LEGACY_KEY_DISABLED = "disabled"
 
         /** The overrides of a `flags.json` document; anything but a boolean value is an error. */
         fun parse(root: JSONObject): Map<String, Boolean> {

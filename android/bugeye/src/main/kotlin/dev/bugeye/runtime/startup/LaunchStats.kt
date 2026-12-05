@@ -2,6 +2,7 @@ package dev.bugeye.runtime.startup
 
 import android.content.Context
 import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.LegacyMigration
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
@@ -83,10 +84,12 @@ internal data class LaunchRecord(
  */
 internal class LaunchStats(
     private val dir: StorageDir,
+    private val legacyFile: (() -> File?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
+        legacyFile = { File(context.filesDir, LEGACY_FILE_NAME) },
     )
 
     private val file: SpecFile by lazy { newFile(dir.file(FILE_NAME)) }
@@ -122,6 +125,7 @@ internal class LaunchStats(
     }
 
     private fun load() {
+        legacyFile?.invoke()?.let { LegacyMigration.migrateLaunchStats(it, file) }
         val read = file.readDocument { parse(it) }
         if (read is SpecFile.DocumentRead.Loaded) {
             // Samples taken before the load finished are already in `onDisk`, after the loaded ones.
@@ -133,6 +137,7 @@ internal class LaunchStats(
     companion object {
         const val FORMAT = "bugeye/launch-stats"
         const val FILE_NAME = "launch-stats.json"
+        const val LEGACY_FILE_NAME = "bugeye_launch_stats.json"
         const val MAX_SAMPLES = 11
 
         /** The samples of a `launch-stats.json` document, oldest first. A bad sample is skipped. */

@@ -4,7 +4,6 @@ import UIKit
 final class HangWatcher {
     static let shared = HangWatcher(store: .shared)
 
-    /// Apple's hang threshold.
     static let defaultThreshold: TimeInterval = 0.25
 
     private let store: CrashLog
@@ -16,7 +15,7 @@ final class HangWatcher {
     private var thread: Thread?
     private var observers: [NSObjectProtocol] = []
 
-    /// Test hook: called on the watchdog thread with each captured freeze stack, while main is still stuck.
+    /// Test hook, called on the watchdog thread while main is still stuck.
     var onFreezeCaptured: (([StackFrame]) -> Void)? {
         get { locked { freezeHook } }
         set { locked { freezeHook = newValue } }
@@ -49,10 +48,8 @@ final class HangWatcher {
         observers.removeAll()
     }
 
-    // MARK: - Watchdog
-
     private func watch() {
-        // Prevents the main thread's id from being computed lazily mid-freeze.
+        // Keeps the main thread's id from being computed lazily mid-freeze.
         _ = MachStats.mainThreadId
         while locked({ running }) {
             guard locked({ appIsActive }) else {
@@ -65,7 +62,6 @@ final class HangWatcher {
             Thread.sleep(forTimeInterval: threshold)
             guard !ping.isAnswered else { continue }
 
-            // Frozen. The stack now is the stack of the freeze.
             let stack = MachStats.mainThreadBacktrace()
             let threads = MachStats.threads()
             let footprint = MachStats.memoryFootprint()
@@ -81,15 +77,12 @@ final class HangWatcher {
         }
     }
 
-    /// What else was true while the main thread was stuck.
     struct FreezeContext {
-        /// The main thread's CPU share at detection: busy (~100) computing, or idle (~0) waiting.
         var mainCPU: Double?
         var footprint: UInt64?
         var debuggerAttached = false
     }
 
-    /// The Exceptions-log entry for one freeze. The list shows `type`, so it names the culprit.
     static func record(duration: TimeInterval, startedAt: Date, stack: [StackFrame],
                        context: FreezeContext) -> CrashEntry {
         let mainCPU = context.mainCPU
@@ -103,7 +96,6 @@ final class HangWatcher {
             "debugger-attached": debugger ? "yes — a breakpoint pause also looks like a freeze" : "no"
         ]
         if let mainCPU {
-            // Busy (~100) = the main thread was computing; idle (~0) = it was waiting on something.
             details["main-thread-cpu"] = String(format: "%.0f%% (%@)", mainCPU, mainCPU > 50 ? "busy computing" : "waiting/blocked")
         }
         if let footprint { details["memory-mb"] = String(format: "%.0f", Double(footprint) / 1_048_576) }
@@ -135,7 +127,6 @@ final class HangWatcher {
     }
 }
 
-/// One round trip to the main queue.
 private final class Ping {
     private let lock = NSLock()
     private var answered: Date?

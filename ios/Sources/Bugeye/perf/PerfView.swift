@@ -99,7 +99,6 @@ struct PerfView: View {
         .bugeyeCard()
     }
 
-    /// The top ten, and always the main thread even when idle.
     private var visibleThreads: [ThreadInfo] {
         var top = Array(monitor.threads.prefix(10))
         if !top.contains(where: \.isMain), let main = monitor.threads.first(where: \.isMain) {
@@ -229,7 +228,7 @@ struct PerfView: View {
     }
 
     private func capture(_ thread: ThreadInfo) {
-        // Never from the thread being captured; the main thread can't capture itself.
+        // Never from the thread being captured: main can't capture itself.
         DispatchQueue.global(qos: .userInitiated).async {
             let frames = MachStats.backtrace(ofThreadWithId: thread.id)
             DispatchQueue.main.async {
@@ -265,7 +264,7 @@ private struct GaugesSection: View {
                 gauge("Frame rate", sample?.fps.map { "\($0) fps" } ?? "—", "smooth is 60 / 120",
                       warn: (sample?.fps ?? 60) < 45)
             }
-            .fixedSize(horizontal: false, vertical: true)   // equal-height tiles
+            .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text("Thermal: \(Self.thermalText(thermal))")
                     .font(.caption2.weight(.semibold))
@@ -311,7 +310,6 @@ private struct GaugesSection: View {
     }
 }
 
-/// A line over the last two minutes, scaled to its own range, with the max labelled.
 struct Sparkline: View {
     let label: String
     let values: [Double]

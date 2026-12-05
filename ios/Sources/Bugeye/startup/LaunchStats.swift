@@ -2,18 +2,15 @@ import Foundation
 import Combine
 import UIKit
 
-/// Launch timings (`launch-stats.json`). The in-memory samples update at once on the caller's
-/// thread (main); the file is read and written on the I/O queue, with writes coalesced (one about a
-/// second after the last change, and one when the app goes to the background).
+/// Samples update on main at once. File work runs on the I/O queue, with writes coalesced.
 final class LaunchStats: ObservableObject {
     static let shared = LaunchStats(fileURL: BugeyeStorage.fileURL("launch-stats.json"),
                                     legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_benchmarks.json"))
     static let maxSamples = 11
 
-    /// Newest first per metric. Main thread only.
+    /// Main thread only.
     @Published private(set) var samples: [LaunchMetric: [LaunchSample]] = [:]
 
-    /// Why changes are not being saved, if they are not. Published on main after the load.
     @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let file: SpecFile?
@@ -23,7 +20,6 @@ final class LaunchStats: ObservableObject {
     private var coalescer: WriteCoalescer!
     private var observers: [NSObjectProtocol] = []
 
-    /// `writeDelay` is how long a change waits for others before it is written.
     init(fileURL: URL?, legacyFileURL: URL? = nil, writeDelay: TimeInterval = 1) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/launch-stats") }
         self.legacyFileURL = legacyFileURL
@@ -39,7 +35,6 @@ final class LaunchStats: ObservableObject {
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
 
-    /// Writes any change not yet written, and waits for it. Tests only.
     func flush() {
         BugeyeStorage.sync { _ = coalescer.runNow() }
     }
@@ -84,14 +79,13 @@ final class LaunchStats: ObservableObject {
         merge(file.readDocument(LaunchStatsDocument.self))
     }
 
-    /// Protected data became available: read again if the first read failed, and write what was added since.
+    /// Protected data is readable now: retry a failed read and write what was added since.
     private func retryLoad() {
         guard let file, file.readOnlyReason == .unreadable else { return }
         merge(file.readDocument(LaunchStatsDocument.self))
         coalescer.markDirty()
     }
 
-    /// A write failed or recovered.
     private func publishNotice() {
         let reason = file?.noticeReason
         DispatchQueue.main.async { [self] in readOnlyReason = reason }

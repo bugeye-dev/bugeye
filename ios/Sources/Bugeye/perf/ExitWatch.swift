@@ -2,7 +2,6 @@ import Foundation
 import Combine
 import UIKit
 
-/// The `session-state.json` body: internal state, not part of the spec's exports.
 struct SessionStateDocument: Codable {
     var marker: ExitMarker
 }
@@ -14,7 +13,6 @@ struct ExitMarker: Codable, Equatable {
     var cleanExit = false
     var footprintMB: Double?
     var peakFootprintMB: Double?
-    /// Headroom before the memory limit; nil on the simulator.
     var availableMB: Double?
     var memoryWarnings = 0
     var debuggerAttached = false
@@ -22,21 +20,15 @@ struct ExitMarker: Codable, Equatable {
 }
 
 enum PreviousRun: Equatable {
-    /// First launch with the tools, or the marker was cleared.
     case unknown
     case clean
-    /// An uncaught exception was recorded during it (already in the Exceptions log).
     case crashed(type: String)
-    /// Ended in the foreground with no clean exit and no exception.
     case killed(ExitMarker)
-    /// Same, but a debugger was attached — almost always Xcode's Stop button, not a bug.
+    /// A debugger was attached: almost always Xcode's Stop button, not a bug.
     case stoppedByDebugger(ExitMarker)
 }
 
-/// Tracks whether the last run ended cleanly. Its marker is rewritten every few seconds, so all of
-/// its work runs on `BugeyeStorage.criticalQueue` (shared with the crash log, never with bulk
-/// stores); the lifecycle handlers that must land before the
-/// process is suspended wait for it (the marker is one of the two synchronous writes).
+/// All work runs on `BugeyeStorage.criticalQueue`; the lifecycle handlers wait for it.
 final class ExitWatch: ObservableObject {
     static let shared = ExitWatch(fileURL: BugeyeStorage.fileURL("session-state.json"),
                                   legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_session.json"),
@@ -62,16 +54,14 @@ final class ExitWatch: ObservableObject {
         marker = ExitMarker(startedAt: Date(), lastUpdate: Date(), build: build)
     }
 
-    /// Call once at launch, before anything else can crash. Returns at once: the previous run is
-    /// read and judged on the I/O queue, and `previous` is published to main.
+    /// Call once at launch, before anything else can crash.
     func start() {
-        // Queued first, so the previous marker is read before any lifecycle write replaces it.
+        // Queued first, so the previous marker is read before a lifecycle write replaces it.
         queue.async { [self] in begin() }
         observeLifecycle()
         startTimer()
     }
 
-    /// Waits for pending I/O. Tests only.
     func flush() { BugeyeStorage.flushCritical() }
 
     /// On the I/O queue.
@@ -90,13 +80,10 @@ final class ExitWatch: ObservableObject {
         DispatchQueue.main.async { self.previous = verdict }
     }
 
-    // MARK: - Verdict
-
     static func classify(_ previous: ExitMarker?, records: [CrashEntry]) -> PreviousRun {
         guard let previous else { return .unknown }
         guard previous.inForeground, !previous.cleanExit else { return .clean }
-        // Only `.uncaught` counts: it is written solely by the exception handler. Errors the app
-        // logs itself (`.handledError`) say nothing about how the run ended.
+        // Only `.uncaught` counts: handled errors say nothing about how the run ended.
         if let exception = records.first(where: { $0.kind == .uncaught && $0.timestamp >= previous.startedAt }) {
             return .crashed(type: exception.type)
         }
@@ -139,8 +126,6 @@ final class ExitWatch: ObservableObject {
             details: details
         )
     }
-
-    // MARK: - Keeping the marker current
 
     private func observeLifecycle() {
         let center = NotificationCenter.default

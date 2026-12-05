@@ -1,8 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// The Exceptions log is the one Bugeye log that must survive a relaunch — that is the whole
-/// point of it after a crash — so persistence is tested against a real file.
 final class CrashLogTests: XCTestCase {
 
     private var fileURL: URL!
@@ -78,8 +76,6 @@ final class CrashLogTests: XCTestCase {
         XCTAssertTrue(relaunched.records.isEmpty)
     }
 
-    // MARK: - Sources
-
     private func transaction(status: Int?, failed: String? = nil, mockRule: String? = nil,
                              reachedNetwork: Bool = false) -> HttpExchange {
         var request = URLRequest(url: URL(string: "https://x.test/api/v1/items?page=2")!)
@@ -131,8 +127,6 @@ final class CrashLogTests: XCTestCase {
         XCTAssertEqual(record.kind, .diagnostic)
         XCTAssertEqual(record.message, "Main thread blocked for 3.5 s")
     }
-
-    // MARK: - Eviction and handled errors
 
     private func fatal(_ index: Int) -> CrashEntry {
         CrashEntry(kind: .uncaught, type: "NSRangeException", message: "fatal \(index)", stackTrace: nil,

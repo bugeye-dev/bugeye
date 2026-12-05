@@ -3,22 +3,15 @@ import Combine
 
 struct CrashEntry: Identifiable, Equatable {
     enum Kind: String {
-        /// Uncaught NSException, caught in-process.
         case uncaught = "UNCAUGHT"
-        /// Crash reported by MetricKit on a later launch.
         case crash = "CRASH"
-        /// An error the app caught and chose to log (`Bugeye.logError`). The app kept running.
         case handledError = "HANDLED"
-        /// Hang, CPU or disk-write exception reported by MetricKit.
         case diagnostic = "DIAGNOSTIC"
         case breadcrumb = "BREADCRUMB"
-        /// Main thread unresponsive >= 250 ms, caught live by HangWatcher with its stack.
         case hang = "FREEZE"
-        /// The previous session ended in the foreground with no clean exit and no exception:
-        /// a Swift crash, an out-of-memory kill or a watchdog kill (ExitWatch).
+        /// Foreground exit with no clean exit and no exception: Swift crash, OOM or watchdog kill.
         case abnormalExit = "KILLED"
 
-        /// The spec v1 name written to disk.
         var specName: String {
             switch self {
             case .uncaught: return "uncaught"
@@ -47,10 +40,9 @@ struct CrashEntry: Identifiable, Equatable {
     let stackTrace: String?
     let threadName: String?
     let timestamp: Date
-    /// Extra context, e.g. MetricKit's last screen and whether a call was active.
     var details: [String: String] = [:]
 
-    /// The record with its message and stack trace held to 64 KiB each.
+    /// Message and stack trace are held to 64 KiB each.
     func capped() -> CrashEntry {
         CrashEntry(id: id, kind: kind, type: type,
                    message: FieldCap.truncate(message, toBytes: FieldCap.message),
@@ -58,7 +50,7 @@ struct CrashEntry: Identifiable, Equatable {
                    threadName: threadName, timestamp: timestamp, details: details)
     }
 
-    /// Entries that record the app actually dying. Eviction keeps these over everything else.
+    /// Records of the app dying. Eviction keeps these over everything else.
     var isFatal: Bool {
         switch kind {
         case .uncaught, .crash, .abnormalExit: return true
@@ -66,7 +58,6 @@ struct CrashEntry: Identifiable, Equatable {
         }
     }
 
-    /// The outcome label, ("crashed the app", "breadcrumb").
     var outcome: String {
         switch kind {
         case .uncaught: return "crashed the app"
@@ -121,45 +112,35 @@ extension CrashEntry: Codable {
     }
 }
 
-/// The crash log (`crashes.jsonl`). All state lives on `BugeyeStorage.criticalQueue`, apart from the
-/// bulk stores, so the crash path never waits behind them; `records` is the main-actor mirror,
-/// published after each change.
+/// State lives on `criticalQueue`, apart from bulk stores, so the crash path never waits.
 final class CrashLog: ObservableObject {
     static let shared = CrashLog(fileURL: BugeyeStorage.fileURL("crashes.jsonl"),
                                  legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_exceptions.jsonl"))
     static let capacity = 200
-    /// Fatal entries are the last to go: while the log is over capacity, non-fatal entries
-    /// (breadcrumbs, handled errors, hangs, diagnostics) are evicted first, oldest first. The
-    /// newest `fatalReserve` fatal entries are therefore never pushed out by anything else.
+    /// The newest `fatalReserve` fatal entries are never pushed out by non-fatal ones.
     static let fatalReserve = 50
 
-    /// One line of the file. `entry` is nil for a line this build does not understand (an unknown
-    /// `kind`): it is kept as raw bytes, counts toward the cap, is trimmed by position like any
-    /// unprotected record, and is copied byte-for-byte when the file is rewritten.
+    /// A line with an unknown `kind` is kept as raw bytes and copied back as is on rewrite.
     struct StoredLine {
         let entry: CrashEntry?
         let raw: Data
         var isFatal: Bool { entry?.isFatal ?? false }
     }
 
-    /// Newest first. Published on main; the file is the source of truth across launches.
     @Published private(set) var records: [CrashEntry] = []
-    /// Why new entries are not being saved, if they are not. Published on main after the load.
     @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let file: SpecFile?
     private let legacyFileURL: URL?
     private var observer: NSObjectProtocol?
     private var queue: DispatchQueue { BugeyeStorage.criticalQueue }
-    /// On `criticalQueue` only. Newest first, mirrors the file.
+    /// On `criticalQueue` only.
     private var lines: [StoredLine] = []
-    /// On `criticalQueue` only. True when the file holds more than `capacity` lines or a corrupt
-    /// line, or an entry could not be written: the next write rewrites the whole file.
+    /// On `criticalQueue` only. True when the next write must rewrite the whole file.
     private var needsRewrite = false
-    /// On `criticalQueue` only. True when an entry is in memory but could not be written.
+    /// On `criticalQueue` only. True when an entry is in memory but not on disk.
     private var hasUnsaved = false
 
-    /// Tests pass their own file; the app uses `shared`. Loading starts at once, off the main thread.
     init(fileURL: URL?, legacyFileURL: URL? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/crash-log") }
         self.legacyFileURL = legacyFileURL
@@ -169,12 +150,9 @@ final class CrashLog: ObservableObject {
 
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
 
-    /// Waits for pending I/O. Tests only.
     func flush() { BugeyeStorage.flushCritical() }
 
-    /// Records an entry. Asynchronous, except `synchronous: true` for the crash path, where the
-    /// process is about to die and the line must be on disk before this returns. Safe from any
-    /// thread; never call it from a signal handler.
+    /// Async, except `synchronous: true` for the crash path. Never call it from a signal handler.
     func record(_ record: CrashEntry, synchronous: Bool = false) {
         let entry = record.capped()
         if synchronous {
@@ -207,10 +185,9 @@ final class CrashLog: ObservableObject {
 
     // MARK: - On the critical queue
 
-    /// The records as of now, newest first. Call on `criticalQueue` only.
+    /// Call on `criticalQueue` only.
     var recordsOnQueue: [CrashEntry] { lines.compactMap(\.entry) }
 
-    /// Adds an entry from code already running on `criticalQueue`.
     func recordOnQueue(_ entry: CrashEntry) { apply(entry.capped()) }
 
     private func load() {
@@ -219,8 +196,7 @@ final class CrashLog: ObservableObject {
         merge(file.readLines())
     }
 
-    /// Protected data became available: read again if the first read failed, and write what was
-    /// recorded in the meantime.
+    /// Protected data is readable now: retry a failed read and write what piled up.
     private func retryLoad() {
         guard let file, file.readOnlyReason == .unreadable else { return }
         merge(file.readLines())
@@ -235,8 +211,7 @@ final class CrashLog: ObservableObject {
                 do {
                     loaded.append(StoredLine(entry: try decoder.decode(CrashEntry.self, from: raw).capped(), raw: raw))
                 } catch {
-                    // An unknown kind is newer content: keep its bytes. Anything else (a torn last
-                    // line, bad JSON, a missing field) is corrupt and is dropped on the next rewrite.
+                    // An unknown kind is newer content, so keep its bytes. Anything else is corrupt and dropped.
                     if error is UnknownContentError {
                         loaded.append(StoredLine(entry: nil, raw: raw))
                     } else {
@@ -247,11 +222,10 @@ final class CrashLog: ObservableObject {
             needsRewrite = needsRewrite || droppedCorrupt || loaded.count > Self.capacity
             var onDisk = Array(loaded.reversed())
             Self.trim(&onDisk, isFatal: \.isFatal)
-            // Anything recorded before the load finished is already in `lines`, newest first.
             lines = lines + onDisk
             Self.trim(&lines, isFatal: \.isFatal)
         }
-        // Entries recorded while the file could not be read are in `lines` only: write them now.
+        // Entries recorded while the file was unreadable live only in `lines`, so write them now.
         if file?.readOnlyReason == nil, hasUnsaved { writeAll() }
         publish()
     }
@@ -275,7 +249,6 @@ final class CrashLog: ObservableObject {
         publish()
     }
 
-    /// Rewrites the file from `lines`: every kept line byte-for-byte, understood or not.
     private func writeAll() {
         guard let file else { return }
         let written = file.rewrite(lines: lines.reversed().map(\.raw).filter { !$0.isEmpty })
@@ -283,16 +256,11 @@ final class CrashLog: ObservableObject {
         hasUnsaved = !written
     }
 
-    /// Brings `list` (newest first) back to `capacity`.
-    /// Everything except the newest `fatalReserve` fatal entries ages out together, oldest first,
-    /// whatever its kind: a long crash history must not stop new breadcrumbs and handled errors
-    /// from being recorded. `list` is newest first.
+    /// Everything but the newest `fatalReserve` fatal entries ages out together, oldest first.
     static func trim(_ list: inout [CrashEntry]) {
         trim(&list, isFatal: \.isFatal)
     }
 
-    /// The same rule for any element type, so lines kept as raw bytes (not understood) are
-    /// trimmed by position as unprotected records.
     static func trim<Element>(_ list: inout [Element], isFatal: (Element) -> Bool) {
         guard list.count > capacity else { return }
         var protected = Set<Int>()

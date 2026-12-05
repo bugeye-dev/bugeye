@@ -100,7 +100,6 @@ struct CrashListView: View {
         }
     }
 
-    /// What is and is not captured, stated plainly rather than implied.
     static let scopeNote = """
     Captured on iOS: uncaught Objective-C exceptions (saved before the app dies), freezes of 250 ms \
     or more with the main thread's stack (caught live), sessions that died in the foreground with no \

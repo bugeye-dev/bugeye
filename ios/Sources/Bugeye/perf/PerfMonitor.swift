@@ -4,7 +4,6 @@ import UIKit
 
 final class PerfMonitor: ObservableObject {
     static let shared = PerfMonitor()
-    /// Two minutes of one-second samples.
     static let historyLength = 120
 
     struct Sample: Equatable {
@@ -12,13 +11,11 @@ final class PerfMonitor: ObservableObject {
         /// All threads together, % of one core (can exceed 100).
         let cpu: Double
         let footprintMB: Double
-        /// Headroom before iOS kills the app; nil on the simulator.
         let availableMB: Double?
         let fps: Int?
     }
 
     @Published private(set) var history: [Sample] = []
-    /// Busiest first.
     @Published private(set) var threads: [ThreadInfo] = []
     @Published private(set) var peakFootprintMB: Double = 0
     @Published private(set) var memoryWarnings: [Date] = []
@@ -42,7 +39,7 @@ final class PerfMonitor: ObservableObject {
         })
     }
 
-    /// Start sampling (main thread). Balanced by `release()`.
+    /// Main thread. Balanced by `release()`.
     func acquire() {
         clients += 1
         guard clients == 1 else { return }
@@ -79,8 +76,6 @@ final class PerfMonitor: ObservableObject {
     }
 }
 
-/// Frames actually drawn per second, from a display link on the main run loop. A frozen or
-/// overloaded main thread shows up here first: 60 (or 120 on ProMotion) is smooth.
 final class FrameCounter: NSObject {
     private var link: CADisplayLink?
     private let lock = NSLock()

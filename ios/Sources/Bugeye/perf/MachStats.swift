@@ -3,10 +3,9 @@ import Darwin
 import os
 
 struct ThreadInfo: Identifiable, Equatable {
-    /// System-wide thread id (stable for the thread's life, unlike a Mach port name).
+    /// System-wide thread id, stable for the thread's life unlike a Mach port name.
     let id: UInt64
     let name: String
-    /// Share of one core, 0–100. App total can exceed 100 on a multi-core device.
     let cpuPercent: Double
     let state: String
     let isMain: Bool
@@ -15,19 +14,14 @@ struct ThreadInfo: Identifiable, Equatable {
 struct StackFrame: Equatable {
     let index: Int
     let address: UInt
-    /// Binary the frame is in, e.g. `MyApp.debug.dylib`, `UIKitCore`.
     let image: String
-    /// Demangled function name, or nil when the binary is stripped. In a stripped (Release) build
-    /// dladdr can only name the nearest exported symbol, so trust `imageOffset` over this there.
+    /// Nil when stripped: Release builds only name the nearest exported symbol, so trust `imageOffset`.
     let symbol: String?
-    /// Bytes into `symbol`.
     let symbolOffset: UInt
-    /// address − image load address: what `atos -l` / a dSYM needs when `symbol` is nil or approximate.
+    /// Address minus image load address: what `atos -l` or a dSYM needs.
     let imageOffset: UInt
-    /// True for frames in the app's own binary (which includes every SPM module it links).
     let isAppCode: Bool
 
-    /// An app frame worth naming as a culprit — not the entry point every stack bottoms out in.
     var isInformativeAppFrame: Bool {
         guard isAppCode, let symbol else { return false }
         // `$main` (the @main type), `main`, and the entry Xcode adds to Debug builds.
@@ -46,7 +40,6 @@ struct StackFrame: Equatable {
 enum MachStats {
     // MARK: - Memory
 
-    /// What iOS counts against the app's memory limit (Xcode's memory gauge shows the same number).
     static func memoryFootprint() -> UInt64? {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
@@ -58,7 +51,7 @@ enum MachStats {
         return result == KERN_SUCCESS ? info.phys_footprint : nil
     }
 
-    /// How much more the app may allocate before iOS kills it. nil on the simulator, which has no limit.
+    /// Nil on the simulator, which has no limit.
     static func availableMemory() -> UInt64? {
         let available = os_proc_available_memory()
         return available > 0 ? UInt64(available) : nil
@@ -66,9 +59,7 @@ enum MachStats {
 
     // MARK: - Threads
 
-    /// The main thread's system-wide id. Recorded by BugeyeHub.install (main thread) at launch;
-    /// never fetched with DispatchQueue.main.sync, which would deadlock the freeze watchdog during
-    /// the very freeze it is trying to capture.
+    /// Recorded on main at launch. Never fetch it with main.sync: that deadlocks the freeze watchdog.
     private(set) static var mainThreadId: UInt64 = Thread.isMainThread ? currentThreadId : 0
 
     /// Call on the main thread.
@@ -83,7 +74,6 @@ enum MachStats {
         return id
     }
 
-    /// Every thread in the app with its CPU share, busiest first.
     static func threads() -> [ThreadInfo] {
         var list: thread_act_array_t?
         var count: mach_msg_type_number_t = 0
@@ -106,7 +96,6 @@ enum MachStats {
         return result.sorted { $0.cpuPercent > $1.cpuPercent }
     }
 
-    /// Sum of every thread's share — what Xcode's CPU gauge shows.
     static func totalCPU(_ threads: [ThreadInfo]) -> Double {
         threads.reduce(0) { $0 + $1.cpuPercent }
     }
@@ -122,7 +111,7 @@ enum MachStats {
     // MARK: - Backtraces
 
     static let maxFrames = 128
-    /// One capture at a time: the address buffer is shared and must not be allocated on demand.
+    /// One capture at a time: the shared address buffer must not be allocated on demand.
     private static let captureLock = NSLock()
     private static let addressBuffer = UnsafeMutablePointer<UInt>.allocate(capacity: maxFrames)
 
@@ -131,14 +120,13 @@ enum MachStats {
         backtrace(ofThreadWithId: mainThreadId)
     }
 
-    /// Captures the stack of the thread with this id. Empty if it is the calling thread or gone.
     static func backtrace(ofThreadWithId id: UInt64) -> [StackFrame] {
         guard id != currentThreadId, let port = port(ofThreadWithId: id) else { return [] }
         defer { mach_port_deallocate(mach_task_self_, port) }
         return symbolicate(rawBacktrace(of: port))
     }
 
-    /// Raw return addresses, newest first. The thread must not be the calling thread.
+    /// The thread must not be the calling thread.
     static func rawBacktrace(of thread: thread_t) -> [UInt] {
         captureLock.lock()
         defer { captureLock.unlock() }
@@ -147,8 +135,7 @@ enum MachStats {
         return Array(UnsafeBufferPointer(start: addressBuffer, count: count))
     }
 
-    /// Suspends `thread`, walks its frame pointers into `buffer`, resumes it. Returns the frame count.
-    /// NOTHING between suspend and resume may allocate or take a lock — see the file header.
+    /// Nothing between suspend and resume may allocate or take a lock.
     private static func backtrace(of thread: thread_t, into buffer: UnsafeMutablePointer<UInt>) -> Int {
         // Read before suspending: the first access to a static can take the runtime's once-lock.
         let limit = maxFrames
@@ -164,7 +151,6 @@ enum MachStats {
         var count = 0
         buffer[count] = stripPointerAuthentication(programCounter)
         count += 1
-        // Each frame record is { caller's frame pointer, return address }.
         var record: (UInt, UInt) = (0, 0)
         var firstReturn: UInt = 0
         while framePointer != 0, count < limit, readFrameRecord(at: framePointer, into: &record) {
@@ -173,11 +159,11 @@ enum MachStats {
             if firstReturn == 0 { firstReturn = returnAddress }
             buffer[count] = returnAddress
             count += 1
-            // Stacks grow down: a caller's frame is always higher. Anything else is a corrupt chain.
+            // A caller's frame is always higher, since stacks grow down. Anything else is a corrupt chain.
             if record.0 <= framePointer { break }
             framePointer = record.0
         }
-        // A leaf function that has not pushed a frame yet only has its caller in the link register.
+        // A leaf that has not pushed a frame yet only has its caller in the link register.
         let strippedLink = stripPointerAuthentication(linkRegister)
         if strippedLink != 0, strippedLink != firstReturn, strippedLink != buffer[0], count < limit {
             var index = count
@@ -224,7 +210,7 @@ enum MachStats {
         #endif
     }
 
-    /// Reads 16 bytes at `address` without trusting it: a bad pointer returns false, not a crash.
+    /// Reads 16 bytes at `address` without trusting it: a bad pointer returns false.
     private static func readFrameRecord(at address: UInt, into record: inout (UInt, UInt)) -> Bool {
         var copied: vm_size_t = 0
         let size = vm_size_t(MemoryLayout<(UInt, UInt)>.size)
@@ -235,7 +221,7 @@ enum MachStats {
         return result == KERN_SUCCESS && copied == size
     }
 
-    /// arm64e signs return addresses; the top bits are a signature, not part of the address.
+    /// arm64e signs return addresses, so the top bits are a signature, not address.
     private static func stripPointerAuthentication(_ address: UInt) -> UInt {
         #if arch(arm64)
         return address & 0x0000_000F_FFFF_FFFF
@@ -255,7 +241,7 @@ enum MachStats {
         for index in 0..<Int(count) {
             let thread = list[index]
             if found == nil, identifier(of: thread) == id {
-                found = thread          // keep this right; the caller releases it
+                found = thread
             } else {
                 mach_port_deallocate(mach_task_self_, thread)
             }

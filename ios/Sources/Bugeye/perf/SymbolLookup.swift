@@ -8,7 +8,7 @@ private func bugeyeSwiftDemangle(_ mangledName: UnsafePointer<CChar>?,
                                    _ outputBufferSize: UnsafeMutablePointer<UInt>?,
                                    _ flags: UInt32) -> UnsafeMutablePointer<CChar>?
 
-/// libc++abi's demangler, for the C++ frames of SwiftUI's AttributeGraph and friends.
+/// libc++abi's demangler, for the C++ frames of SwiftUI's AttributeGraph.
 @_silgen_name("__cxa_demangle")
 private func bugeyeCxxDemangle(_ mangledName: UnsafePointer<CChar>?,
                                  _ outputBuffer: UnsafeMutablePointer<CChar>?,
@@ -16,14 +16,14 @@ private func bugeyeCxxDemangle(_ mangledName: UnsafePointer<CChar>?,
                                  _ status: UnsafeMutablePointer<Int32>?) -> UnsafeMutablePointer<CChar>?
 
 extension MachStats {
-    /// Looks up each address after the thread has been resumed (dladdr takes dyld's lock).
+    /// Looks up after the thread is resumed: dladdr takes dyld's lock.
     static func symbolicate(_ addresses: [UInt]) -> [StackFrame] {
         addresses.enumerated().map { index, address in
-            // A return address points just past the call; step back into the calling instruction.
+            // A return address points just past the call, so step back into it.
             let lookup = index == 0 ? address : address &- 1
             var info = Dl_info()
             guard dladdr(UnsafeRawPointer(bitPattern: lookup), &info) != 0 else {
-                // Code no binary claims — e.g. the hook Xcode installs to mirror os_log to its console.
+                // Code no binary claims, e.g. the hook Xcode installs to mirror os_log.
                 return StackFrame(index: index, address: address, image: "unregistered code", symbol: nil,
                                           symbolOffset: 0, imageOffset: address, isAppCode: false)
             }
@@ -38,15 +38,11 @@ extension MachStats {
         }
     }
 
-    /// True for code that ships inside the app bundle (its executable, debug dylib and embedded
-    /// frameworks) or in a test bundle, as opposed to system libraries.
     private static func isAppImage(path: String) -> Bool {
         guard !path.isEmpty else { return false }
         return path.hasPrefix(Bundle.main.bundlePath) || path.contains(".xctest/")
     }
 
-    /// Swift `$s5MyApp…` → `MyApp.Model.load() -> ()`, and C++
-    /// `_ZN2AG5Graph…` → `AG::Graph::…`; anything else unchanged.
     static func demangle(_ symbol: String) -> String {
         if symbol.hasPrefix("$s") || symbol.hasPrefix("_$s") || symbol.hasPrefix("$S") {
             return symbol.withCString { pointer -> String in

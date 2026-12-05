@@ -5,6 +5,7 @@ import WebKit
 /// Feeds a web view's visits and localStorage writes to the web history.
 public final class WebViewTracker: NSObject, WKScriptMessageHandler {
     static let messageName = "bugeyeStorage"
+    private static var controllerKey: UInt8 = 0
 
     private var sessionId: UUID?
     private let store: WebTrail
@@ -22,8 +23,13 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         to controller: WKUserContentController,
         store: WebTrail = .shared
     ) -> WebViewTracker {
+        guard BugeyeHub.isAllowedInThisBuild else { return WebViewTracker(store: store) }
+        // A second add of the same handler name raises, so a controller gets one tracker for good.
+        if let existing = objc_getAssociatedObject(controller, &controllerKey) as? WebViewTracker {
+            return existing
+        }
         let tracker = WebViewTracker(store: store)
-        guard BugeyeHub.isAllowedInThisBuild else { return tracker }
+        objc_setAssociatedObject(controller, &controllerKey, tracker, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         controller.addUserScript(
             WKUserScript(
                 source: storageObserverScript,

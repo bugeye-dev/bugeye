@@ -216,4 +216,105 @@ final class WebViewTrackingTests: XCTestCase {
         XCTAssertNil(host)
         XCTAssertNotNil(webView.navigationDelegate, "the proxy stays installed")
     }
+
+    private func track(_ webView: WKWebView) -> FinishingDelegate {
+        let host = FinishingDelegate()
+        WebViewTracker.track(webView, navigationDelegate: host, store: store)
+        return host
+    }
+
+    private func visit(requestedPath path: String, server: RedirectServer) -> WebVisit? {
+        store.sessions.first { $0.requestedURL == server.url(path).absoluteString }
+    }
+
+    func testAWebViewWithoutStartedOpensItsOwnVisit() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        let host = track(webView)
+
+        webView.load(URLRequest(url: server.url("/new")))
+        wait(for: [host.finished], timeout: 60)
+
+        XCTAssertEqual(store.sessions.count, 1)
+        let visit = try XCTUnwrap(store.sessions.first)
+        XCTAssertEqual(visit.requestedURL, server.url("/new").absoluteString)
+        XCTAssertEqual(visit.navigations.map(\.phase), [.started, .committed, .finished])
+    }
+
+    func testAWebViewClaimsTheVisitStartedJustBefore() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        let host = track(webView)
+        let id = store.startSession(requestedURL: server.url("/new"), authToken: "jwt")
+
+        webView.load(URLRequest(url: server.url("/new")))
+        wait(for: [host.finished], timeout: 60)
+
+        XCTAssertEqual(store.sessions.map(\.id), [id], "no second visit")
+        XCTAssertEqual(store.sessions.first?.navigations.map(\.phase), [.started, .committed, .finished])
+    }
+
+    func testTwoWebViewsLoadingAtOnceKeepSeparateVisits() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let first = makeWebView()
+        let second = makeWebView()
+        let firstHost = track(first)
+        let secondHost = track(second)
+
+        first.load(URLRequest(url: server.url("/one")))
+        second.load(URLRequest(url: server.url("/two")))
+        wait(for: [firstHost.finished, secondHost.finished], timeout: 60)
+
+        XCTAssertEqual(store.sessions.count, 2)
+        for path in ["/one", "/two"] {
+            let visit = try XCTUnwrap(visit(requestedPath: path, server: server))
+            XCTAssertEqual(visit.navigations.map(\.phase), [.started, .committed, .finished])
+            XCTAssertEqual(Set(visit.navigations.map(\.url)), [server.url(path).absoluteString])
+        }
+    }
+
+    func testASecondWebViewDoesNotClaimAVisitTheFirstHolds() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let first = makeWebView()
+        let second = makeWebView()
+        let firstHost = track(first)
+        let secondHost = track(second)
+        let id = store.startSession(requestedURL: server.url("/one"), authToken: nil)
+
+        first.load(URLRequest(url: server.url("/one")))
+        wait(for: [firstHost.finished], timeout: 60)
+        second.load(URLRequest(url: server.url("/two")))
+        wait(for: [secondHost.finished], timeout: 60)
+
+        XCTAssertEqual(store.sessions.count, 2)
+        let mine = try XCTUnwrap(store.sessions.first { $0.id == id })
+        XCTAssertEqual(Set(mine.navigations.map(\.url)), [server.url("/one").absoluteString])
+        XCTAssertNotNil(visit(requestedPath: "/two", server: server))
+    }
+
+    func testVisitsLoadedFromDiskAreNeverClaimed() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let earlier = store.startSession(requestedURL: server.url("/old-run"), authToken: nil)
+        store.flush()
+        settle()
+
+        let relaunched = WebTrail(fileURL: fileURL)
+        settle()
+        XCTAssertEqual(relaunched.sessions.map(\.id), [earlier])
+        let webView = makeWebView()
+        let host = FinishingDelegate()
+        WebViewTracker.track(webView, navigationDelegate: host, store: relaunched)
+
+        webView.load(URLRequest(url: server.url("/new")))
+        wait(for: [host.finished], timeout: 60)
+
+        XCTAssertEqual(relaunched.sessions.count, 2)
+        XCTAssertEqual(relaunched.sessions.first { $0.id == earlier }?.navigations.count, 0)
+        XCTAssertEqual(relaunched.sessions.first?.requestedURL, server.url("/new").absoluteString)
+    }
 }

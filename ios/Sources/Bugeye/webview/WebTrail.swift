@@ -24,6 +24,8 @@ final class WebTrail: ObservableObject {
     private var onDisk: [WebVisit] = []
     private var coalescer: WriteCoalescer!
     private var observers: [NSObjectProtocol] = []
+    // Visits opened by the host this run that no web view has taken; loaded ones never join.
+    private var unclaimed: Set<UUID> = []
 
     init(fileURL: URL?, legacyFileURL: URL? = nil, writeDelay: TimeInterval = 1) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/web-trail") }
@@ -51,11 +53,24 @@ final class WebTrail: ObservableObject {
             startedAt: Date(), requestedURL: requestedURL.absoluteString,
             authToken: authToken, attributes: attributes)
         sessions.insert(session, at: 0)
+        unclaimed.insert(session.id)
         if sessions.count > Self.maxSessions {
+            for dropped in sessions.suffix(sessions.count - Self.maxSessions) { unclaimed.remove(dropped.id) }
             sessions.removeLast(sessions.count - Self.maxSessions)
         }
         persist()
         return session.id
+    }
+
+    /// The visit for a web view's first main-frame load: the newest unclaimed one, else a new one.
+    func claimOrOpen(requestedURL: URL) -> UUID {
+        if let visit = sessions.first(where: { unclaimed.contains($0.id) }) {
+            unclaimed.remove(visit.id)
+            return visit.id
+        }
+        let id = startSession(requestedURL: requestedURL, authToken: nil)
+        unclaimed.remove(id)
+        return id
     }
 
     func setTitle(_ title: String?, for id: UUID) {
@@ -85,6 +100,7 @@ final class WebTrail: ObservableObject {
 
     func clear() {
         sessions.removeAll()
+        unclaimed.removeAll()
         coalescer.cancel()
         BugeyeStorage.ioQueue.async { [self] in
             onDisk = []

@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: secrets are masked in exports.
 - Android: real crashes are kept when the crash log is full.
 - Android: every `WebViewClient` callback is forwarded to the app.
+- iOS: each tracked web view keeps its own web history visit, so two web views no longer mix.
 - Android: the tools activity is no longer exported.
 - Android: `lintDebug` passes.
 - iOS: secrets are masked in exports, and web tokens are kept off disk.

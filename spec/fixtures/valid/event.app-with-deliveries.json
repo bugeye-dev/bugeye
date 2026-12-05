@@ -25,7 +25,10 @@
       "status": "sentWithChanges",
       "sentName": "Purchase",
       "sentProperties": {
-        "amount": 19.99
+        "amount": 19.99,
+        "currency": "EUR",
+        "gift": false,
+        "coupon": null
       },
       "droppedKeys": [
         "items",

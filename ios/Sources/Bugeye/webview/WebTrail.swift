@@ -47,9 +47,9 @@ final class WebTrail: ObservableObject {
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
 
-    func startSession(requestedURL: URL, authToken: String?) -> UUID {
+    func startSession(requestedURL: URL, authToken: String?, attributes: [String: String]? = nil) -> UUID {
         let session = WebVisit(startedAt: Date(), requestedURL: requestedURL.absoluteString,
-                               authToken: authToken)
+                               authToken: authToken, attributes: attributes)
         sessions.insert(session, at: 0)
         if sessions.count > Self.maxSessions {
             sessions.removeLast(sessions.count - Self.maxSessions)

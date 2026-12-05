@@ -70,7 +70,7 @@ class BugeyeFacadeTest {
         override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) = Unit
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun setGlobalProperties(properties: Map<String, Any?>) = Unit
-        override fun recordWebStorage(key: String, value: String) = Unit
+        override fun recordWebStorage(key: String, value: String, owner: Any?) = Unit
         override fun logError(throwable: Throwable, outcome: ErrorOutcome, message: String?) {
             errors += Triple(throwable, outcome, message)
         }
@@ -85,8 +85,8 @@ class BugeyeFacadeTest {
             payload: String?,
             attributes: Map<String, String>,
         ) = Unit
-        override fun recordWebStorageCleared() = Unit
-        override fun recordWebNavigation(url: String, phase: NavigationPhase) = Unit
+        override fun recordWebStorageCleared(owner: Any?) = Unit
+        override fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?) = Unit
         override fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) = Unit
     }
 

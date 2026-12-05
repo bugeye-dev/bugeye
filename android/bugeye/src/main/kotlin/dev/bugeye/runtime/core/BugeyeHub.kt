@@ -110,12 +110,12 @@ internal class BugeyeHub(private val application: Application, private val state
         webTrail.open(visit)
     }
 
-    override fun recordWebStorage(key: String, value: String) {
-        webTrail.addLocalStorage(key, value)
+    override fun recordWebStorage(key: String, value: String, owner: Any?) {
+        webTrail.addLocalStorage(key, value, owner)
     }
 
-    override fun recordWebNavigation(url: String, phase: NavigationPhase) {
-        webTrail.addNavigation(url, phase)
+    override fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?) {
+        webTrail.addNavigation(url, phase, owner)
     }
 
     companion object {

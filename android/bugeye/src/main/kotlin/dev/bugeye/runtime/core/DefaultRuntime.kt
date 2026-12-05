@@ -195,12 +195,14 @@ internal class DefaultRuntime(val state: RuntimeState, private val hubFactory: (
         dispatch { it.recordWebVisit(visit) }
     }
 
-    override fun recordWebStorage(key: String, value: String) = dispatch { it.recordWebStorage(key, value) }
+    override fun recordWebStorage(key: String, value: String, owner: Any?) =
+        dispatch { it.recordWebStorage(key, value, owner) }
 
-    override fun recordWebStorageCleared() = dispatch { it.recordWebStorage(WebVisit.CLEAR_KEY, "cleared") }
+    override fun recordWebStorageCleared(owner: Any?) =
+        dispatch { it.recordWebStorage(WebVisit.CLEAR_KEY, "cleared", owner) }
 
-    override fun recordWebNavigation(url: String, phase: NavigationPhase) =
-        dispatch { it.recordWebNavigation(url, phase) }
+    override fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?) =
+        dispatch { it.recordWebNavigation(url, phase, owner) }
 
     override fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) {
         val sample = LaunchSample(metric, durationMillis, System.currentTimeMillis())

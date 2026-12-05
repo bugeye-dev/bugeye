@@ -74,8 +74,8 @@ class DefaultRuntimeTest {
 
         override fun recordLaunchSample(sample: LaunchSample) = Unit
         override fun recordWebVisit(visit: WebVisit) = Unit
-        override fun recordWebStorage(key: String, value: String) = Unit
-        override fun recordWebNavigation(url: String, phase: NavigationPhase) = Unit
+        override fun recordWebStorage(key: String, value: String, owner: Any?) = Unit
+        override fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?) = Unit
     }
 
     private fun state(): RuntimeState {

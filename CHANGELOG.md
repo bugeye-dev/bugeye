@@ -43,6 +43,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: each tracked web view keeps its own web trail visit, so two web views no longer mix navigations and storage writes.
 - Android: streaming responses are captured without breaking the app's stream.
 - Android: secrets are masked in exports.
 - Android: real crashes are kept when the crash log is full.

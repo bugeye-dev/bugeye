@@ -14,6 +14,7 @@ import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.runtime.webview.WebVisit
 import dev.bugeye.webview.NavigationPhase
 import java.io.File
+import java.util.WeakHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,11 @@ internal class WebTrail(
 
     private var onDisk: List<WebSession> = emptyList()
 
+    // Weak so a destroyed web view frees its entry. Only visits opened in this run can be claimed.
+    private val ownerVisit = WeakHashMap<Any, String>()
+    private val openedThisRun = HashSet<String>()
+    private val claimed = HashSet<String>()
+
     private val readOnly = ReadOnlyState()
 
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
@@ -71,28 +77,34 @@ internal class WebTrail(
             },
             timestampMillis = incoming.timestampMillis,
         )
-        synchronized(lock) { _sessions.value = (listOf(session) + _sessions.value).take(MAX_SESSIONS) }
+        synchronized(lock) {
+            openedThisRun += session.id
+            _sessions.value = (listOf(session) + _sessions.value).take(MAX_SESSIONS)
+            forgetEvicted()
+        }
         writer.markDirty()
     }
 
     /**
-     * Attaches to the newest session, assuming one WebView is on screen at a time.
-     * The session opens at `loadUrl()`, before any injection runs. Writes with no session are dropped.
+     * Goes to the owner's visit. With no owner it goes to the newest visit.
+     * Writes from a web view that has not started a load yet are dropped.
      */
-    fun addLocalStorage(key: String, value: String) {
+    fun addLocalStorage(key: String, value: String, owner: Any? = null) {
         val write = if (key == WebVisit.CLEAR_KEY) {
             WebSession.StorageWrite(StorageOp.CLEAR, null, null)
         } else {
             WebSession.StorageWrite(StorageOp.SET, key, FieldCap.truncate(value, FieldCap.STORAGE_VALUE))
         }
-        updateNewest { session ->
+        update(owner) { session ->
             session.copy(localStorage = (session.localStorage + write).takeLast(MAX_ENTRIES_PER_SESSION))
         }
     }
 
-    fun addNavigation(url: String, phase: NavigationPhase) {
+    fun addNavigation(url: String, phase: NavigationPhase, owner: Any? = null) {
         val spec = phase.toSpec()
-        updateNewest { session ->
+        // onPageStarted is main-frame only, so it is the one phase that may open or claim a visit.
+        if (owner != null && phase == NavigationPhase.STARTED) attach(owner, url)
+        update(owner) { session ->
             // onPageStarted/onPageFinished repeat for the same URL on some pages, so keep distinct entries.
             val last = session.navigations.lastOrNull()
             if (last?.url == url && last.phase == spec) {
@@ -111,7 +123,12 @@ internal class WebTrail(
     }
 
     fun clear() {
-        synchronized(lock) { _sessions.value = emptyList() }
+        synchronized(lock) {
+            _sessions.value = emptyList()
+            ownerVisit.clear()
+            openedThisRun.clear()
+            claimed.clear()
+        }
         BugeyeStorage.post {
             writer.discard()
             onDisk = emptyList()
@@ -124,13 +141,46 @@ internal class WebTrail(
 
     fun findById(id: String): WebSession? = _sessions.value.firstOrNull { it.id == id }
 
-    private inline fun updateNewest(transform: (WebSession) -> WebSession) {
+    private fun forgetEvicted() {
+        val live = _sessions.value.mapTo(HashSet()) { it.id }
+        openedThisRun.retainAll(live)
+        claimed.retainAll(live)
+    }
+
+    private fun attach(owner: Any, url: String) {
+        val opened = synchronized(lock) {
+            val current = _sessions.value
+            val hostOpened = current.filter { it.id in openedThisRun && it.id !in claimed }
+            // A reused web view moves to the visit the host opened for this exact URL.
+            val match = hostOpened.firstOrNull { it.loadedUrl == url }
+                ?: if (ownerVisit.containsKey(owner)) return else hostOpened.firstOrNull()
+            if (match != null) {
+                claimed += match.id
+                ownerVisit[owner] = match.id
+                false
+            } else {
+                val own = WebSession(title = url, requestedUrl = url, loadedUrl = url)
+                ownerVisit[owner] = own.id
+                _sessions.value = (listOf(own) + current).take(MAX_SESSIONS)
+                forgetEvicted()
+                true
+            }
+        }
+        if (opened) writer.markDirty()
+    }
+
+    private inline fun update(owner: Any?, transform: (WebSession) -> WebSession) {
         val changed = synchronized(lock) {
             val current = _sessions.value
-            val newest = current.firstOrNull() ?: return
-            val updated = transform(newest)
-            if (updated === newest) return
-            _sessions.value = listOf(updated) + current.drop(1)
+            val index = if (owner == null) {
+                if (current.isEmpty()) return else 0
+            } else {
+                val id = ownerVisit[owner] ?: return
+                current.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return
+            }
+            val updated = transform(current[index])
+            if (updated === current[index]) return
+            _sessions.value = current.toMutableList().also { it[index] = updated }
             true
         }
         if (changed) writer.markDirty()

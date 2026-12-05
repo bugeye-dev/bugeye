@@ -114,6 +114,129 @@ class WebTrailTest {
     }
 
     @Test
+    fun aWebViewWithNoVisitOpensItsOwn() {
+        val trail = trail()
+        val view = Any()
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, view)
+        trail.addNavigation("https://x.test/a", NavigationPhase.FINISHED, view)
+        trail.addLocalStorage("k", "v", view)
+
+        val only = trail.sessions.value.single()
+        assertEquals("https://x.test/a", only.requestedUrl)
+        assertEquals(listOf(WebPhase.STARTED, WebPhase.FINISHED), only.navigations.map { it.phase })
+        assertEquals(listOf("k"), only.localStorage.map { it.key })
+    }
+
+    @Test
+    fun aWebViewClaimsTheVisitOpenedForItAndNoSecondOneAppears() {
+        val trail = trail()
+        val view = Any()
+        trail.open(visit("https://x.test/start"))
+        trail.addNavigation("https://x.test/final", NavigationPhase.STARTED, view)
+        trail.addNavigation("https://x.test/final", NavigationPhase.FINISHED, view)
+
+        val only = trail.sessions.value.single()
+        assertEquals("https://x.test/start", only.requestedUrl)
+        assertEquals(2, only.navigations.size)
+    }
+
+    @Test
+    fun twoWebViewsKeepTheirOwnVisits() {
+        val trail = trail()
+        val a = Any()
+        val b = Any()
+        trail.open(visit("https://x.test/a"))
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, a)
+        trail.open(visit("https://x.test/b"))
+        trail.addNavigation("https://x.test/b", NavigationPhase.STARTED, b)
+        trail.addNavigation("https://x.test/a2", NavigationPhase.FINISHED, a)
+        trail.addLocalStorage("fromA", "1", a)
+        trail.addLocalStorage("fromB", "2", b)
+
+        val byUrl = trail.sessions.value.associateBy { it.requestedUrl }
+        assertEquals(2, byUrl.size)
+        assertEquals(listOf("https://x.test/a", "https://x.test/a2"), byUrl.getValue("https://x.test/a").navigations.map { it.url })
+        assertEquals(listOf("fromA"), byUrl.getValue("https://x.test/a").localStorage.map { it.key })
+        assertEquals(listOf("https://x.test/b"), byUrl.getValue("https://x.test/b").navigations.map { it.url })
+        assertEquals(listOf("fromB"), byUrl.getValue("https://x.test/b").localStorage.map { it.key })
+    }
+
+    @Test
+    fun aSecondWebViewDoesNotClaimAClaimedVisit() {
+        val trail = trail()
+        trail.open(visit("https://x.test/a"))
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, Any())
+        trail.addNavigation("https://x.test/other", NavigationPhase.STARTED, Any())
+
+        val sessions = trail.sessions.value
+        assertEquals(listOf("https://x.test/other", "https://x.test/a"), sessions.map { it.requestedUrl })
+        assertEquals(1, sessions.last().navigations.size)
+        assertEquals(1, sessions.first().navigations.size)
+    }
+
+    @Test
+    fun visitsFromDiskAreNeverClaimed() {
+        val first = trail()
+        first.open(visit("https://x.test/old"))
+        settle()
+
+        val second = trail()
+        settle()
+        second.addNavigation("https://x.test/new", NavigationPhase.STARTED, Any())
+
+        assertEquals(listOf("https://x.test/new", "https://x.test/old"), second.sessions.value.map { it.requestedUrl })
+        assertTrue(second.sessions.value.last().navigations.isEmpty())
+    }
+
+    @Test
+    fun aReusedWebViewMovesToTheVisitOpenedForTheNextLoad() {
+        val trail = trail()
+        val view = Any()
+        trail.open(visit("https://x.test/a"))
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, view)
+        trail.open(visit("https://x.test/b"))
+        trail.addNavigation("https://x.test/b", NavigationPhase.STARTED, view)
+        trail.addNavigation("https://x.test/b", NavigationPhase.FINISHED, view)
+
+        val byUrl = trail.sessions.value.associateBy { it.requestedUrl }
+        assertEquals(2, byUrl.size)
+        assertEquals(1, byUrl.getValue("https://x.test/a").navigations.size)
+        assertEquals(2, byUrl.getValue("https://x.test/b").navigations.size)
+    }
+
+    @Test
+    fun aLinkClickWithNoNewVisitKeepsTheCurrentOne() {
+        val trail = trail()
+        val view = Any()
+        trail.open(visit("https://x.test/a"))
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, view)
+        trail.addNavigation("https://x.test/next", NavigationPhase.STARTED, view)
+
+        val only = trail.sessions.value.single()
+        assertEquals(listOf("https://x.test/a", "https://x.test/next"), only.navigations.map { it.url })
+    }
+
+    @Test
+    fun aWebViewPrefersTheVisitOpenedForItsExactUrl() {
+        val trail = trail()
+        trail.open(visit("https://x.test/a"))
+        trail.open(visit("https://x.test/b"))
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, Any())
+
+        val byUrl = trail.sessions.value.associateBy { it.requestedUrl }
+        assertEquals(1, byUrl.getValue("https://x.test/a").navigations.size)
+        assertTrue(byUrl.getValue("https://x.test/b").navigations.isEmpty())
+    }
+
+    @Test
+    fun aWebViewWithNoLoadYetDropsItsWrites() {
+        val trail = trail()
+        trail.open(visit())
+        trail.addLocalStorage("k", "v", Any())
+        assertTrue(trail.sessions.value.single().localStorage.isEmpty())
+    }
+
+    @Test
     fun writesWithNoSessionAreDropped() {
         val trail = trail()
         trail.addLocalStorage("k", "v")

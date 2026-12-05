@@ -62,7 +62,7 @@ class BugeyeInterceptorOnOkHttp4Test {
         override fun setFlag(key: String, enabled: Boolean) = Unit
         override fun addFlagsListener(listener: FlagsListener): AutoCloseable = AutoCloseable { }
         override fun setLinks(links: List<DevLink>) = Unit
-        override fun recordWebStorage(key: String, value: String) = Unit
+        override fun recordWebStorage(key: String, value: String, owner: Any?) = Unit
         override fun logError(throwable: Throwable, outcome: ErrorOutcome, message: String?) = Unit
         override fun leaveBreadcrumb(message: String) = Unit
         override fun recordWebVisit(
@@ -73,8 +73,8 @@ class BugeyeInterceptorOnOkHttp4Test {
             payload: String?,
             attributes: Map<String, String>,
         ) = Unit
-        override fun recordWebStorageCleared() = Unit
-        override fun recordWebNavigation(url: String, phase: NavigationPhase) = Unit
+        override fun recordWebStorageCleared(owner: Any?) = Unit
+        override fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?) = Unit
         override fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) = Unit
     }
 

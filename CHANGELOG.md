@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Internal record types, `Palette`, `PrefsSource` and the low-level web view calls are no longer public.
   - Navigation phases use the spec names.
   - iOS sets dev links with `Bugeye.setLinks(_:)` at any time, as on Android, instead of a config field.
+- **Breaking:** the flags listener has one contract on both platforms: it runs on the main thread after the change, with the set of enabled flag keys. Android listeners were called on the toggling thread, and the iOS closure now takes `Set<String>`.
 - Android: the preferences screen reads all of the app's SharedPreferences files. Values stay hidden until revealed.
 - Android: a mock outcome always carries the id and name of its rule; the rule book no longer fills them in afterwards.
 

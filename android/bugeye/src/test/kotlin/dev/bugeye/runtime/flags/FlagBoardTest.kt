@@ -10,6 +10,7 @@ import dev.bugeye.runtime.persist.settle
 import dev.bugeye.runtime.persist.waitUntil
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -35,7 +36,8 @@ class FlagBoardTest {
     @After
     fun releaseBlockedStorage() = blockers.forEach { it.countDown() }
 
-    private fun board() = FlagBoard(StorageDir { folder.root })
+    private fun board(runOnMain: (Runnable) -> Unit = Runnable::run) =
+        FlagBoard(StorageDir { folder.root }, runOnMain = runOnMain)
 
     @Test
     fun overridesPersistAcrossARelaunch() {
@@ -250,15 +252,29 @@ class FlagBoardTest {
     }
 
     @Test
-    fun listenersAreCalledOnTheTogglingThread() {
-        val board = board()
-        board.register(listOf(checkout))
-        val heardOn = AtomicReference<Thread>()
-        board.addListener { heardOn.set(Thread.currentThread()) }
-        val toggler = Thread { board.set(checkout, true) }
-        toggler.start()
-        toggler.join()
-        assertTrue(heardOn.get() === toggler)
-        settle()
+    fun listenersRunOnTheMainThreadEvenWhenAFlagIsSetFromABackgroundThread() {
+        val main = Executors.newSingleThreadExecutor { Thread(it, "fake-main") }
+        try {
+            val board = board(runOnMain = { main.execute(it) })
+            board.register(listOf(checkout, banner))
+            val heardOn = AtomicReference<String>()
+            val heard = AtomicReference<Set<String>>()
+            val done = CountDownLatch(1)
+            board.addListener {
+                heardOn.set(Thread.currentThread().name)
+                heard.set(it)
+                done.countDown()
+            }
+            Thread { board.set(checkout, true) }.apply {
+                start()
+                join()
+            }
+            assertTrue(done.await(5, TimeUnit.SECONDS))
+            assertEquals("fake-main", heardOn.get())
+            assertEquals(setOf("checkout", "banner"), heard.get())
+            settle()
+        } finally {
+            main.shutdown()
+        }
     }
 }

@@ -30,13 +30,13 @@ struct Lossy<Value: Decodable>: Decodable {
     init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
 
-/// Thrown for content this build doesn't know (unknown enum value or `type`); any other decode failure is a corrupt record.
+/// Thrown for an unknown enum value or `type`, any other decode failure is a corrupt record.
 struct UnknownContentError: Error, Equatable {
     let field: String
     let value: String
 }
 
-/// Spec reader rule 5: an unknown enum, `type` or key means not understood; corrupt records count as understood and are dropped on rewrite.
+/// Reader rule 5: an unknown enum, `type` or key is not understood. Corrupt records are dropped.
 struct LossyRecord<Value: Codable>: Decodable {
     let value: Value?
     let isUnderstood: Bool
@@ -81,7 +81,7 @@ enum JSONValue: Decodable, Equatable {
         else { self = .object(try c.decode([String: JSONValue].self)) }
     }
 
-    // Keys only the file has must hold a default (null, false, 0, empty, `"utf8"`); keys only `written` has are ignored.
+    // Keys only the file has must hold a default, keys only `written` has are ignored.
     func isCovered(by written: JSONValue) -> Bool {
         switch (self, written) {
         case (.object(let mine), .object(let theirs)):
@@ -152,7 +152,6 @@ extension KeyedDecodingContainer {
     }
 }
 
-/// F4: one runaway field must not grow a record or a file without bound.
 enum FieldCap {
     static let message = 64 * 1024
     static let stackTrace = 64 * 1024
@@ -178,7 +177,6 @@ enum FieldCap {
         text.map { truncate($0, toBytes: limit) }
     }
 
-    /// Keys in sorted order until the budget is spent; the value that crosses it is cut, the rest dropped.
     static func capProperties(_ properties: [String: String], toBytes limit: Int = propertyMap) -> [String: String] {
         let total = properties.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
         guard total > limit else { return properties }

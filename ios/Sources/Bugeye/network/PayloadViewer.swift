@@ -11,7 +11,7 @@ struct PayloadViewer: View {
     @State private var pretty: String = ""
     @State private var isJSON = false
     @State private var showRaw = false
-    // Per-chunk blocks: one Text holding tens of thousands of characters fails to lay out.
+    // One Text with tens of thousands of characters fails to lay out, so split it into chunks.
     @State private var blocks: [AttributedString] = []
     @State private var visibleChunks = 1
     @State private var find = ""

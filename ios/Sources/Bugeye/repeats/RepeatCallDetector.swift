@@ -18,13 +18,13 @@ struct RepeatGroup: Identifiable, Equatable {
 enum RepeatCallDetector {
     static let burstWindow: TimeInterval = 1.0
 
-    // The query is kept, so paging through `?page=1`, `?page=2` isn't a duplicate.
+    // The query is kept, so `?page=1` and `?page=2` aren't duplicates.
     static func key(for transaction: HttpExchange) -> String {
         "\(transaction.method) \(transaction.path)"
     }
 
     static func groups(in transactions: [HttpExchange]) -> [RepeatGroup] {
-        // A redirect hop carries the original request and start time, so it would pair with its final response as a zero-gap burst.
+        // A redirect hop carries the original request, so it would pair with its final response.
         let candidates = transactions.filter { !$0.isRedirectHop }
         let grouped = Dictionary(grouping: candidates, by: key(for:))
         return grouped.compactMap { key, calls -> RepeatGroup? in

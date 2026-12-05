@@ -24,7 +24,7 @@ struct TrafficView: View {
     }
 }
 
-// A cover, not a NavigationLink: live traffic rebuilds rows and would pop a pushed detail.
+// A cover, not a NavigationLink, because live traffic rebuilds rows and pops a pushed detail.
 struct SelectedExchange: Identifiable {
     let id: UUID
 }

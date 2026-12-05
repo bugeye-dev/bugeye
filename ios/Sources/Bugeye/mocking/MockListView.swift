@@ -121,7 +121,6 @@ struct MockListView: View {
         }
     }
 
-    /// Runs off the main thread and answers on it.
     private func runImport(_ load: @escaping () throws -> Data) {
         isImporting = true
         let store = store

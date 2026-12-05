@@ -70,7 +70,7 @@ final class MockEditingTests: XCTestCase {
     }
 
     func testTokenRangesAreUTF16() {
-        // An emoji is two UTF-16 units, so a Character-based range would be off by one after it.
+        // An emoji is two UTF-16 units, so a Character-based range is off by one after it.
         let text = #"{"😀": 1}"# as NSString
         let ranges = CodeText.tokens(in: text).map(\.range)
         XCTAssertEqual(ranges.map { text.substring(with: $0) }, [#""😀""#, "1"])
@@ -103,7 +103,6 @@ final class MockEditingTests: XCTestCase {
         XCTAssertEqual(result.caret, 3, "caret on the indented middle line")
     }
 
-    /// Return goes through the delegate, which inserts the indent itself.
     func testTheEditorAppliesAutoIndentToTheTextView() {
         var bound = "{}"
         let editor = CodeEditor(text: Binding(get: { bound }, set: { bound = $0 }))

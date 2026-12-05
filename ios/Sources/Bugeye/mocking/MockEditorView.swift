@@ -65,7 +65,6 @@ struct MockEditorView: View {
         case .fail(let error, let message):
             _actionKind = State(initialValue: .fail)
             _statusCode = State(initialValue: "200")
-            // No implicit Content-Type, so a new response starts with an explicit one.
             _responseHeaders = State(initialValue: [PairRow(name: "Content-Type", value: "application/json")])
             _bodyEncoding = State(initialValue: .utf8)
             _mockBody = State(initialValue: "")
@@ -82,7 +81,6 @@ struct MockEditorView: View {
         }
     }
 
-    /// Invalid base64 would be served as nothing, so it can't be saved.
     private var bodyIsValid: Bool {
         actionKind != .respond || bodyEncoding.accepts(mockBody)
     }
@@ -227,7 +225,6 @@ struct MockEditorView: View {
         }
     }
 
-    /// Checks a hand-edited body before it is served; a typo would otherwise look like an app decoding bug.
     @ViewBuilder
     private var bodyTools: some View {
         let isBlank = mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -243,7 +240,7 @@ struct MockEditorView: View {
             .accessibilityIdentifier("bugeye.mock.editBody")
     }
 
-    /// Read-only, since an editable field nested in this form's scroll would fight it; only the first slice is coloured.
+    /// Read-only, since an editable field nested in this form's scroll would fight it.
     private var bodyPreview: some View {
         Button { editingBody = true } label: {
             Group {
@@ -338,7 +335,6 @@ struct MockEditorView: View {
                         delayMs: Self.clampedDelay(delayMs))
     }
 
-    /// Digits too long for an `Int` count as the maximum.
     static func clampedDelay(_ text: String) -> Int {
         let digits = text.trimmingCharacters(in: .whitespaces)
         if let value = Int(digits) { return min(max(0, value), MockRule.maxDelayMs) }

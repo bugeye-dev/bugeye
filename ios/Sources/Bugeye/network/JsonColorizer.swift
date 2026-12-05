@@ -5,7 +5,6 @@ enum JsonColorizer {
         prettyPrintedIfJSON(raw) ?? raw
     }
 
-    /// Slashes stay unescaped so URLs read as `https://`.
     static func prettyPrintedIfJSON(_ raw: String) -> String? {
         guard let data = raw.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),

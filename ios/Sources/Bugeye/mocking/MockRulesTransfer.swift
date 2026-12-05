@@ -70,7 +70,7 @@ enum MockRulesTransfer {
                                 body: MockRulesDocument(rules: masked ? rules.map { $0.masked() } : rules))
     }
 
-    /// Blocking, so call off the main thread. The picker's copy is deleted whatever happens.
+    /// Blocking, so call off the main thread. The picker's copy is deleted either way.
     static func readPickedCopy(at url: URL) throws -> Data {
         defer { try? FileManager.default.removeItem(at: url) }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
@@ -83,7 +83,6 @@ enum MockRulesTransfer {
         return data
     }
 
-    /// A bad rule is skipped; a wrong format, newer version or oversized document fails the import.
     static func parse(_ data: Data) throws -> (rules: [MockRule], skips: [MockImportSkip]) {
         if data.count > maxImportBytes { throw MockImportError.tooLarge }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],

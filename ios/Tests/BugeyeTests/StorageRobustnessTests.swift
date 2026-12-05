@@ -133,7 +133,7 @@ final class StorageRobustnessTests: XCTestCase {
         let unblock = blockIOQueue()
         let book = MockBook(fileURL: url)
         book.upsert(newRule("new"))
-        Thread.sleep(forTimeInterval: 1.3)   // longer than the bounded wait a reader gives up after
+        Thread.sleep(forTimeInterval: 1.3)
         unblock()
         settle()
 
@@ -179,7 +179,7 @@ final class StorageRobustnessTests: XCTestCase {
         let book = MockBook(fileURL: url)
         book.upsert(newRule("first"))
         unblock()
-        book.upsert(newRule("second"))   // may land before or after the load finishes
+        book.upsert(newRule("second"))
         settle()
         XCTAssertEqual(book.rules.map(\.name), ["a", "first", "second"])
         XCTAssertEqual(try names(inMockFile: url), ["a", "first", "second"])
@@ -470,7 +470,6 @@ final class StorageRobustnessTests: XCTestCase {
             let id = String(format: "%08x-0000-4000-8000-%012x", index, index)
             return #"{"id":"\#(id)","kind":"uncaught","timestamp":\#(1_764_900_000_000 + index),"type":"Fatal"}"#
         }
-        // The oldest line is the unknown one; everything else is fatal, so only it is unprotected.
         let lines = [future] + (1...(CrashLog.capacity)).map(fatal)
         try write((["{\"format\":\"bugeye/crash-log\",\"version\":1}"] + lines).joined(separator: "\n") + "\n", to: url)
         let log = CrashLog(fileURL: url)
@@ -776,7 +775,6 @@ final class StorageRobustnessTests: XCTestCase {
         for _ in 0..<4 {
             DispatchQueue.global().async {
                 for _ in 0..<2000 {
-                    // The rule present before the edits started is always found, whatever lands meanwhile.
                     XCTAssertEqual(book.firstMatch(method: "GET", url: "https://a.test/stable")?.name, "stable")
                 }
                 done.fulfill()

@@ -2,7 +2,7 @@ import Foundation
 
 final class NetworkCapture: URLProtocol {
     private static let handledKey = "dev.bugeye.handled"
-    // Bound what we keep; chunked responses report Content-Length -1.
+    // Chunked responses report Content-Length -1, so bound what we keep.
     static let bodyCap = 1_048_576
 
     private let lock = NSLock()
@@ -14,10 +14,8 @@ final class NetworkCapture: URLProtocol {
     private var isStopped = false
     // A second terminal callback to `client` is undefined behaviour.
     private var isFinalized = false
-    // Thread and run-loop modes `startLoading` ran in; guarded by `lock`.
     private var clientThread: Thread?
     private var clientModes = [RunLoop.Mode.default.rawValue]
-    // Resolved once, by a sender method or `stopLoading`, whichever comes first; guarded by `lock`.
     private var pendingChallenge: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
 
     private func withLock<T>(_ body: () -> T) -> T {
@@ -32,7 +30,7 @@ final class NetworkCapture: URLProtocol {
         guard URLProtocol.property(forKey: handledKey, in: request) == nil,
               let scheme = request.url?.scheme?.lowercased() else { return false }
         guard scheme == "http" || scheme == "https" else { return false }
-        // CFNetwork sends a WebSocket handshake as http(s) with an upgrade header, and a data task can't carry it.
+        // CFNetwork sends a WebSocket handshake as http(s) with an upgrade header.
         let upgrade = request.value(forHTTPHeaderField: "Upgrade")?.trimmingCharacters(in: .whitespaces)
         return upgrade?.caseInsensitiveCompare("websocket") != .orderedSame
     }
@@ -46,7 +44,7 @@ final class NetworkCapture: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        // Only a thread inside a run loop (`currentMode` set) can run the relay hop later; a bare GCD worker can't, so use main.
+        // A bare GCD worker has no run loop for the relay hop, so use main.
         let mode = RunLoop.current.currentMode?.rawValue
         let thread: Thread? = mode == nil ? nil : Thread.current
         withLock { clientThread = thread; clientModes = [mode ?? RunLoop.Mode.default.rawValue] }
@@ -106,7 +104,6 @@ final class NetworkCapture: URLProtocol {
         }
     }
 
-    // Nil if the load was already finalised; `mutate` runs under the lock.
     @discardableResult
     private func completeRecord(_ mutate: (inout HttpExchange) -> Void) -> HttpExchange? {
         let updated: HttpExchange? = withLock {
@@ -135,7 +132,6 @@ final class NetworkCapture: URLProtocol {
         case sniff
     }
 
-    // `+json` and `x-amz-json-1.1` count as text; an unknown type is sniffed, never assumed binary.
     static func bodyKind(contentType: String?) -> BodyKind {
         guard let essence = contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased(),
               !essence.isEmpty else { return .sniff }
@@ -149,7 +145,6 @@ final class NetworkCapture: URLProtocol {
 
     static let sniffLength = 8_192
 
-    // A multi-byte character cut at the 8 KiB boundary doesn't count against it.
     static func looksLikeText(_ data: Data) -> Bool {
         let head = data.prefix(sniffLength)
         if head.contains(0) { return false }
@@ -161,7 +156,7 @@ final class NetworkCapture: URLProtocol {
         return false
     }
 
-    // URLSession strips gzip, deflate and br but leaves the header, so only a body still starting with a gzip or zstd magic number was left encoded.
+    // URLSession strips gzip, deflate and br but leaves the header, so check the magic number.
     static func remainingEncoding(header: String?, data: Data) -> String? {
         guard let header else { return nil }
         let names = header.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
@@ -181,7 +176,6 @@ final class NetworkCapture: URLProtocol {
         return nil
     }
 
-    // Over the cap a binary body keeps only its size; under it, base64 so a HAR can carry it.
     static func payloadState(of data: Data, totalBytes: Int, contentType: String?,
                              contentEncoding: String? = nil) -> PayloadState {
         if totalBytes == 0 { return .absent }
@@ -224,7 +218,6 @@ final class NetworkCapture: URLProtocol {
     }
 
     private func serveMock(statusCode: Int, headers: [MockHeader], body: String, encoding: MockBodyEncoding) {
-        // Only the rule's own headers, no implicit Content-Type.
         var fields: [String: String] = [:]
         for header in headers {
             if let existing = fields.first(where: { $0.key.caseInsensitiveCompare(header.name) == .orderedSame }) {
@@ -295,7 +288,7 @@ final class NetworkCapture: URLProtocol {
 
     // MARK: - Request body capture
 
-    // CFNetwork turns `httpBody` into `httpBodyStream` before we see it, so read the stream and put the bytes back as `httpBody`.
+    // CFNetwork turns `httpBody` into `httpBodyStream`, so read the stream and put the bytes back.
     private static func extractBody(from request: URLRequest, substitutingInto inner: NSMutableURLRequest) -> PayloadState {
         let contentType = request.value(forHTTPHeaderField: "Content-Type")
         if let body = request.httpBody, !body.isEmpty {
@@ -359,7 +352,7 @@ extension NetworkCapture: URLSessionDataDelegate {
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
-        // Let the inner session follow the redirect; short-circuiting to the client can break real redirects.
+        // Let the inner session follow the redirect, since short-circuiting can break redirects.
         recordRedirectHop(response)
         completionHandler(request)
     }
@@ -389,7 +382,7 @@ extension NetworkCapture: URLSessionDataDelegate {
             }
         }
         if let updated { CrashCapture.networkBreadcrumb(for: updated) }
-        // After `stopLoading` the client must not be messaged (undefined behaviour).
+        // After `stopLoading` the client must not be messaged.
         guard !stoppedByLoader, updated != nil else { return }
         if let error {
             client?.urlProtocol(self, didFailWithError: error)
@@ -400,7 +393,6 @@ extension NetworkCapture: URLSessionDataDelegate {
 
     private func recordRedirectHop(_ response: HTTPURLResponse) {
         guard let current = withLock({ record }) else { return }
-        // Fresh id: ids on list rows must never be reused.
         var hop = HttpExchange(request: request,
                                           requestBody: current.requestBody,
                                           startedAt: current.startedAt)
@@ -419,7 +411,7 @@ extension NetworkCapture: URLSessionDataDelegate {
 }
 
 // MARK: - Authentication challenges
-// The inner session is what servers challenge, so park its handler, relay to the app's session and answer with its decision.
+// Servers challenge the inner session, so park its handler and relay to the app's session.
 
 extension NetworkCapture: URLAuthenticationChallengeSender {
     func urlSession(_ session: URLSession,
@@ -438,7 +430,7 @@ extension NetworkCapture: URLAuthenticationChallengeSender {
             return
         }
         superseded?(.cancelAuthenticationChallenge, nil)
-        // Rebuilt with our sender and no failureResponse/error, or the client never answers and the load hangs (seen on the iOS 26 simulator).
+        // Rebuilt with our sender and no failureResponse or error, or the load hangs (iOS 26 simulator).
         let forwarded = URLAuthenticationChallenge(protectionSpace: challenge.protectionSpace,
                                                    proposedCredential: challenge.proposedCredential,
                                                    previousFailureCount: challenge.previousFailureCount,
@@ -448,7 +440,7 @@ extension NetworkCapture: URLAuthenticationChallengeSender {
         perform(#selector(deliverChallenge(_:)), on: target.thread, with: forwarded, waitUntilDone: false, modes: target.modes)
     }
 
-    /// Same thread as `startLoading`, like Apple's CustomHTTPProtocol sample; without a live run loop the hop never fires, so use main.
+    /// Same thread as `startLoading`, or main when there is no live run loop.
     static func relayTarget(clientThread: Thread?, clientModes: [String]) -> (thread: Thread, modes: [String]) {
         if let clientThread, clientThread.isExecuting, !clientThread.isFinished {
             return (clientThread, clientModes)
@@ -456,14 +448,12 @@ extension NetworkCapture: URLAuthenticationChallengeSender {
         return (Thread.main, [RunLoop.Mode.default.rawValue, RunLoop.Mode.tracking.rawValue])
     }
 
-    /// Runs on the relay thread, where the loading system expects challenge messages.
     @objc private func deliverChallenge(_ challenge: URLAuthenticationChallenge) {
-        // `stopLoading` already answered the inner handler.
         guard !withLock({ isStopped }) else { return }
         client?.urlProtocol(self, didReceive: challenge)
     }
 
-    /// Safe from any thread: the handler is taken under the lock and called outside it.
+    /// Safe from any thread, the handler is taken under the lock and called outside it.
     private func resolveChallenge(_ disposition: URLSession.AuthChallengeDisposition, _ credential: URLCredential?) {
         let handler: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)? = withLock {
             defer { pendingChallenge = nil }

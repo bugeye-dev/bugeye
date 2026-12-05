@@ -1,10 +1,8 @@
 import Foundation
 
-/// Injectable so a test can see that every write goes through a temp file and a rename.
 struct SpecFileSystem {
     var writeTemp: (Data, URL) throws -> Void
     var replace: (URL, URL) throws -> Void
-    /// Tests throw from here to simulate a file that exists but can't be read.
     var read: (URL) throws -> Data = { try Data(contentsOf: $0) }
 
     static let live = SpecFileSystem(
@@ -18,12 +16,10 @@ struct SpecFileSystem {
         })
 }
 
-/// Spec reader rules 1, 5 and 6.
 enum ReadOnlyReason: Equatable {
     case newerVersion
     case unreadable
     case notUnderstood
-    /// Never blocks writes: the next one may succeed and clear the notice.
     case saveFailed
 
     var notice: String {
@@ -35,7 +31,7 @@ enum ReadOnlyReason: Equatable {
     }
 }
 
-/// Reads and writes by the rules in `spec/README.md`. Not thread-safe: use it from `BugeyeStorage.ioQueue`.
+/// Not thread-safe, use it from `BugeyeStorage.ioQueue`. Rules are in `spec/README.md`.
 final class SpecFile {
     enum DocumentRead<Body> {
         case missing
@@ -53,17 +49,15 @@ final class SpecFile {
 
     static let supportedVersion = 1
 
-    /// Tests use it to assert that no disk access happens on the main thread.
     static var accessObserver: ((URL) -> Void)?
 
     let url: URL
     let format: String
     private let fileSystem: SpecFileSystem
     private let clock: () -> Date
-    /// Once set, every write, rewrite and removal is refused. A JSON Lines file is never `.notUnderstood`: it keeps every line's raw bytes.
+    /// Once set, every write, rewrite and removal is refused.
     private(set) var readOnlyReason: ReadOnlyReason?
     var isReadOnly: Bool { readOnlyReason != nil }
-    /// A write refused on a read-only file doesn't count; `readOnlyReason` already says so.
     private(set) var lastWriteFailed = false {
         didSet { if lastWriteFailed != oldValue { onNoticeChange?() } }
     }
@@ -82,7 +76,6 @@ final class SpecFile {
 
     // MARK: - JSON documents
 
-    /// A body that doesn't fully understand its content is still returned, and the file turns read-only for the run.
     func readDocument<Body: Decodable>(_ type: Body.Type) -> DocumentRead<Body> {
         guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -195,7 +188,7 @@ final class SpecFile {
         return Double(integer) == number.doubleValue ? integer : nil
     }
 
-    // No F_FULLFSYNC: a process crash can't lose the data, and a power cut after the rename is acceptable for a debugging tool.
+    // No F_FULLFSYNC: a process crash can't lose data, and a power cut is acceptable here.
     private func replaceContents(with data: Data) -> Bool {
         Self.accessObserver?(url)
         guard prepareToWrite() else { return false }
@@ -239,7 +232,6 @@ final class SpecFile {
 
     private var lastReadFailed = false
 
-    /// Forgets an earlier unreadable verdict so a retry can succeed.
     private func beginRead() -> Data? {
         Self.accessObserver?(url)
         if readOnlyReason == .unreadable { readOnlyReason = nil }
@@ -260,7 +252,7 @@ final class SpecFile {
 
     private func readFailed() -> Bool { lastReadFailed }
 
-    /// Only "no such file" means empty; any other read error means we don't know what's there.
+    /// Only "no such file" means empty, any other read error means we don't know.
     static func isNoSuchFile(_ error: Error) -> Bool {
         let nsError = error as NSError
         if nsError.domain == NSCocoaErrorDomain, nsError.code == CocoaError.fileReadNoSuchFile.rawValue
@@ -270,7 +262,6 @@ final class SpecFile {
         return false
     }
 
-    /// Run at every load: delete temp files older than a day left by a crash, keep the newest 3 `.unreadable-*` copies, retry the backup exclusion.
     private func housekeeping() {
         let directory = url.deletingLastPathComponent()
         let manager = FileManager.default
@@ -313,7 +304,6 @@ final class SpecFile {
         excludeFromBackup(directory)
     }
 
-    /// So the next write can't destroy what was there.
     private func setAside<T>() -> DocumentRead<T> {
         moveAside()
         return .unreadable

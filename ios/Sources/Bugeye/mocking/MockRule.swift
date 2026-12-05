@@ -84,7 +84,6 @@ enum MockFailure: String, CaseIterable, Identifiable {
 enum MockBodyEncoding: String {
     case utf8, base64
 
-    /// Whitespace is tolerated because the editor and exported files may wrap base64.
     func accepts(_ body: String) -> Bool {
         switch self {
         case .utf8: return true
@@ -98,7 +97,7 @@ enum MockBodyEncoding: String {
     }
 }
 
-// Imported patterns are bounded: too long is invalid, and a match past `matchBudget` is no match and flags the pattern as too slow.
+// Imported patterns are bounded: too long is invalid, and a slow match flags the pattern.
 final class MockRegexCache: Equatable {
     static let maxPatternLength = 1_000
     static let matchBudget: TimeInterval = 0.05
@@ -188,7 +187,6 @@ struct MockRule: Identifiable, Equatable {
     }
 
     enum Action: Equatable {
-        /// Only the listed headers are sent: no implicit Content-Type.
         case respond(status: Int, headers: [MockHeader], body: String, bodyEncoding: MockBodyEncoding = .utf8)
         case fail(error: MockFailure, message: String? = nil)
         case passthrough
@@ -204,7 +202,6 @@ struct MockRule: Identifiable, Equatable {
         }
     }
 
-    // Persisted data outlives launches, so UUIDs, never a per-launch counter.
     var id: UUID = UUID()
     var name: String
     var enabled: Bool = true
@@ -223,7 +220,7 @@ struct MockRule: Identifiable, Equatable {
         self.delayMs = delayMs
     }
 
-    /// A path of `/` or empty would prefix-match every call on the host, so it matches its full URL exactly.
+    /// A path of `/` or empty would prefix-match every call on the host, so match the full URL.
     static func prefilled(from transaction: HttpExchange) -> MockRule {
         let contentType = transaction.responseHeader("Content-Type")
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
@@ -274,7 +271,6 @@ struct MockRule: Identifiable, Equatable {
         return copy
     }
 
-    /// Base64 text is masked as text and re-encoded; other bytes have no keys and stay.
     private static func maskedBody(_ body: String, encoding: MockBodyEncoding, contentType: String?) -> String {
         switch encoding {
         case .utf8:
@@ -325,7 +321,7 @@ struct MockRule: Identifiable, Equatable {
     }
 
     static func queryItems(of url: String) -> [(name: String, value: String)] {
-        // A `?` after the `#` belongs to the fragment, not to a query.
+        // A `?` after the `#` belongs to the fragment.
         let beforeFragment = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
         guard let mark = beforeFragment.firstIndex(of: "?") else { return [] }
         let query = beforeFragment[beforeFragment.index(after: mark)...]
@@ -455,14 +451,13 @@ extension MockRule: Codable {
 
 struct MockRulesDocument: Codable, ReportsUnderstanding {
     var rules: [MockRule]
-    /// False when something was skipped as unknown; the file is then read-only for the run.
+    /// False when something was skipped as unknown, so the file is read-only for the run.
     private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case rules }
 
     init(rules: [MockRule]) { self.rules = rules }
 
-    /// Bad rules are skipped; a missing or non-array `rules` fails the whole document.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         let records = try c.decode([LossyRecord<MockRule>].self, forKey: .rules)

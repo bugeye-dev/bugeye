@@ -37,25 +37,51 @@ class ExportFilesTest {
         assertTrue("two levels down is not an export folder", deeper.exists())
     }
 
+    private val now = 1_000_000_000_000L
+
+    private fun export(name: String, ageMs: Long, masked: Boolean): File =
+        ExportFiles.write(byteArrayOf(1), name, dir, masked).also { it.parentFile!!.setLastModified(now - ageMs) }
+
     @Test
-    fun sweepAllRemovesEverythingLeftBehind() {
-        ExportFiles.write(byteArrayOf(1), "a", dir)
-        ExportFiles.write(byteArrayOf(1), "b", dir)
-        ExportFiles.sweepAll(dir)
-        assertTrue(dir.listFiles().isNullOrEmpty())
-        ExportFiles.sweepAll(File(folder.root, "missing")) // no crash
+    fun maskedExportsGoAfterTenMinutesAndOnesWithSecretsAfterTwo() {
+        assertEquals(10L * 60 * 1000, ExportFiles.MAX_AGE_MS)
+        assertEquals(2L * 60 * 1000, ExportFiles.UNMASKED_MAX_AGE_MS)
+        val maskedOld = export("a", ExportFiles.MAX_AGE_MS + 1, masked = true)
+        val maskedFresh = export("b", ExportFiles.MAX_AGE_MS - 5_000, masked = true)
+        val secretOld = export("c", ExportFiles.UNMASKED_MAX_AGE_MS + 1, masked = false)
+        val secretFresh = export("d", ExportFiles.UNMASKED_MAX_AGE_MS - 5_000, masked = false)
+        ExportFiles.sweep(dir, now)
+        assertFalse(maskedOld.parentFile!!.exists())
+        assertTrue(maskedFresh.exists())
+        assertFalse(secretOld.parentFile!!.exists())
+        assertTrue(secretFresh.exists())
     }
 
     @Test
-    fun sweepOlderRemovesOnlyExportsPastTheAge() {
-        val old = ExportFiles.write(byteArrayOf(1), "old", dir)
-        val fresh = ExportFiles.write(byteArrayOf(1), "fresh", dir)
-        val now = 1_000_000_000_000L
-        old.parentFile!!.setLastModified(now - ExportFiles.MAX_AGE_MS - 1)
-        fresh.parentFile!!.setLastModified(now - ExportFiles.MAX_AGE_MS + 5_000)
-        ExportFiles.sweepOlder(dir, now)
-        assertFalse(old.parentFile!!.exists())
-        assertTrue(fresh.exists())
-        assertEquals(10L * 60 * 1000, ExportFiles.MAX_AGE_MS)
+    fun aSweepAfterARelaunchKeepsWhatIsStillYoung() {
+        // What the start-of-process sweep does: a file another app may still be reading survives.
+        val reading = export("reading", 30_000, masked = false)
+        val stale = export("stale", 5L * 60 * 1000, masked = false)
+        ExportFiles.sweep(dir, now)
+        assertTrue(reading.exists())
+        assertFalse(stale.exists())
+        ExportFiles.sweep(File(folder.root, "missing"), now) // no crash
+    }
+
+    @Test
+    fun lifecycleSweepsUseTheInjectedClock() {
+        val file = ExportFiles.write(byteArrayOf(1), "x", dir, masked = false)
+        val written = file.parentFile!!.lastModified()
+        val before = ExportLifecycle.clock
+        try {
+            ExportLifecycle.clock = { written + 60_000 }
+            ExportLifecycle.sweepNow(dir)
+            assertTrue(file.exists())
+            ExportLifecycle.clock = { written + ExportFiles.UNMASKED_MAX_AGE_MS + 1 }
+            ExportLifecycle.sweepNow(dir)
+            assertFalse(file.exists())
+        } finally {
+            ExportLifecycle.clock = before
+        }
     }
 }

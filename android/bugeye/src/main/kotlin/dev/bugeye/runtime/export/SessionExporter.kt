@@ -53,7 +53,7 @@ internal class SessionExporter(
         )
         val manifestBytes = SpecFile.encodeDocument(SessionManifest.FORMAT, manifest.toJson()).toByteArray(Charsets.UTF_8)
 
-        val target = ExportFiles.makeSlot(ExportFiles.name(app.name, app.id, now, "bugeye"), outputDirectory)
+        val target = ExportFiles.makeSlot(ExportFiles.name(app.name, app.id, now, "bugeye"), outputDirectory, masked)
         try {
             ZipOutputStream(target.outputStream().buffered()).use { zip ->
                 // The manifest first, so a reader that stops early still finds it.

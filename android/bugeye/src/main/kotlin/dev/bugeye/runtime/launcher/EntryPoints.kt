@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.export.ExportLifecycle
 
 /**
  * Every way into the tools besides calling `Bugeye.open`: the notification, the launcher shortcut,
@@ -81,7 +82,10 @@ internal class EntryPoints(
     }
 
     override fun onActivityStarted(activity: Activity) = controller.onStarted()
-    override fun onActivityStopped(activity: Activity) = controller.onStopped()
+    override fun onActivityStopped(activity: Activity) {
+        controller.onStopped()
+        ExportLifecycle.onHostStopped(application)
+    }
     override fun onActivityResumed(activity: Activity) = controller.onResumed(activity)
     override fun onActivityPaused(activity: Activity) = controller.onPaused(activity)
 

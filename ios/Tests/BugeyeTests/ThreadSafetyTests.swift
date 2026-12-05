@@ -31,7 +31,7 @@ final class ThreadSafetyTests: XCTestCase {
                     Bugeye.logError(type: "T", message: "err-\(tag)", stackTrace: nil)
                 }
                 for index in 0..<Self.breadcrumbsPerThread {
-                    Bugeye.logBreadcrumb("crumb-\(tag)-\(worker)-\(index)")
+                    Bugeye.leaveBreadcrumb("crumb-\(tag)-\(worker)-\(index)")
                 }
                 if Bugeye.isEnabled("never-registered-\(tag)") {
                     readsOfAnImpossibleValue.lock(); unexpected += 1; readsOfAnImpossibleValue.unlock()

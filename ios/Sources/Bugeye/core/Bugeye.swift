@@ -130,27 +130,27 @@ public enum Bugeye {
 
     // MARK: - Crashes and logs
 
-    /// Records an error the app handled in Logs → Crashes, labelled as a handled error (not a crash).
-    public static func logCrash(_ error: Error, message: String? = nil) {
+    /// Records an error in Logs → Crashes. `outcome` says what became of the app.
+    public static func logError(_ error: Error, outcome: ErrorOutcome = .reported, message: String? = nil) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         let nsError = error as NSError
-        CrashLog.shared.record(CrashEntry(kind: .handledError,
-                                          type: "\(type(of: error))",
-                                          message: message ?? nsError.localizedDescription,
-                                          stackTrace: Thread.callStackSymbols.joined(separator: "\n"),
-                                          threadName: CrashLog.currentThreadName,
-                                          timestamp: Date()))
+        record(type: "\(type(of: error))", message: message ?? nsError.localizedDescription,
+               stackTrace: Thread.callStackSymbols.joined(separator: "\n"), outcome: outcome)
     }
 
-    /// Records a handled problem described by plain strings (labelled as a handled error, not a crash).
-    public static func logCrash(type: String, message: String?, stackTrace: String? = nil) {
+    /// Records an error described by plain strings.
+    public static func logError(type: String, message: String?, stackTrace: String? = nil,
+                                outcome: ErrorOutcome = .reported) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
-        CrashLog.shared.record(CrashEntry(kind: .handledError,
-                                          type: type,
-                                          message: message,
-                                          stackTrace: stackTrace,
-                                          threadName: CrashLog.currentThreadName,
-                                          timestamp: Date()))
+        record(type: type, message: message, stackTrace: stackTrace, outcome: outcome)
+    }
+
+    private static func record(type: String, message: String?, stackTrace: String?, outcome: ErrorOutcome) {
+        CrashLog.shared.record(CrashEntry(kind: outcome.crashKind, type: type, message: message,
+                                          stackTrace: stackTrace, threadName: CrashLog.currentThreadName,
+                                          timestamp: Date(),
+                                          details: outcome == .reported ? [:] : ["outcome": outcome.rawValue]),
+                               synchronous: outcome == .fatal)
     }
 
     /// Adds a breadcrumb line to Logs → Crashes.

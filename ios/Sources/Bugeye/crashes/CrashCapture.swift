@@ -49,7 +49,7 @@ enum CrashCapture {
         CrashLog.shared.record(record(fromMetricKit: info))
     }
 
-    /// One MetricKit diagnostic, from a MetricKit-style property map (see `Bugeye.logCrash`).
+    /// One MetricKit diagnostic, from a MetricKit-style property map (see `Bugeye.logError`).
     static func record(fromMetricKit info: [String: Any]) -> CrashEntry {
         func text(_ key: String) -> String? {
             guard let value = info[key] else { return nil }

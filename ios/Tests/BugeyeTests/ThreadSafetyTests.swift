@@ -27,8 +27,8 @@ final class ThreadSafetyTests: XCTestCase {
                     _ = Bugeye.isEnabled("never-registered-\(tag)")
                 }
                 for index in 0..<Self.errorsPerThread {
-                    Bugeye.logCrash(NSError(domain: "threads", code: index), message: "err-\(tag)")
-                    Bugeye.logCrash(type: "T", message: "err-\(tag)", stackTrace: nil)
+                    Bugeye.logError(NSError(domain: "threads", code: index), message: "err-\(tag)")
+                    Bugeye.logError(type: "T", message: "err-\(tag)", stackTrace: nil)
                 }
                 for index in 0..<Self.breadcrumbsPerThread {
                     Bugeye.logBreadcrumb("crumb-\(tag)-\(worker)-\(index)")

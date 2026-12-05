@@ -13,6 +13,7 @@ import okio.BufferedSink
 import okio.BufferedSource
 import okio.ForwardingSink
 import okio.ForwardingSource
+import okio.blackholeSink
 import okio.buffer
 
 /**
@@ -148,7 +149,7 @@ internal class TeeRequestBody(
     private val unsent: BodyCapture = BodyCapture.NotReadable("not sent"),
 ) : RequestBody() {
 
-    private enum class Phase { NOT_STARTED, WRITING, DONE, FAILED }
+    private enum class Phase { NOT_STARTED, WRITING, DONE, FAILED, TOO_LARGE }
 
     private val lock = Any()
     private var phase = Phase.NOT_STARTED
@@ -193,9 +194,34 @@ internal class TeeRequestBody(
         synchronized(lock) { phase = Phase.DONE }
     }
 
+    /**
+     * Copies the body into the capture without sending it, for a call that a mock answers. The bytes
+     * go nowhere and reading stops once the body is known to be over the capture limit.
+     */
+    fun captureWithoutSending() {
+        var seen = 0L
+        val limited = object : ForwardingSink(blackholeSink()) {
+            override fun write(source: Buffer, byteCount: Long) {
+                seen += byteCount
+                if (seen > MAX_CAPTURED_BODY_BYTES) throw BodyOverTheLimit()
+                super.write(source, byteCount)
+            }
+        }.buffer()
+        try {
+            writeTo(limited)
+        } catch (_: BodyOverTheLimit) {
+            synchronized(lock) { phase = Phase.TOO_LARGE }
+        } catch (_: Exception) {
+            // The phase already says the write failed; the capture reports what was read.
+        }
+    }
+
+    private class BodyOverTheLimit : IOException("body is over the capture limit")
+
     /** What was captured so far; [unsent] if the body was never written. */
     fun capture(): BodyCapture = synchronized(lock) {
         if (phase == Phase.NOT_STARTED) return unsent
+        if (phase == Phase.TOO_LARGE) return BodyCapture.TooLarge(totalBytes)
         runCatching {
             captureBody(copied.snapshot().toByteArray(), totalBytes, phase == Phase.DONE, delegate.contentType(), contentEncoding)
         }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }

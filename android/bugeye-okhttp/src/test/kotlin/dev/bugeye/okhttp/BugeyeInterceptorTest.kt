@@ -535,12 +535,69 @@ class BugeyeInterceptorTest {
     }
 
     @Test
-    fun aMockedCallNeverSendsItsBody() {
+    fun aMockedCallNeverSendsItsBodyButLogsIt() {
         host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
-        val body = "payload".toRequestBody("text/plain".toMediaType())
+        val body = """{"order":1}""".toRequestBody("application/json".toMediaType())
         client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
         assertEquals(0, server.requestCount)
-        assertEquals(BodyCapture.NotReadable("not sent"), host.only().requestBody)
+        assertEquals(BodyCapture.Captured("""{"order":1}""", 11), host.only().requestBody)
+    }
+
+    @Test
+    fun aMockedFailureStillLogsTheRequestBody() {
+        host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 0)
+        val body = "payload".toRequestBody("text/plain".toMediaType())
+        try {
+            client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute()
+            throw AssertionError("expected failure")
+        } catch (_: IOException) {
+        }
+        assertEquals(0, server.requestCount)
+        assertEquals(BodyCapture.Captured("payload", 7), host.only().requestBody)
+    }
+
+    @Test
+    fun aMockedCallLogsABinaryRequestBodyToo() {
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        val bytes = byteArrayOf(0, 1, 2, -1)
+        client.newCall(Request.Builder().url(server.url("/")).post(bytes.toRequestBody("application/octet-stream".toMediaType())).build()).execute().close()
+        assertEquals(BodyCapture.Binary(4, base64Of(bytes)), host.only().requestBody)
+    }
+
+    @Test
+    fun aMockedCallWithAStreamedBodyStillDoesNotTouchIt() {
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        var writes = 0
+        val body = object : RequestBody() {
+            override fun contentType() = "text/plain".toMediaType()
+            override fun isOneShot() = true
+            override fun writeTo(sink: BufferedSink) {
+                writes++
+            }
+        }
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+        assertEquals(0, writes)
+        assertEquals(BodyCapture.NotReadable("streamed body"), host.only().requestBody)
+    }
+
+    @Test
+    fun aMockedCallReadsNoFurtherThanTheLimit() {
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        var written = 0L
+        val body = object : RequestBody() {
+            // No length: the size is only known by writing.
+            override fun contentType() = "application/octet-stream".toMediaType()
+            override fun writeTo(sink: BufferedSink) {
+                val chunk = ByteArray(64 * 1024)
+                repeat(1_000) {
+                    sink.write(chunk)
+                    written += chunk.size
+                }
+            }
+        }
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+        assertTrue(host.only().requestBody is BodyCapture.TooLarge)
+        assertTrue("wrote $written", written < 4L * MAX_CAPTURED_BODY_BYTES)
     }
 
     @Test

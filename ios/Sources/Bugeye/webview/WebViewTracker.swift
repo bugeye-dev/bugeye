@@ -33,6 +33,18 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         sessionId = store.startSession(requestedURL: url, authToken: authToken, attributes: attributes)
     }
 
+    /// Records the web view's navigations on the latest visit and forwards every delegate call.
+    ///
+    /// Pass the app's delegate here, not to `webView.navigationDelegate`, which this replaces.
+    public static func track(_ webView: WKWebView, navigationDelegate: WKNavigationDelegate? = nil) {
+        track(webView, navigationDelegate: navigationDelegate, store: .shared)
+    }
+
+    static func track(_ webView: WKWebView, navigationDelegate: WKNavigationDelegate?, store: WebTrail) {
+        guard BugeyeHub.isAllowedInThisBuild else { webView.navigationDelegate = navigationDelegate; return }
+        TrackingNavigationDelegate.install(on: webView, host: navigationDelegate, store: store)
+    }
+
     func navigation(_ url: URL?, phase: NavigationPhase) {
         guard let sessionId, let url else { return }
         store.navigation(url.absoluteString, phase: phase, for: sessionId)

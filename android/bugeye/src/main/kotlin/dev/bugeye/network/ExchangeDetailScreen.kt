@@ -16,8 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.bugeye.core.BugeyeHub
+import dev.bugeye.privacy.Redactor
 import dev.bugeye.theme.BodyText
 import dev.bugeye.theme.CaptionText
 import dev.bugeye.theme.BugeyeTheme
@@ -40,15 +43,17 @@ import dev.bugeye.theme.TitleText
 import dev.bugeye.theme.VGap
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 fun ExchangeDetailScreen(
     exchangeId: Long,
     onMockThisCall: () -> Unit,
 ) {
-    val exchange = remember(exchangeId) {
-        BugeyeHub.instance?.traffic?.findById(exchangeId)
-    }
+    // Collected: a response body is filled in after the call is first recorded.
+    val exchanges by remember { BugeyeHub.instance?.traffic?.exchanges ?: MutableStateFlow(emptyList()) }
+        .collectAsState()
+    val exchange = exchanges.firstOrNull { it.id == exchangeId }
 
     if (exchange == null) {
         EmptyState(title = "Call no longer available", detail = "It aged out of the buffer.")
@@ -73,9 +78,10 @@ fun ExchangeDetailScreen(
 
             CallActionBar(
                 actions = listOf(
-                    "Copy URL" to { copy("URL", exchange.url) },
+                    "Copy URL" to { copy("URL", Redactor.maskUrl(exchange.url)) },
                     "Copy cURL" to { copy("cURL", exchange.toCurlCommand()) },
                     "Send cURL" to { shareText(context, exchange.toCurlCommand()) },
+                    "Copy unmasked" to { copy("Unmasked cURL", exchange.toCurlCommand(masked = false)) },
                 ),
                 primaryActions = listOf("Mock this call" to onMockThisCall),
             )
@@ -162,7 +168,7 @@ private fun headerCopyAction(
     copy: (String, String) -> Unit,
 ): (@Composable () -> Unit)? {
     if (headers.isEmpty()) return null
-    return { ActionButton("Copy") { copy(label, headers.asHeaderText()) } }
+    return { ActionButton("Copy") { copy(label, Redactor.maskHeaders(headers).asHeaderText()) } }
 }
 
 /** Headers as `name: value` lines — the form used for both display and clipboard. */
@@ -175,16 +181,23 @@ private fun HeaderList(headers: Map<String, String>) {
         CaptionText(text = "None", color = OnSurfaceMutedColor)
         return
     }
-    val display = remember(headers) {
-        buildAnnotatedString {
-            headers.entries.forEachIndexed { index, (name, value) ->
-                if (index > 0) append('\n')
-                withStyle(SpanStyle(color = OnSurfaceMutedColor)) { append("$name: ") }
-                append(value)
-            }
+    var revealed by remember(headers) { mutableStateOf(emptySet<String>()) }
+    headers.entries.forEach { (name, value) ->
+        val hidden = Redactor.isSensitiveHeader(name) && name !in revealed
+        val display = buildAnnotatedString {
+            withStyle(SpanStyle(color = OnSurfaceMutedColor)) { append("$name: ") }
+            append(if (hidden) Redactor.MASK else value)
         }
+        CaptionText(
+            text = display,
+            color = OnSurfaceColor,
+            modifier = if (Redactor.isSensitiveHeader(name)) {
+                Modifier.clickable { revealed = if (hidden) revealed + name else revealed - name }
+            } else {
+                Modifier
+            },
+        )
     }
-    CaptionText(text = display, color = OnSurfaceColor)
 }
 
 @Composable

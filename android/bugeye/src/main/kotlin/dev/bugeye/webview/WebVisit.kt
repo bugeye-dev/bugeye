@@ -17,9 +17,9 @@ data class WebVisit(
     val loadedUrl: String,
     /** Host-defined switches shown as chips and listed on the detail screen, e.g. `"embedded" to "true"`. */
     val attributes: Map<String, String> = emptyMap(),
-    /** Credential handed to the page, typically also set as a cookie. */
+    /** Credential handed to the page, typically also set as a cookie. Never written to disk. */
     val authToken: String = "",
-    /** Any extra payload handed to the page, e.g. a serialized session. */
+    /** Any extra payload handed to the page, e.g. a serialized session. Never written to disk. */
     val payload: String? = null,
     val localStorage: List<LocalStorageEntry> = emptyList(),
     val navigations: List<Navigation> = emptyList(),

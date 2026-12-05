@@ -3,11 +3,12 @@ package dev.bugeye.runtime.core
 import android.content.Context
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.crashes.CrashEntry
-import dev.bugeye.events.EventEntry
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.crashes.CrashLog
+import dev.bugeye.runtime.events.EventEntry
+import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.mocking.MockMatchType
@@ -62,7 +63,7 @@ class DefaultRuntimeTest {
             calls += "event:${entry.declaredName}"
         }
 
-        override fun setGlobalProperties(properties: Map<String, String>) = Unit
+        override fun setGlobalProperties(properties: Map<String, JsonValue>) = Unit
         override fun logCrash(entry: CrashEntry) = Unit
         override fun recordLaunchSample(sample: LaunchSample) = Unit
         override fun recordWebVisit(visit: WebVisit) = Unit
@@ -89,7 +90,7 @@ class DefaultRuntimeTest {
         val (runtime, hub) = runtime()
         runtime.recordExchange(exchange(1))
         runtime.updateExchange(1) { it }
-        runtime.logEvent(EventEntry.plain("e", emptyMap(), emptyList()))
+        runtime.logEvent("e", emptyMap(), emptyList())
         runtime.recordExchange(exchange(2))
         assertTrue(hub.calls.isEmpty())
 
@@ -115,7 +116,7 @@ class DefaultRuntimeTest {
     fun anUpdateWhoseRecordWasDroppedStillReachesTheHub() {
         val (runtime, hub) = runtime()
         runtime.recordExchange(exchange(1))
-        repeat(256) { runtime.logEvent(EventEntry.plain("e$it", emptyMap(), emptyList())) }
+        repeat(256) { runtime.logEvent("e$it", emptyMap(), emptyList()) }
         runtime.updateExchange(1) { it }
         runtime.start()
 

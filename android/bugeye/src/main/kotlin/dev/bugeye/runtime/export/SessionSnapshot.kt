@@ -1,6 +1,6 @@
 package dev.bugeye.runtime.export
 
-import dev.bugeye.events.EventEntry
+import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.mocking.MockRule

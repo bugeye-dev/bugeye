@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 internal class GlobalProperties {
 
-    private val _properties = MutableStateFlow<Map<String, String>>(emptyMap())
-    val properties: StateFlow<Map<String, String>> = _properties.asStateFlow()
+    private val _properties = MutableStateFlow<Map<String, JsonValue>>(emptyMap())
+    val properties: StateFlow<Map<String, JsonValue>> = _properties.asStateFlow()
 
-    fun set(properties: Map<String, String>) {
+    fun set(properties: Map<String, JsonValue>) {
         _properties.value = properties
     }
 }

@@ -3,7 +3,6 @@ package dev.bugeye
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.crashes.ErrorOutcome
-import dev.bugeye.events.EventEntry
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
@@ -135,7 +134,11 @@ public object Bugeye {
 
     // ---- Events ----
 
-    /** Records an event with no renaming or filtering. */
+    /**
+     * Records an event. Property values keep their type: strings, numbers, booleans, null, maps,
+     * lists and arrays, `Date` and `Instant`. Anything else is recorded as its `toString()`.
+     * Containers nest to 4 levels; deeper ones are recorded as JSON text.
+     */
     @JvmStatic
     @JvmOverloads
     public fun logEvent(
@@ -143,14 +146,7 @@ public object Bugeye {
         properties: Map<String, Any?> = emptyMap(),
         destinations: List<String> = emptyList(),
     ) {
-        val current = runtime ?: return
-        current.logEvent(EventEntry.plain(name, properties, destinations))
-    }
-
-    /** Records an event where the declared and sent forms differ. */
-    @JvmStatic
-    public fun logEvent(entry: EventEntry) {
-        runtime?.logEvent(entry)
+        runtime?.logEvent(name, properties, destinations)
     }
 
     /**
@@ -159,8 +155,7 @@ public object Bugeye {
      */
     @JvmStatic
     public fun setGlobalProperties(properties: Map<String, Any?>) {
-        val current = runtime ?: return
-        current.setGlobalProperties(properties.mapValues { it.value.toString() })
+        runtime?.setGlobalProperties(properties)
     }
 
     // ---- Crashes ----

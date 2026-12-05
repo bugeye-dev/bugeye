@@ -1,21 +1,11 @@
 package dev.bugeye.runtime.events
 
-import dev.bugeye.events.EventEntry
 import dev.bugeye.runtime.persist.SpecFile
-import dev.bugeye.runtime.privacy.Redactor
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The one mapping from an [EventEntry] to the spec `event` shape (`spec/README.md`, "event"). The
- * per-event Copy JSON uses it today; the session exporter and the HAR writer must use it too, so
- * every output of an event is the same JSON.
- *
- * Android properties are strings, so every property value is a JSON string (the spec keeps types
- * when a source has them; this source does not). With `masked`, the value of every property whose
- * *name* is sensitive by the redaction rule is replaced by the mask.
- */
+/** The one mapping from an [EventEntry] to the spec `event` shape; Copy JSON and the session bundle both use it. */
 internal object EventJson {
 
     const val FORMAT = "bugeye/events"
@@ -30,8 +20,8 @@ internal object EventJson {
 
     /** [entry] as a spec `event` object. */
     fun event(entry: EventEntry, masked: Boolean): JSONObject {
-        fun properties(map: Map<String, String>) = JSONObject().also { out ->
-            map.forEach { (key, value) -> out.put(key, if (masked && Redactor.isSensitiveName(key)) Redactor.MASK else value) }
+        fun properties(map: Map<String, JsonValue>) = JSONObject().also { out ->
+            (if (masked) EventProperties.mask(map) else map).forEach { (key, value) -> out.put(key, value.toJson()) }
         }
 
         val json = JSONObject()
@@ -42,7 +32,6 @@ internal object EventJson {
             .put("source", SOURCE_APP)
         entry.category?.let { json.put("category", it) }
 
-        // No destinations: nothing was delivered, so there is nothing to say about names or properties.
         val destinations = entry.destinations.filter { it.isNotEmpty() }
         if (destinations.isNotEmpty()) {
             val dropped = entry.droppedProperties

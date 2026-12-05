@@ -1,12 +1,13 @@
 package dev.bugeye.runtime.export
 
-import dev.bugeye.events.EventEntry
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.events.EventEntry
+import dev.bugeye.runtime.events.EventValues
 import dev.bugeye.runtime.mocking.MockBodyEncoding
 import dev.bugeye.runtime.mocking.MockCondition
 import dev.bugeye.runtime.mocking.MockHeader
@@ -101,16 +102,18 @@ internal object ExportFixtures {
         exchange(1, "GET", "https://api.example.test/v1/items?page=2&q=a%20b+c&flag", BASE, durationMillis = 120, timeToHeadersMillis = 90),
     )
 
+    private fun props(vararg pairs: Pair<String, Any?>) = EventValues.properties(mapOf(*pairs))
+
     fun events(): List<EventEntry> = listOf(
         EventEntry(
             declaredName = "login", sentName = "login_v2",
-            declaredProperties = mapOf("method" to "password", "auth_token" to "tok-1"),
-            sentProperties = mapOf("method" to "password"),
+            declaredProperties = props("method" to "password", "auth_token" to "tok-1"),
+            sentProperties = props("method" to "password"),
             destinations = listOf("analytics"), category = "auth", id = 2, timestampMillis = BASE + 2_000,
         ),
         EventEntry(
-            declaredName = "open", sentName = "open", declaredProperties = mapOf("screen" to "home"),
-            sentProperties = mapOf("screen" to "home"), id = 1, timestampMillis = BASE + 1_000,
+            declaredName = "open", sentName = "open", declaredProperties = props("screen" to "home"),
+            sentProperties = props("screen" to "home"), id = 1, timestampMillis = BASE + 1_000,
         ),
     )
 

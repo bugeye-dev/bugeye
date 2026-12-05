@@ -2,6 +2,16 @@ import XCTest
 @testable import Bugeye
 
 final class ReleaseGuardTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        BugeyeHub.resetForTesting()
+    }
+
+    override func tearDown() {
+        BugeyeHub.resetForTesting()
+        super.tearDown()
+    }
+
     private func env(simulator: Bool = false, profile: Bool = false, receipt: String? = nil) -> BuildEnvironment {
         BuildEnvironment(isSimulator: simulator, hasEmbeddedProvisioningProfile: profile, receiptFileName: receipt)
     }

@@ -10,7 +10,8 @@ import WebKit
 /// Bugeye.attach(to: configuration)                   // for each custom URLSessionConfiguration
 /// ```
 /// Nothing runs until `install()` is called, and `install()` refuses to start in App Store builds
-/// (see ``BugeyeConfig/allowsAppStoreBuilds``).
+/// (see ``BugeyeConfig/allowsAppStoreBuilds``). In such a build every method below is a no-op that
+/// touches no store and no file; ``isEnabled(_:)`` answers the registered default.
 public enum Bugeye {
 
     /// The version of this build of Bugeye. Written into every exported session.
@@ -42,6 +43,7 @@ public enum Bugeye {
 
     /// Hides the tools.
     public static func close() {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         OverlayPresenter.shared.hide()
     }
 
@@ -50,7 +52,8 @@ public enum Bugeye {
     /// other actions and when Bugeye is not installed.
     @discardableResult
     public static func handleQuickAction(_ item: UIApplicationShortcutItem) -> Bool {
-        QuickActionTrigger.handle(item)
+        guard BugeyeHub.isAllowedInThisBuild else { return false }
+        return QuickActionTrigger.handle(item)
     }
 
     // MARK: - Appearance
@@ -95,6 +98,7 @@ public enum Bugeye {
                                 properties: [String: Any] = [:],
                                 kind: String = "event",
                                 deliveries: [EventDelivery] = []) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         let flat = FieldCap.capProperties(properties.mapValues { "\($0)" })
         EventLog.shared.insert(EventEntry(name: name, kind: kind, timestamp: Date(),
                                           properties: flat, deliveries: deliveries))
@@ -102,6 +106,7 @@ public enum Bugeye {
 
     /// Reports the properties the host merges onto every event. Shown under Logs → Global properties.
     public static func setGlobalProperties(_ properties: [String: Any]) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         GlobalProperties.shared.set(properties.mapValues { "\($0)" })
     }
 
@@ -113,6 +118,7 @@ public enum Bugeye {
                                    distinctId: String? = nil,
                                    uuid: String? = nil,
                                    isAutomatic: Bool = false) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         var flat: [SdkEvent.Property] = []
         var remaining = FieldCap.propertyMap
         for group in properties.keys.sorted() {
@@ -132,6 +138,7 @@ public enum Bugeye {
 
     /// Records an error the app handled in Logs → Crashes, labelled as a handled error (not a crash).
     public static func logCrash(_ error: Error, message: String? = nil) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         let nsError = error as NSError
         CrashLog.shared.record(CrashEntry(kind: .handledError,
                                           type: "\(type(of: error))",
@@ -143,6 +150,7 @@ public enum Bugeye {
 
     /// Records a handled problem described by plain strings (labelled as a handled error, not a crash).
     public static func logCrash(type: String, message: String?, stackTrace: String? = nil) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         CrashLog.shared.record(CrashEntry(kind: .handledError,
                                           type: type,
                                           message: message,
@@ -153,6 +161,7 @@ public enum Bugeye {
 
     /// Adds a breadcrumb line to Logs → Crashes.
     public static func logBreadcrumb(_ message: String) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         CrashLog.shared.breadcrumb(message)
     }
 
@@ -160,16 +169,23 @@ public enum Bugeye {
 
     /// Registers flags the tester can switch on this device. Registering a key again replaces it.
     public static func registerFlags(_ flags: [Flag]) {
+        guard BugeyeHub.isAllowedInThisBuild else { return BugeyeHub.registerRefusedDefaults(flags) }
         FlagBoard.shared.register(flags)
     }
 
     /// Current value of a registered flag (the registered default until the tester changes it).
+    ///
+    /// It may block briefly (at most about a second) right after launch while
+    /// the saved overrides load. In a build where Bugeye refuses to run it always returns the
+    /// registered default and reads nothing from disk.
     public static func isEnabled(_ key: String) -> Bool {
-        FlagBoard.shared.isEnabled(key)
+        guard BugeyeHub.isAllowedInThisBuild else { return BugeyeHub.refusedDefault(for: key) }
+        return FlagBoard.shared.isEnabled(key)
     }
 
     /// Sets a flag from code.
     public static func setFlag(_ key: String, enabled: Bool) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         FlagBoard.shared.set(key, enabled: enabled)
     }
 
@@ -177,11 +193,13 @@ public enum Bugeye {
 
     /// Links the tools can open from the Links screen.
     public static func setLinks(_ links: [DevLink]) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         BugeyeConfig.shared.links = links
     }
 
     /// Hosts offered by the connectivity probe.
     public static func setProbeHosts(_ hosts: [String]) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         BugeyeConfig.shared.probeHosts = hosts
     }
 
@@ -189,6 +207,7 @@ public enum Bugeye {
 
     /// Reports that a screen's real content is on screen. Records "time to fully drawn" once per launch.
     public static func markFullyDrawn() {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         LaunchTimer.markFullyDrawn(.fullyDrawn)
     }
 }

@@ -46,14 +46,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Whether the person walked away from an export before it finished. */
 internal class ExportJob {
     private val cancelled = AtomicBoolean(false)
     val isCancelled: Boolean get() = cancelled.get()
     fun cancel() = cancelled.set(true)
 }
 
-/** "Share session": a note, two switches, and Share. */
 @Composable
 internal fun ShareSessionScreen() {
     val context = LocalContext.current
@@ -64,7 +62,6 @@ internal fun ShareSessionScreen() {
     }
     val scope = rememberCoroutineScope()
     var note by remember { mutableStateOf("") }
-    // Read on every composition: a capture or an export changes what is available.
     val availability = AppSnapshot.availability
     val hasScreenshot = availability == ScreenshotAvailability.AVAILABLE
     var attachScreenshot by remember { mutableStateOf(true) }
@@ -74,7 +71,6 @@ internal fun ShareSessionScreen() {
     // The export in progress. Cancel marks it, so its result is dropped instead of opening a late chooser.
     var job by remember { mutableStateOf<ExportJob?>(null) }
     DisposableEffect(Unit) { onDispose { job?.cancel() } }
-    // A finished export that could not be handed to the chooser because the tools were not visible.
     var waiting by remember { mutableStateOf<File?>(null) }
     val owner = context as? LifecycleOwner
     DisposableEffect(owner) {
@@ -87,8 +83,7 @@ internal fun ShareSessionScreen() {
     }
     fun visible() = owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
 
-    // Hands [file] to the chooser if the tools are visible; otherwise keeps it and says so. The
-    // screenshot is dropped only once the chooser has really started.
+    // The screenshot is dropped only once the chooser has really started.
     fun finish(file: File) {
         when (val result = finishSharing(visible()) { ExportSharing.start(context, file, "application/octet-stream") }) {
             FinishResult.Launched -> {
@@ -248,4 +243,3 @@ private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean, onChang
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
-

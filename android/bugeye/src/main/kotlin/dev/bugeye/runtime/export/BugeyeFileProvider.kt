@@ -2,8 +2,5 @@ package dev.bugeye.runtime.export
 
 import androidx.core.content.FileProvider
 
-/**
- * Bugeye's own provider class. Declaring `androidx.core.content.FileProvider` directly would clash
- * in the manifest merger with a host app that declares one too (the merge key is the class name).
- */
+/** A host that declares its own FileProvider would clash with it in the manifest merger. */
 internal class BugeyeFileProvider : FileProvider()

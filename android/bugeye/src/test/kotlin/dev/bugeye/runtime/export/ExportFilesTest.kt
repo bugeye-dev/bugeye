@@ -59,13 +59,12 @@ class ExportFilesTest {
 
     @Test
     fun aSweepAfterARelaunchKeepsWhatIsStillYoung() {
-        // What the start-of-process sweep does: a file another app may still be reading survives.
         val reading = export("reading", 30_000, masked = false)
         val stale = export("stale", 5L * 60 * 1000, masked = false)
         ExportFiles.sweep(dir, now)
         assertTrue(reading.exists())
         assertFalse(stale.exists())
-        ExportFiles.sweep(File(folder.root, "missing"), now) // no crash
+        ExportFiles.sweep(File(folder.root, "missing"), now)
     }
 
     @Test

@@ -24,7 +24,7 @@ class RedactorTest {
         if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text)
     }.getOrNull()
 
-    /** Structural equality; the Android stubs on the test classpath have no `similar`. */
+    /** Structural equality, since the Android stubs on the test classpath have no `similar`. */
     private fun similar(a: Any?, b: Any?): Boolean = when {
         a is JSONObject && b is JSONObject ->
             a.length() == b.length() && a.keys().asSequence().all { b.has(it) && similar(a.get(it), b.get(it)) }
@@ -71,7 +71,6 @@ class RedactorTest {
             val parsedExpected = parseOrNull(expected)
             val parsedActual = parseOrNull(actual)
             if (expected != input && parsedExpected != null && parsedActual != null) {
-                // Masked JSON: key order and whitespace are not specified.
                 assertTrue("$input -> $actual", similar(parsedExpected, parsedActual))
             } else {
                 assertEquals(input, expected, actual)
@@ -79,7 +78,6 @@ class RedactorTest {
         }
     }
 
-    // Masking must stay linear and never throw or fail open on long text.
     @Test(timeout = 5_000)
     fun longValueBeforeSensitiveKeyIsStillMasked() {
         val text = "{\"blob\":\"" + "a".repeat(200_000) + "\",\"access_token\":\"zzz\","
@@ -105,8 +103,6 @@ class RedactorTest {
         val text = "\"" + "\\\"".repeat(300_000)
         Redactor.maskBody(text)
     }
-
-    // ---- Strict JSON: bodies that only a lenient parser accepts take the text scanner ----
 
     @Test
     fun onlyStrictRfc8259JsonCountsAsJson() {
@@ -155,7 +151,6 @@ class RedactorTest {
 
     @Test
     fun aStringifiedBodyThatIsNotStrictJsonIsLeftAlone() {
-        // Inside a string value, lenient text is not treated as embedded JSON.
         val text = """{"payload":"{'a':1,}"}"""
         assertEquals(text, Redactor.maskBody(text))
     }

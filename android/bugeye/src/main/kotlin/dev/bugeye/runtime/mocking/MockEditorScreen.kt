@@ -151,9 +151,11 @@ internal fun MockEditorScreen(
             TextButton(
                 enabled = problem == null,
                 onClick = {
-                    // A newly created rule is active immediately; editing preserves the existing
-                    // on/off state rather than silently re-enabling it.
-                    val rule = complete.toRule(id = existing?.id ?: SpecJson.newId(), enabled = existing?.enabled ?: true)
+                    // A newly created rule is active immediately; editing keeps the rule's on/off
+                    // state as it is now, not as it was when this screen opened.
+                    val id = existing?.id ?: SpecJson.newId()
+                    val enabled = controller.mockBook.findById(id)?.enabled ?: existing?.enabled ?: true
+                    val rule = complete.toRule(id = id, enabled = enabled)
                     if (rule != null) {
                         controller.mockBook.upsert(rule)
                         onDone()

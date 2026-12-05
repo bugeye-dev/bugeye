@@ -5,6 +5,8 @@ enum PayloadState: Equatable {
     case captured(text: String, bytes: Int)
     case tooLarge(bytes: Int)
     case notReadable(reason: String)
+    /// Not text. `base64` holds the bytes when they were kept; the size is always known.
+    case binary(bytes: Int, base64: String?)
 
     var byteCount: Int {
         switch self {
@@ -12,6 +14,7 @@ enum PayloadState: Equatable {
         case .captured(_, let bytes): return bytes
         case .tooLarge(let bytes): return bytes
         case .notReadable: return 0
+        case .binary(let bytes, _): return bytes
         }
     }
 
@@ -21,6 +24,7 @@ enum PayloadState: Equatable {
         case .captured(_, let bytes): return HttpExchange.formatBytes(bytes)
         case .tooLarge(let bytes): return "Too large to display (\(HttpExchange.formatBytes(bytes)))"
         case .notReadable(let reason): return "Not captured: \(reason)"
+        case .binary(let bytes, _): return "Binary, \(HttpExchange.formatBytes(bytes))"
         }
     }
 
@@ -28,6 +32,12 @@ enum PayloadState: Equatable {
         if case .captured(let text, _) = self { return text }
         return nil
     }
+}
+
+/// One header as sent or received: names keep their case, order and repeats are the caller's.
+struct HeaderPair: Equatable {
+    var name: String
+    var value: String
 }
 
 struct HttpExchange: Identifiable {
@@ -43,12 +53,19 @@ struct HttpExchange: Identifiable {
     let host: String
     let path: String
     let requestHeaders: [String: String]
+    /// The request headers in the order sent, repeats kept, when the capture source knows them.
+    /// Exports use it in place of `requestHeaders`.
+    var orderedRequestHeaders: [HeaderPair]?
     let requestBody: PayloadState
     let startedAt: Date
 
     var state: State = .inFlight
     var statusCode: Int?
     var responseHeaders: [String: String] = [:]
+    /// The response headers in the order received, repeats kept, when known.
+    var orderedResponseHeaders: [HeaderPair]?
+    /// The reason phrase of the status line, when known.
+    var reasonPhrase: String?
     var responseBody: PayloadState = .absent
     var responseBytes: Int = 0
     var durationMs: Int?

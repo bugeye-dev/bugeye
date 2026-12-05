@@ -56,6 +56,7 @@ struct TrafficListView: View {
                     .foregroundColor(BugeyeTheme.textSecondary.opacity(0.7))
             }
             Spacer()
+            exportControl
             Button("Clear") { confirmingClear = true }
                 .font(.caption.weight(.semibold))
                 .foregroundColor(store.transactions.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
@@ -63,6 +64,42 @@ struct TrafficListView: View {
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
+    }
+
+    /// "Export HAR": the filtered calls, or all of them when a filter is set and the tester wants everything.
+    @ViewBuilder
+    private var exportControl: some View {
+        if !store.transactions.isEmpty {
+            Menu {
+                if filtered.count != store.transactions.count {
+                    Button("Export \(filtered.count) filtered calls") { exportHAR(filtered) }
+                    Button("Export all \(store.transactions.count) calls") { exportHAR(store.transactions) }
+                } else {
+                    Button("Export \(store.transactions.count) calls") { exportHAR(store.transactions) }
+                }
+            } label: {
+                Text("Export HAR")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(BugeyeTheme.accent)
+            }
+            .padding(.trailing, 10)
+            .accessibilityIdentifier("bugeye.network.exportHar")
+        }
+    }
+
+    private func exportHAR(_ calls: [HttpExchange]) {
+        let app = SessionManifest.App.current()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let url = try? ExportFiles.write(HarExporter(masked: true).data(for: calls),
+                                             named: ExportFiles.name(app: app, at: Date(), extension: "har"))
+            DispatchQueue.main.async {
+                if let url {
+                    OverlayPresenter.shared.share(fileURL: url)
+                } else {
+                    toast = "Could not write the HAR file"
+                }
+            }
+        }
     }
 
     private var emptyState: some View {

@@ -87,6 +87,18 @@ final class OverlayPresenter {
         }
     }
 
+    /// Presents the system share sheet for files (a HAR, a session bundle, a rules document).
+    func share(fileURL: URL) {
+        onMain {
+            guard let root = self.window?.rootViewController else { return }
+            var top = root
+            while let presented = top.presentedViewController { top = presented }
+            let activity = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+            activity.popoverPresentationController?.sourceView = top.view
+            top.present(activity, animated: true)
+        }
+    }
+
     private func presentWindow() {
         guard window == nil else { return }
         guard let host = resolver.resolve() else { return }

@@ -41,6 +41,14 @@ final class FlagBoard: ObservableObject {
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }
 
+    /// The persisted overrides, for exports. Waits (bounded) for the first load.
+    var currentOverrides: [String: Bool] {
+        gate.wait()
+        lock.lock()
+        defer { lock.unlock() }
+        return overrides
+    }
+
     /// The override if there is one, else the registered default. Waits (bounded) for the first
     /// load rather than answering from an empty store.
     func isEnabled(_ key: String) -> Bool {

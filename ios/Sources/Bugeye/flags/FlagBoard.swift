@@ -2,8 +2,30 @@ import Foundation
 import Combine
 
 /// The `flags.json` body: persisted overrides only. Flag definitions come from code.
-struct FlagsDocument: Codable {
+struct FlagsDocument: Codable, ReportsUnderstanding {
     var overrides: [String: Bool]
+    /// False when the file held a non-boolean override (skipped) or a key this build does not know.
+    private(set) var isFullyUnderstood = true
+
+    private enum Keys: String, CodingKey { case overrides }
+
+    init(overrides: [String: Bool]) { self.overrides = overrides }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        var understood = !decoder.hasUnknownKey(besides: ["overrides"])
+        var kept: [String: Bool] = [:]
+        for (key, value) in try c.decode([String: JSONValue].self, forKey: .overrides) {
+            if case .bool(let flag) = value { kept[key] = flag } else { understood = false }
+        }
+        overrides = kept
+        isFullyUnderstood = understood
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(overrides, forKey: .overrides)
+    }
 }
 
 /// Registered flags and their per-device overrides, stored in `flags.json`.

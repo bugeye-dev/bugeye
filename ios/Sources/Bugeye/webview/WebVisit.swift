@@ -175,8 +175,10 @@ extension WebVisit: Codable {
 }
 
 /// The `web-trail.json` body.
-struct WebTrailDocument: Codable {
+struct WebTrailDocument: Codable, ReportsUnderstanding {
     var visits: [WebVisit]
+    /// False when a visit was skipped for content this build does not know, or the file has an unknown key.
+    private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case visits }
 
@@ -184,7 +186,9 @@ struct WebTrailDocument: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        visits = try c.decode([Lossy<WebVisit>].self, forKey: .visits).compactMap(\.value)
+        let records = try c.decode([LossyRecord<WebVisit>].self, forKey: .visits)
+        visits = records.compactMap(\.value)
+        isFullyUnderstood = records.allSatisfy(\.isUnderstood) && !decoder.hasUnknownKey(besides: ["visits"])
     }
 
     func encode(to encoder: Encoder) throws {

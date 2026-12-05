@@ -27,12 +27,15 @@ enum ReadOnlyReason: Equatable {
     case newerVersion
     /// The file exists but could not be read (protected data not available yet, permissions, I/O error).
     case unreadable
+    /// The file holds content this build does not understand (an unknown key, enum value or type).
+    case notUnderstood
 }
 
 /// One spec data file: reads and writes by the rules in `spec/README.md`.
 ///
 /// - A `version` newer than supported is read-only: nothing loads and the file is never overwritten.
-/// - A read that fails for any reason except "no such file" is read-only for the run too (`readOnlyReason`).
+/// - A read that fails for any reason except "no such file", and a document with content this build
+///   does not understand, are read-only for the run too (`readOnlyReason`).
 /// - A file that does not parse is renamed to `<name>.unreadable-<epochMs>` and the store starts empty.
 /// - Writes go to a temp file in the same directory, then an atomic rename.
 /// - JSON Lines files may be appended to; any rewrite uses the temp-and-rename path.
@@ -65,8 +68,9 @@ final class SpecFile {
     let format: String
     private let fileSystem: SpecFileSystem
     private let clock: () -> Date
-    /// Set once the file turns out to be newer than supported or unreadable; every write, rewrite
-    /// and removal is refused from then on.
+    /// Set once the file turns out to be newer, unreadable or (documents only) not understood; every
+    /// write, rewrite and removal is refused from then on. A JSON Lines file is never `.notUnderstood`:
+    /// it keeps the raw bytes of every line, so appending and trimming lose nothing.
     private(set) var readOnlyReason: ReadOnlyReason?
     var isReadOnly: Bool { readOnlyReason != nil }
     private var versionChecked = false
@@ -83,6 +87,8 @@ final class SpecFile {
     // MARK: - JSON documents
 
     /// Reads `{format, version, ...body}`. A body that fails to decode as a whole makes the file unreadable.
+    /// A body that reports `ReportsUnderstanding` and does not understand everything is still returned,
+    /// and the file becomes read-only for this run.
     func readDocument<Body: Decodable>(_ type: Body.Type) -> DocumentRead<Body> {
         guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -95,6 +101,7 @@ final class SpecFile {
             return .newerVersion
         }
         guard let body = try? SpecJSON.makeDecoder().decode(Body.self, from: data) else { return setAside() }
+        if let report = body as? ReportsUnderstanding, !report.isFullyUnderstood { readOnlyReason = .notUnderstood }
         return .loaded(body)
     }
 

@@ -266,6 +266,199 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(object["overrides"] as? [String: Bool], ["old": true, "new": true])
     }
 
+    // MARK: - M2-05 content this build does not understand
+
+    func testARuleWithAnUnknownActionTypeMakesTheRulesReadOnlyAndTheFileUntouched() throws {
+        let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
+        let text = mockFile([rule(idA, "a"), rule(idB, "scripted", action: #"{"type":"script","code":"x"}"#)])
+        try write(text, to: url)
+        let book = MockBook(fileURL: url)
+        settle()
+
+        XCTAssertEqual(book.rules.map(\.name), ["a"], "what is understood is used")
+        XCTAssertEqual(book.readOnlyReason, .notUnderstood)
+        book.upsert(newRule("mine"))
+        book.setEnabled(false, for: UUID(uuidString: idA)!)
+        settle()
+        XCTAssertEqual(book.rules.map(\.name), ["a", "mine"], "edits still work for this run")
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text, "the file is never rewritten")
+    }
+
+    func testAnUnknownMatchTypeAndAnUnknownKeyAlsoMakeTheRulesReadOnly() throws {
+        for (label, text) in [
+            ("match type", mockFile([rule(idA, "a"), rule(idB, "globbed", urlType: "glob")])),
+            ("key on a rule", mockFile([rule(idA, "a", extra: #","description":"new field""#)])),
+            ("key on the action", mockFile([rule(idA, "a", action: #"{"type":"passthrough","note":1}"#)])),
+            ("key on the document", mockFile([rule(idA, "a")], extra: #""generator":"newer","#))
+        ] {
+            let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
+            try write(text, to: url)
+            let book = MockBook(fileURL: url)
+            settle()
+            XCTAssertEqual(book.readOnlyReason, .notUnderstood, label)
+            book.upsert(newRule("mine"))
+            settle()
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text, label)
+        }
+    }
+
+    func testACorruptRuleIsSkippedAndDroppedOnTheNextRewrite() throws {
+        let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
+        try write(mockFile([rule(idA, "a"), #"{"id":"\#(idB)","match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#,
+                            "17"]), to: url)
+        let book = MockBook(fileURL: url)
+        settle()
+        XCTAssertEqual(book.rules.map(\.name), ["a"])
+        XCTAssertNil(book.readOnlyReason, "corruption is not newer content")
+        book.upsert(newRule("mine"))
+        settle()
+        XCTAssertEqual(try names(inMockFile: url), ["a", "mine"])
+    }
+
+    func testDefaultsNullsAndUppercaseIdsAreNotUnknownContent() throws {
+        let url = makeTempDirectory().appendingPathComponent("mock-rules.json")
+        let explicit = #"{"id":"0000000A-0000-4000-8000-00000000000A","name":"a","enabled":true,"delayMs":0,"match":{"method":null,"url":{"type":"contains","value":"/a","caseSensitive":false},"query":[],"headers":[]},"action":{"type":"respond","status":200,"headers":[],"body":"","bodyEncoding":"utf8"}}"#
+        try write(mockFile([explicit]), to: url)
+        let book = MockBook(fileURL: url)
+        settle()
+        XCTAssertEqual(book.rules.count, 1)
+        XCTAssertNil(book.readOnlyReason)
+    }
+
+    func testEveryValidDocumentFixtureIsFullyUnderstood() throws {
+        let fixtures = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("spec/fixtures/valid")
+        func check<Body: Decodable>(_ prefix: String, _ format: String, _ type: Body.Type) throws {
+            let found = try FileManager.default.contentsOfDirectory(at: fixtures, includingPropertiesForKeys: nil)
+                .filter { $0.lastPathComponent.hasPrefix(prefix) }
+            XCTAssertFalse(found.isEmpty, prefix)
+            for fixture in found {
+                let copy = makeTempDirectory().appendingPathComponent(fixture.lastPathComponent)
+                try FileManager.default.copyItem(at: fixture, to: copy)
+                let file = SpecFile(url: copy, format: format)
+                guard case .loaded = file.readDocument(type) else { return XCTFail(fixture.lastPathComponent) }
+                XCTAssertNil(file.readOnlyReason, fixture.lastPathComponent)
+            }
+        }
+        try check("flags.", "bugeye/flags", FlagsDocument.self)
+        try check("web-trail.", "bugeye/web-trail", WebTrailDocument.self)
+        try check("launch-stats.", "bugeye/launch-stats", LaunchStatsDocument.self)
+    }
+
+    func testEveryValidMockRulesFixtureIsFullyUnderstood() throws {
+        let fixtures = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("spec/fixtures/valid")
+        let found = try FileManager.default.contentsOfDirectory(at: fixtures, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("mock-rules.") }
+        XCTAssertFalse(found.isEmpty)
+        for fixture in found {
+            let copy = makeTempDirectory().appendingPathComponent("mock-rules.json")
+            try FileManager.default.copyItem(at: fixture, to: copy)
+            let book = MockBook(fileURL: copy)
+            settle()
+            XCTAssertNil(book.readOnlyReason, fixture.lastPathComponent)
+        }
+    }
+
+    func testANonBooleanOverrideOrAnUnknownKeyMakesFlagsReadOnly() throws {
+        for text in [#"{"format":"bugeye/flags","version":1,"overrides":{"a":true,"b":"yes"}}"#,
+                     #"{"format":"bugeye/flags","version":1,"overrides":{"a":true},"extra":1}"#] {
+            let url = makeTempDirectory().appendingPathComponent("flags.json")
+            try write(text, to: url)
+            let board = FlagBoard(fileURL: url)
+            settle()
+            XCTAssertTrue(board.isEnabled("a"))
+            XCTAssertEqual(board.readOnlyReason, .notUnderstood)
+            board.set("c", enabled: true)
+            settle()
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+        }
+    }
+
+    func testAnUnknownNavigationPhaseMakesTheWebTrailReadOnly() throws {
+        let url = makeTempDirectory().appendingPathComponent("web-trail.json")
+        let text = #"""
+        {"format":"bugeye/web-trail","version":1,"visits":[
+         {"id":"00000001-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedUrl":"https://a.test","navigations":[],"storage":[]},
+         {"id":"00000002-0000-4000-8000-000000000002","startedAt":1700000001000,"requestedUrl":"https://b.test",
+          "navigations":[{"url":"https://b.test","phase":"teleported","timestamp":1700000001000}],"storage":[]}]}
+        """#
+        try write(text, to: url)
+        let trail = WebTrail(fileURL: url)
+        settle()
+        XCTAssertEqual(trail.sessions.map(\.requestedURL), ["https://a.test"])
+        XCTAssertEqual(trail.readOnlyReason, .notUnderstood)
+        _ = trail.startSession(requestedURL: URL(string: "https://c.test")!, authToken: nil)
+        trail.flush()
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+    }
+
+    func testAnUnknownKeyOnALaunchSampleMakesLaunchStatsReadOnly() throws {
+        let url = makeTempDirectory().appendingPathComponent("launch-stats.json")
+        let text = #"{"format":"bugeye/launch-stats","version":1,"samples":[{"metric":"coldStart","durationMs":900,"timestamp":1800000000000,"unit":"ms"}]}"#
+        try write(text, to: url)
+        let stats = LaunchStats(fileURL: url)
+        settle()
+        XCTAssertEqual(stats.samples[.coldStart]?.first?.durationMs, 900)
+        XCTAssertEqual(stats.readOnlyReason, .notUnderstood)
+        stats.add(.hotStart, durationMs: 5)
+        stats.flush()
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+    }
+
+    func testTheCrashLogTrimCopiesEveryKeptLineByteForByte() throws {
+        let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
+        func crumb(_ index: Int) -> String {
+            let id = String(format: "%08x-0000-4000-8000-%012x", index, index)
+            return #"{"id":"\#(id)","kind":"breadcrumb","message":"c\#(index)","timestamp":\#(1_764_900_000_000 + index),"type":"Breadcrumb"}"#
+        }
+        let odd = #"{ "id" : "0000ff01-0000-4000-8000-00000000ff01", "timestamp": 1764900009001, "kind": "handledError", "type": "Odd", "extra": {"a": 1} }"#
+        let future = #"{"id":"0000ff02-0000-4000-8000-00000000ff02","timestamp":1764900009002,"kind":"telepathy","type":"Future","extra":true}"#
+        let corrupt = "this line is not json"
+        var lines = (1...(CrashLog.capacity - 2)).map(crumb)
+        lines += [corrupt, odd, future]
+        try write((["{\"format\":\"bugeye/crash-log\",\"version\":1}"] + lines).joined(separator: "\n") + "\n", to: url)
+
+        let log = CrashLog(fileURL: url)
+        settle()
+        XCTAssertNil(log.readOnlyReason, "a JSON Lines file stays writable")
+        XCTAssertEqual(log.records.count, CrashLog.capacity - 1, "the unknown-kind line is not shown")
+        for index in 1...3 {
+            log.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "new \(index)", stackTrace: nil,
+                                  threadName: nil, timestamp: Date()))
+        }
+        settle()
+
+        let written = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+        XCTAssertEqual(written.count, 1 + CrashLog.capacity, "header and exactly the cap")
+        XCTAssertTrue(written.contains(odd), "understood, unknown key: copied byte-for-byte")
+        XCTAssertTrue(written.contains(future), "not understood: copied byte-for-byte")
+        XCTAssertFalse(written.contains(corrupt), "corrupt: dropped by the rewrite")
+        XCTAssertFalse(written.contains(crumb(1)), "the oldest unprotected lines were trimmed by position")
+        XCTAssertTrue(written.contains(crumb(CrashLog.capacity - 2)))
+    }
+
+    func testLinesNotUnderstoodAreTrimmedLikeAnyUnprotectedRecord() throws {
+        let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
+        let future = #"{"id":"0000ff02-0000-4000-8000-00000000ff02","timestamp":1764900009002,"kind":"telepathy","type":"Future"}"#
+        func fatal(_ index: Int) -> String {
+            let id = String(format: "%08x-0000-4000-8000-%012x", index, index)
+            return #"{"id":"\#(id)","kind":"uncaught","timestamp":\#(1_764_900_000_000 + index),"type":"Fatal"}"#
+        }
+        // The oldest line is the unknown one; everything else is fatal, so only it is unprotected.
+        let lines = [future] + (1...(CrashLog.capacity)).map(fatal)
+        try write((["{\"format\":\"bugeye/crash-log\",\"version\":1}"] + lines).joined(separator: "\n") + "\n", to: url)
+        let log = CrashLog(fileURL: url)
+        settle()
+        log.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "x", stackTrace: nil, threadName: nil, timestamp: Date()))
+        settle()
+        let written = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertFalse(written.contains("telepathy"), "it counted toward the cap and was the oldest unprotected line")
+        XCTAssertEqual(written.split(separator: "\n").count, 1 + CrashLog.capacity)
+    }
+
     // MARK: - Matching works on a snapshot
 
     func testMatchingRunsOnASnapshotWhileEditsLand() {

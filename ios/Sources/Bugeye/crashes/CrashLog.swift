@@ -132,6 +132,15 @@ final class CrashLog: ObservableObject {
     /// newest `fatalReserve` fatal entries are therefore never pushed out by anything else.
     static let fatalReserve = 50
 
+    /// One line of the file. `entry` is nil for a line this build does not understand (an unknown
+    /// `kind`): it is kept as raw bytes, counts toward the cap, is trimmed by position like any
+    /// unprotected record, and is copied byte-for-byte when the file is rewritten.
+    struct StoredLine {
+        let entry: CrashEntry?
+        let raw: Data
+        var isFatal: Bool { entry?.isFatal ?? false }
+    }
+
     /// Newest first. Published on main; the file is the source of truth across launches.
     @Published private(set) var records: [CrashEntry] = []
     /// Why new entries are not being saved, if they are not. Published on main after the load.
@@ -141,7 +150,7 @@ final class CrashLog: ObservableObject {
     private let legacyFileURL: URL?
     private var observer: NSObjectProtocol?
     /// On `ioQueue` only. Newest first, mirrors the file.
-    private var persisted: [CrashEntry] = []
+    private var lines: [StoredLine] = []
     /// On `ioQueue` only. True when the file holds more than `capacity` lines or a corrupt
     /// line, or an entry could not be written: the next write rewrites the whole file.
     private var needsRewrite = false
@@ -180,7 +189,7 @@ final class CrashLog: ObservableObject {
 
     func clear() {
         BugeyeStorage.ioQueue.async { [self] in
-            persisted = []
+            lines = []
             needsRewrite = false
             hasUnsaved = false
             file?.remove()
@@ -197,7 +206,7 @@ final class CrashLog: ObservableObject {
     // MARK: - On the I/O queue
 
     /// The records as of now, newest first. Call on `ioQueue` only.
-    var recordsOnQueue: [CrashEntry] { persisted }
+    var recordsOnQueue: [CrashEntry] { lines.compactMap(\.entry) }
 
     /// Adds an entry from code already running on `ioQueue`.
     func recordOnQueue(_ entry: CrashEntry) { apply(entry.capped()) }
@@ -216,32 +225,46 @@ final class CrashLog: ObservableObject {
     }
 
     private func merge(_ read: SpecFile.LinesRead) {
-        if case .loaded(let lines) = read {
+        if case .loaded(let raws) = read {
             let decoder = SpecJSON.makeDecoder()
-            // A torn last line (the process died mid-write) or any bad line is skipped, not fatal.
-            let decoded = lines.compactMap { try? decoder.decode(CrashEntry.self, from: $0).capped() }
-            needsRewrite = needsRewrite || decoded.count != lines.count || decoded.count > Self.capacity
-            var loaded = Array(decoded.reversed())
-            Self.trim(&loaded)
-            // Anything recorded before the load finished is already in `persisted`, newest first.
-            persisted = persisted + loaded
-            Self.trim(&persisted)
+            var loaded: [StoredLine] = []
+            var droppedCorrupt = false
+            for raw in raws {
+                do {
+                    loaded.append(StoredLine(entry: try decoder.decode(CrashEntry.self, from: raw).capped(), raw: raw))
+                } catch {
+                    // An unknown kind is newer content: keep its bytes. Anything else (a torn last
+                    // line, bad JSON, a missing field) is corrupt and is dropped on the next rewrite.
+                    if NotUnderstood.isUnknownValue(error) {
+                        loaded.append(StoredLine(entry: nil, raw: raw))
+                    } else {
+                        droppedCorrupt = true
+                    }
+                }
+            }
+            needsRewrite = needsRewrite || droppedCorrupt || loaded.count > Self.capacity
+            var onDisk = Array(loaded.reversed())
+            Self.trim(&onDisk, isFatal: \.isFatal)
+            // Anything recorded before the load finished is already in `lines`, newest first.
+            lines = lines + onDisk
+            Self.trim(&lines, isFatal: \.isFatal)
         }
-        // Entries recorded while the file could not be read are in `persisted` only: write them now.
+        // Entries recorded while the file could not be read are in `lines` only: write them now.
         if file?.readOnlyReason == nil, hasUnsaved { writeAll() }
         publish()
     }
 
     private func apply(_ entry: CrashEntry) {
-        persisted.insert(entry, at: 0)
-        let before = persisted.count
-        Self.trim(&persisted)
+        let raw = Self.line(for: entry) ?? Data()
+        lines.insert(StoredLine(entry: entry, raw: raw), at: 0)
+        let before = lines.count
+        Self.trim(&lines, isFatal: \.isFatal)
         if let file {
-            if before > persisted.count || needsRewrite {
+            if before > lines.count || needsRewrite {
                 writeAll()
-            } else if let line = Self.line(for: entry) {
+            } else if !raw.isEmpty {
                 // Refused or failed: the next successful write rewrites the whole file.
-                if !file.append(line: line) {
+                if !file.append(line: raw) {
                     needsRewrite = true
                     hasUnsaved = true
                 }
@@ -250,10 +273,10 @@ final class CrashLog: ObservableObject {
         publish()
     }
 
-    /// Rewrites the file from `persisted`.
+    /// Rewrites the file from `lines`: every kept line byte-for-byte, understood or not.
     private func writeAll() {
         guard let file else { return }
-        let written = file.rewrite(lines: persisted.reversed().compactMap(Self.line(for:)))
+        let written = file.rewrite(lines: lines.reversed().map(\.raw).filter { !$0.isEmpty })
         needsRewrite = !written
         hasUnsaved = !written
     }
@@ -263,9 +286,15 @@ final class CrashLog: ObservableObject {
     /// whatever its kind: a long crash history must not stop new breadcrumbs and handled errors
     /// from being recorded. `list` is newest first.
     static func trim(_ list: inout [CrashEntry]) {
+        trim(&list, isFatal: \.isFatal)
+    }
+
+    /// The same rule for any element type, so lines kept as raw bytes (not understood) are
+    /// trimmed by position as unprotected records.
+    static func trim<Element>(_ list: inout [Element], isFatal: (Element) -> Bool) {
         guard list.count > capacity else { return }
         var protected = Set<Int>()
-        for (index, entry) in list.enumerated() where entry.isFatal && protected.count < fatalReserve {
+        for (index, element) in list.enumerated() where isFatal(element) && protected.count < fatalReserve {
             protected.insert(index)
         }
         var excess = list.count - capacity
@@ -286,7 +315,7 @@ final class CrashLog: ObservableObject {
     }
 
     private func publish() {
-        let snapshot = persisted
+        let snapshot = lines.compactMap(\.entry)
         let reason = file?.readOnlyReason
         DispatchQueue.main.async {
             self.records = snapshot

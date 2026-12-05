@@ -33,6 +33,118 @@ struct Lossy<Value: Decodable>: Decodable {
     init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
 
+/// Decoders report content they do not know (an unknown enum value or `type`) with a
+/// `DecodingError.dataCorrupted` whose description starts with this prefix. Anything else that
+/// fails is a corrupt record.
+enum NotUnderstood {
+    static let prefix = "unknown "
+
+    static func isUnknownValue(_ error: Error) -> Bool {
+        guard case DecodingError.dataCorrupted(let context) = error else { return false }
+        return context.debugDescription.hasPrefix(prefix)
+    }
+}
+
+/// Like `Lossy`, but also tells whether this build understood the whole record (spec reader rule 5).
+/// A record is not understood when it was skipped for an unknown enum value or `type`, or when it
+/// decoded but carries a key or value that re-encoding does not reproduce (an unknown key).
+/// Defaults and nulls count as equal and UUIDs compare in lowercase. Corrupt records (bad JSON,
+/// missing required fields) are skipped and count as understood: they are dropped on rewrite.
+struct LossyRecord<Value: Codable>: Decodable {
+    let value: Value?
+    let isUnderstood: Bool
+
+    init(from decoder: Decoder) throws {
+        do {
+            let decoded = try Value(from: decoder)
+            value = decoded
+            if let original = try? JSONValue(from: decoder),
+               let data = try? SpecJSON.makeEncoder().encode(decoded),
+               let again = try? JSONDecoder().decode(JSONValue.self, from: data) {
+                isUnderstood = original.isCovered(by: again)
+            } else {
+                isUnderstood = true
+            }
+        } catch {
+            value = nil
+            isUnderstood = !NotUnderstood.isUnknownValue(error)
+        }
+    }
+}
+
+/// Document bodies that can say whether this build understood everything in the file.
+protocol ReportsUnderstanding {
+    var isFullyUnderstood: Bool { get }
+}
+
+/// Any JSON value, for comparing a file's record with what this build would write back.
+enum JSONValue: Decodable, Equatable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case string(String)
+    case array([JSONValue])
+    case object([String: JSONValue])
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let value = try? c.decode(Bool.self) { self = .bool(value) }
+        else if let value = try? c.decode(Double.self) { self = .number(value) }
+        else if let value = try? c.decode(String.self) { self = .string(value) }
+        else if let value = try? c.decode([JSONValue].self) { self = .array(value) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+
+    /// True when everything in `self` (what the file says) is present in `written` (what this build
+    /// would write): keys the file has and `written` lacks are fine only when they hold a default
+    /// (null, false, 0, empty, `"utf8"`); keys only `written` has (defaults it adds) are ignored.
+    func isCovered(by written: JSONValue) -> Bool {
+        switch (self, written) {
+        case (.object(let mine), .object(let theirs)):
+            return mine.allSatisfy { key, value in
+                if let other = theirs[key] { return value.isCovered(by: other) }
+                return value.isDefault
+            }
+        case (.array(let mine), .array(let theirs)):
+            return mine.count == theirs.count && zip(mine, theirs).allSatisfy { $0.isCovered(by: $1) }
+        case (.string(let mine), .string(let theirs)):
+            return mine == theirs || (UUID(uuidString: mine) != nil && mine.lowercased() == theirs)
+        case (.null, .null), (.bool, .bool), (.number, .number):
+            return self == written
+        default:
+            return false
+        }
+    }
+
+    private var isDefault: Bool {
+        switch self {
+        case .null: return true
+        case .bool(let value): return !value
+        case .number(let value): return value == 0
+        case .string(let value): return value.isEmpty || value == "utf8"
+        case .array(let value): return value.isEmpty
+        case .object(let value): return value.isEmpty
+        }
+    }
+}
+
+/// A coding key for any name, to list the keys a JSON object has.
+struct AnyKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
+extension Decoder {
+    /// True when the JSON object being decoded has a key outside `known` (plus `format` and `version`).
+    func hasUnknownKey(besides known: Set<String>) -> Bool {
+        guard let container = try? self.container(keyedBy: AnyKey.self) else { return false }
+        return container.allKeys.contains { !known.contains($0.stringValue) && $0.stringValue != "format" && $0.stringValue != "version" }
+    }
+}
+
 extension KeyedDecodingContainer {
     /// An instant: integer epoch milliseconds, not negative.
     func decodeInstant(forKey key: Key) throws -> Date {

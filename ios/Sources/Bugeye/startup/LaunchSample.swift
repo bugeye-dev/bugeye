@@ -88,8 +88,10 @@ struct SpecLaunchSample: Codable, Equatable {
 }
 
 /// The `launch-stats.json` body.
-struct LaunchStatsDocument: Codable {
+struct LaunchStatsDocument: Codable, ReportsUnderstanding {
     var samples: [SpecLaunchSample]
+    /// False when a sample was skipped for content this build does not know, or the file has an unknown key.
+    private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case samples }
 
@@ -97,7 +99,9 @@ struct LaunchStatsDocument: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        samples = try c.decode([Lossy<SpecLaunchSample>].self, forKey: .samples).compactMap(\.value)
+        let records = try c.decode([LossyRecord<SpecLaunchSample>].self, forKey: .samples)
+        samples = records.compactMap(\.value)
+        isFullyUnderstood = records.allSatisfy(\.isUnderstood) && !decoder.hasUnknownKey(besides: ["samples"])
     }
 
     func encode(to encoder: Encoder) throws {

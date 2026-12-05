@@ -34,6 +34,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.bugeye.mocking.MockAction
+import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportSharing
 import dev.bugeye.runtime.privacy.Redactor
@@ -131,6 +132,7 @@ internal fun ExchangeDetailScreen(
                 // Summary lives here rather than above the tabs: it describes the call as issued,
                 // and keeping it in-tab leaves the header compact on small screens.
                 Section("Summary") {
+                    KeyValue("State", exchange.state.label())
                     KeyValue("Status", exchange.responseCode?.toString() ?: "—")
                     KeyValue("Message", exchange.responseMessage ?: "—")
                     KeyValue("Duration", "${exchange.durationMillis} ms")
@@ -304,6 +306,12 @@ private fun shareText(context: Context, text: String) {
         putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(intent, "Send cURL"))
+}
+
+internal fun HttpExchange.State.label(): String = when (this) {
+    HttpExchange.State.IN_FLIGHT -> "In flight"
+    HttpExchange.State.COMPLETED -> "Completed"
+    HttpExchange.State.FAILED -> "Failed"
 }
 
 internal val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)

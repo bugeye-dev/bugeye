@@ -432,6 +432,7 @@ class BugeyeInterceptorTest {
         assertTrue(exchange.isFailure)
         assertEquals(200, exchange.responseCode)
         assertEquals(BodyCapture.Incomplete("partial", 7), exchange.responseBody)
+        assertEquals(HttpExchange.State.FAILED, exchange.state)
     }
 
     @Test
@@ -620,6 +621,7 @@ class BugeyeInterceptorTest {
         host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 0, ruleId = "r-2", ruleName = "Fail rule")
         try { get().execute().close() } catch (_: IOException) { }
         assertEquals(HttpExchange.MockRecord("r-2", "Fail rule", MockAction.FAIL, 0), host.exchanges[1].mock)
+        assertEquals(HttpExchange.State.FAILED, host.exchanges[1].state)
 
         server.enqueue(MockResponse.Builder().body("real").build())
         host.mock = MockOutcome.Passthrough(delayMillis = 5, ruleId = "r-3", ruleName = "Pass rule")
@@ -650,6 +652,7 @@ class BugeyeInterceptorTest {
         assertTrue(hop.redirectHop)
         assertFalse(final.redirectHop)
         assertEquals(301, hop.responseCode)
+        assertEquals(HttpExchange.State.COMPLETED, hop.state)
         assertEquals(server.url("/start").toString(), hop.url)
         assertEquals("/final", hop.responseHeader("Location"))
         // What OkHttp keeps of a prior response: no body.
@@ -680,5 +683,39 @@ class BugeyeInterceptorTest {
         server.enqueue(MockResponse.Builder().body("x").build())
         get().execute().use { it.body.string() }
         assertFalse(host.only().redirectHop)
+    }
+
+    // ---- State ----
+
+    @Test
+    fun aCallIsInFlightFromTheHeadersUntilTheBodyEnds() {
+        server.enqueue(MockResponse.Builder().body("hello").build())
+        val response = get().execute()
+        assertEquals(HttpExchange.State.IN_FLIGHT, host.only().state)
+        assertEquals(BodyCapture.Pending, host.only().responseBody)
+        response.body.string()
+        assertEquals(HttpExchange.State.COMPLETED, host.only().state)
+        response.close()
+    }
+
+    @Test
+    fun aBodyClosedUnreadEndsCompletedButIncomplete() {
+        server.enqueue(MockResponse.Builder().body("x".repeat(100_000)).build())
+        get().execute().close()
+        assertEquals(HttpExchange.State.COMPLETED, host.only().state)
+    }
+
+    @Test
+    fun aMockedResponseAndAServerErrorAreCompleted() {
+        host.mock = MockOutcome.Respond(500, emptyList(), "", delayMillis = 0, ruleId = "r", ruleName = "n")
+        get().execute().close()
+        assertEquals(HttpExchange.State.COMPLETED, host.only().state)
+    }
+
+    @Test
+    fun aCallThatThrowsIsFailed() {
+        server.close()
+        try { get().execute().close() } catch (_: IOException) { }
+        assertEquals(HttpExchange.State.FAILED, host.only().state)
     }
 }

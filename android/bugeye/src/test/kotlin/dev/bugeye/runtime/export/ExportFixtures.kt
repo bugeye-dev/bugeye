@@ -43,13 +43,14 @@ internal object ExportFixtures {
         error: String? = null,
         mock: HttpExchange.MockRecord? = null,
         redirectHop: Boolean = false,
+        state: HttpExchange.State = if (error != null) HttpExchange.State.FAILED else HttpExchange.State.COMPLETED,
     ) = HttpExchange(
         id = id, startedAtMillis = at, method = method, url = url,
         host = "api.example.test", path = "/v1/items",
         requestHeaders = requestHeaders, requestBody = requestBody,
         responseCode = code, responseMessage = message, responseHeaders = responseHeaders, responseBody = responseBody,
         durationMillis = durationMillis, error = error, timeToHeadersMillis = timeToHeadersMillis,
-        mock = mock, redirectHop = redirectHop,
+        mock = mock, redirectHop = redirectHop, state = state,
     )
 
     /** Newest first, like the log; eight different shapes of call. */
@@ -69,7 +70,7 @@ internal object ExportFixtures {
             responseHeaders = listOf("Content-Type" to "image/png"), responseBody = BodyCapture.Binary(2_048), durationMillis = 80,
         ),
         exchange(5, "GET", "https://api.example.test/v1/slow", BASE + 4_000, message = null,
-            responseHeaders = emptyList(), responseBody = BodyCapture.Pending),
+            responseHeaders = emptyList(), responseBody = BodyCapture.Pending, state = HttpExchange.State.IN_FLIGHT),
         exchange(
             4, "GET", "https://api.example.test/v1/mocked", BASE + 3_000, mock = HttpExchange.MockRecord("11111111-2222-4333-8444-555555555555", "Mock items", MockAction.RESPOND, 250),
             message = "Mocked by Bugeye",

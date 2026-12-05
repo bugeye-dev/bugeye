@@ -81,7 +81,13 @@ struct MockEditorView: View {
         }
     }
 
+    /// A `base64` body that is not valid base64 would be served as nothing, so it cannot be saved.
+    private var bodyIsValid: Bool {
+        actionKind != .respond || bodyEncoding.accepts(mockBody)
+    }
+
     private var canSave: Bool {
+        guard bodyIsValid else { return false }
         guard !pattern.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         if actionKind == .fail, failure == .custom { return !failureMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         return true
@@ -160,6 +166,12 @@ struct MockEditorView: View {
                         }
                         field("Response body", accessory: { bodyTools }, content: {
                             bodyPreview
+                            if !bodyIsValid {
+                                Text("The body is not valid base64. Fix it to save.")
+                                    .font(.caption)
+                                    .foregroundColor(BugeyeTheme.error)
+                                    .accessibilityIdentifier("bugeye.mock.base64Error")
+                            }
                         })
                     }
                     if actionKind == .fail {
@@ -176,7 +188,7 @@ struct MockEditorView: View {
                                                          : "blank = the system’s wording", text: $failureMessage)
                         }
                     }
-                    field("Delay (ms)") {
+                    field("Delay (ms, up to \(MockRule.maxDelayMs))") {
                         textField("0", text: $delayMs)
                             .keyboardType(.numberPad)
                     }
@@ -322,7 +334,15 @@ struct MockEditorView: View {
                         query: conditions(queryRows),
                         headers: conditions(headerConditionRows),
                         action: action,
-                        delayMs: max(0, Int(delayMs) ?? 0))
+                        delayMs: Self.clampedDelay(delayMs))
+    }
+
+    /// The typed delay in milliseconds, kept within 0...``MockRule/maxDelayMs``. Digits too long for an
+    /// `Int` count as the maximum.
+    static func clampedDelay(_ text: String) -> Int {
+        let digits = text.trimmingCharacters(in: .whitespaces)
+        if let value = Int(digits) { return min(max(0, value), MockRule.maxDelayMs) }
+        return !digits.isEmpty && digits.allSatisfy(\.isNumber) ? MockRule.maxDelayMs : 0
     }
 
     private static func nilIfBlank(_ value: String) -> String? {

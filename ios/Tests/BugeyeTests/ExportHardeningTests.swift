@@ -189,4 +189,65 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertEqual((copied["meta"] as? [String: Any])?["distinctId"] as? String, "u-9")
         XCTAssertNil(copied["distinct_id"])
     }
+
+    // MARK: M2-14
+
+    func testAQuestionMarkInTheFragmentIsNotAQuery() {
+        XCTAssertTrue(MockRule.queryItems(of: "https://x.test/#/a?b=1").isEmpty)
+        XCTAssertEqual(MockRule.queryItems(of: "https://x.test/p?a=1#/f?b=2").map(\.name), ["a"])
+        let rule = MockRule(name: "q", url: .init(value: "x.test"), query: [MockCondition(name: "b")], action: .passthrough)
+        XCTAssertFalse(rule.matches(method: "GET", url: "https://x.test/#/a?b=1"))
+    }
+
+    func testARegexIsCompiledOnceAndAgainOnlyWhenItChanges() throws {
+        let cache = MockRegexCache()
+        let first = try XCTUnwrap(cache.regex(for: "a+", options: []))
+        XCTAssertTrue(first === cache.regex(for: "a+", options: []))
+        XCTAssertFalse(first === cache.regex(for: "a+", options: [.caseInsensitive]))
+        XCTAssertNil(cache.regex(for: "(", options: []))
+        XCTAssertNil(cache.regex(for: "(", options: []), "an invalid pattern stays invalid")
+
+        let rule = MockRule(name: "r", url: .init(type: .regex, value: "/v\\d+/"), action: .passthrough)
+        XCTAssertTrue(rule.matches(method: "GET", url: "https://a.test/v2/x"))
+        var edited = rule
+        edited.match.url.value = "/w\\d+/"
+        XCTAssertFalse(edited.matches(method: "GET", url: "https://a.test/v2/x"))
+        XCTAssertTrue(edited.matches(method: "GET", url: "https://a.test/w9/x"))
+        XCTAssertTrue(rule.matches(method: "GET", url: "https://a.test/v2/x"), "the original still matches")
+    }
+
+    func testDelayIsClampedOnDecodeAndInTheEditor() throws {
+        func decoded(_ delay: String) throws -> MockRule {
+            let json = #"{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"d","delayMs":\#(delay),"match":{"url":{"type":"contains","value":"/x"}},"action":{"type":"passthrough"}}"#
+            return try SpecJSON.makeDecoder().decode(MockRule.self, from: Data(json.utf8))
+        }
+        XCTAssertEqual(try decoded("9000000000000000").delayMs, 60_000)
+        XCTAssertEqual(try decoded("60001").delayMs, 60_000)
+        XCTAssertEqual(try decoded("250").delayMs, 250)
+        XCTAssertEqual(MockEditorView.clampedDelay("9999999999999999999999"), 60_000)
+        XCTAssertEqual(MockEditorView.clampedDelay("70000"), 60_000)
+        XCTAssertEqual(MockEditorView.clampedDelay("-5"), 0)
+        XCTAssertEqual(MockEditorView.clampedDelay("abc"), 0)
+        XCTAssertEqual(MockEditorView.clampedDelay(" 1500 "), 1_500)
+    }
+
+    func testInvalidBase64IsABadRecordOnReadAndImport() throws {
+        XCTAssertTrue(MockBodyEncoding.base64.accepts("aGk="))
+        XCTAssertTrue(MockBodyEncoding.base64.accepts("aGk=\n"), "wrapped base64 is fine")
+        XCTAssertTrue(MockBodyEncoding.base64.accepts(""))
+        XCTAssertFalse(MockBodyEncoding.base64.accepts("not base64!"))
+        XCTAssertTrue(MockBodyEncoding.utf8.accepts("not base64!"))
+
+        func document(_ body: String) -> Data {
+            Data(#"{"format":"bugeye/mock-rules","version":1,"rules":[{"id":"6A1F9F0E-0000-4000-8000-000000000011","name":"img","match":{"url":{"type":"contains","value":"/i"}},"action":{"type":"respond","status":200,"headers":[],"body":"\#(body)","bodyEncoding":"base64"}}]}"#.utf8)
+        }
+        let bad = try MockRulesTransfer.parse(document("@@@"))
+        XCTAssertTrue(bad.rules.isEmpty)
+        XCTAssertEqual(bad.skipped, 1)
+        XCTAssertEqual(try MockRulesTransfer.parse(document("aGk=")).rules.count, 1)
+
+        // On read: the file's other rules load, the bad one is skipped.
+        let read = try SpecJSON.makeDecoder().decode(MockRulesDocument.self, from: document("@@@"))
+        XCTAssertTrue(read.rules.isEmpty)
+    }
 }

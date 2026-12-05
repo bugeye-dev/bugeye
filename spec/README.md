@@ -87,7 +87,7 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 - `inFlight`: no `durationMs`, no `response`.
 - `completed`: `durationMs` and `response {status, statusText?, headers, body}` required. HTTP error statuses (4xx/5xx) are still `completed`.
 - `failed`: transport failure; `durationMs` and `error` (string) required, `response` absent.
-- `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`). `redirectHop` is true for an intermediate redirect response.
+- `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`). `redirectHop` is true for an intermediate redirect response. Hops are separate exchanges, oldest first, before the final one; the final exchange's `request` is the last request actually sent (its URL and method after redirects), not the original.
 
 **Body capture** (`body-capture`): `{state, text?, encoding? (utf8|base64, default utf8), byteCount?, reason?}`.
 

@@ -3,8 +3,7 @@ import UIKit
 import WebKit
 
 /// In-app developer tools. Call `install` once at launch, in debug builds only.
-///
-/// Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`; the rest is thread-safe.
+/// Only `install`, `open`, `close`, `handleQuickAction` are `@MainActor`; the rest is thread-safe.
 public enum Bugeye {
 
     /// The version of this build, written into every exported session.
@@ -13,10 +12,7 @@ public enum Bugeye {
     /// True once `install` has started Bugeye, false before it and in a build that refused to run.
     public static var isInstalled: Bool { BugeyeHub.isInstalled }
 
-    // MARK: - Lifecycle
-
     /// Starts the capture sources and entry points; does nothing in App Store builds.
-    ///
     /// Set `allowsAppStoreBuilds` on the config to run in one anyway.
     @MainActor
     public static func install(_ config: BugeyeConfig = .init()) {
@@ -52,10 +48,7 @@ public enum Bugeye {
         return QuickActionTrigger.handle(item)
     }
 
-    // MARK: - Network
-
     /// Captures traffic of sessions made from `configuration`; `URLSession.shared` needs no call.
-    ///
     /// Call it before the session is created: an existing session's protocol list cannot change.
     public static func attach(to configuration: URLSessionConfiguration) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
@@ -65,10 +58,7 @@ public enum Bugeye {
         configuration.protocolClasses = classes
     }
 
-    // MARK: - Events
-
     /// Records an event; a `source` other than `app` also lists it under Live events.
-    ///
     /// Values keep their JSON type. Containers nest four levels deep, deeper ones become JSON text.
     public static func logEvent(_ name: String,
                                 properties: [String: Any] = [:],
@@ -89,15 +79,11 @@ public enum Bugeye {
         GlobalProperties.shared.set(EventValue.properties(from: properties))
     }
 
-    // MARK: - Links
-
     /// Replaces the links on the Links screen; call it again whenever they change.
     public static func setLinks(_ links: [DevLink]) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         LinkBook.links = links
     }
-
-    // MARK: - Errors and breadcrumbs
 
     /// Records an error the app handled.
     public static func logError(_ error: Error, outcome: ErrorOutcome = .reported, message: String? = nil) {
@@ -127,8 +113,6 @@ public enum Bugeye {
         CrashLog.shared.breadcrumb(message)
     }
 
-    // MARK: - Flags
-
     /// Registers flags the tester can switch on this device; a repeated key replaces the old flag.
     public static func registerFlags(_ flags: [Flag]) {
         guard BugeyeHub.isAllowedInThisBuild else { return BugeyeHub.registerRefusedDefaults(flags) }
@@ -136,14 +120,13 @@ public enum Bugeye {
     }
 
     /// The flag's current value, or its default until the tester changes it.
-    ///
     /// May block up to about a second right after launch while saved overrides load.
     public static func isEnabled(_ key: String) -> Bool {
         guard BugeyeHub.isAllowedInThisBuild else { return BugeyeHub.refusedDefault(for: key) }
         return FlagBoard.shared.isEnabled(key)
     }
 
-    /// Calls `listener` on the main queue after each toggle; keep the result for as long as you listen.
+    /// Calls `listener` on the main queue after each toggle; keep the result while you listen.
     public static func addFlagsListener(_ listener: @escaping () -> Void) -> FlagsObservation {
         guard BugeyeHub.isAllowedInThisBuild else { return FlagsObservation { } }
         return FlagBoard.shared.addListener(listener)
@@ -154,8 +137,6 @@ public enum Bugeye {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         FlagBoard.shared.set(key, enabled: enabled)
     }
-
-    // MARK: - Launch timing
 
     /// Reports that the first screen's content is drawn; recorded once per launch.
     public static func markFullyDrawn() {

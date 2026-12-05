@@ -13,7 +13,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         self.store = store
     }
 
-    /// Adds the storage observer to a web view's configuration; call it before creating the web view.
+    /// Adds the storage observer to a configuration; call it before creating the web view.
     public static func attach(to controller: WKUserContentController) -> WebViewTracker {
         attach(to: controller, store: .shared)
     }
@@ -34,7 +34,6 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
     }
 
     /// Records the web view's navigations on the latest visit and forwards every delegate call.
-    ///
     /// Pass the app's delegate here, not to `webView.navigationDelegate`, which this replaces.
     public static func track(_ webView: WKWebView, navigationDelegate: WKNavigationDelegate? = nil) {
         track(webView, navigationDelegate: navigationDelegate, store: .shared)
@@ -63,8 +62,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         store.storage(operation, key: body["key"] as? String, value: body["value"] as? String, for: sessionId)
     }
 
-    /// Wraps localStorage's mutators and reports each call before running it. Never throws into
-    /// the page: a reporting failure is swallowed and the original method always runs.
+    // Never throws into the page: a reporting failure is swallowed and the original always runs.
     private static let storageObserverScript = """
     (function () {
       if (window.__bugeyeStorage) { return; }

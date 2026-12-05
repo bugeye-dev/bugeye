@@ -9,7 +9,6 @@ enum NavigationPhase: String, CaseIterable {
     case started
     case committed
     case finished
-    /// The server redirected the main frame.
     case redirected
     /// Refused, and not opened anywhere else.
     case blocked
@@ -40,17 +39,14 @@ struct WebVisit: Identifiable, Equatable {
     var id = UUID()
     let startedAt: Date
     var requestedURL: String
-    /// Auth token the host passed when the page was opened, if any. Kept in memory for this
-    /// process only: it is never written to disk and never read back.
+    /// Memory only: never written to disk, never read back.
     var authToken: String? = nil
     var title: String?
-    /// Host-supplied labels for the visit (spec `attributes`).
     var attributes: [String: String]? = nil
     var localStorage: [StorageWrite] = []
     var navigations: [Navigation] = []
 
-    /// The copy that goes to disk: URLs and values of sensitive keys are masked, JSON values are
-    /// masked inside, storage values are capped at 32 KiB, and the auth token is absent.
+    /// The copy that goes to disk: masked, values capped at 32 KiB, no auth token.
     var persistable: WebVisit {
         var copy = self
         copy.authToken = nil
@@ -67,7 +63,6 @@ struct WebVisit: Identifiable, Equatable {
         return copy
     }
 
-    /// Where the page ended up: the last navigation, else what was asked for.
     var currentURL: String { navigations.last?.url ?? requestedURL }
 
     func matches(query: String) -> Bool {
@@ -159,10 +154,9 @@ extension WebVisit: Codable {
     }
 }
 
-/// The `web-trail.json` body.
 struct WebTrailDocument: Codable, ReportsUnderstanding {
     var visits: [WebVisit]
-    /// False when a visit was skipped for content this build does not know, or the file has an unknown key.
+    /// False when a visit was skipped as unknown content, or the file has an unknown key.
     private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case visits }

@@ -111,7 +111,6 @@ final class WebTrailTests: XCTestCase {
     }
 
     func testPersistedTextIsCappedAndTheOldestVisitsGoFirst() throws {
-        // Newest first: 5 visits of about 3 MiB each cannot all fit in 8 MiB.
         let visits = (0..<5).map { visit("v\($0)", writes: 100, valueBytes: 32 * 1024 - 100) }
         let kept = WebTrail.capped(visits, toBytes: WebTrail.maxPersistedBytes)
         XCTAssertEqual(kept.map(\.requestedURL), visits.prefix(kept.count).map(\.requestedURL), "the newest are kept")
@@ -187,7 +186,7 @@ final class WebTrailTests: XCTestCase {
         XCTAssertEqual(json["localStorage"] as? [String: String], ["b": "3"])
     }
 
-    /// Reports `didFinish` of the first navigation, so the test starts its script only on a loaded page.
+    /// Reports `didFinish` so the test runs its script only on a loaded page.
     private final class LoadWaiter: NSObject, WKNavigationDelegate {
         let loaded: XCTestExpectation
         init(_ loaded: XCTestExpectation) { self.loaded = loaded }
@@ -202,12 +201,6 @@ final class WebTrailTests: XCTestCase {
         }
     }
 
-    /// The injected script is the whole capture mechanism, so run it in a real web view: it must
-    /// report localStorage writes, ignore sessionStorage, and never stop the write itself.
-    ///
-    /// Deterministic on a cold simulator: the first WebContent process launch can take far longer than
-    /// any fixed delay, so the test waits for the page to finish loading (the navigation delegate),
-    /// only then runs its script, and then waits for the actual storage callbacks.
     func testStartedOpensAVisitWithAttributes() {
         let store = WebTrail(fileURL: fileURL)
         let tracker = WebViewTracker.attach(to: WKUserContentController(), store: store)
@@ -217,6 +210,7 @@ final class WebTrailTests: XCTestCase {
         XCTAssertEqual(store.sessions.first?.authToken, "secret")
     }
 
+    // Cold simulator: WebContent can take ages to launch, so wait on didFinish, never a delay.
     func testInjectedScriptReportsLocalStorageWritesFromARealPage() {
         let store = WebTrail(fileURL: fileURL)
         settle()

@@ -109,8 +109,7 @@ struct LinkLauncherView: View {
 
     private func trigger() {
         guard let url = resolved else { return }
-        // Close first: the tools window sits above the app and would hide where the link lands.
-        // Closing also tears this screen down, so a refusal can only be signalled by reopening.
+        // Close first, or the tools window hides where the link lands; a refusal reopens it.
         OverlayPresenter.shared.hide()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             UIApplication.shared.open(url, options: [:]) { opened in

@@ -48,6 +48,7 @@ final class ReleaseGuardTests: XCTestCase {
         XCTAssertTrue(allowed(env(receipt: "receipt"), override: true))
     }
 
+    @MainActor
     func testTheInstalledConfigDecidesTheAppStoreGuard() {
         BugeyeHub.environmentProvider = { self.env(receipt: "receipt") }
         Bugeye.install(BugeyeConfig())

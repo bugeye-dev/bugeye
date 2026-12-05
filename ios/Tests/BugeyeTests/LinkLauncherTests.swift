@@ -20,6 +20,7 @@ final class LinkLauncherTests: XCTestCase {
                        "myapp://detail?tab=2&id=12")
     }
 
+    @MainActor
     func testLinksFromTheInstalledConfigAreKept() {
         defer { BugeyeHub.resetForTesting() }
         let refused = BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")

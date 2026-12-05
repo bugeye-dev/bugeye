@@ -69,6 +69,7 @@ final class StorageRobustnessTests: XCTestCase {
 
     // MARK: - Release guard on the facade
 
+    @MainActor
     func testARefusedBuildTouchesNoStoreAndNoDisk() {
         BugeyeHub.environmentProvider = {
             BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")

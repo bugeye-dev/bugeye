@@ -166,4 +166,44 @@ final class RedactorTests: XCTestCase {
         for secret in ["t1", "t2", "pw"] { XCTAssertFalse(masked.contains(secret), secret) }
         XCTAssertTrue(WebVisitDetailView.json(visit, masked: false).contains("t1"))
     }
+
+    // MARK: - Strict JSON
+
+    func testOnlyStrictJSONContainersAreRecognised() {
+        let valid = [#"{"a":1}"#, "[]", "{}", #" {"a" : [1, -2.5e+3, true, false, null, "x\u00e9\n"] } "#, #"[{"a":{}}]"#,
+                     #"{"a":1,"a":2}"#, "[0]", "[-0.5]"]
+        for text in valid { XCTAssertTrue(StrictJSON.isContainer(Array(text.utf8)), text) }
+        let invalid = ["{'a':1}", #"{"a":'x'}"#, #"{"a":1,}"#, "[1,2,]", "{a:1}", #"{/*c*/"a":1}"#, #"{"a":1}//c"#, #"{"a":NaN}"#,
+                       "{\"a\":\"line\nbreak\"}", #"{"a":01}"#, #"{"a":+1}"#, #"{"a":.5}"#, #"{"a":1.}"#, #"{"a":0x10}"#,
+                       #"{"a":"\x41"}"#, #"{"a":1} {"b":2}"#, #"{"a":1}x"#, "\u{FEFF}{\"a\":1}", #"["a" "b"]"#, #"{"a" 1}"#,
+                       #"{,"a":1}"#, #"[,1]"#, "[", #"{"a":"#, "1", #""x""#, "", "null", #"{"a":"\u12G4"}"#, #"{"a":tru}"#]
+        for text in invalid { XCTAssertFalse(StrictJSON.isContainer(Array(text.utf8)), text.debugDescription) }
+    }
+
+    func testLenientJSONFallsBackToTheTextScannerAndIsStillMasked() {
+        let cases: [(input: String, expected: String)] = [
+            (#"{'user':'ann',"password":"hunter2"}"#, #"{'user':'ann',"password":"••••"}"#),
+            (#"{"user":"ann","password":"hunter2",}"#, #"{"user":"ann","password":"••••",}"#),
+            (#"[{"token":"abc"},]"#, #"[{"token":"••••"},]"#),
+            (#"{user:"ann","apiKey":"k1"}"#, #"{user:"ann","apiKey":"••••"}"#),
+            (#"{/* note */"secret":"s","n":1}"#, #"{/* note */"secret":"••••","n":1}"#),
+            (#"{"a":1} // trailing"# + "\n" + #"{"token":"t"}"#, #"{"a":1} // trailing"# + "\n" + #"{"token":"••••"}"#),
+        ]
+        for (input, expected) in cases {
+            XCTAssertEqual(Redactor.maskBody(input, contentType: "application/json"), expected, input)
+        }
+    }
+
+    func testLenientJSONIsNotParsedSoNestedStringifiedJSONIsLeftToTheLinearScan() {
+        // Strict JSON would mask inside the stringified value; with a trailing comma it is plain text.
+        let strict = #"{"data":"{\"token\":\"x\"}"}"#
+        XCTAssertFalse(Redactor.maskBody(strict, contentType: "application/json").contains("\\\"x\\\""))
+        let lenient = #"{"data":"{\"token\":\"x\"}",}"#
+        XCTAssertEqual(Redactor.maskBody(lenient, contentType: "application/json"), lenient)
+    }
+
+    func testAByteOrderMarkIsNotStrictJSONAndTheTextComesBackUnchanged() {
+        let withBOM = "\u{FEFF}" + #"{"a":1}"#
+        XCTAssertEqual(Redactor.maskBody(withBOM, contentType: "application/json"), withBOM)
+    }
 }

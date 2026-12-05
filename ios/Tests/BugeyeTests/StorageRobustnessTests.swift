@@ -3,8 +3,6 @@ import Combine
 import UIKit
 @testable import Bugeye
 
-/// Storage robustness: edits that outlive a slow load, files that cannot be read, content this build
-/// does not understand, coalesced writes, and the release guard on the public facade.
 final class StorageRobustnessTests: XCTestCase {
 
     override func setUp() {
@@ -18,9 +16,6 @@ final class StorageRobustnessTests: XCTestCase {
         super.tearDown()
     }
 
-    // MARK: - Helpers
-
-    /// Keeps the I/O queue busy until the returned closure is called.
     private func blockIOQueue() -> () -> Void {
         let gate = DispatchSemaphore(value: 0)
         let started = DispatchSemaphore(value: 0)
@@ -589,7 +584,6 @@ final class StorageRobustnessTests: XCTestCase {
 
     // MARK: - A failed write says so until one succeeds
 
-    /// Makes the directory refuse new files (a stand-in for a full or protected disk).
     private func blockWrites(in directory: URL) {
         chmod(directory.path, 0o500)
         addTeardownBlock { chmod(directory.path, 0o700) }

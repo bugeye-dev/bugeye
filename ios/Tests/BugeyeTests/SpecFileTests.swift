@@ -1,7 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// The spec's reader and writer rules, against `SpecFile` and the stores built on it.
 final class SpecFileTests: XCTestCase {
 
     private struct Body: Codable, Equatable { var items: [String] }
@@ -20,8 +19,6 @@ final class SpecFileTests: XCTestCase {
         SpecFile(url: (directory ?? makeTempDirectory()).appendingPathComponent(name), format: "bugeye/test", fileSystem: fileSystem,
                  clock: { Date(timeIntervalSince1970: 1_800_000_000) })
     }
-
-    // MARK: - Versions
 
     func testANewerVersionLoadsNothingAndIsNeverOverwritten() throws {
         let file = makeFile()
@@ -59,8 +56,6 @@ final class SpecFileTests: XCTestCase {
         XCTAssertEqual(body, Body(items: ["a"]))
     }
 
-    // MARK: - Unreadable files
-
     func testAnUnparseableDocumentIsRenamedWithATimestampAndTheStoreStartsEmpty() throws {
         let directory = makeTempDirectory()
         let file = makeFile(in: directory)
@@ -86,8 +81,6 @@ final class SpecFileTests: XCTestCase {
         guard case .unreadable = file.readLines() else { return XCTFail() }
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: directory.path).contains { $0.hasPrefix("x.jsonl.unreadable-") })
     }
-
-    // MARK: - Bad records
 
     func testABadJSONLineIsSkippedAndTheRestKept() throws {
         let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
@@ -118,8 +111,6 @@ final class SpecFileTests: XCTestCase {
         let lines = try String(contentsOf: file.url, encoding: .utf8).split(separator: "\n")
         XCTAssertEqual(lines.map(String.init), [#"{"format":"bugeye/test","version":1}"#, #"{"n":1}"#])
     }
-
-    // MARK: - Atomic writes
 
     private final class Recorder {
         var temps: [URL] = []
@@ -159,8 +150,6 @@ final class SpecFileTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: file.url.deletingLastPathComponent().path), ["x.json"])
     }
 
-    // MARK: - Location
-
     func testTheDirectoryIsCreatedOnDemandAndExcludedFromBackup() throws {
         let parent = makeTempDirectory()
         let directory = parent.appendingPathComponent("Bugeye", isDirectory: true)
@@ -181,8 +170,6 @@ final class SpecFileTests: XCTestCase {
         }
     }
 
-    // MARK: - No main-thread I/O
-
     func testConstructingAndUsingTheStoresNeverTouchesTheDiskOnTheMainThread() {
         let directory = makeTempDirectory()
         let lock = NSLock()
@@ -200,7 +187,7 @@ final class SpecFileTests: XCTestCase {
         let trail = WebTrail(fileURL: directory.appendingPathComponent("web-trail.json"))
         let launches = LaunchStats(fileURL: directory.appendingPathComponent("launch-stats.json"))
         let flags = FlagBoard(fileURL: directory.appendingPathComponent("flags.json"), legacyDefaults: makeDefaults())
-        settle()   // loads done
+        settle()
 
         crashes.record(CrashEntry(kind: .handledError, type: "T", message: nil, stackTrace: nil, threadName: nil, timestamp: Date()))
         mocks.upsert(MockRule(name: "r", url: .init(value: "/a"), action: .passthrough))

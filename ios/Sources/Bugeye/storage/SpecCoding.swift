@@ -1,6 +1,5 @@
 import Foundation
 
-/// Shared JSON conventions of spec v1: epoch-millisecond instants, lowercase UUIDs, capped fields.
 enum SpecJSON {
     static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
@@ -23,28 +22,21 @@ enum SpecJSON {
         Date(timeIntervalSince1970: Double(milliseconds) / 1000)
     }
 
-    /// Writers emit lowercase ids.
     static func string(_ id: UUID) -> String { id.uuidString.lowercased() }
 }
 
-/// Decodes one array element without letting a bad one fail the whole array: a bad record is skipped.
 struct Lossy<Value: Decodable>: Decodable {
     let value: Value?
     init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
 
-/// Thrown by decoders for content this build does not know (an unknown enum value or `type`).
-/// Anything else that fails to decode is a corrupt record.
+/// Thrown for content this build doesn't know (unknown enum value or `type`); any other decode failure is a corrupt record.
 struct UnknownContentError: Error, Equatable {
     let field: String
     let value: String
 }
 
-/// Like `Lossy`, but also tells whether this build understood the whole record (spec reader rule 5).
-/// A record is not understood when it was skipped for an unknown enum value or `type`, or when it
-/// decoded but carries a key or value that re-encoding does not reproduce (an unknown key).
-/// Defaults and nulls count as equal and UUIDs compare in lowercase. Corrupt records (bad JSON,
-/// missing required fields) are skipped and count as understood: they are dropped on rewrite.
+/// Spec reader rule 5: an unknown enum, `type` or key means not understood; corrupt records count as understood and are dropped on rewrite.
 struct LossyRecord<Value: Codable>: Decodable {
     let value: Value?
     let isUnderstood: Bool
@@ -67,12 +59,10 @@ struct LossyRecord<Value: Codable>: Decodable {
     }
 }
 
-/// Document bodies that can say whether this build understood everything in the file.
 protocol ReportsUnderstanding {
     var isFullyUnderstood: Bool { get }
 }
 
-/// Any JSON value, for comparing a file's record with what this build would write back.
 enum JSONValue: Decodable, Equatable {
     case null
     case bool(Bool)
@@ -91,9 +81,7 @@ enum JSONValue: Decodable, Equatable {
         else { self = .object(try c.decode([String: JSONValue].self)) }
     }
 
-    /// True when everything in `self` (what the file says) is present in `written` (what this build
-    /// would write): keys the file has and `written` lacks are fine only when they hold a default
-    /// (null, false, 0, empty, `"utf8"`); keys only `written` has (defaults it adds) are ignored.
+    // Keys only the file has must hold a default (null, false, 0, empty, `"utf8"`); keys only `written` has are ignored.
     func isCovered(by written: JSONValue) -> Bool {
         switch (self, written) {
         case (.object(let mine), .object(let theirs)):
@@ -124,7 +112,6 @@ enum JSONValue: Decodable, Equatable {
     }
 }
 
-/// A coding key for any name, to list the keys a JSON object has.
 struct AnyKey: CodingKey {
     let stringValue: String
     var intValue: Int? { nil }
@@ -133,7 +120,6 @@ struct AnyKey: CodingKey {
 }
 
 extension Decoder {
-    /// True when the JSON object being decoded has a key outside `known` (plus `format` and `version`).
     func hasUnknownKey(besides known: Set<String>) -> Bool {
         guard let container = try? self.container(keyedBy: AnyKey.self) else { return false }
         return container.allKeys.contains { !known.contains($0.stringValue) && $0.stringValue != "format" && $0.stringValue != "version" }
@@ -141,7 +127,6 @@ extension Decoder {
 }
 
 extension KeyedDecodingContainer {
-    /// An instant: integer epoch milliseconds, not negative.
     func decodeInstant(forKey key: Key) throws -> Date {
         let value = try decode(Int64.self, forKey: key)
         guard value >= 0 else {
@@ -150,7 +135,6 @@ extension KeyedDecodingContainer {
         return SpecJSON.date(milliseconds: value)
     }
 
-    /// A duration: integer milliseconds, not negative.
     func decodeDuration(forKey key: Key) throws -> Int {
         let value = try decode(Int.self, forKey: key)
         guard value >= 0 else {
@@ -159,7 +143,6 @@ extension KeyedDecodingContainer {
         return value
     }
 
-    /// A UUID string, any case.
     func decodeUUID(forKey key: Key) throws -> UUID {
         let text = try decode(String.self, forKey: key)
         guard let id = UUID(uuidString: text) else {
@@ -169,7 +152,7 @@ extension KeyedDecodingContainer {
     }
 }
 
-/// Per-field size limits (F4): one runaway field must not grow a record, or a file, without bound.
+/// F4: one runaway field must not grow a record or a file without bound.
 enum FieldCap {
     static let message = 64 * 1024
     static let stackTrace = 64 * 1024
@@ -177,8 +160,6 @@ enum FieldCap {
     static let storageValue = 32 * 1024
     static let marker = " …[truncated]"
 
-    /// `text` as is when it fits `limit` UTF-8 bytes; otherwise cut on a character boundary so that
-    /// the result, ending in ` …[truncated]`, is at most `limit` bytes.
     static func truncate(_ text: String, toBytes limit: Int) -> String {
         guard text.utf8.count > limit else { return text }
         let room = max(0, limit - marker.utf8.count)
@@ -197,8 +178,7 @@ enum FieldCap {
         text.map { truncate($0, toBytes: limit) }
     }
 
-    /// An event property map whose keys and values together fit `limit` bytes. Keys are kept in
-    /// sorted order until the budget is spent; the value that crosses it is cut, the rest are dropped.
+    /// Keys in sorted order until the budget is spent; the value that crosses it is cut, the rest dropped.
     static func capProperties(_ properties: [String: String], toBytes limit: Int = propertyMap) -> [String: String] {
         let total = properties.reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
         guard total > limit else { return properties }

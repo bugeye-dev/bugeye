@@ -1,20 +1,12 @@
 import Foundation
 
-/// One-time conversion of the pre-spec stores to spec v1 (see `spec/MIGRATION.md`).
-///
-/// Each `migrate...` runs on the I/O queue at the start of its store's first load. It converts
-/// only when the new file does not exist yet and the old store does, writes the new file
-/// atomically, and only then deletes the old store. If anything fails the old store stays where
-/// it is, untouched. Running it again is a no-op.
+/// See `spec/MIGRATION.md`: the new file is written atomically before the old store is deleted, so a failure leaves it untouched.
 enum LegacyMigration {
-
-    // MARK: - Crash log
 
     static func migrateCrashes(from legacy: URL, to file: SpecFile) {
         guard !file.exists, let data = try? Data(contentsOf: legacy) else { return }
         let lines = data.split(separator: 0x0A).filter { !$0.allSatisfy { $0 == 0x20 || $0 == 0x0D } }
         let decoder = SpecJSON.makeDecoder()
-        // Oldest first on disk. A bad line costs only itself.
         var entries = lines.compactMap { try? decoder.decode(LegacyCrash.self, from: Data($0)).entry }
         if !lines.isEmpty && entries.isEmpty { return }
         entries.reverse()
@@ -36,8 +28,7 @@ enum LegacyMigration {
         let details: [String: String]?
 
         var entry: CrashEntry {
-            // Old files could not tell logCrash entries apart from uncaught ones, and an unknown
-            // kind falls back to handledError, as it did.
+            // Old files couldn't tell logCrash entries from uncaught ones; an unknown kind falls back to handledError.
             CrashEntry(id: id ?? UUID(),
                        kind: CrashEntry.Kind(rawValue: kind) ?? .handledError,
                        type: type, message: message, stackTrace: stackTrace, threadName: threadName,
@@ -46,11 +37,8 @@ enum LegacyMigration {
         }
     }
 
-    // MARK: - Mock rules
-
     static let legacyMockRulesKey = "bugeye.mockRules"
-    /// Legacy rules that could not be converted are kept here, as the original JSON list, so
-    /// migration never deletes a rule the user wrote.
+    /// Unconvertible rules are kept as the original JSON, so migration never deletes a rule the user wrote.
     static let unconvertedMockRulesKey = "bugeye.mockRules.unconverted"
 
     static func migrateMockRules(from defaults: UserDefaults, to file: SpecFile) {
@@ -71,8 +59,7 @@ enum LegacyMigration {
         defaults.removeObject(forKey: legacyMockRulesKey)
     }
 
-    /// The old iOS action was Swift's synthesised enum JSON: `{"mock":{"statusCode":..,...}}`,
-    /// `{"fail":{}}`, `{"passthrough":{}}`.
+    /// The old iOS action was Swift's synthesised enum JSON, e.g. `{"mock":{...}}` or `{"fail":{}}`.
     private static func convertMockRule(_ old: [String: Any]) -> MockRule? {
         guard let name = old["name"] as? String, let action = old["action"] as? [String: Any] else { return nil }
         let converted: MockRule.Action
@@ -105,8 +92,6 @@ enum LegacyMigration {
                         delayMs: max(0, (old["latencyMs"] as? Int) ?? 0))
     }
 
-    // MARK: - Flags
-
     static let legacyFlagPrefix = "bugeye.flag."
 
     static func migrateFlags(from defaults: UserDefaults, to file: SpecFile) {
@@ -122,11 +107,8 @@ enum LegacyMigration {
         keys.forEach(defaults.removeObject(forKey:))
     }
 
-    // MARK: - Web trail
-
     static func migrateWebTrail(from legacy: URL, to file: SpecFile) {
-        // The legacy file may hold auth tokens. Once the new file exists it is deleted on every
-        // start, so a delete that failed once cannot leave it behind (spec/MIGRATION.md).
+        // The legacy file may hold auth tokens, so it is deleted on every start once the new file exists.
         if file.exists {
             try? FileManager.default.removeItem(at: legacy)
             return
@@ -134,7 +116,7 @@ enum LegacyMigration {
         guard let data = try? Data(contentsOf: legacy) else { return }
         guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return }
         let decoded = (try? SpecJSON.makeDecoder().decode([Lossy<LegacyVisit>].self, from: data)) ?? []
-        // Re-mask everything on the way through: old files kept tokens, raw URLs and raw values.
+        // Old files kept tokens, raw URLs and raw values.
         let visits = decoded.compactMap { $0.value?.visit.persistable }.suffix(WebTrail.maxSessions)
         if !list.isEmpty && visits.isEmpty { return }
         guard file.writeDocument(WebTrailDocument(visits: Array(visits))) else { return }
@@ -171,13 +153,11 @@ enum LegacyMigration {
                 guard let phase = phases[$0.phase] else { return nil }
                 return WebVisit.Navigation(url: $0.url, phase: phase, timestamp: $0.timestamp)
             }
-            // The stored authToken (if any) is deliberately not read.
+            // The stored authToken is deliberately not read.
             return WebVisit(id: id, startedAt: startedAt, requestedURL: requestedURL, authToken: nil,
                             title: title, attributes: nil, localStorage: writes, navigations: steps)
         }
     }
-
-    // MARK: - Launch stats
 
     static func migrateLaunchStats(from legacy: URL, to file: SpecFile) {
         guard !file.exists, let data = try? Data(contentsOf: legacy) else { return }
@@ -204,8 +184,6 @@ enum LegacyMigration {
         let prewarmed: Bool?
     }
 
-    // MARK: - Exit watch
-
     static func migrateSessionState(from legacy: URL, to file: SpecFile) {
         guard !file.exists, let data = try? Data(contentsOf: legacy),
               let marker = try? SpecJSON.makeDecoder().decode(ExitMarker.self, from: data) else { return }
@@ -213,9 +191,6 @@ enum LegacyMigration {
         try? FileManager.default.removeItem(at: legacy)
     }
 
-    // MARK: - UI preferences
-
-    /// Moves keys the old builds wrote to `UserDefaults.standard` into Bugeye's own suite.
     static func migratePreferences(keys: [String], from source: UserDefaults = .standard,
                                    to destination: UserDefaults = BugeyeStorage.preferences) {
         for key in keys {

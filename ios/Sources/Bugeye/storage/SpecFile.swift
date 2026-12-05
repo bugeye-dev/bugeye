@@ -1,13 +1,10 @@
 import Foundation
 
-/// The file operations `SpecFile` writes with. Injectable so a test can see that every write goes
-/// through a temp file and a rename.
+/// Injectable so a test can see that every write goes through a temp file and a rename.
 struct SpecFileSystem {
-    /// Writes `data` to a new file at the URL (the temp file).
     var writeTemp: (Data, URL) throws -> Void
-    /// Atomically replaces the second URL with the first.
     var replace: (URL, URL) throws -> Void
-    /// Reads the whole file. Tests throw from here to simulate a file that exists but cannot be read.
+    /// Tests throw from here to simulate a file that exists but can't be read.
     var read: (URL) throws -> Data = { try Data(contentsOf: $0) }
 
     static let live = SpecFileSystem(
@@ -21,19 +18,14 @@ struct SpecFileSystem {
         })
 }
 
-/// Why a store may not write its file for the rest of this run (spec reader rules 1, 5 and 6).
+/// Spec reader rules 1, 5 and 6.
 enum ReadOnlyReason: Equatable {
-    /// The file's `version` is newer than this build supports.
     case newerVersion
-    /// The file exists but could not be read (protected data not available yet, permissions, I/O error).
     case unreadable
-    /// The file holds content this build does not understand (an unknown key, enum value or type).
     case notUnderstood
-    /// The last write failed (disk full, no permission, I/O error). Unlike the others it never
-    /// blocks writes: the next one may succeed, and the notice goes away when it does.
+    /// Never blocks writes: the next one may succeed and clear the notice.
     case saveFailed
 
-    /// The one-line notice shown where the store's data is shown.
     var notice: String {
         switch self {
         case .saveFailed: return "Changes could not be saved."
@@ -43,18 +35,8 @@ enum ReadOnlyReason: Equatable {
     }
 }
 
-/// One spec data file: reads and writes by the rules in `spec/README.md`.
-///
-/// - A `version` newer than supported is read-only: nothing loads and the file is never overwritten.
-/// - A read that fails for any reason except "no such file", and a document with content this build
-///   does not understand, are read-only for the run too (`readOnlyReason`).
-/// - A file that does not parse is renamed to `<name>.unreadable-<epochMs>` and the store starts empty.
-/// - Writes go to a temp file in the same directory, then an atomic rename.
-/// - JSON Lines files may be appended to; any rewrite uses the temp-and-rename path.
-///
-/// Not thread-safe: use it from `BugeyeStorage.ioQueue`.
+/// Reads and writes by the rules in `spec/README.md`. Not thread-safe: use it from `BugeyeStorage.ioQueue`.
 final class SpecFile {
-    /// What reading a JSON document found.
     enum DocumentRead<Body> {
         case missing
         case newerVersion
@@ -62,7 +44,6 @@ final class SpecFile {
         case loaded(Body)
     }
 
-    /// What reading a JSON Lines file found. `lines` are the raw record lines, header excluded.
     enum LinesRead {
         case missing
         case newerVersion
@@ -72,28 +53,21 @@ final class SpecFile {
 
     static let supportedVersion = 1
 
-    /// Called with the file's URL on every disk access (read, write, delete). Tests use it to assert
-    /// that none happens on the main thread.
+    /// Tests use it to assert that no disk access happens on the main thread.
     static var accessObserver: ((URL) -> Void)?
 
     let url: URL
     let format: String
     private let fileSystem: SpecFileSystem
     private let clock: () -> Date
-    /// Set once the file turns out to be newer, unreadable or (documents only) not understood; every
-    /// write, rewrite and removal is refused from then on. A JSON Lines file is never `.notUnderstood`:
-    /// it keeps the raw bytes of every line, so appending and trimming lose nothing.
+    /// Once set, every write, rewrite and removal is refused. A JSON Lines file is never `.notUnderstood`: it keeps every line's raw bytes.
     private(set) var readOnlyReason: ReadOnlyReason?
     var isReadOnly: Bool { readOnlyReason != nil }
-    /// True from a write that failed until the next one that succeeds. A write refused because the
-    /// file is read-only does not count: `readOnlyReason` already says so.
+    /// A write refused on a read-only file doesn't count; `readOnlyReason` already says so.
     private(set) var lastWriteFailed = false {
         didSet { if lastWriteFailed != oldValue { onNoticeChange?() } }
     }
-    /// What a store shows above its data: why it is read-only, else that the last save failed.
     var noticeReason: ReadOnlyReason? { readOnlyReason ?? (lastWriteFailed ? .saveFailed : nil) }
-    /// Called, on the writing thread, when `noticeReason` may have changed because a write failed
-    /// or succeeded.
     var onNoticeChange: (() -> Void)?
     private var versionChecked = false
 
@@ -108,9 +82,7 @@ final class SpecFile {
 
     // MARK: - JSON documents
 
-    /// Reads `{format, version, ...body}`. A body that fails to decode as a whole makes the file unreadable.
-    /// A body that reports `ReportsUnderstanding` and does not understand everything is still returned,
-    /// and the file becomes read-only for this run.
+    /// A body that doesn't fully understand its content is still returned, and the file turns read-only for the run.
     func readDocument<Body: Decodable>(_ type: Body.Type) -> DocumentRead<Body> {
         guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -127,7 +99,6 @@ final class SpecFile {
         return .loaded(body)
     }
 
-    /// Writes `{format, version, ...body}`. Returns false when refused (newer file) or on failure.
     @discardableResult
     func writeDocument<Body: Encodable>(_ body: Body) -> Bool {
         guard let data = try? SpecJSON.makeEncoder().encode(Envelope(format: format, body: body)) else {
@@ -137,13 +108,10 @@ final class SpecFile {
         return replaceContents(with: data)
     }
 
-    /// The bytes `writeDocument` would write for `body`, for documents that go into an export
-    /// instead of onto disk.
     static func encodeDocument<Body: Encodable>(format: String, body: Body) -> Data? {
         try? SpecJSON.makeEncoder().encode(Envelope(format: format, body: body))
     }
 
-    /// The bytes `rewrite(lines:)` would write: the header line, then one record per line.
     static func encodeLines(format: String, lines: [Data]) -> Data {
         let header = (try? SpecJSON.makeEncoder().encode(Header(format: format))) ?? Data()
         return joined(header: header, lines: lines)
@@ -151,8 +119,6 @@ final class SpecFile {
 
     // MARK: - JSON Lines
 
-    /// Reads the header and the record lines. An unparseable header makes the whole file unreadable;
-    /// a bad record line is the caller's to skip.
     func readLines() -> LinesRead {
         guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         var lines = data.split(separator: 0x0A, omittingEmptySubsequences: true).map { Data($0) }
@@ -169,14 +135,12 @@ final class SpecFile {
         return .loaded(lines: lines)
     }
 
-    /// Replaces the file with the header and `lines` (one record each, no newline), via temp and rename.
     @discardableResult
     func rewrite(lines: [Data]) -> Bool {
         replaceContents(with: Self.joined(header: headerLine, lines: lines))
     }
 
-    /// Appends one record line. Creates the file, header first, when it is missing. A torn last line
-    /// left by a crash is ended first so the new record starts on its own line.
+    /// A torn last line from a crash is ended first, so the new record starts on its own line.
     @discardableResult
     func append(line: Data) -> Bool {
         Self.accessObserver?(url)
@@ -203,9 +167,6 @@ final class SpecFile {
         }
     }
 
-    // MARK: - Removal
-
-    /// Deletes the file. Refused for a newer-version file.
     func remove() {
         Self.accessObserver?(url)
         guard prepareToWrite() else { return }
@@ -234,11 +195,7 @@ final class SpecFile {
         return Double(integer) == number.doubleValue ? integer : nil
     }
 
-    /// Writes through a temp file in the same directory, then renames it over the target.
-    ///
-    /// No `F_FULLFSYNC` before the rename: a process crash cannot lose the data (the kernel has it),
-    /// but a power cut right after the rename could, on some file systems, keep the rename and lose
-    /// the data. That is acceptable for a debugging tool and avoids a full cache flush per write.
+    // No F_FULLFSYNC: a process crash can't lose the data, and a power cut after the rename is acceptable for a debugging tool.
     private func replaceContents(with data: Data) -> Bool {
         Self.accessObserver?(url)
         guard prepareToWrite() else { return false }
@@ -256,8 +213,6 @@ final class SpecFile {
         }
     }
 
-    /// Creates the directory (excluded from backup, protected) and refuses when the file on disk
-    /// is a newer version than this build understands, or could not be read.
     private func prepareToWrite() -> Bool {
         if !versionChecked { checkVersionOnDisk() }
         guard readOnlyReason == nil else { return false }
@@ -284,8 +239,7 @@ final class SpecFile {
 
     private var lastReadFailed = false
 
-    /// Starts a read: the access is reported, housekeeping runs, and an earlier "unreadable" verdict is
-    /// forgotten so a retry can succeed. Returns nil when there is nothing to read (see `readFailed`).
+    /// Forgets an earlier unreadable verdict so a retry can succeed.
     private func beginRead() -> Data? {
         Self.accessObserver?(url)
         if readOnlyReason == .unreadable { readOnlyReason = nil }
@@ -306,8 +260,7 @@ final class SpecFile {
 
     private func readFailed() -> Bool { lastReadFailed }
 
-    /// "No such file" is the only read error that means an empty store; every other error means
-    /// "we do not know what is there".
+    /// Only "no such file" means empty; any other read error means we don't know what's there.
     static func isNoSuchFile(_ error: Error) -> Bool {
         let nsError = error as NSError
         if nsError.domain == NSCocoaErrorDomain, nsError.code == CocoaError.fileReadNoSuchFile.rawValue
@@ -317,9 +270,7 @@ final class SpecFile {
         return false
     }
 
-    /// Run at every load: delete temp files left by a crash between write and rename (older than a
-    /// day), keep only the newest 3 `.unreadable-*` copies, and make sure the directory is still
-    /// excluded from backup (an earlier attempt may have failed).
+    /// Run at every load: delete temp files older than a day left by a crash, keep the newest 3 `.unreadable-*` copies, retry the backup exclusion.
     private func housekeeping() {
         let directory = url.deletingLastPathComponent()
         let manager = FileManager.default
@@ -362,7 +313,7 @@ final class SpecFile {
         excludeFromBackup(directory)
     }
 
-    /// Renames an unparseable file out of the way, so the next write cannot destroy what was there.
+    /// So the next write can't destroy what was there.
     private func setAside<T>() -> DocumentRead<T> {
         moveAside()
         return .unreadable
@@ -385,7 +336,6 @@ final class SpecFile {
         var version = SpecFile.supportedVersion
     }
 
-    /// `{format, version}` followed by the body's own keys, in one JSON object.
     private struct Envelope<Body: Encodable>: Encodable {
         let format: String
         let body: Body

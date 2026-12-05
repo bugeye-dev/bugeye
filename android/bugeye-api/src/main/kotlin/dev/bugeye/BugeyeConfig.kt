@@ -14,6 +14,8 @@ import androidx.annotation.ColorInt
  * is skipped and the Bugeye home screen offers a row to grant it.
  * @property addAppShortcut When true, a dynamic launcher shortcut named "Bugeye" opens the tools.
  * It is never added if the app already uses every dynamic shortcut slot.
+ * @property openOnShake When true, shaking the device opens the tools while the app is in the
+ * foreground.
  */
 public data class BugeyeConfig(
     @param:ColorInt @get:ColorInt val accent: Int? = null,
@@ -21,4 +23,5 @@ public data class BugeyeConfig(
     val captureUncaughtExceptions: Boolean = true,
     val showNotification: Boolean = true,
     val addAppShortcut: Boolean = true,
+    val openOnShake: Boolean = true,
 )

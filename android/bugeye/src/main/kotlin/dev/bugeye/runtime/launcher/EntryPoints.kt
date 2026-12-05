@@ -6,18 +6,21 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import dev.bugeye.BugeyeConfig
+import dev.bugeye.runtime.core.BugeyeHub
 
 /**
- * Every way into the tools besides calling `Bugeye.open`: the notification and the launcher shortcut. Each follows its
+ * Every way into the tools besides calling `Bugeye.open`: the notification, the launcher shortcut and shake. Each follows its
  * flag in [BugeyeConfig] and can be switched on or off while the app runs. Foreground tracking
  * uses plain activity lifecycle callbacks.
  */
 internal class EntryPoints(private val application: Application) : Application.ActivityLifecycleCallbacks {
 
     private val main = Handler(Looper.getMainLooper())
+    private val shake = ShakeTrigger(application, ::onShake)
 
     private var config = BugeyeConfig()
     private var startedCount = 0
+    private var resumed: Activity? = null
     private var registered = false
 
     /** Begins tracking activities and applies [initial]. */
@@ -47,6 +50,19 @@ internal class EntryPoints(private val application: Application) : Application.A
 
         if (updated.addAppShortcut) AppShortcut.add(application) else if (previous.addAppShortcut) AppShortcut.remove(application)
 
+        if (updated.openOnShake && startedCount > 0) shake.start() else shake.stop()
+
+    }
+
+    private fun onShake() {
+        val front = resumed
+        // Bugeye already in front, or nothing visible to open from: ignore.
+        if (front == null || front is BugeyeHostActivity) return
+        open(front)
+    }
+
+    private fun open(from: Activity) {
+        BugeyeHub.instance?.open(from)
     }
 
     private fun onMain(block: () -> Unit) {
@@ -56,6 +72,7 @@ internal class EntryPoints(private val application: Application) : Application.A
     override fun onActivityStarted(activity: Activity) {
         startedCount++
         if (startedCount == 1) {
+            if (config.openOnShake) shake.start()
             // Android 14 lets users dismiss ongoing notifications; restore it on return.
             if (config.showNotification) LauncherNotification.repostIfMissing(application)
         }
@@ -63,10 +80,16 @@ internal class EntryPoints(private val application: Application) : Application.A
 
     override fun onActivityStopped(activity: Activity) {
         startedCount = (startedCount - 1).coerceAtLeast(0)
+        if (startedCount == 0) shake.stop()
     }
 
-    override fun onActivityResumed(activity: Activity) = Unit
-    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivityResumed(activity: Activity) {
+        resumed = activity
+    }
+
+    override fun onActivityPaused(activity: Activity) {
+        if (resumed === activity) resumed = null
+    }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit

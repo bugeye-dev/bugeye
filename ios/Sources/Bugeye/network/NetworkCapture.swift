@@ -16,6 +16,14 @@ final class NetworkCapture: URLProtocol {
     /// Guarantees exactly one terminal outcome per load: a second terminal callback to `client`
     /// is undefined behaviour in the URL loading system.
     private var isFinalized = false
+    /// The thread and run-loop modes `startLoading` ran in; challenges are relayed to the client
+    /// there. Guarded by `lock`.
+    private var clientThread: Thread?
+    private var clientModes = [RunLoop.Mode.default.rawValue]
+    /// The inner session's answer to a server challenge that is still waiting on the app's own
+    /// session. Resolved exactly once, by whichever comes first: a sender method or `stopLoading`.
+    /// Guarded by `lock`.
+    private var pendingChallenge: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
@@ -28,12 +36,27 @@ final class NetworkCapture: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool {
         guard URLProtocol.property(forKey: handledKey, in: request) == nil,
               let scheme = request.url?.scheme?.lowercased() else { return false }
-        return scheme == "http" || scheme == "https"
+        guard scheme == "http" || scheme == "https" else { return false }
+        // CFNetwork asks about a WebSocket's opening request with an http(s) URL and an upgrade
+        // header. A data task cannot carry that socket, so leave it to the system.
+        let upgrade = request.value(forHTTPHeaderField: "Upgrade")?.trimmingCharacters(in: .whitespaces)
+        return upgrade?.caseInsensitiveCompare("websocket") != .orderedSame
+    }
+
+    /// Never claims WebSocket tasks, whatever their request looks like.
+    override class func canInit(with task: URLSessionTask) -> Bool {
+        if task is URLSessionWebSocketTask { return false }
+        guard let request = task.currentRequest ?? task.originalRequest else { return false }
+        return canInit(with: request)
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        // Challenges are relayed to the client on this thread (see `deliverChallenge`).
+        let thread = Thread.current
+        let modes = [RunLoop.current.currentMode?.rawValue ?? RunLoop.Mode.default.rawValue]
+        withLock { clientThread = thread; clientModes = modes }
         guard let mutableRequest = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
             client?.urlProtocol(self, didFailWithError: URLError(.unknown))
             return
@@ -66,6 +89,8 @@ final class NetworkCapture: URLProtocol {
     }
 
     override func stopLoading() {
+        // A challenge still waiting on the app must be answered, or the inner task never ends.
+        resolveChallenge(.cancelAuthenticationChallenge, nil)
         let (session, task) = withLock { () -> (URLSession?, URLSessionDataTask?) in
             isStopped = true
             let session = innerSession
@@ -328,5 +353,83 @@ extension NetworkCapture: URLSessionDataDelegate {
         hop.mockRuleId = current.mockRuleId
         hop.mockReachedNetwork = current.mockReachedNetwork
         TrafficLog.shared.insert(hop)
+    }
+}
+
+// MARK: - Authentication challenges
+//
+// The inner session makes the real request, so it is the one the server challenges. The app
+// would never see those challenges (pinning, self-signed staging servers, client certificates,
+// Basic/Digest/NTLM) unless they are handed to the app's own session. This is the standard
+// URLProtocol relay: park the inner session's completion handler, hand the client a challenge
+// whose sender is this protocol, and answer the inner handler with whatever the client decides.
+
+extension NetworkCapture: URLAuthenticationChallengeSender {
+    func urlSession(_ session: URLSession,
+                    task: URLSessionTask,
+                    didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        var superseded: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
+        let target: (thread: Thread, modes: [String])? = withLock {
+            guard !isStopped, let clientThread else { return nil }
+            superseded = pendingChallenge
+            pendingChallenge = completionHandler
+            return (clientThread, clientModes)
+        }
+        guard let target else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        // A task issues one challenge at a time, so this is only defensive.
+        superseded?(.cancelAuthenticationChallenge, nil)
+        // Rebuilt rather than wrapped (`init(authenticationChallenge:sender:)`), and without the
+        // inner `failureResponse`/`error`: with either present the client never answers through our
+        // sender and the load hangs (observed on the iOS 26 simulator). The app's delegate still
+        // gets the protection space, previous failure count and proposed credential.
+        let forwarded = URLAuthenticationChallenge(protectionSpace: challenge.protectionSpace,
+                                                   proposedCredential: challenge.proposedCredential,
+                                                   previousFailureCount: challenge.previousFailureCount,
+                                                   failureResponse: nil,
+                                                   error: nil,
+                                                   sender: self)
+        perform(#selector(deliverChallenge(_:)), on: target.thread, with: forwarded, waitUntilDone: false, modes: target.modes)
+    }
+
+    /// Runs on the client thread, the one `startLoading` ran on: that is where the loading system
+    /// expects to be messaged about a challenge, and where it reports the answer back.
+    @objc private func deliverChallenge(_ challenge: URLAuthenticationChallenge) {
+        // Stopped between the hop and now: `stopLoading` already answered the inner handler.
+        guard !withLock({ isStopped }) else { return }
+        client?.urlProtocol(self, didReceive: challenge)
+    }
+
+    /// Answers the parked inner handler, once. Safe from any thread: the handler is taken under
+    /// the lock and called outside it, and `URLSession` accepts completion handlers on any thread.
+    private func resolveChallenge(_ disposition: URLSession.AuthChallengeDisposition, _ credential: URLCredential?) {
+        let handler: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)? = withLock {
+            defer { pendingChallenge = nil }
+            return pendingChallenge
+        }
+        handler?(disposition, credential)
+    }
+
+    func use(_ credential: URLCredential, for challenge: URLAuthenticationChallenge) {
+        resolveChallenge(.useCredential, credential)
+    }
+
+    func continueWithoutCredential(for challenge: URLAuthenticationChallenge) {
+        resolveChallenge(.useCredential, nil)
+    }
+
+    func cancel(_ challenge: URLAuthenticationChallenge) {
+        resolveChallenge(.cancelAuthenticationChallenge, nil)
+    }
+
+    func performDefaultHandling(for challenge: URLAuthenticationChallenge) {
+        resolveChallenge(.performDefaultHandling, nil)
+    }
+
+    func rejectProtectionSpaceAndContinue(with challenge: URLAuthenticationChallenge) {
+        resolveChallenge(.rejectProtectionSpace, nil)
     }
 }

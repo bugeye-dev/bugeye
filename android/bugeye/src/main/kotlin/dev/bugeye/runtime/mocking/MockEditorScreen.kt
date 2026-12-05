@@ -23,7 +23,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,18 @@ import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 
+/** Saves the draft without its body, which [BodySaver] keeps when it is short enough. */
+private val DraftSaver = Saver<MockEditorDraft, String>(
+    save = { it.copy(body = "").toSavedState() },
+    restore = { MockEditorDraft.fromSavedState(it) },
+)
+
+/** A body over [MockEditorDraft.MAX_SAVED_BODY] is not saved (the bundle is small) and is rebuilt from the rule. */
+private val BodySaver = Saver<TextFieldValue, String>(
+    save = { it.text.takeIf { text -> text.length <= MockEditorDraft.MAX_SAVED_BODY } },
+    restore = { TextFieldValue(it) },
+)
+
 /**
  * Editor for a single rule. [ruleId] null means "create", and [prefillFromExchangeId] seeds the
  * form from a captured call so the common case — tweak what the server actually returned — needs
@@ -74,15 +89,28 @@ internal fun MockEditorScreen(
         return
     }
 
+    // After process death the rule store is still loading. Looking the rule up before then would find
+    // nothing, and Save would create a second rule instead of editing this one.
+    val loaded by controller.mockBook.isLoaded.collectAsState()
+    if (ruleId != null && !loaded) {
+        MockEmptyState("Loading", "Reading the saved rules.")
+        return
+    }
     val existing = remember(ruleId) { ruleId?.let { controller.mockBook.findById(it) } }
     val prefill = remember(prefillFromExchangeId) {
         controller.traffic.findById(prefillFromExchangeId)
     }
 
-    var draft by remember { mutableStateOf(MockEditorDraft.from(existing, prefill)) }
+    // Saved state, so a half-edited rule survives rotation and process death.
+    var draft by rememberSaveable(ruleId, prefillFromExchangeId, stateSaver = DraftSaver) {
+        mutableStateOf(MockEditorDraft.from(existing, prefill))
+    }
     // TextFieldValue rather than String: stepping through search hits moves the caret, and only a
     // selection the field owns will scroll the match into view.
-    var responseBody by remember { mutableStateOf(TextFieldValue(draft.body)) }
+    val initialBody = remember(ruleId, prefillFromExchangeId) { MockEditorDraft.from(existing, prefill).body }
+    var responseBody by rememberSaveable(ruleId, prefillFromExchangeId, stateSaver = BodySaver) {
+        mutableStateOf(TextFieldValue(initialBody))
+    }
 
     var bodySearch by remember { mutableStateOf("") }
     val needle = bodySearch.trim()

@@ -29,6 +29,14 @@ enum ReadOnlyReason: Equatable {
     case unreadable
     /// The file holds content this build does not understand (an unknown key, enum value or type).
     case notUnderstood
+
+    /// The one-line notice shown where the store's data is shown.
+    var notice: String {
+        switch self {
+        case .newerVersion, .notUnderstood: return "Saved with a newer Bugeye. Changes are not saved."
+        case .unreadable: return "Could not read saved data. Changes are not saved."
+        }
+    }
 }
 
 /// One spec data file: reads and writes by the rules in `spec/README.md`.

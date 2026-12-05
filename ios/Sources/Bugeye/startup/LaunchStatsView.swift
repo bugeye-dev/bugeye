@@ -8,6 +8,7 @@ struct LaunchStatsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                ReadOnlyNotice(reason: store.readOnlyReason)
                 HStack(alignment: .top) {
                     Text("Startup timing — last \(LaunchStats.maxSamples) launches per metric, with average. Best effort: compare builds on the same device, not across devices.")
                         .font(.footnote)

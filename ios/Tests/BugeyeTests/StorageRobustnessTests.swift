@@ -541,6 +541,40 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("Boom"), "and the line is on disk")
     }
 
+    // MARK: - M2-10 read-only notices
+
+    func testEveryStoreSaysWhenAFileIsFromANewerBugeye() throws {
+        let directory = makeTempDirectory()
+        func put(_ name: String, _ text: String) throws -> URL {
+            let url = directory.appendingPathComponent(name)
+            try write(text, to: url)
+            return url
+        }
+        let mocks = MockBook(fileURL: try put("mock-rules.json", #"{"format":"bugeye/mock-rules","version":2,"rules":[]}"#))
+        let flags = FlagBoard(fileURL: try put("flags.json", #"{"format":"bugeye/flags","version":2,"overrides":{}}"#))
+        let trail = WebTrail(fileURL: try put("web-trail.json", #"{"format":"bugeye/web-trail","version":2,"visits":[]}"#))
+        let stats = LaunchStats(fileURL: try put("launch-stats.json", #"{"format":"bugeye/launch-stats","version":2,"samples":[]}"#))
+        let crashes = CrashLog(fileURL: try put("crashes.jsonl", "{\"format\":\"bugeye/crash-log\",\"version\":2}\n"))
+        settle()
+        XCTAssertEqual(mocks.readOnlyReason, .newerVersion)
+        XCTAssertEqual(flags.readOnlyReason, .newerVersion)
+        XCTAssertEqual(trail.readOnlyReason, .newerVersion)
+        XCTAssertEqual(stats.readOnlyReason, .newerVersion)
+        XCTAssertEqual(crashes.readOnlyReason, .newerVersion)
+    }
+
+    func testTheNoticeWordingIsTheSpecs() {
+        XCTAssertEqual(ReadOnlyReason.newerVersion.notice, "Saved with a newer Bugeye. Changes are not saved.")
+        XCTAssertEqual(ReadOnlyReason.notUnderstood.notice, "Saved with a newer Bugeye. Changes are not saved.")
+        XCTAssertEqual(ReadOnlyReason.unreadable.notice, "Could not read saved data. Changes are not saved.")
+    }
+
+    func testAWritableStoreShowsNoNotice() {
+        let board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
+        settle()
+        XCTAssertNil(board.readOnlyReason)
+    }
+
     // MARK: - Matching works on a snapshot
 
     func testMatchingRunsOnASnapshotWhileEditsLand() {

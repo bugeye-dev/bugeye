@@ -64,7 +64,7 @@ If a feature changes stored or exported data, **change `spec/` first** (schema, 
 ## Code style
 
 - **Kotlin:** official Kotlin style, enforced by ktlint through Spotless (coming soon). Follow `.editorconfig`.
-- **Swift:** formatted with `swift-format` (coming soon). Follow `.editorconfig`.
+- **Swift:** formatted with `swift-format`, which ships with Xcode. Fix with `swift format --in-place --recursive ios Package.swift`. CI runs `swift format lint --strict --recursive ios Package.swift`. Config is in `.swift-format`.
 
 Until the formatters land, match the surrounding code.
 

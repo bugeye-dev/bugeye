@@ -20,6 +20,11 @@ final class FloatingBubble {
     /// For UI tests.
     static let accessibilityIdentifier = "Bubble"
     private static let positionKey = "bugeye.bubbleCenter"
+    /// Bugeye's own defaults suite; the position older builds saved in the app's standard defaults moves over once.
+    private static let preferences: UserDefaults = {
+        LegacyMigration.migratePreferences(keys: [positionKey])
+        return BugeyeStorage.preferences
+    }()
     private static let diameter: CGFloat = 52
     /// Window side: the bubble plus room for its border and shadow.
     private static let windowSide: CGFloat = 68
@@ -203,7 +208,7 @@ final class FloatingBubble {
     private func storedCenter(in bounds: CGRect) -> CGPoint {
         let half = Self.diameter / 2
         let fallback = CGPoint(x: bounds.maxX - half - Self.margin, y: bounds.midY)
-        guard let stored = UserDefaults.standard.string(forKey: Self.positionKey) else { return fallback }
+        guard let stored = Self.preferences.string(forKey: Self.positionKey) else { return fallback }
         let point = NSCoder.cgPoint(for: stored)
         // A stored position from a different device size (or a rotation) can land off-screen.
         guard bounds.insetBy(dx: half, dy: half).contains(point) else { return fallback }
@@ -211,7 +216,7 @@ final class FloatingBubble {
     }
 
     private func storeCenter(_ center: CGPoint) {
-        UserDefaults.standard.set(NSCoder.string(for: center), forKey: Self.positionKey)
+        Self.preferences.set(NSCoder.string(for: center), forKey: Self.positionKey)
     }
 
     // MARK: - Idle fade

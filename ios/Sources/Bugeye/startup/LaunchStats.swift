@@ -5,18 +5,21 @@ import UIKit
 /// Launch timings (`launch-stats.json`). The in-memory samples update at once on the caller's
 /// thread (main); the file is read and written on the I/O queue.
 final class LaunchStats: ObservableObject {
-    static let shared = LaunchStats(fileURL: BugeyeStorage.fileURL("launch-stats.json"))
+    static let shared = LaunchStats(fileURL: BugeyeStorage.fileURL("launch-stats.json"),
+                                    legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_benchmarks.json"))
     static let maxSamples = 11
 
     /// Newest first per metric. Main thread only.
     @Published private(set) var samples: [LaunchMetric: [LaunchSample]] = [:]
 
     private let file: SpecFile?
+    private let legacyFileURL: URL?
     /// On `ioQueue` only: the file's flat list, oldest first.
     private var onDisk: [SpecLaunchSample] = []
 
-    init(fileURL: URL?) {
+    init(fileURL: URL?, legacyFileURL: URL? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/launch-stats") }
+        self.legacyFileURL = legacyFileURL
         BugeyeStorage.ioQueue.async { [self] in load() }
     }
 
@@ -53,6 +56,7 @@ final class LaunchStats: ObservableObject {
 
     private func load() {
         guard let file else { return }
+        if let legacyFileURL { LegacyMigration.migrateLaunchStats(from: legacyFileURL, to: file) }
         guard case .loaded(let document) = file.readDocument(LaunchStatsDocument.self) else { return }
         let trimmed = document.trimmed(perMetric: Self.maxSamples)
         // Samples taken before the load finished are already in `onDisk`, after the loaded ones.

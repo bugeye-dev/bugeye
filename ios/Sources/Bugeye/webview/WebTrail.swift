@@ -5,7 +5,8 @@ import WebKit
 /// The web trail (`web-trail.json`). The in-memory sessions update at once on the main thread;
 /// the file is read and written on the I/O queue, and only ever holds masked data.
 final class WebTrail: ObservableObject {
-    static let shared = WebTrail(fileURL: BugeyeStorage.fileURL("web-trail.json"))
+    static let shared = WebTrail(fileURL: BugeyeStorage.fileURL("web-trail.json"),
+                                 legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_webviews.json"))
     static let maxSessions = 20
     static let maxEntriesPerSession = 200
     /// One injected value (e.g. the whole currentUser JSON) is kept up to this many bytes.
@@ -15,11 +16,13 @@ final class WebTrail: ObservableObject {
     @Published private(set) var sessions: [WebVisit] = []
 
     private let file: SpecFile?
+    private let legacyFileURL: URL?
     /// On `ioQueue` only: the visits as last seen on disk, newest first (masked copies).
     private var onDisk: [WebVisit] = []
 
-    init(fileURL: URL?) {
+    init(fileURL: URL?, legacyFileURL: URL? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/web-trail") }
+        self.legacyFileURL = legacyFileURL
         BugeyeStorage.ioQueue.async { [self] in load() }
     }
 
@@ -95,6 +98,7 @@ final class WebTrail: ObservableObject {
 
     private func load() {
         guard let file else { return }
+        if let legacyFileURL { LegacyMigration.migrateWebTrail(from: legacyFileURL, to: file) }
         guard case .loaded(let document) = file.readDocument(WebTrailDocument.self) else { return }
         // On disk oldest first; held newest first.
         let loaded = Array(document.visits.map(\.persistable).reversed().prefix(Self.maxSessions))

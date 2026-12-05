@@ -8,7 +8,7 @@ struct FlagsDocument: Codable {
 
 /// Registered flags and their per-device overrides, stored in `flags.json`.
 final class FlagBoard: ObservableObject {
-    static let shared = FlagBoard(fileURL: BugeyeStorage.fileURL("flags.json"))
+    static let shared = FlagBoard(fileURL: BugeyeStorage.fileURL("flags.json"), legacyDefaults: .standard)
 
     @Published private(set) var flags: [Flag] = []
 
@@ -17,10 +17,11 @@ final class FlagBoard: ObservableObject {
     private let file: SpecFile?
     private let gate = LoadGate()
 
-    /// Tests pass their own file. Loading starts at once, off the main thread.
-    init(fileURL: URL?) {
+    /// Tests pass their own file and defaults. Loading starts at once, off the main thread;
+    /// `legacyDefaults` is searched for pre-spec `bugeye.flag.<key>` values to migrate.
+    init(fileURL: URL?, legacyDefaults: UserDefaults? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/flags") }
-        BugeyeStorage.ioQueue.async { [self] in load() }
+        BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults) }
     }
 
     /// Waits for pending I/O. Tests only.
@@ -74,9 +75,10 @@ final class FlagBoard: ObservableObject {
         }
     }
 
-    private func load() {
+    private func load(legacyDefaults: UserDefaults?) {
         defer { gate.open() }
         guard let file else { return }
+        if let legacyDefaults { LegacyMigration.migrateFlags(from: legacyDefaults, to: file) }
         guard case .loaded(let document) = file.readDocument(FlagsDocument.self) else { return }
         lock.lock()
         overrides = document.overrides

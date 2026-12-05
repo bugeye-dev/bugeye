@@ -37,12 +37,15 @@ enum PreviousRun: Equatable {
 /// its work runs on `BugeyeStorage.ioQueue`; the lifecycle handlers that must land before the
 /// process is suspended wait for it (the marker is one of the two synchronous writes).
 final class ExitWatch: ObservableObject {
-    static let shared = ExitWatch(fileURL: BugeyeStorage.fileURL("session-state.json"), store: .shared)
+    static let shared = ExitWatch(fileURL: BugeyeStorage.fileURL("session-state.json"),
+                                  legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_session.json"),
+                                  store: .shared)
     static let updateInterval: TimeInterval = 5
 
     @Published private(set) var previous: PreviousRun = .unknown
 
     private let file: SpecFile?
+    private let legacyFileURL: URL?
     private let store: CrashLog
     private var queue: DispatchQueue { BugeyeStorage.ioQueue }
     /// Touched only on the I/O queue.
@@ -50,8 +53,9 @@ final class ExitWatch: ObservableObject {
     private var timer: DispatchSourceTimer?
     private var observers: [NSObjectProtocol] = []
 
-    init(fileURL: URL?, store: CrashLog) {
+    init(fileURL: URL?, legacyFileURL: URL? = nil, store: CrashLog) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/session-state") }
+        self.legacyFileURL = legacyFileURL
         self.store = store
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         marker = ExitMarker(startedAt: Date(), lastUpdate: Date(), build: build)
@@ -71,6 +75,7 @@ final class ExitWatch: ObservableObject {
 
     /// On the I/O queue.
     private func begin() {
+        if let file, let legacyFileURL { LegacyMigration.migrateSessionState(from: legacyFileURL, to: file) }
         var previousMarker: ExitMarker?
         if let file, case .loaded(let document) = file.readDocument(SessionStateDocument.self) {
             previousMarker = document.marker

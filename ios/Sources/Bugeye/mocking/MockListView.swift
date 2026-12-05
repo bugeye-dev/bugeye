@@ -3,6 +3,9 @@ import SwiftUI
 struct MockListView: View {
     @ObservedObject private var store = MockBook.shared
     @State private var editorDraft: MockRule?
+    @State private var pickingFile = false
+    @State private var importMessage: String?
+    @State private var toast: String?
 
     var body: some View {
         List {
@@ -41,6 +44,74 @@ struct MockListView: View {
             MockEditorView(rule: draft) { saved in
                 store.upsert(saved)
             }
+        }
+        .sheet(isPresented: $pickingFile) {
+            JSONDocumentPicker { url in
+                pickingFile = false
+                guard let url else { return }
+                importFile(url)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Menu {
+                    Button { exportRules() } label: { Label("Export rules", systemImage: "square.and.arrow.up") }
+                        .disabled(store.rules.isEmpty)
+                    Button { pickingFile = true } label: { Label("Import from file", systemImage: "doc") }
+                    Button { importClipboard() } label: { Label("Paste from clipboard", systemImage: "doc.on.clipboard") }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .foregroundColor(BugeyeTheme.accent)
+                }
+                .accessibilityIdentifier("bugeye.mocks.transfer")
+            }
+        }
+        .bugeyeToast($toast)
+        .alert("Import mock rules", isPresented: Binding(get: { importMessage != nil },
+                                                        set: { if !$0 { importMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(importMessage ?? "")
+        }
+    }
+
+    private func exportRules() {
+        guard let data = MockRulesTransfer.exportData(store.rules),
+              let url = try? ExportFiles.write(data, named: "mock-rules.json") else {
+            importMessage = "Could not write the rules file."
+            return
+        }
+        OverlayPresenter.shared.share(fileURL: url)
+    }
+
+    private func importFile(_ url: URL) {
+        guard let data = try? Data(contentsOf: url) else {
+            importMessage = "Could not read that file."
+            return
+        }
+        importRules(from: data)
+    }
+
+    private func importClipboard() {
+        guard let text = UIPasteboard.general.string, let data = text.data(using: .utf8) else {
+            importMessage = "The clipboard has no text."
+            return
+        }
+        importRules(from: data)
+    }
+
+    private func importRules(from data: Data) {
+        do {
+            let summary = try store.importDocument(data)
+            if summary.skipped > 0 {
+                importMessage = summary.message
+            } else {
+                toast = summary.message
+            }
+        } catch let error as MockImportError {
+            importMessage = error.message
+        } catch {
+            importMessage = MockImportError.unreadable.message
         }
     }
 }

@@ -56,6 +56,26 @@ final class MockBook: ObservableObject {
         }
     }
 
+    /// Adds `incoming` after the existing rules; nothing is replaced or removed. A rule whose id is
+    /// already taken (by an existing rule or an earlier one in `incoming`) gets a new id.
+    /// - Returns: how many rules were given a new id.
+    @discardableResult
+    func append(_ incoming: [MockRule]) -> Int {
+        var renumbered = 0
+        change { list in
+            var taken = Set(list.map(\.id))
+            for var rule in incoming {
+                if taken.contains(rule.id) {
+                    rule.id = UUID()
+                    renumbered += 1
+                }
+                taken.insert(rule.id)
+                list.append(rule)
+            }
+        }
+        return renumbered
+    }
+
     func delete(at offsets: IndexSet) {
         change { list in
             for index in offsets.sorted(by: >) where list.indices.contains(index) { list.remove(at: index) }

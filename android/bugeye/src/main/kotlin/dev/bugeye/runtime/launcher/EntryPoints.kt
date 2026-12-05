@@ -11,10 +11,14 @@ import dev.bugeye.runtime.core.BugeyeHub
 /**
  * Every way into the tools besides calling `Bugeye.open`: the notification, the launcher shortcut,
  * shake and the floating bubble. Each follows its flag in [BugeyeConfig] and can be switched on or
- * off while the app runs. Foreground tracking uses plain activity lifecycle callbacks. The
- * decisions live in [EntryController]; this class connects them to Android.
+ * off while the app runs. Foreground tracking uses plain activity lifecycle callbacks; when the
+ * last started activity stops, [onBackground] runs (the coalescing stores flush). The decisions
+ * live in [EntryController]; this class connects them to Android.
  */
-internal class EntryPoints(private val application: Application) : Application.ActivityLifecycleCallbacks {
+internal class EntryPoints(
+    private val application: Application,
+    onBackground: () -> Unit = {},
+) : Application.ActivityLifecycleCallbacks {
 
     private val main = Handler(Looper.getMainLooper())
     private val shake = ShakeTrigger(application, ::onShake)
@@ -38,6 +42,7 @@ internal class EntryPoints(private val application: Application) : Application.A
             override fun showBubble(activity: Activity) = bubble.show(activity)
             override fun hideBubble(activity: Activity?) = bubble.hide(activity)
         },
+        onBackground = onBackground,
     )
 
     /** Begins tracking activities and applies [initial]. */

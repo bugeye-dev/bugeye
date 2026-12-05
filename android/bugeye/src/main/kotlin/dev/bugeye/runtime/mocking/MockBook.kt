@@ -9,6 +9,7 @@ import dev.bugeye.runtime.persist.LoadGate
 import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.ReadOnlyState
+import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
@@ -60,6 +61,11 @@ internal class MockBook(
     private val beforeLoad = ArrayList<(List<MockRule>) -> List<MockRule>>()
     private var loaded = false
 
+    private val writer = WriteCoalescer(delayMs = 0) {
+        file.writeDocument(documentOf(_rules.value))
+        readOnly.update(file)
+    }
+
     init {
         BugeyeStorage.post { load() }
     }
@@ -94,7 +100,7 @@ internal class MockBook(
             if (!loaded) beforeLoad += edit
             _rules.value = edit(_rules.value)
         }
-        BugeyeStorage.post { file.writeDocument(documentOf(_rules.value)) }
+        writer.markDirty()
     }
 
     private fun load() {

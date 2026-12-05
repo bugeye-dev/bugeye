@@ -11,6 +11,7 @@ import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.ReadOnlyState
 import dev.bugeye.runtime.persist.SpecJson
+import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
@@ -59,6 +60,11 @@ internal class FlagBoard(
     /** Why changes are not saved, or null. Shown on the Flags screen. */
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
+    private val writer = WriteCoalescer(delayMs = 0) {
+        file.writeDocument(documentOf(_overrides.value))
+        readOnly.update(file)
+    }
+
     init {
         BugeyeStorage.post { load() }
     }
@@ -89,7 +95,7 @@ internal class FlagBoard(
 
     fun set(flag: Flag, isEnabled: Boolean) {
         val updated = synchronized(this) { (_overrides.value + (flag.key to isEnabled)).also { _overrides.value = it } }
-        BugeyeStorage.post { file.writeDocument(documentOf(_overrides.value)) }
+        writer.markDirty()
         val enabledKeys = _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
         listeners.forEach { it.onFlagsChanged(enabledKeys) }
     }

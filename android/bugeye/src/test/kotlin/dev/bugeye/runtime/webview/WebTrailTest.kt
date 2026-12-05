@@ -1,10 +1,15 @@
 package dev.bugeye.runtime.webview
 
+import dev.bugeye.runtime.persist.FileOps
+import dev.bugeye.runtime.persist.LiveFileOps
+import dev.bugeye.runtime.persist.ReadOnlyReason
+import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.webview.WebVisit
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +24,7 @@ class WebTrailTest {
     val folder = TemporaryFolder()
 
     private val file get() = File(folder.root, "web-trail.json")
-    private fun trail() = WebTrail(StorageDir { folder.root })
+    private fun trail() = WebTrail(StorageDir { folder.root }, coalesceMs = 0)
 
     private fun visit(url: String = "https://x.test/", loaded: String = url, token: String = "", attributes: Map<String, String> = emptyMap()) =
         WebVisit(title = "t", requestedUrl = url, loadedUrl = loaded, authToken = token, attributes = attributes)
@@ -129,5 +134,73 @@ class WebTrailTest {
         trail.open(visit())
         settle()
         assertEquals(text, file.readText())
+    }
+
+    // ---- Write load, not understood ----
+
+    /** Counts the renames a store makes: one per file replacement. */
+    private class CountingOps : FileOps {
+        val replaces = AtomicInteger()
+        override fun writeTemp(data: ByteArray, temp: File) = LiveFileOps.writeTemp(data, temp)
+        override fun replace(temp: File, target: File) {
+            replaces.incrementAndGet()
+            LiveFileOps.replace(temp, target)
+        }
+    }
+
+    @Test
+    fun aThousandStorageChangesAreAHandfulOfWrites() {
+        val ops = CountingOps()
+        val trail = WebTrail(StorageDir { folder.root }, newFile = { SpecFile(it, WebTrail.FORMAT, ops) })
+        trail.open(visit())
+        repeat(1_000) { trail.addLocalStorage("k$it", "v$it") }
+        trail.flush()
+        settle()
+        assertTrue("${ops.replaces.get()} writes", ops.replaces.get() in 1..3)
+        val storage = JSONObject(file.readText()).getJSONArray("visits").getJSONObject(0).getJSONArray("storage")
+        assertEquals(WebTrail.MAX_ENTRIES_PER_SESSION, storage.length())
+        assertEquals("v999", storage.getJSONObject(storage.length() - 1).getString("value"))
+    }
+
+    @Test
+    fun theTimerWritesWithoutAFlush() {
+        val trail = WebTrail(StorageDir { folder.root }, coalesceMs = 50)
+        trail.open(visit())
+        Thread.sleep(400)
+        settle()
+        assertTrue(file.exists())
+        trail.flush()
+    }
+
+    @Test
+    fun nothingIsWrittenUntilTheWindowEndsOrTheAppGoesToTheBackground() {
+        val ops = CountingOps()
+        val trail = WebTrail(StorageDir { folder.root }, newFile = { SpecFile(it, WebTrail.FORMAT, ops) })
+        trail.open(visit())
+        settle()
+        assertEquals(0, ops.replaces.get())
+        trail.flush()
+        settle()
+        assertEquals(1, ops.replaces.get())
+        trail.flush()
+        settle()
+        assertEquals("a flush with nothing pending writes nothing", 1, ops.replaces.get())
+    }
+
+    @Test
+    fun aVisitWithAnUnknownPhaseKeepsTheFileAsItIsAndShowsTheNotice() {
+        val future = """{"id":"00000009-0000-4000-8000-000000000009","startedAt":1,"title":"t","requestedUrl":"https://a.test/","attributes":{},"navigations":[{"url":"https://a.test/","phase":"prerendered","timestamp":1}],"storage":[]}"""
+        val known = """{"id":"00000008-0000-4000-8000-000000000008","startedAt":2,"title":"t","requestedUrl":"https://b.test/","attributes":{},"navigations":[],"storage":[]}"""
+        val text = """{"format":"bugeye/web-trail","version":1,"visits":[$future,$known]}"""
+        file.writeText(text)
+        val trail = trail()
+        settle()
+        assertEquals(1, trail.sessions.value.size)
+        assertEquals(ReadOnlyReason.UNKNOWN_CONTENT, trail.readOnlyReason.value)
+        trail.open(visit())
+        trail.flush()
+        settle()
+        assertEquals(text, file.readText())
+        assertEquals(2, trail.sessions.value.size)
     }
 }

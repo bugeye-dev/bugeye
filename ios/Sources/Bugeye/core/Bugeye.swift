@@ -175,7 +175,7 @@ public enum Bugeye {
 
     /// Current value of a registered flag (the registered default until the tester changes it).
     ///
-    /// It may block briefly (at most about a second) right after launch while
+    /// Safe from any thread. It may block briefly (at most about a second) right after launch while
     /// the saved overrides load. In a build where Bugeye refuses to run it always returns the
     /// registered default and reads nothing from disk.
     public static func isEnabled(_ key: String) -> Bool {

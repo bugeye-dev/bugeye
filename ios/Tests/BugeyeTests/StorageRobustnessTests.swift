@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 import UIKit
 @testable import Bugeye
 
@@ -573,6 +574,40 @@ final class StorageRobustnessTests: XCTestCase {
         let board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
         settle()
         XCTAssertNil(board.readOnlyReason)
+    }
+
+    // MARK: - M2-11 flags from any thread
+
+    func testARegisteredDefaultIsReadableFromAnyThreadAtOnce() {
+        let board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
+        let done = expectation(description: "read on a background thread")
+        DispatchQueue.global().async {
+            board.register([Flag(key: "k", title: "K", defaultValue: true)])
+            XCTAssertTrue(board.isEnabled("k"), "the default does not wait for the main thread")
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+    }
+
+    func testObjectWillChangeIsAlwaysSentOnMain() {
+        let board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
+        settle()
+        let sent = expectation(description: "change published")
+        sent.assertForOverFulfill = false
+        var offMain = 0
+        let lock = NSLock()
+        let cancellable = board.objectWillChange.sink {
+            lock.lock()
+            if !Thread.isMainThread { offMain += 1 }
+            lock.unlock()
+            sent.fulfill()
+        }
+        DispatchQueue.global().async { board.set("a", enabled: true) }
+        wait(for: [sent], timeout: 30)
+        settle()
+        cancellable.cancel()
+        lock.lock(); defer { lock.unlock() }
+        XCTAssertEqual(offMain, 0)
     }
 
     // MARK: - Matching works on a snapshot

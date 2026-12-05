@@ -36,6 +36,9 @@ final class FlagBoard: ObservableObject {
     /// Why changes are not being saved, if they are not. Published on main after the load.
     @Published private(set) var readOnlyReason: ReadOnlyReason?
 
+    private let lock = NSLock()
+    /// Registered defaults by key, readable from any thread (`flags` is main-actor state).
+    private var defaults: [String: Bool] = [:]
     private let overrides = StoreState<[String: Bool]>([:])
     private let file: SpecFile?
     private var observer: NSObjectProtocol?
@@ -55,6 +58,9 @@ final class FlagBoard: ObservableObject {
 
     /// Adds flags, replacing any already registered under the same key.
     func register(_ newFlags: [Flag]) {
+        lock.lock()
+        for flag in newFlags { defaults[flag.key] = flag.defaultValue }
+        lock.unlock()
         let apply = {
             for flag in newFlags {
                 if let index = self.flags.firstIndex(where: { $0.key == flag.key }) {
@@ -74,10 +80,12 @@ final class FlagBoard: ObservableObject {
     ///
     /// May block briefly at launch: it waits (at most one second) for the first load of
     /// `flags.json` and for edits still queued, rather than answering from an empty store. Past
-    /// that wait it answers from what is loaded.
+    /// that wait it answers from what is loaded. Safe from any thread.
     func isEnabled(_ key: String) -> Bool {
         if let override = overrides.read()[key] { return override }
-        return flags.first { $0.key == key }?.defaultValue ?? false
+        lock.lock()
+        defer { lock.unlock() }
+        return defaults[key] ?? false
     }
 
     func set(_ key: String, enabled: Bool) {
@@ -85,7 +93,9 @@ final class FlagBoard: ObservableObject {
     }
 
     func reset() {
-        let keys = Set(flags.map(\.key))
+        lock.lock()
+        let keys = Set(defaults.keys)
+        lock.unlock()
         update { overrides in
             for key in keys { overrides.removeValue(forKey: key) }
         }
@@ -93,9 +103,14 @@ final class FlagBoard: ObservableObject {
 
     private func update(_ edit: @escaping (inout [String: Bool]) -> Void) {
         overrides.edit(edit) { [self] in
-            objectWillChange.send()
+            notifyChanged()
             BugeyeStorage.ioQueue.async { [self] in persist() }
         }
+    }
+
+    /// Always on main, where SwiftUI expects it.
+    private func notifyChanged() {
+        if Thread.isMainThread { objectWillChange.send() } else { DispatchQueue.main.async { self.objectWillChange.send() } }
     }
 
     /// On the I/O queue: writes the latest overrides.

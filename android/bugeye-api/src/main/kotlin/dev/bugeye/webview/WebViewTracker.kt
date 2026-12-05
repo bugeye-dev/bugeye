@@ -80,15 +80,23 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
     }
 
     override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.HISTORY) }
+        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.HISTORY_UPDATED) }
         delegate.doUpdateVisitedHistory(view, url, isReload)
     }
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean =
-        delegate.shouldOverrideUrlLoading(view, request)
+        delegate.shouldOverrideUrlLoading(view, request).also { handled ->
+            trackIfExternal(request?.url?.toString(), handled)
+        }
 
     override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean =
-        delegate.shouldOverrideUrlLoading(view, url)
+        delegate.shouldOverrideUrlLoading(view, url).also { handled -> trackIfExternal(url, handled) }
+
+    private fun trackIfExternal(url: String?, handled: Boolean) {
+        if (url != null && opensOutsideTheWebView(url, handled)) {
+            WebViewTracker.trackNavigation(url, NavigationPhase.OPENED_EXTERNALLY)
+        }
+    }
 
     override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? =
         delegate.shouldInterceptRequest(view, request)
@@ -133,6 +141,7 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
         delegate.onRenderProcessGone(view, detail)
 
     override fun onPageCommitVisible(view: WebView?, url: String?) {
+        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.COMMITTED) }
         delegate.onPageCommitVisible(view, url)
     }
 
@@ -171,6 +180,19 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
     override fun onTooManyRedirects(view: WebView?, cancelMsg: Message?, continueMsg: Message?) {
         delegate.onTooManyRedirects(view, cancelMsg, continueMsg)
     }
+}
+
+private val WEB_SCHEMES = setOf("http", "https", "about", "file", "data", "javascript", "blob", "content")
+
+/**
+ * Whether a navigation the host took over (the client returned true) left the WebView for another
+ * app. A web URL the host handled could be a block or a custom tab, which the client cannot tell
+ * apart, so only other schemes (`mailto:`, `tel:`, `intent:`, app links) count.
+ */
+internal fun opensOutsideTheWebView(url: String, handled: Boolean): Boolean {
+    if (!handled) return false
+    val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()
+    return scheme.isNotEmpty() && scheme !in WEB_SCHEMES
 }
 
 /** Clears `localStorage` and records the clear in the trail. Safe to call from any thread. */

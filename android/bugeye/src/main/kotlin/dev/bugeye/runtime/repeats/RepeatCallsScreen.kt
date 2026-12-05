@@ -34,11 +34,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Endpoints hit 2+ times in the current session's capture buffer, grouped so a recomposition loop
- * or missing debounce (calls fired within [BURST_WINDOW_MILLIS] of each other, see
- * [findRepeatGroups]) stands out from ordinary repeat traffic like polling.
- */
 @Composable
 internal fun RepeatCallsContent(
     exchanges: List<HttpExchange>,

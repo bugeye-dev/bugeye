@@ -57,7 +57,7 @@ enum BugeyeHub {
     static func registerRefusedDefaults(_ flags: [Flag]) {
         refusedLock.lock()
         defer { refusedLock.unlock() }
-        for flag in flags { refusedDefaults[flag.key] = flag.defaultValue }
+        for flag in flags { refusedDefaults[flag.key] = flag.defaultEnabled }
     }
 
     static func refusedDefault(for key: String) -> Bool {

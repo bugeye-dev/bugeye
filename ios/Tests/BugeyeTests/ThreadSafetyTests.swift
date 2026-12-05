@@ -11,7 +11,7 @@ final class ThreadSafetyTests: XCTestCase {
     func testLoggingAndFlagsFromManyBackgroundThreads() {
         let tag = UUID().uuidString
         let flagKey = "threads-\(tag)"
-        Bugeye.registerFlags([Flag(key: flagKey, title: "T", defaultValue: true)])
+        Bugeye.registerFlags([Flag(key: flagKey, title: "T", defaultEnabled: true)])
         let readsOfAnImpossibleValue = NSLock()
         var unexpected = 0
 

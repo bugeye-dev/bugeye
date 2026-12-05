@@ -61,7 +61,7 @@ final class FlagBoard: ObservableObject {
     /// Adds flags, replacing any already registered under the same key.
     func register(_ newFlags: [Flag]) {
         lock.lock()
-        for flag in newFlags { defaults[flag.key] = flag.defaultValue }
+        for flag in newFlags { defaults[flag.key] = flag.defaultEnabled }
         lock.unlock()
         let apply = {
             for flag in newFlags {

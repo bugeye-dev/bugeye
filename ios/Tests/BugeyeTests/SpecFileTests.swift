@@ -143,9 +143,9 @@ final class SpecFileTests: XCTestCase {
     func testTheDirectoryIsCreatedOnDemandAndExcludedFromBackup() throws {
         let parent = makeTempDirectory()
         let directory = parent.appendingPathComponent("Bugeye", isDirectory: true)
-        let file = SpecFile(url: directory.appendingPathComponent("x.json"), format: "bugeye/test")
+        let file = SpecFile(url: directory.appendingPathComponent("flags.json"), format: "bugeye/flags")
         XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
-        XCTAssertTrue(file.writeDocument(Body(items: [])))
+        XCTAssertTrue(file.writeDocument(FlagsDocument(overrides: [:])))
         let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
         XCTAssertEqual(values.isExcludedFromBackup, true)
     }

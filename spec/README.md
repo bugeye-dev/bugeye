@@ -143,6 +143,10 @@ Semantics:
 ### event
 `{id, timestamp, name, properties, source?, category?, meta?, deliveries?}`. `meta` is an optional object of JSON values for SDK-specific metadata that is not an event property (`distinctId`, `uuid`, `isAutomatic`). `properties` is an object of JSON values (types are kept). `source` is `app` or an analytics-SDK adapter name. `deliveries: [{destination, status: sent|sentWithChanges|notSent, sentName?, sentProperties?, droppedKeys?, notes?}]`. `name` is the name the app declared; `sentName`/`sentProperties` are what was sent when they differ (`sentProperties` is the complete set sent). `droppedKeys` lists exactly the keys of `properties` that are absent from `sentProperties`. An `events.json` document is `{format: "bugeye/events", version, events}`.
 
+**Property values** (writers, for `properties`, `meta` and `sentProperties`): strings, numbers, booleans and null keep their JSON type. Arrays and objects may nest up to 4 levels below the top-level object; a deeper array or object is written as its JSON text, a string. Non-finite numbers are written as the strings `"NaN"`, `"Infinity"` and `"-Infinity"`. Dates are ISO 8601 strings in UTC with milliseconds (`2026-12-05T10:00:00.000Z`). Integers beyond ±2^53 are written exactly; readers may lose precision. Any other value is written as its string description. Every string value is subject to the field caps.
+
+**Masking events.** In a masked export, the value of every sensitive key in `properties`, `meta` and `deliveries[].sentProperties` is replaced by the mask at any depth; an array or object under a sensitive key is replaced as a whole by the mask string. A string value that holds a JSON object or array is masked with the body rule.
+
 | Source | Spec |
 |---|---|
 | Android `declaredName` | `name` |

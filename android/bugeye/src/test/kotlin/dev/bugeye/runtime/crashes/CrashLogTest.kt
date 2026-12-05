@@ -236,4 +236,12 @@ class CrashLogTest {
         assertEquals(ReadOnlyReason.READ_ERROR, log.readOnlyReason.value)
         assertTrue(file.isDirectory)
     }
+
+    @Test
+    fun aNewerFileShowsTheNewerNotice() {
+        file.writeText("{\"format\":\"bugeye/crash-log\",\"version\":2}\n${line(id1, 1)}\n")
+        val log = log()
+        settle()
+        assertEquals(ReadOnlyReason.NEWER_VERSION, log.readOnlyReason.value)
+    }
 }

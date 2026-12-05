@@ -46,6 +46,7 @@ import dev.bugeye.runtime.events.logTimeFormat
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
+import dev.bugeye.runtime.theme.ReadOnlyNotice
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
@@ -60,6 +61,7 @@ internal fun CrashesList(onSelect: (String) -> Unit) {
     }
 
     val records by store.records.collectAsState()
+    val readOnlyReason by store.readOnlyReason.collectAsState()
     var query by remember { mutableStateOf("") }
     var visibleCount by remember { mutableIntStateOf(LOG_PAGE_SIZE) }
 
@@ -77,6 +79,7 @@ internal fun CrashesList(onSelect: (String) -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        ReadOnlyNotice(readOnlyReason)
         LogSearchField(query) {
             query = it
             visibleCount = LOG_PAGE_SIZE

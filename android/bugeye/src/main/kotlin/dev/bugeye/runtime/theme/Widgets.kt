@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.bugeye.runtime.persist.ReadOnlyReason
 
 /** Rounded corner shared by every search bar. */
 internal val SearchBarShape = RoundedCornerShape(16.dp)
@@ -115,4 +116,18 @@ internal fun StatusPill(text: String, color: Color) {
     RaisedCard(cornerRadius = 6) {
         CaptionText(text = text, color = color, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
+}
+
+/**
+ * One line shown above a store's data when the store refuses to save ([reason] is its
+ * `readOnlyReason`); nothing at all while changes are saved. The wording is the spec's.
+ */
+@Composable
+internal fun ReadOnlyNotice(reason: ReadOnlyReason?, modifier: Modifier = Modifier) {
+    if (reason == null) return
+    CaptionText(
+        text = reason.notice,
+        color = BugeyeTheme.warning,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+    )
 }

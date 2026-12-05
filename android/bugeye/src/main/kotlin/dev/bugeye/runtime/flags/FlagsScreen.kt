@@ -18,14 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.core.BugeyeHub
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
+import dev.bugeye.runtime.theme.ReadOnlyNotice
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
-import dev.bugeye.flags.Flag
 
 @Composable
 internal fun FlagsScreen() {
@@ -37,6 +38,7 @@ internal fun FlagsScreen() {
 
     val overrides by store.overrides.collectAsState()
     val flags by store.registered.collectAsState()
+    val readOnlyReason by store.readOnlyReason.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -46,6 +48,7 @@ internal fun FlagsScreen() {
                 color = FfOnSurfaceMuted,
             )
         }
+        ReadOnlyNotice(readOnlyReason)
         VGap.H8()
 
         if (flags.isEmpty()) {

@@ -46,11 +46,14 @@ struct PresentationHostResolver {
         appWindow: { PresentationHostResolver.liveAppWindow() }
     )
 
-    /// The foreground-active scene, else the first scene, else (only when the app has no scenes
-    /// at all) the app's window.
+    /// The foreground-active scene, else a scene that has a key window (not a background or
+    /// external-display scene), else the first scene, else (only when the app has no scenes at all)
+    /// the app's window.
     func resolve() -> PresentationHost? {
         let all = scenes()
-        if let scene = all.first(where: { $0.activationState == .foregroundActive }) ?? all.first {
+        if let scene = all.first(where: { $0.activationState == .foregroundActive })
+            ?? all.first(where: { $0.windows.contains(where: \.isKeyWindow) })
+            ?? all.first {
             return .scene(scene)
         }
         return appWindow().map { .window($0) }

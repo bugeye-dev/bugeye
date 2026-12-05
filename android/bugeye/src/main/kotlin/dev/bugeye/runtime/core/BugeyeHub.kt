@@ -78,6 +78,9 @@ internal class BugeyeHub(private val application: Application, private val state
     /** Opens the tools. Any thread: the work happens on the main thread, where the activity state lives. */
     override fun open(context: Context?) = mainThread.run { openNow(context) }
 
+    /** Closes the tools. Any thread: the activity is finished on the main thread. */
+    override fun close() = mainThread.run { BugeyeHostActivity.current?.finish() }
+
     private fun openNow(context: Context?) {
         val host = context ?: application
         ExportLifecycle.onToolsOpening(application, host as? Activity ?: entryPoints.hostActivity)

@@ -18,6 +18,7 @@ import dev.bugeye.webview.NavigationPhase
 public interface BugeyeRuntime {
     public fun configure(config: BugeyeConfig)
     public fun open(context: Context?)
+    public fun close()
 
     public fun recordExchange(exchange: HttpExchange)
     public fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange)
@@ -37,6 +38,7 @@ public interface BugeyeRuntime {
 
     public fun registerFlags(flags: List<Flag>)
     public fun isEnabled(key: String): Boolean
+    public fun setFlag(key: String, enabled: Boolean)
     public fun addFlagsListener(listener: FlagsListener): AutoCloseable
 
     public fun setLinks(links: List<DevLink>)

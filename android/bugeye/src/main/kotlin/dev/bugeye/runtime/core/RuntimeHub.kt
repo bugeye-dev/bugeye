@@ -17,6 +17,7 @@ internal interface RuntimeHub {
     fun start()
     fun applyConfig()
     fun open(context: Context?)
+    fun close()
     fun recordExchange(exchange: HttpExchange)
     fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange)
     fun logEvent(entry: EventEntry)

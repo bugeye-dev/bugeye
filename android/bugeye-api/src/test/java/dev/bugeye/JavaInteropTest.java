@@ -50,6 +50,9 @@ public class JavaInteropTest {
         Bugeye.logError(new IllegalStateException("handled"));
         Bugeye.leaveBreadcrumb("tapped");
         Bugeye.open();
+        Bugeye.setFlag("java_interop_flag", true);
+        Bugeye.close();
+        assertFalse(Bugeye.getVersion().isEmpty());
         assertFalse(Bugeye.isInstalled());
     }
 }

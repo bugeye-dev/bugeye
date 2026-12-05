@@ -1,6 +1,7 @@
 package dev.bugeye
 
 import android.content.Context
+import dev.bugeye.api.BuildConfig
 import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
@@ -57,8 +58,13 @@ public object Bugeye {
     private var pendingConfig: BugeyeConfig? = null
     private val flagDefaults = HashMap<String, Boolean>()
     private val pendingFlags = LinkedHashMap<String, Flag>()
+    private val pendingFlagStates = LinkedHashMap<String, Boolean>()
     private var pendingLinks: List<DevLink>? = null
     private val flagRegistrations = CopyOnWriteArrayList<FlagsRegistration>()
+
+    /** The version of this Bugeye build. Exported sessions record it. */
+    @JvmStatic
+    public val version: String get() = BuildConfig.BUGEYE_VERSION
 
     /** True once the runtime is attached. Hot paths can check this before building records. */
     @JvmStatic
@@ -84,6 +90,12 @@ public object Bugeye {
         configure(BugeyeConfig.Builder().apply(block).build())
     }
 
+    /** Closes the tools if they are open. Does nothing otherwise. */
+    @JvmStatic
+    public fun close() {
+        runtime?.close()
+    }
+
     /** Brings the tools UI to the foreground. */
     @JvmStatic
     @JvmOverloads
@@ -100,6 +112,7 @@ public object Bugeye {
             runtimePresentCache = true
             pendingConfig?.let(runtime::configure)
             if (pendingFlags.isNotEmpty()) runtime.registerFlags(pendingFlags.values.toList())
+            pendingFlagStates.forEach { (key, enabled) -> runtime.setFlag(key, enabled) }
             pendingLinks?.let(runtime::setLinks)
             flagRegistrations.forEach { it.attach(runtime) }
         }
@@ -217,6 +230,19 @@ public object Bugeye {
     }
 
     /**
+     * Switches the flag with this [key] from code, as if it was toggled on the Flags screen. The
+     * choice is saved and flag listeners are called. Does nothing in a build without the runtime.
+     */
+    @JvmStatic
+    public fun setFlag(key: String, enabled: Boolean) {
+        if (!runtimePresent) return
+        synchronized(lock) {
+            val current = runtime
+            if (current != null) current.setFlag(key, enabled) else pendingFlagStates[key] = enabled
+        }
+    }
+
+    /**
      * Calls [listener] each time a flag is toggled. Close the result to stop listening. Nothing
      * is delivered while no runtime is attached.
      */
@@ -306,6 +332,7 @@ public object Bugeye {
             pendingConfig = null
             flagDefaults.clear()
             pendingFlags.clear()
+            pendingFlagStates.clear()
             pendingLinks = null
             flagRegistrations.clear()
         }

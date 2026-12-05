@@ -25,10 +25,10 @@ import java.util.concurrent.CopyOnWriteArrayList
  * The runtime starts itself at process start through an `androidx.startup` initializer, in the
  * app's main process only (the process named after the package) and only in debuggable builds. In
  * other processes the facade stays a silent no-op. Set options with [configure] from
- * `Application.onCreate`. To control exactly when the runtime starts, remove its initializer from
- * your manifest with
+ * `Application.onCreate`. There is no manual start: removing the runtime's initializer from your
+ * manifest turns Bugeye off. To do that, add
  * `<meta-data android:name="dev.bugeye.runtime.launcher.BugeyeStartup" tools:node="remove" />` inside the
- * `androidx.startup.InitializationProvider` entry, and start it yourself from a debug source set.
+ * `androidx.startup.InitializationProvider` entry (or remove the whole provider).
  *
  * Registrations made before the runtime is attached are kept and handed over when it attaches.
  * When no runtime is on the classpath (a release build), flag definitions are kept so their

@@ -20,8 +20,8 @@ import dev.bugeye.runtime.core.DefaultRuntime
  * posts the real start to the main looper so it runs after `Application.onCreate`, once the host
  * has called `Bugeye.configure`. In any other process the facade stays a silent no-op.
  *
- * To opt out, remove this initializer's `<meta-data>` with `tools:node="remove"` and start the
- * runtime yourself from a debug source set.
+ * There is no manual start in this version: removing this initializer's `<meta-data>` with
+ * `tools:node="remove"` turns Bugeye off.
  */
 internal class BugeyeStartup : Initializer<Bugeye> {
 

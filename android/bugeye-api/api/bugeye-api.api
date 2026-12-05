@@ -22,22 +22,24 @@ public final class dev/bugeye/Bugeye {
 
 public final class dev/bugeye/BugeyeConfig {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZ)V
-	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZZ)V
+	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Integer;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Z
 	public final fun component4 ()Z
 	public final fun component5 ()Z
 	public final fun component6 ()Z
-	public final fun copy (Ljava/lang/Integer;Ljava/lang/String;ZZZZ)Ldev/bugeye/BugeyeConfig;
-	public static synthetic fun copy$default (Ldev/bugeye/BugeyeConfig;Ljava/lang/Integer;Ljava/lang/String;ZZZZILjava/lang/Object;)Ldev/bugeye/BugeyeConfig;
+	public final fun component7 ()Z
+	public final fun copy (Ljava/lang/Integer;Ljava/lang/String;ZZZZZ)Ldev/bugeye/BugeyeConfig;
+	public static synthetic fun copy$default (Ldev/bugeye/BugeyeConfig;Ljava/lang/Integer;Ljava/lang/String;ZZZZZILjava/lang/Object;)Ldev/bugeye/BugeyeConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccent ()Ljava/lang/Integer;
 	public final fun getAddAppShortcut ()Z
 	public final fun getBuildLabel ()Ljava/lang/String;
 	public final fun getCaptureUncaughtExceptions ()Z
 	public final fun getOpenOnShake ()Z
+	public final fun getShowBubble ()Z
 	public final fun getShowNotification ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

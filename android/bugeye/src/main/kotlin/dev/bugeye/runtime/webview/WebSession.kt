@@ -58,6 +58,13 @@ internal data class WebSession(
         val text: String get() = value.orEmpty()
     }
 
+    /** The title, else the host, so a URL's path and query never become a heading. */
+    val displayTitle: String
+        get() = title.ifBlank {
+            loadedUrl.substringAfter("://", "").substringBefore('/').substringBefore('?')
+                .substringBefore('#').substringAfterLast('@').ifEmpty { "(no title)" }
+        }
+
     data class Navigation(val url: String, val phase: WebPhase, val timestampMillis: Long = System.currentTimeMillis())
 
     /** No token or payload, and URLs, attributes and storage values masked. */

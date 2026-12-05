@@ -159,7 +159,7 @@ internal class WebTrail(
                 ownerVisit[owner] = match.id
                 false
             } else {
-                val own = WebSession(title = url, requestedUrl = url, loadedUrl = url)
+                val own = WebSession(title = "", requestedUrl = url, loadedUrl = url)
                 ownerVisit[owner] = own.id
                 _sessions.value = (listOf(own) + current).take(MAX_SESSIONS)
                 forgetEvicted()

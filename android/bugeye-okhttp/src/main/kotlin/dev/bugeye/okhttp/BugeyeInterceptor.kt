@@ -27,8 +27,9 @@ import okio.buffer
  *
  * The response body is never read by the interceptor. The app receives it untouched, as it
  * arrives, while a copy of up to 1 MB of text is kept on the side; the recorded call is updated
- * when the app finishes reading or closes the body. A request body of known size up to 1 MB is
- * read once before the call is sent; a body of unknown size is never read by the interceptor.
+ * when the app finishes reading or closes the body. A text request body is copied while OkHttp
+ * writes it, so it is written exactly once; one-shot, duplex, multipart and binary bodies are
+ * only described.
  *
  * Without the Bugeye runtime attached every request takes a single-branch fast path with no buffering.
  */
@@ -44,9 +45,9 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val id = idGenerator.incrementAndGet()
         val startedAt = System.currentTimeMillis()
         val startNanos = System.nanoTime()
-        // Read before the request goes out, so the app's own write is the only one that can follow.
-        val requestBody = captureRequestBody(request)
-        val sent = SentRequest(request, requestBody)
+        // The body is copied while OkHttp writes it, so it is written exactly once.
+        val plan = planRequestBody(request)
+        val sent = SentRequest(request, plan)
 
         // A broken mock rule must never take down a real request. The rule sees the request as it
         // is sent from here, after the app's own interceptors have run.
@@ -63,8 +64,9 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
             }
         }
 
+        val outgoing = plan.tee?.let { request.newBuilder().method(request.method, it).build() } ?: request
         val response = try {
-            chain.proceed(request)
+            chain.proceed(outgoing)
         } catch (e: IOException) {
             recordFailure(id, startedAt, startNanos, sent, e, mocked = false)
             throw e
@@ -74,7 +76,13 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
     }
 
     /** The request together with what was captured of its body. */
-    private class SentRequest(val request: Request, val body: BodyCapture)
+    private class SentRequest(val request: Request, private val plan: BodyPlan) {
+        /** Read when the exchange is recorded, by which time the body has been written or not. */
+        val body: BodyCapture get() = plan.tee?.capture() ?: plan.fixed
+    }
+
+    /** Either a fixed description of the request body, or a [tee] that captures it as it is sent. */
+    private class BodyPlan(val fixed: BodyCapture, val tee: TeeRequestBody? = null)
 
     /**
      * Builds the canned result without touching the network. The configured latency has already
@@ -258,34 +266,24 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
     }
 
     /**
-     * Reads the request body once, before the request is sent, and never for a body that cannot be
-     * read twice: one-shot, duplex or of unknown length are described, not replayed.
+     * Decides how to record the request body. Bodies that must not be touched (one-shot, duplex),
+     * multipart and binary ones are only described. Text is copied by a [TeeRequestBody] while
+     * OkHttp writes it.
      */
-    private fun captureRequestBody(request: Request): BodyCapture {
-        val body = request.body ?: return BodyCapture.Absent
-        if (body.isDuplex() || body.isOneShot()) {
-            return BodyCapture.NotReadable("streamed body")
-        }
+    private fun planRequestBody(request: Request): BodyPlan {
+        val body = request.body ?: return BodyPlan(BodyCapture.Absent)
+        if (body.isDuplex() || body.isOneShot()) return BodyPlan(BodyCapture.NotReadable("streamed body"))
         val length = runCatching { body.contentLength() }.getOrDefault(-1L)
         if (body is MultipartBody) {
-            return BodyCapture.NotReadable("multipart, ${body.parts.size} parts, ${sizeLabel(length)}")
+            return BodyPlan(BodyCapture.NotReadable("multipart, ${body.parts.size} parts, ${sizeLabel(length)}"))
         }
         if (body.contentType().bodyKind() == BodyKind.BINARY) {
-            return if (length >= 0) BodyCapture.Binary(length) else BodyCapture.NotReadable("binary, unknown length")
-        }
-        if (length < 0) return BodyCapture.NotReadable("streamed, unknown length")
-        if (length > MAX_CAPTURED_BODY_BYTES) return BodyCapture.TooLarge(length)
-
-        return runCatching {
-            val sink = CappedSink(MAX_CAPTURED_BODY_BYTES)
-            val buffered = sink.buffer()
-            body.writeTo(buffered)
-            buffered.flush()
-            BodyCapture.Captured(
-                content = sink.kept.readString(body.contentType().charsetOrUtf8()),
-                byteCount = sink.totalBytes,
+            return BodyPlan(
+                if (length >= 0) BodyCapture.Binary(length) else BodyCapture.NotReadable("binary, unknown length")
             )
-        }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }
+        }
+        if (length > MAX_CAPTURED_BODY_BYTES) return BodyPlan(BodyCapture.TooLarge(length))
+        return BodyPlan(BodyCapture.NotReadable("not sent"), TeeRequestBody(body))
     }
 
     private fun sizeLabel(length: Long) = if (length >= 0) "$length bytes" else "unknown size"

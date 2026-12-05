@@ -12,7 +12,7 @@ struct RepeatCallsView: View {
     }()
 
     var body: some View {
-        // Over the whole buffer, not the All Calls search — a filter would hide half a burst.
+        // Over the whole buffer, not the All Calls search: a filter would hide half a burst.
         let groups = RepeatCallDetector.groups(in: store.transactions)
         VStack(spacing: 0) {
             if groups.isEmpty {

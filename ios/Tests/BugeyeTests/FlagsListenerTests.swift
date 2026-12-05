@@ -16,14 +16,16 @@ final class FlagsListenerTests: XCTestCase {
     func testListenerHearsToggles() {
         let key = "listener-\(UUID().uuidString)"
         Bugeye.registerFlags([Flag(key: key, title: "L")])
+        // Earlier tests' writes can still be queued, and their notices would land on this listener.
+        settle()
         var calls = 0
         let observation = Bugeye.addFlagsListener { calls += 1 }
         Bugeye.setFlag(key, enabled: true)
-        drainMain()
+        settle()
         XCTAssertEqual(calls, 1)
         observation.cancel()
         Bugeye.setFlag(key, enabled: false)
-        drainMain()
+        settle()
         XCTAssertEqual(calls, 1, "cancelled")
     }
 
@@ -34,7 +36,7 @@ final class FlagsListenerTests: XCTestCase {
         XCTAssertNotNil(observation)
         observation = nil
         Bugeye.setFlag(key, enabled: true)
-        drainMain()
+        settle()
         XCTAssertEqual(calls, 0)
     }
 

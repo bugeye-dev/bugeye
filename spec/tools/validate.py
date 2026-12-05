@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""Validate every spec fixture against its schema.
-
-fixtures/valid/*   must pass; fixtures/invalid/*   must fail.
-Schema is chosen by the filename prefix before the first '.', longest match
-first (e.g. `mock-rules.respond-missing-status.json` -> mock-rules).
-`*.jsonl` is crash-log: line 1 is checked against crash-log-header, every
-other non-blank line against crash-log-record.
-fixtures/redaction/*.json only need to be valid JSON.
-
-`--documents <dir>` instead checks files a platform wrote (an export, a session bundle unpacked):
-every `.json`, `.jsonl` and `.har` file in the directory is validated by its `format` field
-(a JSON Lines file by its header line). A `.har` file gets a HAR 1.2 structural check plus the
-`_bugeye` object (see har.md). Other files are ignored.
-"""
+"""Checks spec fixtures against their schemas; `--documents <dir>` checks files a platform wrote."""
 import json
 import re
 import sys
@@ -37,6 +24,7 @@ def validator(name):
 
 
 def prefix_of(path):
+    # Longest schema name before the first dot wins: `mock-rules.x.json` is mock-rules.
     stem = path.name
     best = None
     for name in list(SCHEMAS) + ["crash-log"]:
@@ -48,7 +36,6 @@ def prefix_of(path):
 
 
 def errors(path, prefix=None):
-    """Return a list of error strings (empty = valid)."""
     prefix = prefix or prefix_of(path)
     text = path.read_text(encoding="utf-8")
     out = []
@@ -72,8 +59,6 @@ def errors(path, prefix=None):
     return [e.message for e in validator(prefix).iter_errors(doc)]
 
 
-# --- documents mode -------------------------------------------------------------------------
-
 FORMAT_SCHEMAS = {
     "bugeye/session": "session-manifest",
     "bugeye/events": "events",
@@ -92,7 +77,6 @@ HAR_PHASES = ["blocked", "dns", "connect", "ssl", "send", "wait", "receive"]
 
 
 def require(obj, keys, where, out, types=None):
-    """Check `obj` is an object holding `keys`; returns it (or {})."""
     if not isinstance(obj, dict):
         out.append(f"{where}: not an object")
         return {}
@@ -109,7 +93,6 @@ def is_int(value):
 
 
 def har_errors(doc):
-    """Minimal HAR 1.2 structure (the fields har.md says are always filled) and the `_bugeye` object."""
     out = []
     log = require(doc, ["log"], "root", out).get("log")
     log = require(log, ["version", "creator", "entries"], "log", out, {"entries": list})
@@ -197,7 +180,7 @@ def bugeye_errors(custom, res, req, w):
         if name not in BODY_STATES:
             out.append(f"{w}._bugeye.{key}.state: unknown {name!r}")
             continue
-        # The stored object has no text; give the states that need one a placeholder before the schema check.
+        # The stored object has no text, so give the states that need one a placeholder.
         probe = dict(state, **({"text": ""} if name in NEEDS_TEXT else {}))
         out += [f"{w}._bugeye.{key}: {e.message}" for e in body_schema.iter_errors(probe)]
         if name in ("absent", "tooLarge", "notReadable") and text in where:
@@ -208,7 +191,6 @@ def bugeye_errors(custom, res, req, w):
 
 
 def document_errors(path):
-    """Errors for one exported file, chosen by suffix and `format`."""
     text = path.read_text(encoding="utf-8")
     if path.suffix == ".har":
         try:

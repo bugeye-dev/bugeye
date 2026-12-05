@@ -24,7 +24,6 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A seam, so tests need no Context. */
 internal interface LegacyPrefs {
     fun string(key: String): String?
     fun stringSet(key: String): Set<String>?
@@ -39,7 +38,7 @@ internal class SharedPreferencesLegacy(private val context: Context, private val
 
     override fun stringSet(key: String): Set<String>? = prefs.getStringSet(key, null)
 
-    // commit(), not apply(): the file is deleted right after, so the write must finish first or it would bring the file back.
+    // commit(), not apply(): the file is deleted right after, so the write must finish first.
     override fun clear() {
         prefs.edit(commit = true) { clear() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -50,7 +49,7 @@ internal class SharedPreferencesLegacy(private val context: Context, private val
     }
 }
 
-/** Nothing unconverted is ever deleted; leftovers move to no-backup storage so old stack traces stop riding along in backups. */
+/** Nothing unconverted is deleted, leftovers go to no-backup storage. */
 internal object LegacyMigration {
 
     fun migrateCrashes(legacy: File, to: SpecFile) {
@@ -96,7 +95,6 @@ internal object LegacyMigration {
     fun migrateMockRules(legacy: LegacyPrefs, to: SpecFile) {
         val raw = legacy.string(MockBook.LEGACY_KEY)
         if (to.exists) {
-            // Rules left in the preferences next to a new file: keep them in a no-backup file, then drop the key.
             if (raw != null && saveUnconverted(to, raw)) legacy.clear()
             return
         }
@@ -121,7 +119,6 @@ internal object LegacyMigration {
         if (failed.length() == 0 || saveUnconverted(to, failed.toString())) legacy.clear()
     }
 
-    /** Never overwrites an existing file with different content. */
     private fun saveUnconverted(to: SpecFile, text: String): Boolean {
         val directory = to.file.parentFile ?: return false
         return try {
@@ -151,7 +148,7 @@ internal object LegacyMigration {
         val action = if (failure != null) {
             failureOf(failure)
         } else {
-            // The old rule always sent its content type; the spec has no implicit one, so make it explicit.
+            // The old rule always sent its content type, but the spec has no implicit one.
             val contentType = text("contentType")?.takeIf { it.isNotBlank() } ?: "application/json"
             MockRule.Action.Respond(
                 status = old.optInt("responseCode", 200).coerceIn(100, 599),
@@ -177,7 +174,6 @@ internal object LegacyMigration {
         )
     }
 
-    /** The old rule took free text: known words become the enum, anything else a custom message. */
     internal fun failureOf(text: String): MockRule.Action.Fail {
         val word = text.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
         val known = when (word) {
@@ -198,7 +194,6 @@ internal object LegacyMigration {
         val enabled = legacy.stringSet(FlagBoard.LEGACY_KEY_ENABLED)
         val disabled = legacy.stringSet(FlagBoard.LEGACY_KEY_DISABLED)
         if (enabled == null && disabled == null) return
-        // Both sets were stored: a flag switched off by hand is an override too.
         val overrides = LinkedHashMap<String, Boolean>()
         disabled.orEmpty().sorted().forEach { overrides[it] = false }
         enabled.orEmpty().sorted().forEach { overrides[it] = true }
@@ -208,7 +203,7 @@ internal object LegacyMigration {
 
     fun migrateWebTrail(legacy: File, to: SpecFile) {
         if (to.exists) {
-            // It may hold tokens, so it goes on every start once the new file exists.
+            // It may hold tokens, so delete it on every start once the new file exists.
             if (legacy.exists()) legacy.delete()
             return
         }
@@ -218,7 +213,7 @@ internal object LegacyMigration {
         } catch (_: Exception) {
             return
         }
-        // Re-mask on the way through: old files kept tokens and raw URLs. authToken and payload are deliberately not read.
+        // Re-mask here, since old files kept tokens and raw URLs. authToken and payload stay unread.
         val visits = (0 until array.length()).mapNotNull { index ->
             try {
                 webSessionOf(array.getJSONObject(index)).persistable()
@@ -298,7 +293,7 @@ internal object LegacyMigration {
         legacy.delete()
     }
 
-    /** Never deletes: an existing target keeps its place and the file gets a numbered name. */
+    /** Never deletes: an existing target stays and the file gets a numbered name. */
     private fun setAside(legacy: File, to: SpecFile) {
         if (!legacy.exists()) return
         val directory = to.file.parentFile ?: return
@@ -311,7 +306,6 @@ internal object LegacyMigration {
             legacy.copyTo(target)
             legacy.delete()
         } catch (_: Exception) {
-            // Stays put and is retried at the next start.
         }
     }
 

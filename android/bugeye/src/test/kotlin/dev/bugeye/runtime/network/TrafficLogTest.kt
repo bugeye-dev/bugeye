@@ -38,7 +38,6 @@ class TrafficLogTest {
     fun byteBudgetEvictsTheOldestCalls() {
         val log = TrafficLog(byteBudget = 100)
         (1L..5L).forEach { log.add(exchange(it, BodyCapture.Captured("x".repeat(40), 40))) }
-        // 40 chars each: only two fit in 100.
         assertEquals(listOf(5L, 4L), log.exchanges.value.map { it.id })
     }
 

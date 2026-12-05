@@ -64,7 +64,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun trickledResponseReachesTheAppBeforeItEnds() {
-        // Server holds the second chunk until the first is read; a buffering interceptor deadlocks.
+        // Server holds chunk two until chunk one is read, so a buffering interceptor deadlocks.
         val firstChunkRead = CountDownLatch(1)
         val socket = ServerSocket(0)
         val serverThread = thread {
@@ -209,7 +209,6 @@ class BugeyeInterceptorTest {
     fun cancelingStopsAMockDelay() {
         host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "application/json"), "e30=", delayMillis = 30_000)
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
-        // Cancel on rule lookup so the delay starts already canceled.
         host.onResolve = { call.cancel() }
         try {
             call.execute()
@@ -296,7 +295,6 @@ class BugeyeInterceptorTest {
     fun cancelingStopsAPassthroughDelay() {
         host.mock = MockOutcome.Passthrough(delayMillis = 30_000)
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
-        // Cancel on rule lookup so the delay starts already canceled.
         host.onResolve = { call.cancel() }
         try {
             call.execute()
@@ -594,7 +592,6 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aReaderThatStopsAtTheEndOfTheJsonIsNotIncomplete() {
-        // Chunked, with a Gson-style reader that closes before EOF.
         val socket = ServerSocket(0)
         val serverThread = thread {
             socket.accept().use { conn ->
@@ -721,7 +718,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aMultiByteCharacterCutByTheSniffWindowStillCountsAsText() {
-        // 'é' is two bytes; its first byte lands last in the 8 KiB window.
+        // 'é' is two bytes and its first byte is the last one in the 8 KiB window.
         val text = "a".repeat(SNIFF_BYTES - 1) + "é" + "b".repeat(100)
         serve("application/octet-stream", text.toByteArray())
         readResponse()

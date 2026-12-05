@@ -13,7 +13,7 @@ internal data class RepeatCallGroup(
     val isBurst: Boolean,
 )
 
-/** Host is ignored so the same request looks alike across environments; different query params (pagination) are not duplicates. */
+/** Host is ignored so environments compare equal, but different query params are not duplicates. */
 private fun HttpExchange.duplicateKey(): String =
     "$method ${url.substringAfter(host, missingDelimiterValue = path)}"
 

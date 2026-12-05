@@ -48,7 +48,6 @@ internal fun PayloadViewer(
             is BodyCapture.Binary -> {
                 val encoded = body.reason?.let { " ($it)" }.orEmpty()
                 CaptionText(text = "Binary, ${body.byteCount} bytes$encoded", color = OnSurfaceMutedColor)
-                // Raw bytes exist only up to the capture limit; larger bodies have just a size.
                 val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
                 if (bytes != null && shareBinary != null) ActionButton("Share bytes (not masked)") { shareBinary(label, bytes) }
             }
@@ -85,7 +84,7 @@ internal fun PayloadViewer(
     val matches = remember(shownText, search) { findOccurrences(shownText, search.trim()) }
     var matchIndex by remember(matches) { mutableIntStateOf(0) }
 
-    // Offsets are into the whole body, so the page must follow the match.
+    // Offsets index the whole body, so the page must follow the match.
     LaunchedEffect(matches, matchIndex) {
         matches.getOrNull(matchIndex)?.let { pageIndex = it / BODY_PAGE_SIZE }
     }
@@ -94,7 +93,6 @@ internal fun PayloadViewer(
         if (formatted != null) {
             ActionButton(if (prettyPrint) "Raw" else "Format JSON") { prettyPrint = !prettyPrint }
         }
-        // Copy always yields the full body, masked; unparseable text is masked best-effort.
         ActionButton("Copy") { copy(label, Redactor.maskBody(shownText, contentType)) }
     }
 

@@ -54,7 +54,6 @@ class MockBookTest {
         val release = blockStorage(blockers)
         val book = book()
 
-        // The load is queued behind a blocked executor, so nothing loads within the 1 s read gate.
         book.upsert(newRule(3))
         book.firstMatch("GET", "https://x.test/none")
         assertEquals("the edit is visible at once", listOf(id(3)), book.rules.value.map { it.id })

@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 internal open class SpecFormatException(message: String) : Exception(message)
 
-/** org.json getters coerce ("200" becomes 200), which would let through records the spec calls invalid. */
+/** org.json getters coerce ("200" becomes 200), which lets through records the spec rejects. */
 internal object SpecJson {
 
     private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
@@ -86,7 +86,7 @@ internal object SpecJson {
     fun objects(array: JSONArray): List<JSONObject> =
         List(array.length()) { array.opt(it) as? JSONObject ?: throw SpecFormatException("array element is not an object") }
 
-    /** An element skipped for an unknown enum or type is recorded in [notes], so the file is not rewritten (reader rule 5). */
+    /** A skipped unknown enum or type is noted in [notes], so the file is not rewritten. */
     fun <T : Any> lossy(array: JSONArray, notes: ReadNotes, decode: (JSONObject) -> T): List<T> =
         (0 until array.length()).mapNotNull { index ->
             try {
@@ -170,7 +170,6 @@ internal object FieldCap {
     }
 }
 
-/** Base64 without android.util.Base64, so unit tests need no Android. */
 internal object Base64Codec {
     private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 

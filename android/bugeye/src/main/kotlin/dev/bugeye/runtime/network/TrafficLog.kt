@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import dev.bugeye.network.HttpExchange
 
-/** Memory only on purpose; exceptions are the one thing written to disk, since a crash kills the process. */
+/** Memory only, except exceptions, since a crash kills the process. */
 internal class TrafficLog(
     private val capacity: Int = DEFAULT_CAPACITY,
     private val byteBudget: Long = DEFAULT_BYTE_BUDGET,
@@ -17,7 +17,7 @@ internal class TrafficLog(
     private val _exchanges = MutableStateFlow<List<HttpExchange>>(emptyList())
     val exchanges: StateFlow<List<HttpExchange>> = _exchanges.asStateFlow()
 
-    /** Called from OkHttp threads, so mutation is guarded and publication is a snapshot. */
+    /** Called from OkHttp threads, so writes are locked and readers get a snapshot. */
     fun add(exchange: HttpExchange) {
         synchronized(lock) {
             entries.addFirst(exchange)

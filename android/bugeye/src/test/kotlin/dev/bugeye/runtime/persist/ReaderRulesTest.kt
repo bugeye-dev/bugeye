@@ -54,7 +54,7 @@ class ReaderRulesTest {
     @Test
     fun permissionDeniedReportedAsFileNotFoundIsAReadErrorNotMissing() {
         val target = write("data.json", valid)
-        // Java reports EACCES as a FileNotFoundException; the file is there, so it is not "missing".
+        // Java reports EACCES as a FileNotFoundException, so the file is not "missing".
         val spec = spec(ops = FailingRead { FileNotFoundException("data.json (Permission denied)") })
         assertEquals(SpecFile.DocumentRead.ReadError, spec.readDocument { root, _ -> root })
         assertEquals(ReadOnlyReason.READ_ERROR, spec.readOnlyReason)
@@ -135,7 +135,6 @@ class ReaderRulesTest {
         write("data.json", valid)
         val day = 24L * 60 * 60 * 1000
         val old = write(".data.json.tmp-old", "x").also { it.setLastModified(5_000L + day * 2) }
-        // The clock says "now" is 5_000 + 3 days, so `old` is a day and more behind it.
         val fresh = write(".data.json.tmp-fresh", "x").also { it.setLastModified(5_000L + day * 3 - 1_000) }
         val other = write(".other.json.tmp-old", "x").also { it.setLastModified(0L) }
         val spec = spec(clock = { 5_000L + day * 3 + 5_000 })

@@ -8,7 +8,6 @@ import dev.bugeye.network.HttpExchange
 
 internal const val BODY_PAGE_SIZE = 4_000
 
-/** Returns null for non-JSON; HTML error pages and plain text are expected here. */
 internal fun formatJsonOrNull(raw: String): String? {
     val trimmed = raw.trim()
     return runCatching {
@@ -30,7 +29,7 @@ internal fun BodyCapture.textOrNull(): String? = when (this) {
 internal fun HttpExchange.toCurlCommand(masked: Boolean = true): String {
     val exchange = if (masked) Redactor.mask(this) else this
     val body = (exchange.requestBody as? BodyCapture.Captured)?.content
-    // A masked body changes length, so the recorded Content-Length would hang or fail the replay.
+    // A masked body changes length, so a recorded Content-Length would hang the replay.
     val bodyChanged = body != (requestBody as? BodyCapture.Captured)?.content
     return buildString {
         append("curl -X ").append(exchange.method)
@@ -43,14 +42,14 @@ internal fun HttpExchange.toCurlCommand(masked: Boolean = true): String {
     }
 }
 
-/** A single quote can't be escaped inside single quotes, so close, escape and reopen ('\''). */
+/** A single quote can't be escaped inside single quotes, so close, escape and reopen. */
 private fun shellQuote(value: String): String =
     "'" + value.replace("'", "'\\''") + "'"
 
 internal fun paginate(text: String, pageSize: Int = BODY_PAGE_SIZE): List<String> =
     if (text.length <= pageSize) listOf(text) else text.chunked(pageSize)
 
-/** A one-character query on a 1 MB body would otherwise yield hundreds of thousands of offsets. */
+/** One character on a 1 MB body would otherwise give hundreds of thousands of offsets. */
 internal const val MAX_BODY_MATCHES = 500
 
 internal fun findOccurrences(text: String, needle: String): List<Int> {

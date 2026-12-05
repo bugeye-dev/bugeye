@@ -7,7 +7,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import dev.bugeye.runtime.theme.BugeyeTheme
 
-/** Single pass over the text rather than a parse, so malformed input never throws. */
+/** Single pass, not a parse, so malformed input never throws. */
 internal fun highlightJson(json: String): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < json.length) {

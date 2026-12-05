@@ -43,7 +43,7 @@ class MockMatchingTest {
 
     @Test
     fun aCatastrophicRegexIsNoMatchAndMarkedTooSlow() {
-        val slow = rule(MockMatchType.REGEX, "(.*a){12}$") // (a+)+$ is already short-circuited by the JVM
+        val slow = rule(MockMatchType.REGEX, "(.*a){12}$") // the JVM short-circuits (a+)+$
         val input = "a".repeat(30) + "!"
         assertFalse(slow.isRegexTooSlow)
         assertFalse(slow.matches("GET", input))
@@ -56,7 +56,6 @@ class MockMatchingTest {
         assertTrue(edited.matches("GET", input))
     }
 
-    /** A small stack makes a backtracking regex overflow quickly. */
     private fun <T> onSmallStack(block: () -> T): T {
         var result: Result<T>? = null
         val thread = Thread(null, { result = runCatching(block) }, "small-stack", 256 * 1024)

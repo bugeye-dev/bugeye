@@ -119,7 +119,6 @@ class MockRulesTransferTest {
         val target = book()
         target.upsert(shared)
         settle()
-        // One incoming rule reuses the existing id; two others share an id between themselves.
         val twinA = ExportFixtures.rules()[1].copy(name = "a")
         val twinB = ExportFixtures.rules()[1].copy(name = "b")
         val summary = target.importDocument(data(listOf(shared.copy(name = "clash"), twinA, twinB)))

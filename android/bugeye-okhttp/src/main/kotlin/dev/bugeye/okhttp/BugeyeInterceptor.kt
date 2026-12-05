@@ -18,7 +18,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.ByteString.Companion.decodeBase64
 import okio.buffer
 
-/** Add it last among application interceptors so it sees auth headers other interceptors add. */
+/** Add it last among application interceptors, so it sees the auth headers others add. */
 public class BugeyeInterceptor internal constructor(private val host: CaptureHost) : Interceptor {
 
     public constructor() : this(BugeyeCaptureHost)
@@ -45,7 +45,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 throw interrupted
             }
             if (outcome !is MockOutcome.Passthrough) {
-                // Not sent, but logged so the call still shows what the app tried.
                 plan.tee?.captureWithoutSending()
                 return serveMock(startedAt, startNanos, sent, outcome, mock)
             }
@@ -88,7 +87,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 .protocol(Protocol.HTTP_1_1)
                 .code(outcome.code)
                 .message("Mocked by Bugeye")
-            // No implicit Content-Type; only the rule's own headers go out.
             outcome.headers.forEach { (name, value) -> builder.addHeader(name, value) }
             val mediaType = outcome.headers.firstOrNull { it.first.equals("Content-Type", ignoreCase = true) }
                 ?.second?.toMediaTypeOrNull()
@@ -133,7 +131,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         error: IOException,
         mock: HttpExchange.MockRecord?,
     ) {
-        // A capture failure must never fail a real request.
         runCatching {
             host.record(
                 exchangeOf(
@@ -151,7 +148,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         mock: HttpExchange.MockRecord?,
     ): Response {
         val hops = recordHops(startedAt, sent, response, mock)
-        // After a redirect this row starts where the last hop ended.
         val ownStart = if (hops.isEmpty()) startedAt else maxOf(startedAt, response.sentRequestAtMillis, hops.last())
         val ownNanos = startNanos + (ownStart - startedAt) * 1_000_000
         val request = if (hops.isEmpty()) sent.request else response.request
@@ -186,7 +182,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         return if (tee == null) response else response.newBuilder().body(tee).build()
     }
 
-    /** priorResponse arrives without bodies, so hops are recorded without one. */
+    /** priorResponse has no bodies, so redirect hops are recorded without one. */
     private fun recordHops(
         callStartedAt: Long,
         sent: SentRequest,
@@ -214,7 +210,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         return received
     }
 
-    /** Mirrors OkHttp's internal bodiless check (HEAD, 1xx, 204, 304, Content-Length 0). */
     private fun Response.hasBody(): Boolean {
         if (request.method == "HEAD") return false
         if (code in 100..199 || code == 204 || code == 304) return false
@@ -272,7 +267,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         state = state,
     )
 
-    /** OkHttp adds the body's Content-Type and Content-Length only later. */
+    /** OkHttp adds Content-Type and Content-Length only later. */
     private fun requestHeadersOf(request: Request): List<Pair<String, String>> {
         val headers = request.headers.toPairs().toMutableList()
         fun missing(name: String) = headers.none { it.first.equals(name, ignoreCase = true) }
@@ -297,7 +292,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
 
     private fun sizeLabel(length: Long) = if (length >= 0) "$length bytes" else "unknown size"
 
-    /** Headers are stored verbatim, tokens included; only ship Bugeye in debug builds. */
+    /** Headers are stored as sent, tokens included, so ship Bugeye in debug builds only. */
     private fun Headers.toPairs(): List<Pair<String, String>> = List(size) { index -> name(index) to value(index) }
 
     private companion object {

@@ -82,7 +82,7 @@ internal data class MockEditorDraft(
         )
     }
 
-    /** Body is left out: the saved-state bundle is small, and the screen saves a short body itself. */
+    /** Body is left out, since the saved-state bundle is small. */
     fun toSavedState(): String {
         fun rows(list: List<PairRow>) = JSONArray().also { array ->
             list.forEach { array.put(JSONObject().put("k", it.key).put("n", it.name).put("v", it.value)) }
@@ -129,7 +129,7 @@ internal data class MockEditorDraft(
 
         const val MAX_SAVED_BODY = 100_000
 
-        /** A call on "/" or no path gets an exact URL match; a host-only prefix would catch every call. */
+        /** A host-only prefix would match every call, so "/" or no path gets an exact URL. */
         internal fun callMatch(call: HttpExchange): Pair<MockMatchType, String> {
             val withoutQuery = call.url.substringBefore('#').substringBefore('?')
             return if (call.path.length > 1) MockMatchType.PREFIX to withoutQuery else MockMatchType.EXACT to call.url
@@ -139,7 +139,6 @@ internal data class MockEditorDraft(
         val METHODS = listOf(ANY, "GET", "POST", "PUT", "PATCH", "DELETE")
         private const val DEFAULT_CONTENT_TYPE = "application/json"
 
-        /** A new response starts with an explicit Content-Type, since the spec has no implicit one. */
         fun from(rule: MockRule?, prefill: HttpExchange?): MockEditorDraft {
             var next = 0
             fun rows(pairs: List<Pair<String, String>>) = pairs.map { PairRow(next++, it.first, it.second) }

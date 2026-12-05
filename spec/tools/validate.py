@@ -7,8 +7,14 @@ first (e.g. `mock-rules.respond-missing-status.json` -> mock-rules).
 `*.jsonl` is crash-log: line 1 is checked against crash-log-header, every
 other non-blank line against crash-log-record.
 fixtures/redaction/*.json only need to be valid JSON.
+
+`--documents <dir>` instead checks files a platform wrote (an export, a session bundle unpacked):
+every `.json`, `.jsonl` and `.har` file in the directory is validated by its `format` field
+(a JSON Lines file by its header line). A `.har` file gets a HAR 1.2 structural check plus the
+`_bugeye` object (see har.md). Other files are ignored.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -41,9 +47,9 @@ def prefix_of(path):
     return best
 
 
-def errors(path):
+def errors(path, prefix=None):
     """Return a list of error strings (empty = valid)."""
-    prefix = prefix_of(path)
+    prefix = prefix or prefix_of(path)
     text = path.read_text(encoding="utf-8")
     out = []
     if path.suffix == ".jsonl":
@@ -66,7 +72,187 @@ def errors(path):
     return [e.message for e in validator(prefix).iter_errors(doc)]
 
 
+# --- documents mode -------------------------------------------------------------------------
+
+FORMAT_SCHEMAS = {
+    "bugeye/session": "session-manifest",
+    "bugeye/events": "events",
+    "bugeye/crash-log": "crash-log",
+    "bugeye/mock-rules": "mock-rules",
+    "bugeye/web-trail": "web-trail",
+    "bugeye/launch-stats": "launch-stats",
+    "bugeye/flags": "flags",
+}
+
+ISO_MS_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+BODY_STATES = ["absent", "pending", "captured", "truncated", "incomplete", "binary", "tooLarge", "notReadable"]
+NEEDS_TEXT = {"captured", "truncated", "incomplete"}
+HAR_PHASES = ["blocked", "dns", "connect", "ssl", "send", "wait", "receive"]
+
+
+def require(obj, keys, where, out, types=None):
+    """Check `obj` is an object holding `keys`; returns it (or {})."""
+    if not isinstance(obj, dict):
+        out.append(f"{where}: not an object")
+        return {}
+    for key in keys:
+        if key not in obj:
+            out.append(f"{where}: missing '{key}'")
+        elif types and key in types and not isinstance(obj[key], types[key]):
+            out.append(f"{where}.{key}: wrong type ({type(obj[key]).__name__})")
+    return obj
+
+
+def is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def har_errors(doc):
+    """Minimal HAR 1.2 structure (the fields har.md says are always filled) and the `_bugeye` object."""
+    out = []
+    log = require(doc, ["log"], "root", out).get("log")
+    log = require(log, ["version", "creator", "entries"], "log", out, {"entries": list})
+    if log.get("version") != "1.2":
+        out.append(f"log.version: expected '1.2', got {log.get('version')!r}")
+    require(log.get("creator"), ["name", "version"], "log.creator", out)
+    previous = None
+    for i, entry in enumerate(log.get("entries") or []):
+        w = f"entries[{i}]"
+        entry = require(entry, ["startedDateTime", "time", "request", "response", "cache", "timings", "_bugeye"], w, out)
+        started = entry.get("startedDateTime")
+        if not (isinstance(started, str) and ISO_MS_UTC.match(started)):
+            out.append(f"{w}.startedDateTime: expected ISO 8601 UTC with milliseconds, got {started!r}")
+        elif previous is not None and started < previous:
+            out.append(f"{w}.startedDateTime: entries are not ordered by start time")
+        previous = started if isinstance(started, str) else previous
+        if not is_int(entry.get("time")) or entry.get("time", 0) < 0:
+            out.append(f"{w}.time: expected a non-negative integer")
+
+        req = require(entry.get("request"), ["method", "url", "httpVersion", "cookies", "headers", "queryString",
+                                              "headersSize", "bodySize"], f"{w}.request", out)
+        for key in ("cookies", "headers", "queryString"):
+            if not isinstance(req.get(key), list):
+                out.append(f"{w}.request.{key}: not a list")
+        for h in req.get("headers") or []:
+            require(h, ["name", "value"], f"{w}.request.headers[]", out)
+        for q in req.get("queryString") or []:
+            require(q, ["name", "value"], f"{w}.request.queryString[]", out)
+        if "postData" in req:
+            require(req["postData"], ["mimeType", "text"], f"{w}.request.postData", out)
+
+        res = require(entry.get("response"), ["status", "statusText", "httpVersion", "cookies", "headers", "content",
+                                               "redirectURL", "headersSize", "bodySize"], f"{w}.response", out)
+        if not is_int(res.get("status")):
+            out.append(f"{w}.response.status: not an integer")
+        for c in (res.get("cookies") or []) + (req.get("cookies") or []):
+            require(c, ["name", "value"], f"{w} cookie", out)
+        content = require(res.get("content"), ["size", "mimeType"], f"{w}.response.content", out)
+        if not is_int(content.get("size")) or content.get("size", 0) < 0:
+            out.append(f"{w}.response.content.size: expected a non-negative integer")
+        if "encoding" in content and content["encoding"] != "base64":
+            out.append(f"{w}.response.content.encoding: only 'base64' is written")
+
+        timings = require(entry.get("timings"), ["send", "wait", "receive"], f"{w}.timings", out)
+        for key in HAR_PHASES:
+            if key in timings and not is_int(timings[key]):
+                out.append(f"{w}.timings.{key}: not an integer")
+        total = sum(timings[k] for k in HAR_PHASES if is_int(timings.get(k)) and timings[k] >= 0)
+        if is_int(entry.get("time")) and total != entry["time"]:
+            out.append(f"{w}: time {entry['time']} != sum of non-negative timings {total}")
+
+        out += bugeye_errors(entry.get("_bugeye"), res, req, w)
+    return out
+
+
+def bugeye_errors(custom, res, req, w):
+    out = []
+    custom = require(custom, ["id", "state", "requestBodyState", "responseBodyState"], f"{w}._bugeye", out)
+    if not (isinstance(custom.get("id"), str) and UUID_RE.match(custom["id"])):
+        out.append(f"{w}._bugeye.id: expected a lowercase UUID, got {custom.get('id')!r}")
+    if custom.get("state") not in ("inFlight", "completed", "failed"):
+        out.append(f"{w}._bugeye.state: unknown {custom.get('state')!r}")
+    if custom.get("state") != "completed" and res.get("status") != 0:
+        out.append(f"{w}: state {custom.get('state')!r} but response.status is {res.get('status')!r} (expected 0)")
+    if custom.get("state") == "failed" and "_error" not in res:
+        out.append(f"{w}: failed entry has no response._error")
+    mock = custom.get("mock")
+    if mock is not None:
+        require(mock, ["ruleName", "action", "delayMs"], f"{w}._bugeye.mock", out)
+        if mock.get("action") not in ("respond", "fail", "passthrough"):
+            out.append(f"{w}._bugeye.mock.action: unknown {mock.get('action')!r}")
+        if "ruleId" in mock and not (isinstance(mock["ruleId"], str) and UUID_RE.match(mock["ruleId"])):
+            out.append(f"{w}._bugeye.mock.ruleId: not a lowercase UUID")
+    if "redirectHop" in custom and not isinstance(custom["redirectHop"], bool):
+        out.append(f"{w}._bugeye.redirectHop: not a boolean")
+    body_schema = validator("body-capture")
+    for key, where, text in (("requestBodyState", req.get("postData") or {}, "text"),
+                             ("responseBodyState", res.get("content") or {}, "text")):
+        state = custom.get(key)
+        if not isinstance(state, dict):
+            continue
+        if "text" in state or "encoding" in state:
+            out.append(f"{w}._bugeye.{key}: must not repeat text or encoding (they live in postData/content)")
+        name = state.get("state")
+        if name not in BODY_STATES:
+            out.append(f"{w}._bugeye.{key}.state: unknown {name!r}")
+            continue
+        # The stored object has no text; give the states that need one a placeholder before the schema check.
+        probe = dict(state, **({"text": ""} if name in NEEDS_TEXT else {}))
+        out += [f"{w}._bugeye.{key}: {e.message}" for e in body_schema.iter_errors(probe)]
+        if name in ("absent", "tooLarge", "notReadable") and text in where:
+            out.append(f"{w}: {key} is {name!r} but the HAR carries text")
+        if name in NEEDS_TEXT and text not in where:
+            out.append(f"{w}: {key} is {name!r} but the HAR has no text")
+    return out
+
+
+def document_errors(path):
+    """Errors for one exported file, chosen by suffix and `format`."""
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".har":
+        try:
+            return har_errors(json.loads(text))
+        except json.JSONDecodeError as e:
+            return [f"not JSON ({e})"]
+    first = text.split("\n", 1)[0] if path.suffix == ".jsonl" else text
+    try:
+        fmt = json.loads(first).get("format")
+    except (json.JSONDecodeError, AttributeError):
+        return ["no readable 'format' field"]
+    schema = FORMAT_SCHEMAS.get(fmt)
+    if schema is None:
+        return [f"unknown format {fmt!r}"]
+    return errors(path, schema)
+
+
+def check_documents(directory):
+    bad = checked = 0
+    for path in sorted(Path(directory).iterdir()):
+        if path.suffix not in (".json", ".jsonl", ".har"):
+            continue
+        checked += 1
+        errs = document_errors(path)
+        if errs:
+            bad += 1
+            print(f"FAIL {path.name}")
+            for e in errs[:10]:
+                print(f"     {e}")
+        else:
+            print(f"ok   {path.name}")
+    if checked == 0:
+        print(f"FAIL no .json, .jsonl or .har files in {directory}")
+        return 1
+    print(f"{checked} document(s) checked; {bad} problem(s)")
+    return 1 if bad else 0
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--documents":
+        return check_documents(sys.argv[2])
+    if len(sys.argv) > 1:
+        print("usage: validate.py [--documents <dir>]")
+        return 2
     bad = 0
     n_valid = n_invalid = 0
     for path in sorted((SPEC / "fixtures" / "valid").iterdir()):

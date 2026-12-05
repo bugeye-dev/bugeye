@@ -94,6 +94,18 @@ final class SpecFile {
         return replaceContents(with: data)
     }
 
+    /// The bytes `writeDocument` would write for `body`, for documents that go into an export
+    /// instead of onto disk.
+    static func encodeDocument<Body: Encodable>(format: String, body: Body) -> Data? {
+        try? SpecJSON.makeEncoder().encode(Envelope(format: format, body: body))
+    }
+
+    /// The bytes `rewrite(lines:)` would write: the header line, then one record per line.
+    static func encodeLines(format: String, lines: [Data]) -> Data {
+        let header = (try? SpecJSON.makeEncoder().encode(Header(format: format))) ?? Data()
+        return joined(header: header, lines: lines)
+    }
+
     // MARK: - JSON Lines
 
     /// Reads the header and the record lines. An unparseable header makes the whole file unreadable;

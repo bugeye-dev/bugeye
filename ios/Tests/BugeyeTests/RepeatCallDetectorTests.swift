@@ -1,8 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// Duplicate / burst detection must count exactly, or the
-/// two platforms will disagree about whether a screen double-loads.
 final class RepeatCallDetectorTests: XCTestCase {
 
     private let base = Date(timeIntervalSince1970: 1_800_000_000)
@@ -82,17 +80,13 @@ final class RepeatCallDetectorTests: XCTestCase {
 
     func testOrderingIsBurstThenCountThenMostRecent() {
         let groups = RepeatCallDetector.groups(in: [
-            // three calls, no burst
             call("GET", "https://x.test/many", at: 0),
             call("GET", "https://x.test/many", at: 10),
             call("GET", "https://x.test/many", at: 20),
-            // two calls, burst
             call("GET", "https://x.test/burst", at: 30),
             call("GET", "https://x.test/burst", at: 30.5),
-            // two calls, no burst, older
             call("GET", "https://x.test/old", at: 1),
             call("GET", "https://x.test/old", at: 5),
-            // two calls, no burst, newer
             call("GET", "https://x.test/new", at: 40),
             call("GET", "https://x.test/new", at: 50)
         ])

@@ -1,11 +1,9 @@
 import Foundation
 
 struct RepeatGroup: Identifiable, Equatable {
-    /// `METHOD path?query` — see `RepeatCallDetector.key(for:)`.
     let key: String
     let method: String
     let path: String
-    /// Oldest first, so the gaps between calls read top to bottom.
     let calls: [HttpExchange]
     let isBurst: Bool
 
@@ -18,19 +16,15 @@ struct RepeatGroup: Identifiable, Equatable {
 }
 
 enum RepeatCallDetector {
-    /// Two consecutive calls this close together make the group a burst (1_000 ms, inclusive).
     static let burstWindow: TimeInterval = 1.0
 
-    /// Method plus everything after the host. The host is ignored, and the query is kept, so
-    /// paging through `?page=1`, `?page=2` is NOT reported as a duplicate.
+    // The query is kept, so paging through `?page=1`, `?page=2` isn't a duplicate.
     static func key(for transaction: HttpExchange) -> String {
         "\(transaction.method) \(transaction.path)"
     }
 
-    /// Groups of two or more calls, burst groups first, then most calls, then most recent.
     static func groups(in transactions: [HttpExchange]) -> [RepeatGroup] {
-        // A redirect hop carries the original request and its start time, so it would always pair
-        // with its own final response as a zero-gap "burst".
+        // A redirect hop carries the original request and start time, so it would pair with its final response as a zero-gap burst.
         let candidates = transactions.filter { !$0.isRedirectHop }
         let grouped = Dictionary(grouping: candidates, by: key(for:))
         return grouped.compactMap { key, calls -> RepeatGroup? in

@@ -137,7 +137,7 @@ Semantics:
 `message` overrides the exception message or `localizedDescription` when given. The mapping is one-way (spec to platform error); platforms never map an error back to `fail.error`.
 
 ### event
-`{id, timestamp, name, properties, source?, category?, meta?, deliveries?}`. `meta` is an optional object of JSON values for SDK-specific metadata that is not an event property (`distinctId`, `uuid`, `isAutomatic`). `properties` is an object of JSON values (types are kept). `source` is `app` or an analytics-SDK adapter name. `deliveries: [{destination, status: sent|sentWithChanges|notSent, sentName?, sentProperties?, droppedKeys?, notes?}]`. `name` is the name the app declared; `sentName`/`sentProperties` are what was sent when they differ. An `events.json` document is `{format: "bugeye/events", version, events}`.
+`{id, timestamp, name, properties, source?, category?, meta?, deliveries?}`. `meta` is an optional object of JSON values for SDK-specific metadata that is not an event property (`distinctId`, `uuid`, `isAutomatic`). `properties` is an object of JSON values (types are kept). `source` is `app` or an analytics-SDK adapter name. `deliveries: [{destination, status: sent|sentWithChanges|notSent, sentName?, sentProperties?, droppedKeys?, notes?}]`. `name` is the name the app declared; `sentName`/`sentProperties` are what was sent when they differ (`sentProperties` is the complete set sent). `droppedKeys` lists exactly the keys of `properties` that are absent from `sentProperties`. An `events.json` document is `{format: "bugeye/events", version, events}`.
 
 | Source | Spec |
 |---|---|

@@ -4,23 +4,19 @@ import UniformTypeIdentifiers
 struct PayloadViewer: View {
     let title: String
     let state: PayloadState
-    /// The body's Content-Type, so a form body is masked pair by pair when copied.
     var contentType: String?
     let onCopy: (String, String) -> Void
 
     @State private var raw: String = ""
     @State private var pretty: String = ""
     @State private var isJSON = false
-    /// JSON opens formatted; "Raw" shows the bytes exactly as they went over the wire.
     @State private var showRaw = false
-    /// Rendered in per-chunk blocks: one SwiftUI Text holding tens of thousands of characters
-    /// silently fails to lay out, so each block stays small and the list grows on demand.
+    // Per-chunk blocks: one Text holding tens of thousands of characters fails to lay out.
     @State private var blocks: [AttributedString] = []
     @State private var visibleChunks = 1
     @State private var find = ""
     @State private var isPreparing = true
 
-    /// The text currently on screen; Copy and Find both work on exactly this.
     private var shown: String { showRaw ? raw : pretty }
 
     private static let chunkSize = 8_192
@@ -72,7 +68,6 @@ struct PayloadViewer: View {
         }
     }
 
-    /// "Binary, N bytes" and, when the bytes were kept, a share action for the raw data.
     private func binaryView(bytes: Int) -> some View {
         HStack {
             Text("Binary, \(bytes) bytes")
@@ -93,7 +88,6 @@ struct PayloadViewer: View {
         .cornerRadius(8)
     }
 
-    /// Writes the bytes to a temporary file, named for the content type, and opens the share sheet.
     private func shareRaw(_ data: Data) {
         let ext = contentType?.split(separator: ";").first
             .flatMap { UTType(mimeType: $0.trimmingCharacters(in: .whitespaces))?.preferredFilenameExtension } ?? "bin"
@@ -125,8 +119,7 @@ struct PayloadViewer: View {
                         .frame(maxWidth: .infinity)
                         .padding()
                 } else if find.isEmpty {
-                    // Text wraps rather than scrolling horizontally: a Text pinned to
-                    // maxWidth .infinity inside a horizontal ScrollView never lays out.
+                    // A Text pinned to maxWidth .infinity inside a horizontal ScrollView never lays out.
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(blocks.indices, id: \.self) { index in
                             Text(blocks[index])
@@ -238,7 +231,6 @@ struct PayloadViewer: View {
         }
     }
 
-    /// Character slice `index` of `source`, sized to `chunkSize`.
     private static func chunk(_ index: Int, of source: String) -> String {
         let start = index * chunkSize
         guard start < source.count else { return "" }
@@ -247,6 +239,3 @@ struct PayloadViewer: View {
         return String(source[lower..<upper])
     }
 }
-
-/// Minimal JSON pretty-printer + token colouriser. Not a validator — anything that fails to
-/// parse as JSON is shown verbatim in the default text colour.

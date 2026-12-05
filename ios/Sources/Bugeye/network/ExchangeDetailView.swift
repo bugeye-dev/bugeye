@@ -8,7 +8,6 @@ struct ExchangeDetailView: View {
     @State private var toast: String?
     @State private var mockDraft: MockRule?
 
-    /// Looked up live so an in-flight row fills in as the response lands.
     private var transaction: HttpExchange? {
         store.transactions.first { $0.id == transactionId }
     }
@@ -105,8 +104,6 @@ struct ExchangeDetailView: View {
         }
     }
 
-    // MARK: - Pinned header and actions
-
     private func header(_ transaction: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(transaction.method) \(transaction.path)")
@@ -131,7 +128,6 @@ struct ExchangeDetailView: View {
         .padding(.top, 10)
     }
 
-    /// One card: the read-only copy chips on top, then the actions that change what the app sees.
     private func actionBar(_ transaction: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
@@ -223,7 +219,6 @@ struct HeaderSection: View {
     let title: String
     let headers: [HeaderPair]
     let onCopy: (String, String) -> Void
-    /// Sensitive headers the user has tapped open, by position. Cleared when the screen goes away.
     @State private var revealed: Set<Int> = []
 
     private func isHidden(_ index: Int) -> Bool {
@@ -234,7 +229,6 @@ struct HeaderSection: View {
         isHidden(index) ? Redactor.mask : headers[index].value
     }
 
-    /// What "Copy all" puts on the pasteboard: hidden values stay hidden.
     private var allHeaders: String {
         headers.indices.map { "\(headers[$0].name): \(shownValue($0))" }.joined(separator: "\n")
     }

@@ -2,15 +2,12 @@ import XCTest
 import Network
 @testable import Bugeye
 
-/// A one-purpose HTTP/1.1 server on 127.0.0.1: answers 401 + `WWW-Authenticate: Basic` until the
-/// request carries an `Authorization: Basic` header, then 200. Closes every connection.
 private final class BasicAuthServer {
     private let listener: NWListener
     private let queue = DispatchQueue(label: "bugeye.tests.server")
     private let lock = NSLock()
     private var served: [Int] = []
 
-    /// Status codes sent so far, in order.
     var statusCodes: [Int] { lock.lock(); defer { lock.unlock() }; return served }
 
     var url: URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)/secret")! }
@@ -42,8 +39,6 @@ private final class BasicAuthServer {
     }
 }
 
-/// Answers every request with a scripted HTTP/1.1 response: the head, then (after an optional
-/// pause) the body. Closes every connection.
 private final class ScriptedServer {
     struct Reply {
         var contentType: String?
@@ -77,8 +72,7 @@ private final class ScriptedServer {
             if let type = reply.contentType { head += "Content-Type: \(type)\r\n" }
             for line in reply.extraHeaders { head += line + "\r\n" }
             head += "\r\n"
-            // Half the body goes with the head: URLSession reports the response only once body
-            // bytes (or the end) arrive, so the pause comes after the head and that first part.
+            // URLSession reports the response only once body bytes arrive, so pause after the head and half the body.
             let first = reply.body.prefix(reply.body.count / 2)
             let rest = reply.body.dropFirst(first.count)
             connection.send(content: Data(head.utf8) + first, completion: .contentProcessed { _ in
@@ -90,7 +84,6 @@ private final class ScriptedServer {
     }
 }
 
-/// Plays the app's own `URLSessionDelegate`: counts challenges and answers them.
 private final class CountingDelegate: NSObject, URLSessionTaskDelegate {
     private let lock = NSLock()
     private var count = 0
@@ -106,7 +99,6 @@ private final class CountingDelegate: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// Never answers: keeps the completion handler so a test can answer late, or never.
 private final class StallingDelegate: NSObject, URLSessionTaskDelegate {
     private let lock = NSLock()
     private(set) var handler: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
@@ -195,7 +187,6 @@ final class NetworkCaptureTests: XCTestCase {
         defer { server.stop() }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [NetworkCapture.self]
-        // No delegate: default handling, exactly as without Bugeye.
         let session = URLSession(configuration: configuration)
         defer { session.invalidateAndCancel() }
 
@@ -211,7 +202,6 @@ final class NetworkCaptureTests: XCTestCase {
 
     // MARK: - Headers, binary bodies and timings
 
-    /// Makes one captured call through `NetworkCapture` and returns its finished record.
     private func capture(_ reply: ScriptedServer.Reply) throws -> HttpExchange {
         let server = try ScriptedServer(reply)
         defer { server.stop() }
@@ -223,7 +213,7 @@ final class NetworkCaptureTests: XCTestCase {
         let done = expectation(description: "response")
         session.dataTask(with: server.url()) { _, _, _ in done.fulfill() }.resume()
         wait(for: [done], timeout: 15)
-        // The log is updated on the main queue just after the app's completion handler.
+        // The log updates on main just after the completion handler.
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
             if let record = TrafficLog.shared.transactions.first, record.state != .inFlight { return record }
@@ -319,10 +309,8 @@ final class NetworkCaptureTests: XCTestCase {
     }
 
     func testSniffLooksOnlyAtTheFirst8KiBAndForgivesACutCharacter() {
-        // 8191 ASCII bytes then the 2-byte "é" cut after its first byte at the 8 KiB boundary.
         let cut = Data(repeating: 0x61, count: 8_191) + Data("é".utf8) + Data("tail".utf8)
         XCTAssertTrue(NetworkCapture.looksLikeText(cut))
-        // A NUL after the first 8 KiB is not seen.
         XCTAssertTrue(NetworkCapture.looksLikeText(Data(repeating: 0x61, count: 8_192) + [0]))
         XCTAssertFalse(NetworkCapture.looksLikeText(Data([0xFF, 0xFE, 0x41])))
     }
@@ -341,7 +329,6 @@ final class NetworkCaptureTests: XCTestCase {
         let gzip = Data([0x1f, 0x8b, 0x08, 0x00])
         XCTAssertEqual(NetworkCapture.remainingEncoding(header: "gzip", data: gzip), "gzip")
         XCTAssertEqual(NetworkCapture.remainingEncoding(header: "compress", data: Data("x".utf8)), "compress")
-        // Decoded by URLSession: the header stays, the bytes are plain.
         XCTAssertNil(NetworkCapture.remainingEncoding(header: "gzip", data: Data("{}".utf8)))
         XCTAssertNil(NetworkCapture.remainingEncoding(header: "br", data: Data("{}".utf8)))
         XCTAssertNil(NetworkCapture.remainingEncoding(header: "identity", data: Data("{}".utf8)))
@@ -352,7 +339,6 @@ final class NetworkCaptureTests: XCTestCase {
                          0xaf, 0xac, 0x1b, 0x56, 0x07, 0, 0, 0])
         let record = try capture(.init(contentType: "application/octet-stream", extraHeaders: ["Content-Encoding: gzip"], body: gzip))
         XCTAssertEqual(record.responseBody, .captured(text: #"{"a":1}"#, bytes: 7))
-        // A brotli stream holding the same text in one uncompressed meta-block.
         let raw = Array(#"{"a":1}"#.utf8)
         let head = ((raw.count - 1) << 4) | (1 << 20)
         let brotli = Data([UInt8(head & 255), UInt8((head >> 8) & 255), UInt8((head >> 16) & 255)] + raw + [0x03])
@@ -363,7 +349,7 @@ final class NetworkCaptureTests: XCTestCase {
     func testAnEncodingURLSessionCannotUndoIsRecordedAsEncoded() throws {
         let zstd = Data([0x28, 0xb5, 0x2f, 0xfd, 0x01, 0x02, 0x03])
         let record = try capture(.init(contentType: "application/json", extraHeaders: ["Content-Encoding: zstd"], body: zstd))
-        // iOS versions that decode zstd hand over plain bytes instead; both are acceptable.
+        // Some iOS versions decode zstd themselves.
         if case .binary(_, _, let reason) = record.responseBody {
             XCTAssertEqual(reason, "encoded: zstd")
         }
@@ -478,7 +464,6 @@ final class NetworkCaptureTests: XCTestCase {
     func testAppSessionWithNoDelegateStillGetsThe401() throws {
         let server = try BasicAuthServer()
         defer { server.stop() }
-        // The shape of `URLSession.shared`: no delegate, plain configuration, Bugeye in the chain.
         let configuration = URLSessionConfiguration.default
         configuration.protocolClasses = [NetworkCapture.self] + (configuration.protocolClasses ?? [])
         configuration.urlCache = nil

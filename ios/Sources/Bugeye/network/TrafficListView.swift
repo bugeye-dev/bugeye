@@ -66,7 +66,6 @@ struct TrafficListView: View {
         .padding(.bottom, 6)
     }
 
-    /// "Export HAR": the filtered calls, or all of them when a filter is set and the tester wants everything.
     @ViewBuilder
     private var exportControl: some View {
         if !store.transactions.isEmpty {
@@ -119,7 +118,6 @@ struct TrafficListView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("bugeye.network.call")
-                // Mock without opening the call: swipe left, or long-press for the menu.
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     Button {
                         mockDraft = MockRule.prefilled(from: transaction)

@@ -35,16 +35,16 @@ final class EventLogTests: XCTestCase {
         XCTAssertEqual(deliveries.first?["droppedKeys"] as? [String], ["x"])
     }
 
-    func testFacadeStoresValuesAsText() {
-        Bugeye.logEvent("facade-event", properties: ["count": 3, "flag": true])
+    func testFacadeKeepsValueTypes() {
+        Bugeye.logEvent("facade-event", properties: ["count": 3, "flag": true, "price": 1.5, "tags": ["a"], "none": NSNull()])
         drainMain()
         let latest = EventLog.shared.records.first { $0.name == "facade-event" }
-        XCTAssertEqual(latest?.properties, ["count": "3", "flag": "true"])
+        XCTAssertEqual(latest?.properties, ["count": 3, "flag": true, "price": 1.5, "tags": ["a"], "none": nil])
     }
 
     func testGlobalPropertiesAreReported() {
         Bugeye.setGlobalProperties(["env": "debug", "build": 7])
         drainMain()
-        XCTAssertEqual(GlobalProperties.shared.values, ["env": "debug", "build": "7"])
+        XCTAssertEqual(GlobalProperties.shared.values, ["env": "debug", "build": 7])
     }
 }

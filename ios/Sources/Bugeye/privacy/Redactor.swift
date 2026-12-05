@@ -162,7 +162,7 @@ enum Redactor {
     }
 
     /// Whether `text` is a JSON object or array within the cap and the nesting limit.
-    fileprivate static func isJSONContainer(_ text: String) -> Bool {
+    static func isJSONContainer(_ text: String) -> Bool {
         guard text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth) else { return false }
         return StrictJSON.isContainer(Array(text.utf8))
     }

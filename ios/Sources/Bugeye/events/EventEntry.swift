@@ -29,7 +29,7 @@ struct EventEntry: Identifiable {
     /// Free-form category shown next to the name ("event", "screen", …).
     let kind: String
     let timestamp: Date
-    let properties: [String: String]
+    let properties: [String: EventValue]
     let deliveries: [EventDelivery]
 
     var notDelivered: [EventDelivery] {
@@ -40,7 +40,8 @@ struct EventEntry: Identifiable {
         let needle = query.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return true }
         let haystacks = [name, kind] + deliveries.map(\.destination)
-        return haystacks.contains { $0.range(of: needle, options: .caseInsensitive) != nil }
+        if haystacks.contains(where: { $0.range(of: needle, options: .caseInsensitive) != nil }) { return true }
+        return EventValue.object(properties).contains(needle)
     }
 
     /// Copy JSON: the same record, masked the same way, as `events.json` holds.

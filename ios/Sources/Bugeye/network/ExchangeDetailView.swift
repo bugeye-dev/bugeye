@@ -132,11 +132,14 @@ struct ExchangeDetailView: View {
     private func actionBar(_ transaction: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                chip("Copy URL") { copyToPasteboard(transaction.url, toastText: "URL copied") }
+                chip("Copy URL") { copyToPasteboard(transaction.maskedURL, toastText: "URL copied — secrets masked") }
                 chip("Copy cURL") {
-                    copyToPasteboard(transaction.curlCommand, toastText: "cURL copied — contains live credentials")
+                    copyToPasteboard(transaction.curlCommand, toastText: "cURL copied — secrets masked")
                 }
                 chip("Share cURL") { OverlayPresenter.shared.share(text: transaction.curlCommand) }
+                chip("Copy unmasked") {
+                    copyToPasteboard(transaction.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
+                }
             }
             primaryAction("Mock this call", icon: "wand.and.stars", identifier: "bugeye.call.mock") {
                 mockDraft = MockRule.prefilled(from: transaction)
@@ -217,9 +220,20 @@ struct HeaderSection: View {
     let title: String
     let headers: [String: String]
     let onCopy: (String, String) -> Void
+    /// Sensitive headers the user has tapped open. Cleared when the screen goes away.
+    @State private var revealed: Set<String> = []
 
+    private func isHidden(_ key: String) -> Bool {
+        Redactor.isSensitiveHeader(key) && !revealed.contains(key)
+    }
+
+    private func shownValue(_ key: String, _ value: String) -> String {
+        isHidden(key) ? Redactor.mask : value
+    }
+
+    /// What "Copy all" puts on the pasteboard: hidden values stay hidden.
     private var allHeaders: String {
-        headers.sorted(by: { $0.key < $1.key }).map { "\($0.key): \($0.value)" }.joined(separator: "\n")
+        headers.sorted(by: { $0.key < $1.key }).map { "\($0.key): \(shownValue($0.key, $0.value))" }.joined(separator: "\n")
     }
 
     var body: some View {
@@ -245,15 +259,26 @@ struct HeaderSection: View {
                     .foregroundColor(BugeyeTheme.textSecondary)
             } else {
                 ForEach(headers.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
-                    Button(action: { onCopy("\(key): \(value)", "Header copied") }) {
+                    Button(action: {
+                        if isHidden(key) {
+                            revealed.insert(key)
+                        } else {
+                            onCopy("\(key): \(value)", "Header copied")
+                        }
+                    }) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(key)
                                 .font(.caption.weight(.semibold).monospaced())
                                 .foregroundColor(BugeyeTheme.accent)
-                            Text(value)
+                            Text(shownValue(key, value))
                                 .font(.caption.monospaced())
                                 .foregroundColor(BugeyeTheme.textPrimary)
                                 .multilineTextAlignment(.leading)
+                            if isHidden(key) {
+                                Text("Tap to reveal")
+                                    .font(.caption2)
+                                    .foregroundColor(BugeyeTheme.textSecondary)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)

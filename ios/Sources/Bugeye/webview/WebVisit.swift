@@ -30,11 +30,28 @@ struct WebVisit: Identifiable, Codable, Equatable {
     var id = UUID()
     let startedAt: Date
     let requestedURL: String
-    /// Auth token the host passed when the page was opened, if any.
-    let authToken: String?
+    /// Auth token the host passed when the page was opened, if any. Kept in memory for this
+    /// process only: it is not a coding key, so it is never written to disk and never read back.
+    var authToken: String? = nil
     var title: String?
     var localStorage: [StorageWrite] = []
     var navigations: [Navigation] = []
+
+    private enum CodingKeys: String, CodingKey {
+        case id, startedAt, requestedURL, title, localStorage, navigations
+    }
+
+    /// The copy that goes to disk: values of sensitive keys are masked, JSON values are masked
+    /// inside, and the auth token is absent.
+    var persistable: WebVisit {
+        var copy = self
+        copy.authToken = nil
+        copy.localStorage = localStorage.map {
+            StorageWrite(operation: $0.operation, key: $0.key,
+                         value: Redactor.maskStorageValue($0.value, forKey: $0.key), timestamp: $0.timestamp)
+        }
+        return copy
+    }
 
     /// Where the page ended up: the last navigation, else what was asked for.
     var currentURL: String { navigations.last?.url ?? requestedURL }

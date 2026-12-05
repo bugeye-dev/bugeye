@@ -1,14 +1,26 @@
 import Foundation
 
 extension HttpExchange {
-    /// Reproduces the call verbatim, headers included. It may contain live credentials.
-    var curlCommand: String {
-        var lines = ["curl -X \(method) '\(Self.singleQuoteEscaped(url))'"]
-        for (key, value) in requestHeaders.sorted(by: { $0.key < $1.key }) {
+    /// A cURL command with secrets hidden: sensitive headers, query values and JSON body keys
+    /// show `Redactor.mask`. This is what every copy and share action uses by default.
+    var curlCommand: String { curlCommand(masked: true) }
+
+    /// The call verbatim, headers included. It may contain live credentials.
+    var unmaskedCurlCommand: String { curlCommand(masked: false) }
+
+    /// The URL with sensitive query values hidden.
+    var maskedURL: String { Redactor.maskQuery(inURL: url) }
+
+    private func curlCommand(masked: Bool) -> String {
+        let shownURL = masked ? maskedURL : url
+        let shownHeaders = masked ? Redactor.maskHeaders(requestHeaders) : requestHeaders
+        var lines = ["curl -X \(method) '\(Self.singleQuoteEscaped(shownURL))'"]
+        for (key, value) in shownHeaders.sorted(by: { $0.key < $1.key }) {
             lines.append("  -H '\(Self.singleQuoteEscaped(key)): \(Self.singleQuoteEscaped(value))'")
         }
         if let body = requestBody.capturedText, !body.isEmpty {
-            lines.append("  --data '\(Self.singleQuoteEscaped(body))'")
+            let shownBody = masked ? Redactor.maskJSON(body) : body
+            lines.append("  --data '\(Self.singleQuoteEscaped(shownBody))'")
         }
         return lines.joined(separator: " \\\n")
     }

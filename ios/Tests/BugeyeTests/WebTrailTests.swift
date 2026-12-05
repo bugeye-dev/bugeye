@@ -27,9 +27,62 @@ final class WebTrailTests: XCTestCase {
 
         let relaunched = WebTrail(fileURL: fileURL)
         XCTAssertEqual(relaunched.sessions.map(\.id), [second, first])
-        XCTAssertEqual(relaunched.sessions.first?.authToken, "jwt")
+        XCTAssertNil(relaunched.sessions.first?.authToken, "the token is memory-only")
         XCTAssertEqual(relaunched.sessions.first?.localStorage.first?.key, "currentUser")
         XCTAssertEqual(relaunched.sessions.first?.navigations.first?.phase, .finished)
+    }
+
+    func testSecretsNeverReachTheDisk() throws {
+        let store = WebTrail(fileURL: fileURL)
+        let id = store.startSession(requestedURL: URL(string: "https://a.test/?isapp=1")!, authToken: "jwt-secret-value")
+        store.storage(.set, key: "authToken", value: "stored-secret", for: id)
+        store.storage(.set, key: "currentUser", value: #"{"id":7,"accessToken":"nested-secret"}"#, for: id)
+        store.storage(.set, key: "theme", value: "dark", for: id)
+        store.flush()
+
+        XCTAssertEqual(store.sessions.first?.authToken, "jwt-secret-value", "still available in this process")
+        XCTAssertEqual(store.sessions.first?.localStorage.first?.value, "stored-secret")
+        let onDisk = try String(contentsOf: fileURL, encoding: .utf8)
+        for secret in ["jwt-secret-value", "stored-secret", "nested-secret"] {
+            XCTAssertFalse(onDisk.contains(secret), secret)
+        }
+        let relaunched = WebTrail(fileURL: fileURL)
+        let writes = try XCTUnwrap(relaunched.sessions.first?.localStorage)
+        XCTAssertEqual(writes.map(\.value), [Redactor.mask, #"{"accessToken":"••••","id":7}"#, "dark"])
+    }
+
+    func testFilesWrittenByAnOlderVersionStillLoadWithoutTheirToken() throws {
+        let old = #"""
+        [{"id":"6A1F9F0E-0000-4000-8000-000000000001","startedAt":1700000000000,"requestedURL":"https://a.test",
+          "authToken":"legacy-secret","title":"Old","localStorage":[],"navigations":[]},
+         {"broken":true}]
+        """#
+        try Data(old.utf8).write(to: fileURL)
+        let store = WebTrail(fileURL: fileURL)
+        XCTAssertEqual(store.sessions.map(\.title), ["Old"], "a damaged entry costs only itself")
+        XCTAssertNil(store.sessions.first?.authToken)
+    }
+
+    func testAnUnreadableFileIsSetAsideNotOverwritten() throws {
+        try Data("not json".utf8).write(to: fileURL)
+        let aside = fileURL.appendingPathExtension("unreadable")
+        defer { try? FileManager.default.removeItem(at: aside) }
+        let store = WebTrail(fileURL: fileURL)
+        _ = store.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)
+        store.flush()
+        XCTAssertEqual(try String(contentsOf: aside, encoding: .utf8), "not json")
+    }
+
+    func testCopyJSONIsMaskedByDefault() throws {
+        let store = WebTrail(fileURL: fileURL)
+        let id = store.startSession(requestedURL: URL(string: "https://a.test")!, authToken: "jwt-secret-value")
+        store.storage(.set, key: "refresh_token", value: "r-secret", for: id)
+        let session = try XCTUnwrap(store.sessions.first)
+
+        let masked = WebVisitDetailView.json(session)
+        XCTAssertFalse(masked.contains("jwt-secret-value") || masked.contains("r-secret"))
+        let unmasked = WebVisitDetailView.json(session, masked: false)
+        XCTAssertTrue(unmasked.contains("jwt-secret-value") && unmasked.contains("r-secret"))
     }
 
     func testOnlyTheLastTwentySessionsAreKept() {

@@ -13,7 +13,7 @@ For M2 implementers. "Today" is the code in this repo before M2. Ids: Android `L
 | Flags | SharedPreferences `bugeye_flags`, key `enabled` (string set of enabled keys) | UserDefaults `bugeye.flag.<key>` (Bool) | `bugeye/flags.json` |
 | Exit watch (iOS) | | `bugeye_session.json` | not part of the spec; keep as internal state |
 
-Migration procedure: on first launch with the spec build, if the new file does not exist and the old store does, convert, write the new file atomically, then delete the old store. If conversion fails, leave the old store in place and start empty (do not retry forever).
+Migration procedure: on first launch with the spec build, if the new file does not exist and the old store does, convert, write the new file atomically, then delete the old store. If conversion fails, leave the old store in place and start empty (do not retry forever). Exception for stores that may hold secrets (the legacy web trail): once the new file exists, delete the legacy file on every start, even if an earlier delete failed, so an old token file cannot linger.
 
 ## exchange (not persisted today)
 

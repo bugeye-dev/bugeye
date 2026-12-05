@@ -11,8 +11,8 @@ import dev.bugeye.runtime.mocking.MockRule
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.webview.WebTrail
 import dev.bugeye.startup.LaunchMetric
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.startup.LaunchSample
+import dev.bugeye.runtime.webview.WebVisit
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

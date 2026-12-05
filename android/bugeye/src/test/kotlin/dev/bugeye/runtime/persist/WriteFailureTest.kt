@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.persist
 
+import dev.bugeye.webview.NavigationPhase
 import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashLog
@@ -11,8 +12,8 @@ import dev.bugeye.runtime.mocking.MockRule
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.webview.WebTrail
 import dev.bugeye.startup.LaunchMetric
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.startup.LaunchSample
+import dev.bugeye.runtime.webview.WebVisit
 import java.io.File
 import java.io.IOException
 import org.json.JSONObject
@@ -135,7 +136,7 @@ class WriteFailureTest {
         settle()
         assertEquals(ReadOnlyReason.WRITE_FAILED, trail.readOnlyReason.value)
         disk.full = false
-        trail.addNavigation("https://x.test/next", WebVisit.Phase.STARTED)
+        trail.addNavigation("https://x.test/next", NavigationPhase.STARTED)
         settle()
         assertNull(trail.readOnlyReason.value)
     }

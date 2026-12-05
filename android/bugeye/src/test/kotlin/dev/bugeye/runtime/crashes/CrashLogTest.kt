@@ -1,6 +1,6 @@
 package dev.bugeye.runtime.crashes
 
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile

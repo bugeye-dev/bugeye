@@ -1,7 +1,7 @@
 package dev.bugeye.runtime.crashes
 
 import android.content.Context
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.LegacyMigration
 import dev.bugeye.runtime.persist.ReadOnlyReason

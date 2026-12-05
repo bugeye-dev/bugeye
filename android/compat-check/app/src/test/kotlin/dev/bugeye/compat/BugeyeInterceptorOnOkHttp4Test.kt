@@ -8,7 +8,7 @@ import dev.bugeye.BugeyeConfig
 import dev.bugeye.BugeyeInternalApi
 import dev.bugeye.BugeyeRuntime
 import dev.bugeye.FlagsListener
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
@@ -16,9 +16,8 @@ import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.okhttp.BugeyeInterceptor
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.storage.PrefsSource
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.webview.NavigationPhase
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -57,17 +56,24 @@ class BugeyeInterceptorOnOkHttp4Test {
             deliveries: List<EventDelivery>,
         ) = Unit
         override fun setGlobalProperties(properties: Map<String, Any?>) = Unit
-        override fun logCrash(entry: CrashEntry) = Unit
         override fun registerFlags(flags: List<Flag>) = Unit
-        override fun isEnabled(flag: Flag): Boolean = flag.defaultEnabled
         override fun isEnabled(key: String): Boolean = false
         override fun addFlagsListener(listener: FlagsListener): AutoCloseable = AutoCloseable { }
         override fun setLinks(links: List<DevLink>) = Unit
-        override fun setPrefsSource(source: PrefsSource) = Unit
-        override fun recordWebVisit(visit: WebVisit) = Unit
         override fun recordWebStorage(key: String, value: String) = Unit
-        override fun recordWebNavigation(url: String, phase: WebVisit.Phase) = Unit
-        override fun recordLaunchSample(sample: LaunchSample) = Unit
+        override fun logError(throwable: Throwable, outcome: ErrorOutcome, message: String?) = Unit
+        override fun leaveBreadcrumb(message: String) = Unit
+        override fun recordWebVisit(
+            title: String,
+            requestedUrl: String,
+            loadedUrl: String,
+            authToken: String,
+            payload: String?,
+            attributes: Map<String, String>,
+        ) = Unit
+        override fun recordWebStorageCleared() = Unit
+        override fun recordWebNavigation(url: String, phase: NavigationPhase) = Unit
+        override fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) = Unit
     }
 
     private val runtime = RecordingRuntime()

@@ -7,7 +7,7 @@ import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
 import dev.bugeye.startup.LaunchMetric
-import dev.bugeye.startup.LaunchSample
+import dev.bugeye.runtime.startup.LaunchSample
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject

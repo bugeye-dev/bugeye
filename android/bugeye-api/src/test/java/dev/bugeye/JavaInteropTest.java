@@ -30,7 +30,7 @@ public class JavaInteropTest {
 
         Flag flag = new Flag("java_interop_flag", "Java flag", "Set from Java.", false);
         Bugeye.registerFlags(flag);
-        assertFalse(Bugeye.isEnabled(flag));
+        assertFalse(Bugeye.isEnabled(flag.getKey()));
         assertFalse(Bugeye.isEnabled("java_interop_flag"));
 
         Bugeye.setLinks(Collections.singletonList(new DevLink("Home", "app://home")));

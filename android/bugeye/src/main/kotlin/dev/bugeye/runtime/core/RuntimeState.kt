@@ -6,7 +6,8 @@ import dev.bugeye.links.DevLink
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
-import dev.bugeye.storage.PrefsSource
+import dev.bugeye.runtime.storage.AppPrefsSource
+import dev.bugeye.runtime.storage.PrefsSource
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -25,7 +26,9 @@ internal class RuntimeState(
         FlagBoard(application),
         MockBook(application),
         CrashLog(application),
-    )
+    ) {
+        prefsSource.value = AppPrefsSource(application)
+    }
 
     @Volatile
     var config: BugeyeConfig = BugeyeConfig.Builder().build()

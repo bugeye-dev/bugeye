@@ -181,7 +181,7 @@ struct WebVisitDetailView: View {
 
     @ViewBuilder
     private func urlSection(_ session: WebVisit) -> some View {
-        sectionHeader("Loaded URL", copy: session.requestedURL)
+        sectionHeader("Loaded URL", copy: Redactor.maskURL(session.requestedURL))
         monospaced(session.requestedURL)
         if session.currentURL != session.requestedURL {
             note("Now at:")
@@ -199,7 +199,7 @@ struct WebVisitDetailView: View {
     @ViewBuilder
     private func tokenSection(_ session: WebVisit) -> some View {
         if let token = session.authToken {
-            sectionHeader("Auth token", copy: token)
+            SectionTitle("Auth token")
             note("Passed by the host when the page was opened.")
             monospaced(token)
         } else {
@@ -224,7 +224,8 @@ struct WebVisitDetailView: View {
                     .font(.caption2)
                     .foregroundColor(BugeyeTheme.textSecondary)
                 if let value = write.value {
-                    copyButton("Copy", value: value, toastText: "Value copied")
+                    copyButton("Copy", value: Redactor.maskStorageValue(value, forKey: write.key) ?? value,
+                               toastText: "Value copied — secrets masked")
                 }
             }
             if let value = write.value {
@@ -326,14 +327,15 @@ struct WebVisitDetailView: View {
             case .clear: storage.removeAll()
             }
         }
+        func url(_ value: String) -> String { masked ? Redactor.maskURL(value) : value }
         let object: [String: Any] = [
             "title": session.title ?? NSNull(),
             "when": dateFormatter.string(from: session.startedAt),
-            "requestedUrl": session.requestedURL,
-            "currentUrl": session.currentURL,
+            "requestedUrl": url(session.requestedURL),
+            "currentUrl": url(session.currentURL),
             "authToken": session.authToken.map { masked ? Redactor.mask : $0 } ?? NSNull(),
             "localStorage": storage,
-            "navigations": session.navigations.map { "\(timeFormatter.string(from: $0.timestamp)) \(label($0.phase)) \($0.url)" }
+            "navigations": session.navigations.map { "\(timeFormatter.string(from: $0.timestamp)) \(label($0.phase)) \(url($0.url))" }
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: object,
                                                      options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return "" }

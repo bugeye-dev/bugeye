@@ -48,7 +48,7 @@ final class WebTrailTests: XCTestCase {
         }
         let relaunched = WebTrail(fileURL: fileURL)
         let writes = try XCTUnwrap(relaunched.sessions.first?.localStorage)
-        XCTAssertEqual(writes.map(\.value), [Redactor.mask, #"{"accessToken":"••••","id":7}"#, "dark"])
+        XCTAssertEqual(writes.map(\.value), [Redactor.mask, #"{"id":7,"accessToken":"••••"}"#, "dark"])
     }
 
     func testFilesWrittenByAnOlderVersionStillLoadWithoutTheirToken() throws {

@@ -98,7 +98,7 @@ struct TrafficListView: View {
                     }
                     Button {
                         UIPasteboard.general.string = transaction.maskedURL
-                        toast = "URL copied"
+                        toast = "URL copied — secrets masked"
                     } label: {
                         Label("Copy URL", systemImage: "link")
                     }

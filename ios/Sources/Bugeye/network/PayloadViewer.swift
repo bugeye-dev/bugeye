@@ -3,6 +3,8 @@ import SwiftUI
 struct PayloadViewer: View {
     let title: String
     let state: PayloadState
+    /// The body's Content-Type, so a form body is masked pair by pair when copied.
+    var contentType: String?
     let onCopy: (String, String) -> Void
 
     @State private var raw: String = ""
@@ -41,7 +43,8 @@ struct PayloadViewer: View {
                         .padding(.trailing, 8)
                 }
                 if state.capturedText != nil {
-                    Button(action: { onCopy(shown.isEmpty ? (state.capturedText ?? "") : shown, "Body copied") }) {
+                    Button(action: { onCopy(Redactor.maskBody(shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
+                                  "Body copied — secrets masked") }) {
                         Label("Copy", systemImage: "doc.on.doc")
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(BugeyeTheme.accent)

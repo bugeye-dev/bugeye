@@ -64,10 +64,10 @@ struct ExchangeDetailView: View {
                     case 0: overview(transaction)
                     case 1:
                         HeaderSection(title: "Request headers", headers: transaction.requestHeaders, onCopy: copyToPasteboard)
-                        PayloadViewer(title: "Request body", state: transaction.requestBody, onCopy: copyToPasteboard)
+                        PayloadViewer(title: "Request body", state: transaction.requestBody, contentType: transaction.requestContentType, onCopy: copyToPasteboard)
                     default:
                         HeaderSection(title: "Response headers", headers: transaction.responseHeaders, onCopy: copyToPasteboard)
-                        PayloadViewer(title: "Response body", state: transaction.responseBody, onCopy: copyToPasteboard)
+                        PayloadViewer(title: "Response body", state: transaction.responseBody, contentType: transaction.responseContentType, onCopy: copyToPasteboard)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -224,7 +224,7 @@ struct HeaderSection: View {
     @State private var revealed: Set<String> = []
 
     private func isHidden(_ key: String) -> Bool {
-        Redactor.isSensitiveHeader(key) && !revealed.contains(key)
+        Redactor.isSensitiveName(key) && !revealed.contains(key)
     }
 
     private func shownValue(_ key: String, _ value: String) -> String {
@@ -263,7 +263,7 @@ struct HeaderSection: View {
                         if isHidden(key) {
                             revealed.insert(key)
                         } else {
-                            onCopy("\(key): \(value)", "Header copied")
+                            onCopy("\(key): \(Redactor.isSensitiveName(key) ? Redactor.mask : value)", "Header copied")
                         }
                     }) {
                         VStack(alignment: .leading, spacing: 1) {

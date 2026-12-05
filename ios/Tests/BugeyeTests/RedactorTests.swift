@@ -8,55 +8,85 @@ final class RedactorTests: XCTestCase {
         XCTAssertEqual(mask, "••••")
     }
 
-    func testHeadersAreMatchedByExactNameIgnoringCase() {
-        let headers = ["AUTHORIZATION": "Bearer abc", "Cookie": "a=b", "x-api-key": "k", "X-Auth-Token": "t",
-                       "Proxy-Authorization": "p", "Set-Cookie": "s=1", "Accept": "json", "X-Authority": "keep"]
+    func testHeaderNamesUseTheSharedWordRule() {
+        let headers = ["AUTHORIZATION": "Bearer abc", "Cookie": "a=b", "X-CSRF-Token": "c", "X-Amz-Security-Token": "s",
+                       "Api-Key": "k", "X-Session-Id": "i", "Accept": "json", "X-Authority": "keep"]
         let masked = Redactor.maskHeaders(headers)
-        for name in ["AUTHORIZATION", "Cookie", "x-api-key", "X-Auth-Token", "Proxy-Authorization", "Set-Cookie"] {
+        for name in ["AUTHORIZATION", "Cookie", "X-CSRF-Token", "X-Amz-Security-Token", "Api-Key", "X-Session-Id"] {
             XCTAssertEqual(masked[name], mask, name)
         }
         XCTAssertEqual(masked["Accept"], "json")
-        XCTAssertEqual(masked["X-Authority"], "keep", "headers are exact matches, not substrings")
+        XCTAssertEqual(masked["X-Authority"], "keep")
     }
 
-    func testKeysAreMatchedBySubstringIgnoringCase() {
-        for key in ["token", "refresh_Token", "PASSWORD", "passwd", "client_secret", "otp", "apikey", "x_api_key",
-                    "oauth", "sessionId", "Cookie", "credentials"] {
-            XCTAssertTrue(Redactor.isSensitiveKey(key), key)
+    func testNameRule() {
+        for name in ["token", "refresh_Token", "PASSWORD", "passwd", "client_secret", "otp", "apikey", "x_api_key",
+                     "oauth", "sessionId", "Cookie", "credentials", "PHPSESSID", "JSESSIONID", "cardPin", "X-Amz-Signature", "privateKey"] {
+            XCTAssertTrue(Redactor.isSensitiveName(name), name)
         }
-        for key in ["name", "page", "id", "email"] {
-            XCTAssertFalse(Redactor.isSensitiveKey(key), key)
+        for name in ["name", "page", "id", "email", "footprint", "hotpath", "author", "authors", "authority", "sidebar"] {
+            XCTAssertFalse(Redactor.isSensitiveName(name), name)
         }
+    }
+
+    func testWordsSplitOnPunctuationAndCamelCase() {
+        XCTAssertEqual(Redactor.words(of: "X-CSRF-Token"), ["x", "csrf", "token"])
+        XCTAssertEqual(Redactor.words(of: "cardPin"), ["card", "pin"])
+        XCTAssertEqual(Redactor.words(of: "snake_case.name"), ["snake", "case", "name"])
     }
 
     func testQueryValuesAreMaskedAndTheRestOfTheURLIsUntouched() {
-        let url = "https://a.test/p?page=2&access_token=abc%20def&q=a+b&flag&Session=1#frag?token=x"
-        XCTAssertEqual(Redactor.maskQuery(inURL: url),
-                       "https://a.test/p?page=2&access_token=••••&q=a+b&flag&Session=••••#frag?token=x")
-        XCTAssertEqual(Redactor.maskQuery(inURL: "https://a.test/p"), "https://a.test/p")
-        XCTAssertEqual(Redactor.maskQuery(inURL: "https://a.test/p?a=1"), "https://a.test/p?a=1")
+        let url = "https://a.test/p?page=2&access_token=abc%20def&q=a+b&flag&Session=1"
+        XCTAssertEqual(Redactor.maskURL(url), "https://a.test/p?page=2&access_token=••••&q=a+b&flag&Session=••••")
+        XCTAssertEqual(Redactor.maskURL("https://a.test/p"), "https://a.test/p")
+        XCTAssertEqual(Redactor.maskURL("https://a.test/p?a=1"), "https://a.test/p?a=1")
+    }
+
+    func testFragmentPairsAreMaskedAndPlainFragmentsAreNot() {
+        XCTAssertEqual(Redactor.maskURL("https://a.test/cb#access_token=eyJ&state=1&id_token=x"),
+                       "https://a.test/cb#access_token=••••&state=1&id_token=••••")
+        XCTAssertEqual(Redactor.maskURL("https://a.test/p#section-2"), "https://a.test/p#section-2")
+    }
+
+    func testUserinfoPasswordIsMasked() {
+        XCTAssertEqual(Redactor.maskURL("https://user:pass@host.test:8443/p?x=1"), "https://user:••••@host.test:8443/p?x=1")
+        XCTAssertEqual(Redactor.maskURL("https://user@host.test/p"), "https://user@host.test/p")
+        XCTAssertEqual(Redactor.maskURL("https://host.test/a@b:c"), "https://host.test/a@b:c")
     }
 
     func testJSONKeysAreMaskedAtAnyDepth() throws {
         let body = #"{"user":"ana","password":"hunter2","nested":{"refreshToken":"r","list":[{"otp":"123456","n":1}]},"ok":true}"#
-        let masked = Redactor.maskJSON(body)
-        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(masked.utf8)) as? [String: Any])
-        XCTAssertEqual(object["password"] as? String, mask)
-        XCTAssertEqual(object["user"] as? String, "ana")
-        XCTAssertEqual(object["ok"] as? Bool, true)
-        let nested = try XCTUnwrap(object["nested"] as? [String: Any])
-        XCTAssertEqual(nested["refreshToken"] as? String, mask)
-        let item = try XCTUnwrap((nested["list"] as? [[String: Any]])?.first)
-        XCTAssertEqual(item["otp"] as? String, mask)
-        XCTAssertEqual(item["n"] as? Int, 1)
+        let masked = Redactor.maskBody(body, contentType: "application/json")
+        XCTAssertEqual(masked, #"{"user":"ana","password":"••••","nested":{"refreshToken":"••••","list":[{"otp":"••••","n":1}]},"ok":true}"#)
         XCTAssertFalse(masked.contains("hunter2"))
     }
 
-    func testNonJSONAndTooLargeBodiesAreReturnedUnchanged() {
-        XCTAssertEqual(Redactor.maskJSON("password=hunter2"), "password=hunter2")
-        XCTAssertEqual(Redactor.maskJSON("\"just a string\""), "\"just a string\"")
+    func testNonSensitiveJSONComesBackByteIdentical() {
+        let body = "{ \"z\" : 10.10,\n  \"a\" : 1.0, \"big\": 12345678901234567890123, \"slash\":\"a\\/b\" }"
+        XCTAssertEqual(Redactor.maskBody(body), body)
+    }
+
+    func testMaskingKeepsTheRestOfTheJSONByteForByte() {
+        let body = "{ \"z\" : 10.10, \"token\" :  {\"x\":[1,\"}\"]} , \"a\" : 1.0 }"
+        XCTAssertEqual(Redactor.maskBody(body), "{ \"z\" : 10.10, \"token\" :  \"••••\" , \"a\" : 1.0 }")
+    }
+
+    func testTruncatedJSONIsMaskedBestEffort() {
+        let cut = #"{"user":"bob","refresh_token":"abc","password":"unfinis"#
+        XCTAssertEqual(Redactor.maskBody(cut), #"{"user":"bob","refresh_token":"••••","password":"••••"#)
+        XCTAssertFalse(Redactor.maskBody(cut).contains("unfinis"))
+    }
+
+    func testFormBodiesAreMaskedPairByPair() {
+        let form = "grant_type=password&username=u&password=p&refresh_token=r&sidebar=1"
+        XCTAssertEqual(Redactor.maskBody(form, contentType: "Application/X-WWW-Form-Urlencoded; charset=utf-8"),
+                       "grant_type=password&username=u&password=••••&refresh_token=••••&sidebar=1")
+        XCTAssertEqual(Redactor.maskBody(form), form, "without the content type it is plain text")
+    }
+
+    func testTooLargeBodiesSkipParsing() {
         let huge = "[" + String(repeating: "1,", count: NetworkCapture.bodyCap) + "1]"
-        XCTAssertEqual(Redactor.maskJSON(huge), huge)
+        XCTAssertEqual(Redactor.maskBody(huge), huge)
     }
 
     func testStorageValuesMaskedWholeForSensitiveKeysAndInsideForJSON() {
@@ -74,6 +104,7 @@ final class RedactorTests: XCTestCase {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body = #"{"password":"hunter2","name":"ana"}"#
         let exchange = HttpExchange(request: request, requestBody: .captured(text: body, bytes: body.utf8.count))
+        XCTAssertEqual(exchange.maskedURL, "https://a.test/login?api_key=••••&page=1")
 
         let masked = exchange.curlCommand
         XCTAssertFalse(masked.contains("Bearer live"))
@@ -87,5 +118,32 @@ final class RedactorTests: XCTestCase {
         XCTAssertTrue(raw.contains("Bearer live"))
         XCTAssertTrue(raw.contains("api_key=K1"))
         XCTAssertTrue(raw.contains("hunter2"))
+    }
+
+    func testCurlMasksFormBodies() {
+        var request = URLRequest(url: URL(string: "https://a.test/oauth/token")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "content-type")
+        let body = "grant_type=password&username=u&password=p"
+        let exchange = HttpExchange(request: request, requestBody: .captured(text: body, bytes: body.utf8.count))
+        XCTAssertTrue(exchange.curlCommand.contains("--data 'grant_type=password&username=u&password=••••'"))
+        XCTAssertTrue(exchange.unmaskedCurlCommand.contains("password=p"))
+    }
+
+    func testPersistedWebVisitHasMaskedURLs() {
+        var visit = WebVisit(startedAt: Date(), requestedURL: "https://a.test/?token=t1&x=1")
+        visit.navigations = [.init(url: "https://a.test/cb#access_token=t2", phase: .finished, timestamp: Date())]
+        let saved = visit.persistable
+        XCTAssertEqual(saved.requestedURL, "https://a.test/?token=••••&x=1")
+        XCTAssertEqual(saved.navigations.first?.url, "https://a.test/cb#access_token=••••")
+        XCTAssertEqual(visit.requestedURL, "https://a.test/?token=t1&x=1", "memory keeps the real URL")
+    }
+
+    func testWebTrailJSONMasksURLsByDefault() {
+        var visit = WebVisit(startedAt: Date(), requestedURL: "https://a.test/?token=t1")
+        visit.navigations = [.init(url: "https://u:pw@a.test/cb#code=c1&id_token=t2", phase: .finished, timestamp: Date())]
+        let masked = WebVisitDetailView.json(visit)
+        for secret in ["t1", "t2", "pw"] { XCTAssertFalse(masked.contains(secret), secret) }
+        XCTAssertTrue(WebVisitDetailView.json(visit, masked: false).contains("t1"))
     }
 }

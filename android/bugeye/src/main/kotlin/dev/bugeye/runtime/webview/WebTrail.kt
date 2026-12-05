@@ -243,10 +243,12 @@ internal class WebTrail(
 
         fun NavigationPhase.toSpec(): WebPhase = when (this) {
             NavigationPhase.STARTED -> WebPhase.STARTED
+            NavigationPhase.COMMITTED -> WebPhase.COMMITTED
             NavigationPhase.FINISHED -> WebPhase.FINISHED
-            NavigationPhase.REDIRECT -> WebPhase.REDIRECTED
+            NavigationPhase.REDIRECTED -> WebPhase.REDIRECTED
             NavigationPhase.BLOCKED -> WebPhase.BLOCKED
-            NavigationPhase.HISTORY -> WebPhase.HISTORY_UPDATED
+            NavigationPhase.HISTORY_UPDATED -> WebPhase.HISTORY_UPDATED
+            NavigationPhase.OPENED_EXTERNALLY -> WebPhase.OPENED_EXTERNALLY
         }
     }
 }

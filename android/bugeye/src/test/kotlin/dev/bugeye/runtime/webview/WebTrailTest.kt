@@ -106,7 +106,7 @@ class WebTrailTest {
         trail.addNavigation("https://x.test/a", NavigationPhase.STARTED)
         trail.addNavigation("https://x.test/a", NavigationPhase.STARTED)
         assertEquals(1, trail.sessions.value.single().navigations.size)
-        repeat(300) { trail.addNavigation("https://x.test/$it", NavigationPhase.HISTORY) }
+        repeat(300) { trail.addNavigation("https://x.test/$it", NavigationPhase.HISTORY_UPDATED) }
         repeat(300) { trail.addLocalStorage("k$it", "v") }
         settle()
         assertEquals(200, trail.sessions.value.single().navigations.size)

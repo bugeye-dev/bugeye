@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exports are written under cacheDir/bugeye-exports/<uuid>/ and shared from there only. -->
+<paths>
+    <cache-path name="bugeye_exports" path="bugeye-exports/" />
+</paths>

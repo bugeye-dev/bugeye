@@ -1,9 +1,9 @@
 package dev.bugeye.sample
 
 import android.app.Application
-import androidx.compose.ui.graphics.Color
-import dev.bugeye.core.Bugeye
-import dev.bugeye.core.BugeyeConfig
+import android.util.Log
+import dev.bugeye.Bugeye
+import dev.bugeye.BugeyeConfig
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.startup.LaunchTimer
@@ -15,16 +15,14 @@ class SampleApp : Application() {
         LaunchTimer.install(this, MainActivity::class.java)
         super.onCreate()
 
-        // Bugeye installs itself at process start; this call only applies settings.
-        Bugeye.install(
-            this,
-            BugeyeConfig(accent = Color(0xFF2DD4BF), buildLabel = "Sample"),
-        )
+        // The Bugeye runtime starts itself in debug builds; this call only applies settings.
+        Bugeye.configure(BugeyeConfig(accent = 0xFF2DD4BF.toInt(), buildLabel = "Sample"))
 
         Bugeye.registerFlags(
             Flag(key = "new_layout", title = "New layout", description = "Switches the sample to its experimental layout."),
             Flag(key = "verbose_logging", title = "Verbose logging", description = "Logs extra detail while testing."),
         )
+        Bugeye.addFlagsListener { enabled -> Log.d("Sample", "flags on: $enabled") }
         Bugeye.setLinks(
             listOf(
                 DevLink(label = "Sample home", uri = "bugeyesample://demo/home"),

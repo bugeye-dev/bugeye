@@ -1,0 +1,250 @@
+package dev.bugeye
+
+import android.content.Context
+import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.events.EventEntry
+import dev.bugeye.flags.Flag
+import dev.bugeye.links.DevLink
+import dev.bugeye.mocking.MockOutcome
+import dev.bugeye.network.HttpExchange
+import dev.bugeye.startup.LaunchSample
+import dev.bugeye.storage.PrefsSource
+import dev.bugeye.webview.WebVisit
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * Public entry point of the library.
+ *
+ * Add this artifact with `implementation` and the `bugeye` runtime with `debugImplementation`. In
+ * a build without the runtime every call here is a cheap no-op, and [isEnabled] returns each
+ * flag's declared default, so host code can call the facade unconditionally.
+ *
+ * The runtime starts itself at process start through an `androidx.startup` initializer, only in
+ * debuggable builds. Set options with [configure] from `Application.onCreate`. To control exactly
+ * when the runtime starts, remove its initializer from your manifest with
+ * `<meta-data android:name="dev.bugeye.runtime.launcher.BugeyeStartup" tools:node="remove" />` inside the
+ * `androidx.startup.InitializationProvider` entry, and start it yourself from a debug source set.
+ *
+ * Registrations made before the runtime is attached are kept and handed over when it attaches.
+ */
+public object Bugeye {
+
+    private val lock = Any()
+
+    @Volatile
+    private var runtime: BugeyeRuntime? = null
+
+    private var pendingConfig: BugeyeConfig? = null
+    private val pendingFlags = LinkedHashMap<String, Flag>()
+    private var pendingLinks: List<DevLink>? = null
+    private var pendingPrefs: PrefsSource? = null
+    private val flagRegistrations = CopyOnWriteArrayList<FlagsRegistration>()
+
+    /** True once the runtime is attached. Hot paths can check this before building records. */
+    public val isInstalled: Boolean get() = runtime != null
+
+    /** Applies [config]. Safe to call at any time; later calls replace earlier ones. */
+    public fun configure(config: BugeyeConfig) {
+        synchronized(lock) {
+            pendingConfig = config
+            runtime?.configure(config)
+        }
+    }
+
+    /** Brings the tools UI to the foreground. */
+    public fun open(context: Context? = null) {
+        runtime?.open(context)
+    }
+
+    /** Connects the runtime and hands over everything registered so far. Called by the runtime. */
+    @BugeyeInternalApi
+    public fun attachRuntime(runtime: BugeyeRuntime) {
+        synchronized(lock) {
+            this.runtime = runtime
+            pendingConfig?.let(runtime::configure)
+            if (pendingFlags.isNotEmpty()) runtime.registerFlags(pendingFlags.values.toList())
+            pendingLinks?.let(runtime::setLinks)
+            pendingPrefs?.let(runtime::setPrefsSource)
+            flagRegistrations.forEach { it.attach(runtime) }
+        }
+    }
+
+    // ---- Network ----
+
+    /** Records a completed (or failed) HTTP call. The OkHttp integration calls this for you. */
+    @BugeyeInternalApi
+    public fun recordExchange(exchange: HttpExchange) {
+        runtime?.recordExchange(exchange)
+    }
+
+    /** Replaces the recorded call with [id] by [transform] of it. */
+    @BugeyeInternalApi
+    public fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
+        runtime?.updateExchange(id, transform)
+    }
+
+    /** The canned result for this call, or null to let it reach the network. */
+    @BugeyeInternalApi
+    public fun resolveMock(method: String, url: String): MockOutcome? =
+        runtime?.resolveMock(method, url)
+
+    // ---- Events ----
+
+    /** Records an event with no renaming or filtering. */
+    public fun logEvent(
+        name: String,
+        properties: Map<String, Any?> = emptyMap(),
+        destinations: List<String> = emptyList(),
+    ) {
+        val current = runtime ?: return
+        current.logEvent(EventEntry.plain(name, properties, destinations))
+    }
+
+    /** Records an event where the declared and sent forms differ. */
+    public fun logEvent(entry: EventEntry) {
+        runtime?.logEvent(entry)
+    }
+
+    /**
+     * Publishes the full set of properties your SDK merges onto every event after capture. Pass the
+     * complete snapshot each time; it replaces the previous one.
+     */
+    public fun setGlobalProperties(properties: Map<String, Any?>) {
+        val current = runtime ?: return
+        current.setGlobalProperties(properties.mapValues { it.value.toString() })
+    }
+
+    // ---- Crashes ----
+
+    /** Records a handled error. */
+    public fun logCrash(throwable: Throwable, outcome: CrashEntry.Outcome = CrashEntry.Outcome.REPORTED) {
+        val current = runtime ?: return
+        current.logCrash(
+            CrashEntry(
+                kind = CrashEntry.Kind.HANDLED,
+                type = throwable::class.java.simpleName,
+                message = throwable.message,
+                stackTrace = throwable.stackTraceToString(),
+                threadName = Thread.currentThread().name,
+                outcome = outcome,
+            )
+        )
+    }
+
+    /** Records a prebuilt crash, error or breadcrumb. */
+    public fun logCrash(entry: CrashEntry) {
+        runtime?.logCrash(entry)
+    }
+
+    /** Records a breadcrumb: a note that explains what led up to a later crash. */
+    public fun leaveBreadcrumb(message: String) {
+        val current = runtime ?: return
+        current.logCrash(
+            CrashEntry(
+                kind = CrashEntry.Kind.BREADCRUMB,
+                type = "Breadcrumb",
+                message = message,
+                stackTrace = null,
+                threadName = Thread.currentThread().name,
+                outcome = CrashEntry.Outcome.NONE,
+            )
+        )
+    }
+
+    // ---- Flags ----
+
+    /** Adds flags to the Flags screen. Registering a key twice replaces the earlier definition. */
+    public fun registerFlags(vararg flags: Flag) {
+        synchronized(lock) {
+            flags.forEach { pendingFlags[it.key] = it }
+            runtime?.registerFlags(flags.toList())
+        }
+    }
+
+    /** Whether [flag] is switched on; its [Flag.defaultEnabled] until someone toggles it. */
+    public fun isEnabled(flag: Flag): Boolean = runtime?.isEnabled(flag) ?: flag.defaultEnabled
+
+    /** Whether the registered flag with this [key] is switched on; false for an unknown key. */
+    public fun isEnabled(key: String): Boolean {
+        val current = runtime
+        if (current != null) return current.isEnabled(key)
+        return synchronized(lock) { pendingFlags[key]?.defaultEnabled } ?: false
+    }
+
+    /**
+     * Calls [listener] each time a flag is toggled. Close the result to stop listening. Nothing
+     * is delivered while no runtime is attached.
+     */
+    public fun addFlagsListener(listener: FlagsListener): AutoCloseable {
+        val registration = FlagsRegistration(listener)
+        synchronized(lock) {
+            flagRegistrations += registration
+            runtime?.let(registration::attach)
+        }
+        return registration
+    }
+
+    // ---- Links ----
+
+    /** Supplies the list shown by the link launcher. Each entry is opened as an `ACTION_VIEW` intent. */
+    public fun setLinks(links: List<DevLink>) {
+        synchronized(lock) {
+            pendingLinks = links
+            runtime?.setLinks(links)
+        }
+    }
+
+    // ---- Storage ----
+
+    /** Supplies the key-value store shown by the preferences editor. */
+    public fun setPrefsSource(source: PrefsSource) {
+        synchronized(lock) {
+            pendingPrefs = source
+            runtime?.setPrefsSource(source)
+        }
+    }
+
+    // ---- WebView ----
+
+    /** Opens a WebView visit that later local-storage writes and navigations attach to. */
+    @BugeyeInternalApi
+    public fun recordWebVisit(visit: WebVisit) {
+        runtime?.recordWebVisit(visit)
+    }
+
+    /** Records a `localStorage` write against the newest WebView visit. */
+    @BugeyeInternalApi
+    public fun recordWebStorage(key: String, value: String) {
+        runtime?.recordWebStorage(key, value)
+    }
+
+    /** Records a page navigation against the newest WebView visit. */
+    @BugeyeInternalApi
+    public fun recordWebNavigation(url: String, phase: WebVisit.Phase) {
+        runtime?.recordWebNavigation(url, phase)
+    }
+
+    // ---- Launch timing ----
+
+    /** Records one measured launch. `LaunchTimer` calls this for you. */
+    @BugeyeInternalApi
+    public fun recordLaunchSample(sample: LaunchSample) {
+        runtime?.recordLaunchSample(sample)
+    }
+
+    private class FlagsRegistration(private val listener: FlagsListener) : AutoCloseable {
+        private var handle: AutoCloseable? = null
+
+        fun attach(runtime: BugeyeRuntime) {
+            handle = runtime.addFlagsListener(listener)
+        }
+
+        override fun close() {
+            synchronized(lock) {
+                flagRegistrations -= this
+                handle?.close()
+                handle = null
+            }
+        }
+    }
+}

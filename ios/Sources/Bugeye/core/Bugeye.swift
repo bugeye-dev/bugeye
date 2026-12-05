@@ -154,7 +154,7 @@ public enum Bugeye {
     }
 
     /// Adds a breadcrumb line to Logs → Crashes.
-    public static func logBreadcrumb(_ message: String) {
+    public static func leaveBreadcrumb(_ message: String) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         CrashLog.shared.breadcrumb(message)
     }

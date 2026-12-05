@@ -90,7 +90,7 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertFalse(Bugeye.isEnabled("never-registered"))
         Bugeye.logError(type: "T", message: "m")
         Bugeye.logError(NSError(domain: "d", code: 1))
-        Bugeye.logBreadcrumb("b")
+        Bugeye.leaveBreadcrumb("b")
         Bugeye.logEvent("e")
         Bugeye.logSdkEvent(sdk: "S", name: "n")
         Bugeye.setGlobalProperties(["a": 1])

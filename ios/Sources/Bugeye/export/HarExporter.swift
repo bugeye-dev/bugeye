@@ -8,22 +8,76 @@ struct HarExporter {
     var masked = true
     var creatorVersion = Bugeye.version
 
-    /// The HAR document as JSON, entries ordered by start time (oldest first).
+    private static let jsonOptions: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+
+    /// The whole HAR document in memory, entries ordered by start time (oldest first). Exports use
+    /// ``write(_:to:)``, which writes the same bytes one entry at a time; this stays for small inputs
+    /// and as the reference the streaming output is checked against.
     func data(for exchanges: [HttpExchange]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: document(for: exchanges),
-                                   options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        try JSONSerialization.data(withJSONObject: document(for: exchanges), options: Self.jsonOptions)
     }
 
     func document(for exchanges: [HttpExchange]) -> [String: Any] {
-        // Input is usually newest first, so a later index is older on a tie.
-        let ordered = exchanges.enumerated()
-            .sorted { ($0.element.startedAt, -$0.offset) < ($1.element.startedAt, -$1.offset) }
-            .map(\.element)
         return ["log": [
             "version": "1.2",
             "creator": ["name": "Bugeye", "version": creatorVersion],
-            "entries": ordered.map(entry(for:))
+            "entries": Self.ordered(exchanges).map(entry(for:))
         ] as [String: Any]]
+    }
+
+    /// Oldest first. Input is usually newest first, so a later index is older on a tie.
+    private static func ordered(_ exchanges: [HttpExchange]) -> [HttpExchange] {
+        exchanges.enumerated()
+            .sorted { ($0.element.startedAt, -$0.offset) < ($1.element.startedAt, -$1.offset) }
+            .map(\.element)
+    }
+
+    /// Writes the document to `sink` in pieces, byte for byte what ``data(for:)`` returns. Only one
+    /// entry is built at a time, so memory stays near the size of the largest exchange whatever the
+    /// number of exchanges. Errors from `sink` (a full disk, for one) are rethrown.
+    func write(_ exchanges: [HttpExchange], to sink: (Data) throws -> Void) throws {
+        let creator = try JSONSerialization.data(withJSONObject: ["name": "Bugeye", "version": creatorVersion],
+                                                 options: Self.jsonOptions)
+        try sink(Data("{\n  \"log\" : {\n    \"creator\" : ".utf8))
+        try sink(Self.indented(creator, by: 4))
+        try sink(Data(",\n    \"entries\" : [\n".utf8))
+        let ordered = Self.ordered(exchanges)
+        if ordered.isEmpty { try sink(Data("\n".utf8)) }
+        for (index, exchange) in ordered.enumerated() {
+            try autoreleasepool {
+                let json = try JSONSerialization.data(withJSONObject: entry(for: exchange), options: Self.jsonOptions)
+                var piece = Data("      ".utf8)
+                piece.append(Self.indented(json, by: 6))
+                piece.append(Data((index + 1 < ordered.count ? ",\n" : "\n").utf8))
+                try sink(piece)
+            }
+        }
+        try sink(Data("    ],\n    \"version\" : \"1.2\"\n  }\n}".utf8))
+    }
+
+    /// `data` with `width` spaces after every line break except before a blank line. JSON text has
+    /// no raw line break inside a string.
+    private static func indented(_ data: Data, by width: Int) -> Data {
+        let padding = Data(repeating: UInt8(ascii: " "), count: width)
+        var result = Data()
+        result.reserveCapacity(data.count + data.count / 16)
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            var start = 0
+            while start < raw.count {
+                // Lines are short next to the body strings, so jump from one line break to the next.
+                var end = raw.count
+                if let found = memchr(raw.baseAddress! + start, Int32(UInt8(ascii: "\n")), raw.count - start) {
+                    end = raw.baseAddress!.distance(to: UnsafeRawPointer(found)) + 1
+                }
+                result.append(raw.baseAddress!.advanced(by: start).assumingMemoryBound(to: UInt8.self), count: end - start)
+                // Foundation leaves the blank line inside an empty array or object unindented.
+                if raw[end - 1] == UInt8(ascii: "\n"), end < raw.count, raw[end] != UInt8(ascii: "\n") {
+                    result.append(padding)
+                }
+                start = end
+            }
+        }
+        return result
     }
 
     // MARK: - Entry

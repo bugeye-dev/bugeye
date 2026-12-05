@@ -90,8 +90,9 @@ struct TrafficListView: View {
     private func exportHAR(_ calls: [HttpExchange]) {
         let app = SessionManifest.App.current()
         DispatchQueue.global(qos: .userInitiated).async {
-            let url = try? ExportFiles.write(HarExporter(masked: true).data(for: calls),
-                                             named: ExportFiles.name(app: app, at: Date(), extension: "har"))
+            let url = try? ExportFiles.write(named: ExportFiles.name(app: app, at: Date(), extension: "har")) { handle in
+                try HarExporter(masked: true).write(calls) { try handle.write(contentsOf: $0) }
+            }
             DispatchQueue.main.async {
                 if let url {
                     OverlayPresenter.shared.share(fileURL: url)

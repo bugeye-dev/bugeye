@@ -30,7 +30,7 @@ final class EventLogTests: XCTestCase {
 
     func testCopyJSONCarriesPropertiesAndDeliveries() throws {
         let delivery = EventDelivery(
-            destination: "Warehouse", status: .sentWithChanges, notes: ["trimmed"], droppedKeys: ["x"])
+            destination: "Warehouse", status: .sentWithChanges, droppedKeys: ["x"], notes: ["trimmed"])
         let json = try XCTUnwrap(
             JSONSerialization.jsonObject(with: Data(entry("n", deliveries: [delivery]).json.utf8)) as? [String: Any])
         XCTAssertEqual(json["properties"] as? [String: String], ["k": "v"])

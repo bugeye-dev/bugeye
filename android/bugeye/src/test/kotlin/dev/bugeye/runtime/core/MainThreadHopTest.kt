@@ -9,7 +9,6 @@ import org.junit.Test
 
 class MainThreadHopTest {
 
-    /** A thread standing in for the main thread; everything posted to it runs there, in order. */
     private val main = Executors.newSingleThreadExecutor { task -> Thread(task, "fake-main").also { it.isDaemon = true } }
     private var mainThread: Thread? = null
 

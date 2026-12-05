@@ -29,10 +29,6 @@ import dev.bugeye.runtime.storage.PrefsSource
 import dev.bugeye.runtime.webview.WebVisit
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Owns the tools' lifetime inside the host app: holds every store, posts the entry notification
- * and launches the UI. Built once, after `Application.onCreate`, by [DefaultRuntime].
- */
 internal class BugeyeHub(private val application: Application, private val state: RuntimeState) : RuntimeHub {
 
     val traffic = TrafficLog()
@@ -50,7 +46,7 @@ internal class BugeyeHub(private val application: Application, private val state
 
     private val entryPoints = EntryPoints(application, onBackground = ::flushStores)
 
-    /** The app left the foreground: write what the coalescing stores still hold. */
+    /** Flushes the coalescing stores, since the process may be killed in the background. */
     private fun flushStores() {
         webTrail.flush()
         launchStats.flush()
@@ -63,22 +59,19 @@ internal class BugeyeHub(private val application: Application, private val state
         ExportLifecycle.onStart(application)
     }
 
-    /** Applies the settings that can change while running: the accent and every entry point. */
     override fun applyConfig() {
         val current = config
         current.accent?.let { BugeyeTheme.accent = Color(it) }
         entryPoints.apply(current)
     }
 
-    /** Posts the entry notification now, for after the user grants the notification permission. */
     fun refreshNotification() = entryPoints.refreshNotification()
 
     private val mainThread = MainThreadHop.toMainLooper()
 
-    /** Opens the tools. Any thread: the work happens on the main thread, where the activity state lives. */
+    /** Any thread. The work hops to the main thread, where the activity state lives. */
     override fun open(context: Context?) = mainThread.run { openNow(context) }
 
-    /** Closes the tools. Any thread: the activity is finished on the main thread. */
     override fun close() = mainThread.run { BugeyeHostActivity.current?.finish() }
 
     private fun openNow(context: Context?) {

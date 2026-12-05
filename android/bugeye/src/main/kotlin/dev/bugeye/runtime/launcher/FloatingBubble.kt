@@ -30,11 +30,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeTheme
 
-/**
- * Owns the floating bubbles: one [BubbleView] on the decor view of each resumed host activity (more
- * than one in multi-window). It is never attached to [BugeyeHostActivity], which is what hides it
- * while the tools are open.
- */
+/** Never attached to [BugeyeHostActivity], which is what hides the bubble while the tools are open. */
 internal class FloatingBubble(
     private val context: Context,
     private val onOpen: (Activity) -> Unit,
@@ -67,7 +63,6 @@ internal class FloatingBubble(
         attached[activity] = bubble
     }
 
-    /** Removes the bubble from [activity], or from every activity when [activity] is null. */
     fun hide(activity: Activity? = null) {
         if (activity != null) detach(activity) else attached.keys.toList().forEach(::detach)
     }
@@ -94,10 +89,7 @@ internal class FloatingBubble(
     }
 }
 
-/**
- * The bubble itself: a plain [View] so it works in any activity, Compose or not. It rests against
- * a side edge, can be dragged, and reports where it was dropped.
- */
+/** A plain [View] so it works in any activity, Compose or not. */
 @SuppressLint("ViewConstructor")
 internal class BubbleView(
     context: Context,
@@ -268,7 +260,6 @@ internal class BubbleView(
         translationY = y.toFloat()
     }
 
-    /** The window minus system bars and display cutouts. */
     private fun area(): BubbleArea {
         val parentView = parent as? View
         val width = parentView?.width ?: 0

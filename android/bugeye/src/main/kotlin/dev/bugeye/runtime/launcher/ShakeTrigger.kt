@@ -7,11 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.core.content.ContextCompat
 
-/**
- * Listens to the accelerometer and calls [onShake] when [ShakeDetector] sees a shake. The sensor
- * is only registered between [start] and [stop], which [EntryPoints] ties to the app having a
- * started activity, so a backgrounded app costs nothing.
- */
+/** The sensor is registered only between [start] and [stop], so a backgrounded app costs nothing. */
 internal class ShakeTrigger(
     context: Context,
     private val onShake: () -> Unit,

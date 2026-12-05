@@ -9,10 +9,7 @@ import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
 
-/**
- * What [DefaultRuntime] needs from the hub: the calls it buffers until the hub exists, plus the
- * start and configuration hooks. A seam so the buffering can be tested without Android.
- */
+/** A seam so the buffering can be tested without Android. */
 internal interface RuntimeHub {
     fun start()
     fun applyConfig()

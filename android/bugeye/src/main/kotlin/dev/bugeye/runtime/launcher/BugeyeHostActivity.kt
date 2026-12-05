@@ -9,13 +9,11 @@ import androidx.activity.enableEdgeToEdge
 import dev.bugeye.runtime.core.HubScreen
 import dev.bugeye.runtime.export.ExportLifecycle
 
-/** Hosts the tools UI in a single activity; each tool is a destination inside [HubScreen]. */
 internal class BugeyeHostActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         current = this
-        // Edge-to-edge is mandatory at recent target SDKs, so it is opted into explicitly and the
-        // bar icons pinned light: this UI is always dark, whatever the host theme resolves to.
+        // Edge-to-edge is mandatory at recent target SDKs. Bar icons stay light, as this UI is always dark.
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),

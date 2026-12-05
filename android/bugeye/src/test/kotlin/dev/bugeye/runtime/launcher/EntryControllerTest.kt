@@ -42,7 +42,6 @@ class EntryControllerTest {
 
         actions.log.clear()
         controller.apply(config())
-        // The shortcut is removed because this run had added it; the notification is cancelled.
         assertEquals(listOf("cancel", "shortcut-", "shake-", "bubble-*"), actions.log)
     }
 
@@ -51,7 +50,6 @@ class EntryControllerTest {
         controller.apply(config())
         assertEquals(listOf("cancel", "shortcut-", "shake-", "bubble-*"), actions.log)
 
-        // Once it is off, applying again does not touch the shortcuts.
         actions.log.clear()
         controller.apply(config())
         assertEquals(listOf("cancel", "shake-", "bubble-*"), actions.log)
@@ -108,7 +106,6 @@ class EntryControllerTest {
         assertEquals(listOf("bubble+a", "bubble+b"), actions.log)
         assertEquals("b", controller.front)
 
-        // Pausing one window leaves the other one's bubble alone and makes it the front.
         actions.log.clear()
         controller.onPaused("b")
         assertEquals(listOf("bubble-b"), actions.log)

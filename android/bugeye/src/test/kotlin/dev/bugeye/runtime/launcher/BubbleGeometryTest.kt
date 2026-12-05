@@ -7,7 +7,6 @@ import org.junit.Test
 
 class BubbleGeometryTest {
 
-    // 1000 x 2000 window with a 100px status bar and a 150px navigation bar.
     private val area = BubbleArea(left = 0, top = 100, right = 1000, bottom = 1850)
     private val size = 100
     private val margin = 20
@@ -24,7 +23,6 @@ class BubbleGeometryTest {
 
     @Test
     fun theMidpointSnapsRight() {
-        // Centre exactly on the middle of the area.
         assertTrue(BubbleGeometry.snap(450f, 500f, area, size).onRight)
     }
 

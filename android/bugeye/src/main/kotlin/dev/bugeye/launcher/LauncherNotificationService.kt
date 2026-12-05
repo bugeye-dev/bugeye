@@ -67,7 +67,6 @@ internal object LauncherNotification {
     private const val REQUEST_CODE = 0x0DE7
 
     fun createChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_ID,
             "Bugeye",
@@ -95,7 +94,7 @@ internal object LauncherNotification {
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setVisibility(Notification.VISIBILITY_SECRET)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .build()
     }
 }

@@ -14,10 +14,45 @@ enum BugeyeHub {
 
     private static var installed = false
 
+    /// True once `install()` has actually started Bugeye (not when it was refused).
+    static var isInstalled: Bool { installed }
+
+    /// Whether the release guard lets Bugeye run in this build.
+    static var isAllowedInThisBuild: Bool {
+        ReleaseGuard.allowsInstall(in: .current, allowsAppStoreBuilds: BugeyeConfig.shared.allowsAppStoreBuilds)
+    }
+
     /// Call as early as possible, before the first network request is made.
     static func install() {
-        guard !installed else { return }
+        install(environment: .current)
+    }
+
+    /// `install()` with an injectable build environment.
+    /// - Returns: false when the release guard refused to start.
+    @discardableResult
+    static func install(environment: BuildEnvironment) -> Bool {
+        guard !installed else { return true }
+        guard ReleaseGuard.allowsInstall(in: environment,
+                                         allowsAppStoreBuilds: BugeyeConfig.shared.allowsAppStoreBuilds) else {
+            refuse()
+            return false
+        }
         installed = true
+        startEverything()
+        return true
+    }
+
+    private static var refused = false
+
+    /// Release builds: say so once, and clear a quick action an earlier build registered.
+    private static func refuse() {
+        QuickActionTrigger.unregister()
+        guard !refused else { return }
+        refused = true
+        NSLog("Bugeye: not starting in an App Store build. Set BugeyeConfig.shared.allowsAppStoreBuilds = true to override.")
+    }
+
+    private static func startEverything() {
         let config = BugeyeConfig.shared
         MachStats.recordMainThread()
         LaunchTimer.install()

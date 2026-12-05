@@ -28,13 +28,18 @@ final class PerfOverlay {
     /// At launch: brings the HUD back if it was left on.
     func restoreOnFirstActiveScene() {
         guard isEnabled else { return }
-        OverlayPresenter.shared.onFirstActiveScene { [weak self] _ in self?.show() }
+        OverlayPresenter.shared.onFirstActiveScene { [weak self] host in self?.show(in: host) }
     }
 
     private func show() {
-        guard window == nil,
-              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive }) else { return }
+        guard let host = PresentationHostResolver.live.resolve() else { return }
+        show(in: host)
+    }
+
+    private func show(in host: PresentationHost) {
+        guard window == nil else { return }
+        // Scenes only: the HUD waits for the foreground-active one.
+        if let scene = host.scene, scene.activationState != .foregroundActive { return }
 
         let label = UILabel()
         label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
@@ -52,7 +57,7 @@ final class PerfOverlay {
         container.view.backgroundColor = .clear
         container.view.addSubview(label)
 
-        let overlay = BubbleWindow(windowScene: scene)
+        let overlay = host.makeWindow(BubbleWindow.self)
         overlay.windowLevel = .statusBar
         overlay.backgroundColor = .clear
         overlay.rootViewController = container
@@ -79,7 +84,7 @@ final class PerfOverlay {
     }
 
     private func render(_ sample: PerfMonitor.Sample?) {
-        guard let label, let window, let scene = window.windowScene else { return }
+        guard let label, let window else { return }
         if let sample {
             let fps = sample.fps.map { " · \($0) fps" } ?? ""
             label.text = String(format: "CPU %.0f%% · %.0f MB", sample.cpu, sample.footprintMB) + fps
@@ -90,8 +95,9 @@ final class PerfOverlay {
         }
         // Top center, just under the status bar; resized to the text each second.
         let size = CGSize(width: label.intrinsicContentSize.width + 16, height: 18)
-        let top = scene.statusBarManager?.statusBarFrame.height ?? 44
-        let bounds = scene.coordinateSpace.bounds
+        let scene = window.windowScene
+        let top = scene?.statusBarManager?.statusBarFrame.height ?? 44
+        let bounds = scene?.coordinateSpace.bounds ?? UIScreen.main.bounds
         window.frame = CGRect(x: (bounds.width - size.width) / 2, y: top, width: size.width, height: size.height)
         label.frame = CGRect(origin: .zero, size: size)
     }

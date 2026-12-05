@@ -20,6 +20,10 @@ enum LaunchTimer {
         observers.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { _ in
             sceneDidActivate()
         })
+        // Apps without scenes never post the scene notification.
+        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            if UIApplication.shared.connectedScenes.isEmpty { sceneDidActivate() }
+        })
         observers.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
             backgroundedAt = Date()
         })

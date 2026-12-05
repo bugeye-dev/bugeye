@@ -9,20 +9,31 @@ import WebKit
 /// Bugeye.install()                                   // as early as possible at launch
 /// Bugeye.attach(to: configuration)                   // for each custom URLSessionConfiguration
 /// ```
+/// Nothing runs until `install()` is called, and `install()` refuses to start in App Store builds
+/// (see ``BugeyeConfig/allowsAppStoreBuilds``).
 public enum Bugeye {
 
     // MARK: - Lifecycle
 
     /// Starts every capture source and registers the entry points (floating bubble, shake,
-    /// Home Screen quick action). Call it before the first network request is created: sessions
-    /// built from `URLSessionConfiguration.default` pick the capture up automatically only if
-    /// they are created after this call.
+    /// Home Screen quick action). Call it as early as possible at launch.
+    ///
+    /// Network capture: only `URLSession.shared` is captured automatically. A session you create
+    /// yourself (including one an HTTP library such as Alamofire creates) is captured only if its
+    /// configuration went through ``attach(to:)`` before the session was created, e.g.
+    /// `Session(configuration: configuration)`.
+    ///
+    /// Does nothing, after logging one line, in App Store builds. Debug, Ad Hoc, Enterprise and
+    /// TestFlight builds and the simulator are unaffected. Set
+    /// ``BugeyeConfig/allowsAppStoreBuilds`` to `true` before calling this to override. Apps with
+    /// or without `UIScene` are both supported.
     public static func install() {
         BugeyeHub.install()
     }
 
-    /// Shows the tools above the app.
+    /// Shows the tools above the app. Does nothing unless Bugeye is installed.
     public static func open() {
+        guard BugeyeHub.isInstalled else { return }
         OverlayPresenter.shared.show()
     }
 
@@ -32,7 +43,8 @@ public enum Bugeye {
     }
 
     /// Handles a Home Screen quick action. Call it from `application(_:performActionFor:)`
-    /// (or the scene delegate's equivalent). Returns true when the tools were opened.
+    /// (or the scene delegate's equivalent). Returns true when the tools were opened; false for
+    /// other actions and when Bugeye is not installed.
     @discardableResult
     public static func handleQuickAction(_ item: UIApplicationShortcutItem) -> Bool {
         QuickActionTrigger.handle(item)
@@ -60,9 +72,13 @@ public enum Bugeye {
 
     // MARK: - Network
 
-    /// Routes a session configuration's traffic through the capture. Call it before creating the
-    /// `URLSession`; the protocol list of an existing session cannot be changed.
+    /// Routes a session configuration's traffic through the capture. `URLSession.shared` is
+    /// captured by `install()` alone; every other session needs this call on its configuration
+    /// before the session is created (the protocol list of an existing session cannot be changed),
+    /// for example the configuration you pass to Alamofire's `Session(configuration:)`.
+    /// Does nothing in builds where `install()` refuses to start.
     public static func attach(to configuration: URLSessionConfiguration) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
         var classes = configuration.protocolClasses ?? []
         guard !classes.contains(where: { $0 == NetworkCapture.self }) else { return }
         classes.insert(NetworkCapture.self, at: 0)

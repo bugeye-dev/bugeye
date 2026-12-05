@@ -12,7 +12,7 @@ final class FloatingBubble {
 
     private var window: BubbleWindow?
     private var bubble: UIView?
-    private weak var scene: UIWindowScene?
+    private var host: PresentationHost?
     private var hiddenForThisLaunch = false
     private var idleTimer: Timer?
     private var orientationObserver: NSObjectProtocol?
@@ -33,14 +33,14 @@ final class FloatingBubble {
 
     // MARK: - Lifecycle
 
-    func show(in scene: UIWindowScene) {
+    func show(in host: PresentationHost) {
         guard window == nil, !hiddenForThisLaunch else { return }
-        self.scene = scene
+        self.host = host
 
         let bubble = makeBubble()
         let center = snappedToEdge(storedCenter(in: sceneBounds), in: sceneBounds)
 
-        let overlay = BubbleWindow(windowScene: scene)
+        let overlay = host.makeWindow(BubbleWindow.self)
         overlay.windowLevel = .statusBar
         overlay.backgroundColor = .clear
         overlay.frame = Self.frame(centeredAt: center)
@@ -182,7 +182,7 @@ final class FloatingBubble {
 
     /// The scene's own bounds — reliable immediately, unlike a freshly created window's bounds.
     private var sceneBounds: CGRect {
-        scene?.coordinateSpace.bounds ?? UIScreen.main.bounds
+        host?.bounds ?? UIScreen.main.bounds
     }
 
     private static func frame(centeredAt center: CGPoint) -> CGRect {

@@ -1,0 +1,66 @@
+package dev.bugeye.runtime.launcher
+
+import android.app.Activity
+import android.app.Application
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import dev.bugeye.BugeyeConfig
+
+/**
+ * Every way into the tools besides calling `Bugeye.open`: the notification. Each follows its
+ * flag in [BugeyeConfig] and can be switched on or off while the app runs. Foreground tracking
+ * uses plain activity lifecycle callbacks.
+ */
+internal class EntryPoints(private val application: Application) : Application.ActivityLifecycleCallbacks {
+
+    private val main = Handler(Looper.getMainLooper())
+
+    private var config = BugeyeConfig()
+    private var startedCount = 0
+    private var registered = false
+
+    /** Begins tracking activities and applies [initial]. */
+    fun start(initial: BugeyeConfig) {
+        onMain {
+            if (!registered) {
+                registered = true
+                application.registerActivityLifecycleCallbacks(this)
+            }
+            applyNow(initial)
+        }
+    }
+
+    /** Applies a changed configuration: adds or removes each entry point as needed. */
+    fun apply(updated: BugeyeConfig) = onMain { applyNow(updated) }
+
+    private fun applyNow(updated: BugeyeConfig) {
+        config = updated
+
+        if (updated.showNotification) LauncherNotification.post(application) else LauncherNotification.cancel(application)
+
+    }
+
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)
+    }
+
+    override fun onActivityStarted(activity: Activity) {
+        startedCount++
+        if (startedCount == 1) {
+            // Android 14 lets users dismiss ongoing notifications; restore it on return.
+            if (config.showNotification) LauncherNotification.repostIfMissing(application)
+        }
+    }
+
+    override fun onActivityStopped(activity: Activity) {
+        startedCount = (startedCount - 1).coerceAtLeast(0)
+    }
+
+    override fun onActivityResumed(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) = Unit
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
+}

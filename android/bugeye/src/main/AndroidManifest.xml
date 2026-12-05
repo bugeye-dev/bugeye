@@ -2,19 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Lets the entry notification show on Android 13+. Merges into debug builds only, because the
+         runtime is added with debugImplementation. Without the grant the notification is skipped. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
-
-        <service
-            android:name="dev.bugeye.runtime.launcher.LauncherNotificationService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Debug-only in-app developer tools entry point" />
-        </service>
 
         <activity
             android:name="dev.bugeye.runtime.launcher.BugeyeHostActivity"

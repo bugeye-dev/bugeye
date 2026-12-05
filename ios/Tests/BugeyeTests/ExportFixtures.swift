@@ -49,15 +49,15 @@ enum ExportFixtures {
         hop.isRedirectHop = true
         let pending = exchange(url: "https://api.example.test/v1/slow", at: 6)
 
-        let events = [EventEntry(name: "checkout_started", kind: "event", timestamp: base.addingTimeInterval(1),
+        let events = [EventEntry(name: "checkout_started", timestamp: base.addingTimeInterval(1),
                                  properties: ["plan": "pro", "authToken": "t-1"],
                                  deliveries: [EventDelivery(destination: "analytics"),
                                               EventDelivery(destination: "ads", status: .notSent, notes: ["consent off"],
                                                             droppedKeys: ["plan"])]),
-                      EventEntry(name: "Home", kind: "screen", timestamp: base, properties: [:], deliveries: [])]
-        let sdk = [SdkEvent(sdk: "mixpanel", name: "Tap", timestamp: base.addingTimeInterval(2), distinctId: "u-9",
-                            uuid: "0F8D5A04-0000-4000-8000-000000000001", isAutomatic: false,
-                            properties: [.init(key: "button", value: "buy", group: "Event properties")])]
+                      EventEntry(name: "Home", category: "screen", timestamp: base, properties: [:], deliveries: [])]
+        let sdk = [EventEntry(name: "Tap", source: "mixpanel", timestamp: base.addingTimeInterval(2),
+                              properties: ["button": "buy"],
+                              meta: ["distinctId": "u-9", "uuid": "0F8D5A04-0000-4000-8000-000000000001", "isAutomatic": false])]
         let crashes = [CrashEntry(kind: .handledError, type: "URLError", message: "offline", stackTrace: "frame 0",
                                   threadName: "main", timestamp: base.addingTimeInterval(3)),
                        CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "opened cart", stackTrace: nil,
@@ -68,7 +68,7 @@ enum ExportFixtures {
         visit.navigations = [.init(url: "https://app.example.test/?token=zzz", phase: .finished, timestamp: base)]
         return SessionSnapshot(
             exchanges: [pending, hop, mocked, failed, image, login],
-            events: events, sdkEvents: sdk, crashes: crashes, webVisits: [visit],
+            events: events + sdk, crashes: crashes, webVisits: [visit],
             launchSamples: [SpecLaunchSample(metric: "coldStart", durationMs: 900, timestamp: base),
                             SpecLaunchSample(metric: "fullyDrawn", durationMs: 1400, timestamp: base)],
             flagOverrides: ["new_checkout": true],

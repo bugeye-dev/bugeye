@@ -4,7 +4,6 @@ import Foundation
 struct SessionSnapshot {
     var exchanges: [HttpExchange] = []
     var events: [EventEntry] = []
-    var sdkEvents: [SdkEvent] = []
     /// Newest first, as the log holds them.
     var crashes: [CrashEntry] = []
     /// Newest first.
@@ -20,8 +19,7 @@ struct SessionSnapshot {
                                            timestamp: $0.timestamp, prewarmed: $0.prewarmed) }
         }.sorted { $0.timestamp < $1.timestamp }
         return SessionSnapshot(exchanges: TrafficLog.shared.transactions,
-                               events: EventLog.shared.records,
-                               sdkEvents: SdkEventLog.shared.eventsBySdk.values.flatMap { $0 },
+                               events: EventLog.shared.records + SdkEventLog.shared.eventsBySdk.values.flatMap { $0 },
                                crashes: CrashLog.shared.records,
                                webVisits: WebTrail.shared.sessions,
                                launchSamples: launch,

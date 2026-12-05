@@ -1,20 +1,19 @@
 import Foundation
 
-/// Maps `EventEntry` and `SdkEvent` to the spec `bugeye/events` document (`spec/README.md`, event).
+/// Maps `EventEntry` to the spec `bugeye/events` document (`spec/README.md`, event).
 struct EventsExporter {
     var masked = true
 
-    func data(events: [EventEntry], sdkEvents: [SdkEvent]) throws -> Data {
-        try JSONSerialization.data(withJSONObject: document(events: events, sdkEvents: sdkEvents),
+    func data(events: [EventEntry]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: document(events: events),
                                    options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
     /// `{format, version, events}`, oldest first.
-    func document(events: [EventEntry], sdkEvents: [SdkEvent]) -> [String: Any] {
-        let mapped = events.map { ($0.timestamp, record(for: $0)) } + sdkEvents.map { ($0.timestamp, record(for: $0)) }
-        return ["format": "bugeye/events", "version": SpecFile.supportedVersion,
-                "events": mapped.enumerated().sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
-                    .map(\.element.1)]
+    func document(events: [EventEntry]) -> [String: Any] {
+        ["format": "bugeye/events", "version": SpecFile.supportedVersion,
+         "events": events.enumerated().sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
+            .map { record(for: $0.element) }]
     }
 
     /// One event as `events.json` holds it. Also what "Copy JSON" copies, so both outputs share this code.
@@ -24,17 +23,16 @@ struct EventsExporter {
             "timestamp": SpecJSON.milliseconds(entry.timestamp),
             "name": entry.name,
             "properties": properties(entry.properties),
-            "source": "app"
+            "source": entry.source
         ]
-        if entry.kind != "event" { record["category"] = entry.kind }
+        if let category = entry.category { record["category"] = category }
+        if !entry.meta.isEmpty { record["meta"] = properties(entry.meta) }
         if !entry.deliveries.isEmpty { record["deliveries"] = entry.deliveries.map(delivery(for:)) }
         return record
     }
 
     /// The record as pretty-printed JSON text, for the clipboard.
     func json(for entry: EventEntry) -> String { Self.text(record(for: entry), fallback: entry.name) }
-
-    func json(for event: SdkEvent) -> String { Self.text(record(for: event), fallback: event.name) }
 
     /// A property map as JSON text, masked like event properties.
     func json(properties: [String: EventValue]) -> String {
@@ -51,24 +49,11 @@ struct EventsExporter {
 
     private func delivery(for delivery: EventDelivery) -> [String: Any] {
         var result: [String: Any] = ["destination": delivery.destination, "status": delivery.status.rawValue]
+        if let sentName = delivery.sentName { result["sentName"] = sentName }
+        if let sent = delivery.sentProperties { result["sentProperties"] = properties(sent) }
         if !delivery.notes.isEmpty { result["notes"] = delivery.notes }
         if !delivery.droppedKeys.isEmpty { result["droppedKeys"] = delivery.droppedKeys }
         return result
-    }
-
-    func record(for event: SdkEvent) -> [String: Any] {
-        var meta: [String: Any] = ["isAutomatic": event.isAutomatic]
-        if let distinctId = event.distinctId { meta["distinctId"] = distinctId }
-        if let uuid = event.uuid { meta["uuid"] = uuid }
-        return [
-            "id": SpecJSON.string(event.id),
-            "timestamp": SpecJSON.milliseconds(event.timestamp),
-            "name": event.name,
-            "properties": properties(Dictionary(event.properties.map { ($0.key, EventValue.string($0.value)) },
-                                                uniquingKeysWith: { _, last in last })),
-            "source": event.sdk,
-            "meta": meta
-        ]
     }
 
     private func properties(_ map: [String: EventValue]) -> [String: Any] {

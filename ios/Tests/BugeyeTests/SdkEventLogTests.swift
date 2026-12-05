@@ -3,10 +3,9 @@ import XCTest
 
 final class SdkEventLogTests: XCTestCase {
 
-    private func event(sdk: String, name: String, properties: [SdkEvent.Property] = [],
-                       automatic: Bool = false) -> SdkEvent {
-        SdkEvent(sdk: sdk, name: name, timestamp: Date(), distinctId: "42", uuid: "u-1",
-                 isAutomatic: automatic, properties: properties)
+    private func event(sdk: String, name: String, properties: [String: EventValue] = [:],
+                       meta: [String: EventValue] = [:]) -> EventEntry {
+        EventEntry(name: name, source: sdk, timestamp: Date(), properties: properties, meta: meta)
     }
 
     func testStoreKeepsEachSDKSeparateAndCapped() {
@@ -23,32 +22,52 @@ final class SdkEventLogTests: XCTestCase {
         XCTAssertEqual(log.sdks, ["Alpha", "Beta"])
     }
 
-    func testCopyJSONIsTheFinalPropertyMap() throws {
-        let sdkEvent = event(sdk: "Alpha", name: "x", properties: [
-            .init(key: "a", value: "1", group: "Event properties"),
-            .init(key: "b", value: "2", group: "Global properties")])
+    func testCopyJSONCarriesSourceMetaAndTypedProperties() throws {
+        let sdkEvent = event(sdk: "Alpha", name: "x", properties: ["a": 1, "b": true],
+                             meta: ["distinctId": "42", "isAutomatic": false])
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sdkEvent.json.utf8)) as? [String: Any])
-        XCTAssertEqual(json["properties"] as? [String: String], ["a": "1", "b": "2"])
+        XCTAssertEqual(json["source"] as? String, "Alpha")
+        XCTAssertEqual(json["properties"] as? NSDictionary, ["a": 1, "b": true])
         XCTAssertEqual((json["meta"] as? [String: Any])?["distinctId"] as? String, "42")
-        XCTAssertEqual(sdkEvent.groups, ["Event properties", "Global properties"])
-        XCTAssertEqual(sdkEvent.properties(in: "Global properties").map(\.key), ["b"])
+        XCTAssertEqual((json["meta"] as? [String: Any])?["isAutomatic"] as? Bool, false)
     }
 
     func testSearchMatchesNamesKeysAndValues() {
-        let sdkEvent = event(sdk: "Alpha", name: "Checkout", properties: [.init(key: "plan", value: "gold", group: "g")])
+        let sdkEvent = event(sdk: "Alpha", name: "Checkout", properties: ["plan": "gold"])
         XCTAssertTrue(sdkEvent.matches(query: "check"))
         XCTAssertTrue(sdkEvent.matches(query: "PLAN"))
         XCTAssertTrue(sdkEvent.matches(query: "gold"))
         XCTAssertFalse(sdkEvent.matches(query: "silver"))
     }
 
-    func testFacadeFlattensPropertiesIntoGroups() {
+    func testAutomaticComesFromMeta() {
+        XCTAssertTrue(event(sdk: "A", name: "n", meta: ["isAutomatic": true]).isAutomatic)
+        XCTAssertFalse(event(sdk: "A", name: "n", meta: ["isAutomatic": false]).isAutomatic)
+        XCTAssertFalse(event(sdk: "A", name: "n").isAutomatic)
+    }
+
+    func testLogEventWithAnSdkSourceGoesToTheLiveStore() {
         let before = SdkEventLog.shared.records(for: "TestSDK").count
-        Bugeye.logSdkEvent(sdk: "TestSDK", name: "n", properties: ["Event": ["k": 3], "Global": ["g": true]])
+        let appBefore = EventLog.shared.records.count
+        Bugeye.logEvent("n", properties: ["k": 3], source: "TestSDK",
+                        meta: ["distinctId": "u", "uuid": "id-1", "isAutomatic": true])
         drainMain()
         let latest = SdkEventLog.shared.records(for: "TestSDK").first
         XCTAssertEqual(SdkEventLog.shared.records(for: "TestSDK").count, before + 1)
-        XCTAssertEqual(latest?.properties(in: "Event").first?.value, "3")
-        XCTAssertEqual(latest?.properties(in: "Global").first?.value, "true")
+        XCTAssertEqual(EventLog.shared.records.count, appBefore, "not an app event")
+        XCTAssertEqual(latest?.properties, ["k": 3])
+        XCTAssertEqual(latest?.meta, ["distinctId": "u", "uuid": "id-1", "isAutomatic": true])
+    }
+
+    func testLogEventRecordsCategoryAndDeliveries() {
+        Bugeye.logEvent("cat-event", properties: ["k": 1], category: "commerce",
+                        deliveries: [EventDelivery(destination: "a", status: .sentWithChanges,
+                                                   sentName: "Cat", sentProperties: ["k": 1, "extra": true])])
+        drainMain()
+        let latest = EventLog.shared.records.first { $0.name == "cat-event" }
+        XCTAssertEqual(latest?.category, "commerce")
+        XCTAssertEqual(latest?.source, "app")
+        XCTAssertEqual(latest?.deliveries.first?.sentName, "Cat")
+        XCTAssertEqual(latest?.deliveries.first?.sentProperties, ["k": 1, "extra": true])
     }
 }

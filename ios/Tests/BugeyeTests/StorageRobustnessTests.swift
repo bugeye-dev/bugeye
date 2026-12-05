@@ -92,7 +92,7 @@ final class StorageRobustnessTests: XCTestCase {
         Bugeye.logError(NSError(domain: "d", code: 1))
         Bugeye.leaveBreadcrumb("b")
         Bugeye.logEvent("e")
-        Bugeye.logSdkEvent(sdk: "S", name: "n")
+        Bugeye.logEvent("n", source: "S", meta: ["isAutomatic": false])
         Bugeye.setGlobalProperties(["a": 1])
         Bugeye.markFullyDrawn()
         Bugeye.close()

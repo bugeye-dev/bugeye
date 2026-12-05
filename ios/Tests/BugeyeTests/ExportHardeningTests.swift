@@ -166,7 +166,7 @@ final class ExportHardeningTests: XCTestCase {
     // MARK: Copy JSON is the masked export record
 
     func testCopyJSONIsTheMaskedExportRecord() throws {
-        let entry = EventEntry(name: "login", kind: "screen", timestamp: ExportFixtures.base,
+        let entry = EventEntry(name: "login", category: "screen", timestamp: ExportFixtures.base,
                                properties: ["authToken": "t-1", "plan": "pro"],
                                deliveries: [EventDelivery(destination: "ads", status: .notSent, notes: ["consent"], droppedKeys: ["plan"])])
         let copied = try jsonObject(Data(entry.json.utf8))
@@ -180,9 +180,9 @@ final class ExportHardeningTests: XCTestCase {
     }
 
     func testSdkEventCopyJSONUsesTheSameShapeAndMasks() throws {
-        let event = SdkEvent(sdk: "mixpanel", name: "Tap", timestamp: ExportFixtures.base, distinctId: "u-9",
-                             uuid: nil, isAutomatic: false,
-                             properties: [.init(key: "password", value: "hunter2", group: "Event"), .init(key: "button", value: "buy", group: "Event")])
+        let event = EventEntry(name: "Tap", source: "mixpanel", timestamp: ExportFixtures.base,
+                               properties: ["password": "hunter2", "button": "buy"],
+                               meta: ["distinctId": "u-9", "isAutomatic": false])
         let copied = try jsonObject(Data(event.json.utf8))
         XCTAssertEqual(copied["source"] as? String, "mixpanel")
         XCTAssertEqual(copied["properties"] as? [String: String], ["password": Redactor.mask, "button": "buy"])

@@ -110,8 +110,59 @@ final class EventValueTests: XCTestCase {
         XCTAssertGreaterThan(checked, 3)
     }
 
+    func testWholeEventFixturesRoundTripThroughTheEntryAndExporter() throws {
+        let directory = specDirectory.appendingPathComponent("fixtures/valid")
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("event") }
+        var checked = 0
+        for file in files {
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            let records = (object["events"] as? [[String: Any]]) ?? [object]
+            for record in records {
+                var expected = record
+                if expected["source"] == nil { expected["source"] = "app" }
+                if (expected["deliveries"] as? [Any])?.isEmpty == true { expected["deliveries"] = nil }
+                let written = EventsExporter(masked: false).record(for: try entry(from: record))
+                XCTAssertEqual(NSDictionary(dictionary: written), NSDictionary(dictionary: expected), file.lastPathComponent)
+                checked += 1
+            }
+        }
+        XCTAssertGreaterThan(checked, 4)
+    }
+
+    private func entry(from record: [String: Any]) throws -> EventEntry {
+        let deliveries = (record["deliveries"] as? [[String: Any]] ?? []).map { raw in
+            EventDelivery(destination: raw["destination"] as? String ?? "",
+                          status: EventDelivery.Status(rawValue: raw["status"] as? String ?? "") ?? .sent,
+                          notes: raw["notes"] as? [String] ?? [], droppedKeys: raw["droppedKeys"] as? [String] ?? [],
+                          sentName: raw["sentName"] as? String, sentProperties: raw["sentProperties"] as? [String: Any])
+        }
+        return EventEntry(id: try XCTUnwrap(UUID(uuidString: record["id"] as? String ?? "")),
+                          name: record["name"] as? String ?? "", category: record["category"] as? String,
+                          source: record["source"] as? String ?? "app",
+                          timestamp: SpecJSON.date(milliseconds: (record["timestamp"] as? NSNumber)?.int64Value ?? 0),
+                          properties: EventValue.properties(from: record["properties"] as? [String: Any] ?? [:]),
+                          meta: EventValue.properties(from: record["meta"] as? [String: Any] ?? [:]),
+                          deliveries: deliveries)
+    }
+
+    func testSentPropertiesAreMaskedAtDepthToo() throws {
+        let delivery = EventDelivery(destination: "d", status: .sentWithChanges, sentName: "N",
+                                     sentProperties: ["auth": ["token": "t"], "ok": 1])
+        let entry = EventEntry(name: "n", timestamp: ExportFixtures.base, deliveries: [delivery])
+        let record = EventsExporter(masked: true).record(for: entry)
+        let sent = try XCTUnwrap((record["deliveries"] as? [[String: Any]])?.first?["sentProperties"] as? [String: Any])
+        XCTAssertEqual(NSDictionary(dictionary: sent), ["auth": Redactor.mask, "ok": 1] as NSDictionary)
+    }
+
+    func testMetaIsMaskedToo() throws {
+        let entry = EventEntry(name: "n", source: "sdk", timestamp: ExportFixtures.base, meta: ["apiKey": "k", "distinctId": "u"])
+        let meta = try XCTUnwrap(EventsExporter(masked: true).record(for: entry)["meta"] as? [String: Any])
+        XCTAssertEqual(NSDictionary(dictionary: meta), ["apiKey": Redactor.mask, "distinctId": "u"] as NSDictionary)
+    }
+
     func testTypesSurviveTheExportedJson() throws {
-        let entry = EventEntry(name: "typed", kind: "event", timestamp: ExportFixtures.base,
+        let entry = EventEntry(name: "typed", timestamp: ExportFixtures.base,
                                properties: EventValue.properties(from: ["n": 1, "f": 2.5, "b": false, "z": NSNull(),
                                                                          "big": Int64(9_007_199_254_740_993), "s": "1"]),
                                deliveries: [])
@@ -155,7 +206,7 @@ final class EventValueTests: XCTestCase {
     }
 
     func testExportMasksNestedValuesAndKeepsTypes() throws {
-        let entry = EventEntry(name: "login", kind: "event", timestamp: ExportFixtures.base,
+        let entry = EventEntry(name: "login", timestamp: ExportFixtures.base,
                                properties: EventValue.properties(from: ["req": ["headers": ["authorization": "Bearer x", "n": 3]]]),
                                deliveries: [])
         let masked = try XCTUnwrap(EventsExporter(masked: true).record(for: entry)["properties"] as? [String: Any])
@@ -167,7 +218,7 @@ final class EventValueTests: XCTestCase {
     // MARK: Search
 
     func testSearchFindsPropertyKeysAndNestedValues() {
-        let entry = EventEntry(name: "n", kind: "event", timestamp: Date(),
+        let entry = EventEntry(name: "n", timestamp: Date(),
                                properties: EventValue.properties(from: ["plan": "gold", "cart": ["items": [["sku": "ABC-1"]]], "count": 42]),
                                deliveries: [])
         XCTAssertTrue(entry.matches(query: "GOLD"))

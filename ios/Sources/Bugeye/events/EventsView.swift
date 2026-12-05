@@ -16,7 +16,7 @@ struct EventsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(text: $query, placeholder: "Search name, kind, destination, property")
+            SearchField(text: $query, placeholder: "Search name, category, destination, property")
             HStack {
                 Text("\(filtered.count) of \(store.records.count) events")
                     .font(.caption)
@@ -114,9 +114,9 @@ struct EventRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Text(record.kind)
+                Text(record.category ?? "event")
                     .font(.caption2.weight(.bold))
-                    .foregroundColor(BugeyeTheme.kindColor(record.kind))
+                    .foregroundColor(BugeyeTheme.kindColor(record.category))
                 Text(record.name)
                     .font(.footnote.weight(.medium))
                     .foregroundColor(BugeyeTheme.textPrimary)
@@ -154,7 +154,7 @@ struct EventDetailView: View {
                         .font(.headline)
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .textSelection(.enabled)
-                    Text([event.kind, EventEntry.formatter.string(from: event.timestamp)]
+                    Text([event.category ?? "event", EventEntry.formatter.string(from: event.timestamp)]
                         .joined(separator: "  ·  "))
                         .font(.caption)
                         .foregroundColor(BugeyeTheme.textSecondary)
@@ -183,6 +183,11 @@ struct EventDetailView: View {
                     TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
                 }
 
+                if !event.meta.isEmpty {
+                    SectionTitle("Meta (\(event.meta.count))")
+                    TypedValueList(pairs: event.meta.sorted { $0.key < $1.key })
+                }
+
                 Text("Global properties are merged onto events by the host after this point, so they may not be listed here — see Global properties.")
                     .font(.caption)
                     .foregroundColor(BugeyeTheme.textSecondary)
@@ -208,6 +213,14 @@ struct EventDetailView: View {
                 Text(note)
                     .font(.caption)
                     .foregroundColor(BugeyeTheme.textSecondary)
+            }
+            if let sentName = delivery.sentName {
+                Text("Sent as \(sentName)")
+                    .font(.caption.monospaced())
+                    .foregroundColor(BugeyeTheme.textSecondary)
+            }
+            if let sent = delivery.sentProperties {
+                TypedValueList(pairs: sent.sorted { $0.key < $1.key })
             }
             if !delivery.droppedKeys.isEmpty {
                 Text("Not received: \(delivery.droppedKeys.joined(separator: ", "))")
@@ -283,8 +296,8 @@ struct GlobalPropertiesView: View {
 }
 
 extension BugeyeTheme {
-    static func kindColor(_ kind: String) -> Color {
-        switch kind {
+    static func kindColor(_ category: String?) -> Color {
+        switch category {
         case "screen": return Color.mint
         default: return success
         }

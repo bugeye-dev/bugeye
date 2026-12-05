@@ -4,16 +4,16 @@ struct LiveEventsView: View {
     @ObservedObject private var store = SdkEventLog.shared
     @State private var sdk = ""
     @State private var query = ""
-    @State private var frozen: [SdkEvent]?
+    @State private var frozen: [EventEntry]?
     @State private var showAutomatic = true
-    @State private var selected: SdkEvent?
+    @State private var selected: EventEntry?
     @State private var confirmingClear = false
 
     private var currentSdk: String { sdk.isEmpty ? (store.sdks.first ?? "") : sdk }
 
-    private var live: [SdkEvent] { store.records(for: currentSdk) }
+    private var live: [EventEntry] { store.records(for: currentSdk) }
 
-    private var shown: [SdkEvent] {
+    private var shown: [EventEntry] {
         (frozen ?? live).filter { (showAutomatic || !$0.isAutomatic) && $0.matches(query: query) }
     }
 
@@ -54,7 +54,7 @@ struct LiveEventsView: View {
             if shown.isEmpty {
                 EmptyState(systemImage: "dot.radiowaves.left.and.right",
                                    title: query.isEmpty ? "Waiting for events" : "No matches",
-                                   message: query.isEmpty ? "Events passed to Bugeye.logSdkEvent(…) land here the moment they are queued." : "Nothing matches “\(query)”.")
+                                   message: query.isEmpty ? "Events logged with another source than app land here the moment they are queued." : "Nothing matches “\(query)”.")
             } else {
                 List {
                     ForEach(shown) { record in
@@ -145,7 +145,7 @@ struct LiveDot: View {
 }
 
 struct LiveEventRow: View {
-    let record: SdkEvent
+    let record: EventEntry
 
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -178,10 +178,10 @@ struct LiveEventRow: View {
 }
 
 struct LiveEventDetailView: View {
-    let record: SdkEvent
+    let record: EventEntry
     @State private var toast: String?
 
-    private var event: SdkEvent { record }
+    private var event: EventEntry { record }
 
     var body: some View {
         ScrollView {
@@ -191,15 +191,9 @@ struct LiveEventDetailView: View {
                         .font(.headline)
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .textSelection(.enabled)
-                    Text("\(event.sdk)\(event.isAutomatic ? " · fired by the SDK" : "") · \(SdkEvent.formatter.string(from: event.timestamp))")
+                    Text("\(event.source)\(event.isAutomatic ? " · fired by the SDK" : "") · \(EventEntry.formatter.string(from: event.timestamp))")
                         .font(.caption)
                         .foregroundColor(BugeyeTheme.textSecondary)
-                    if let distinctId = event.distinctId {
-                        Text("distinct_id \(distinctId)")
-                            .font(.caption.monospaced())
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                            .textSelection(.enabled)
-                    }
                 }
 
                 Button {
@@ -211,25 +205,23 @@ struct LiveEventDetailView: View {
                         .foregroundColor(BugeyeTheme.accent)
                 }
 
-                ForEach(sections, id: \.title) { section in
-                    SectionTitle("\(section.title) (\(section.pairs.count))")
-                    if section.pairs.isEmpty {
-                        Text("None")
-                            .font(.footnote)
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                    } else {
-                        KeyValueList(pairs: section.pairs)
-                    }
+                SectionTitle("Properties (\(event.properties.count))")
+                if event.properties.isEmpty {
+                    Text("None")
+                        .font(.footnote)
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                } else {
+                    TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
                 }
 
+                if !event.meta.isEmpty {
+                    SectionTitle("Meta (\(event.meta.count))")
+                    TypedValueList(pairs: event.meta.sorted { $0.key < $1.key })
+                }
             }
             .padding(16)
         }
-        .bugeyeScreen(title: event.sdk)
+        .bugeyeScreen(title: event.source)
         .bugeyeToast($toast)
-    }
-
-    private var sections: [(title: String, pairs: [(key: String, value: String)])] {
-        event.groups.map { ($0, event.properties(in: $0)) }
     }
 }

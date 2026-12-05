@@ -3,9 +3,9 @@ import XCTest
 
 final class EventLogTests: XCTestCase {
 
-    private func entry(_ name: String, kind: String = "event",
+    private func entry(_ name: String, category: String? = nil,
                        deliveries: [EventDelivery] = []) -> EventEntry {
-        EventEntry(name: name, kind: kind, timestamp: Date(), properties: ["k": "v"], deliveries: deliveries)
+        EventEntry(name: name, category: category, timestamp: Date(), properties: ["k": "v"], deliveries: deliveries)
     }
 
     func testNewestFirstAndCapped() {
@@ -18,7 +18,7 @@ final class EventLogTests: XCTestCase {
 
     func testSearchMatchesNameKindAndDestination() {
         let delivery = EventDelivery(destination: "Warehouse", status: .notSent, droppedKeys: ["k"])
-        let item = entry("Signup", kind: "screen", deliveries: [delivery])
+        let item = entry("Signup", category: "screen", deliveries: [delivery])
         XCTAssertTrue(item.matches(query: "sign"))
         XCTAssertTrue(item.matches(query: "SCREEN"))
         XCTAssertTrue(item.matches(query: "warehouse"))

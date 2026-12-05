@@ -99,6 +99,8 @@ final class WebTrail: ObservableObject {
 
     func contains(_ id: UUID) -> Bool { sessions.contains { $0.id == id } }
 
+    func hasTitle(_ id: UUID) -> Bool { sessions.first { $0.id == id }?.title != nil }
+
     func setTitle(_ title: String?, for id: UUID) {
         guard let title, !title.isEmpty else { return }
         mutate(id) { $0.title = title }

@@ -69,6 +69,20 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
         store.navigation(url.absoluteString, phase: phase, for: visitId)
     }
 
+    private var titleWatch: NSKeyValueObservation?
+
+    // WebKit can publish the title just after didFinish, so an empty one is watched for.
+    private func recordTitle(of webView: WKWebView) {
+        titleWatch = nil
+        guard let id = visitId, !store.hasTitle(id) else { return }
+        if let title = webView.title, !title.isEmpty { return store.setTitle(title, for: id) }
+        titleWatch = webView.observe(\.title) { [weak self] webView, _ in
+            guard let title = webView.title, !title.isEmpty else { return }
+            self?.titleWatch = nil
+            DispatchQueue.main.async { self?.store.setTitle(title, for: id) }
+        }
+    }
+
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         record(webView.url, .started)
         host?.webView?(webView, didStartProvisionalNavigation: navigation)
@@ -86,6 +100,7 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         record(webView.url, .finished)
+        recordTitle(of: webView)
         host?.webView?(webView, didFinish: navigation)
     }
 

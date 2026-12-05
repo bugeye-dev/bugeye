@@ -11,7 +11,7 @@ final class PerfOverlay {
     private var label: UILabel?
     private var subscription: AnyCancellable?
 
-    /// Bugeye's own defaults suite; the key the old builds put in the app's standard defaults moves over once.
+    /// Bugeye's own defaults suite. The old key in standard defaults moves over once.
     private static let preferences: UserDefaults = {
         LegacyMigration.migratePreferences(keys: [enabledKey])
         return BugeyeStorage.preferences
@@ -31,7 +31,6 @@ final class PerfOverlay {
         }
     }
 
-    /// At launch: brings the HUD back if it was left on.
     func restoreOnFirstActiveScene() {
         guard isEnabled else { return }
         OverlayPresenter.shared.onFirstActiveScene { [weak self] host in self?.show(in: host) }
@@ -99,7 +98,6 @@ final class PerfOverlay {
         } else {
             label.text = "CPU –  · – MB"
         }
-        // Top center, just under the status bar; resized to the text each second.
         let size = CGSize(width: label.intrinsicContentSize.width + 16, height: 18)
         let scene = window.windowScene
         let top = scene?.statusBarManager?.statusBarFrame.height ?? 44

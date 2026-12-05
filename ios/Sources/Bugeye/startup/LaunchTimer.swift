@@ -10,7 +10,7 @@ enum LaunchTimer {
     private static var fullyDrawn: Set<LaunchMetric> = []
     private static var observers: [NSObjectProtocol] = []
 
-    /// Call as early as possible (BugeyeHub.install, from the App's init).
+    /// Call as early as possible, from the App's init.
     static func install() {
         guard observers.isEmpty else { return }
         prewarmed = ProcessInfo.processInfo.environment["ActivePrewarm"] == "1"
@@ -29,8 +29,7 @@ enum LaunchTimer {
         })
     }
 
-    /// A screen's real content is on screen. Records once per metric per process, timed to the
-    /// next frame so the measurement ends when the content is actually drawn, not merely built.
+    /// Records once per metric per process, on the next frame so it ends when content is drawn.
     static func markFullyDrawn(_ metric: LaunchMetric) {
         DispatchQueue.main.async {
             guard !fullyDrawn.contains(metric) else { return }
@@ -44,8 +43,7 @@ enum LaunchTimer {
     private static func sceneDidActivate() {
         if !coldStartRecorded {
             coldStartRecorded = true
-            // A launch can post willEnterForeground too; it must not become a "hot start" the next
-            // time the scene re-activates (e.g. after a permission alert closes).
+            // A launch also posts willEnterForeground. That must not count as a hot start later.
             backgroundedAt = nil
             NextFrame.after {
                 LaunchStats.shared.add(.coldStart, durationMs: milliseconds(since: origin), prewarmed: prewarmed)
@@ -62,7 +60,6 @@ enum LaunchTimer {
         Int((Date().timeIntervalSince(start) * 1000).rounded())
     }
 
-    /// When the kernel created this process.
     static func processStartDate() -> Date? {
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
@@ -73,12 +70,11 @@ enum LaunchTimer {
     }
 }
 
-/// Runs `work` on the next display refresh — i.e. once the frame being built now is on screen.
+/// Runs `work` on the next display refresh, once the frame being built is on screen.
 private final class NextFrame: NSObject {
     private var link: CADisplayLink?
     private var work: (() -> Void)?
-    /// Keeps each waiter alive until its frame arrives (CADisplayLink holds its target strongly,
-    /// but the link itself is only retained by the run loop while scheduled).
+    /// Keeps each waiter alive: the run loop only retains the link while it is scheduled.
     private static var pending: Set<NextFrame> = []
 
     static func after(_ work: @escaping () -> Void) {

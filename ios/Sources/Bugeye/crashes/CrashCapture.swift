@@ -5,9 +5,7 @@ enum CrashCapture {
     private static var previousHandler: (@convention(c) (NSException) -> Void)?
     private static var installed = false
 
-    /// Installs the NSException handler, chaining to whatever was there. Called once the first
-    /// scene is active, so a handler installed by a crash reporter during launch is the one we
-    /// chain to — installing earlier would let that reporter silently replace ours.
+    /// Installed once the first scene is active, so a crash reporter's handler is the one we chain.
     static func installUncaughtExceptionHandler() {
         guard !installed else { return }
         installed = true
@@ -31,8 +29,7 @@ enum CrashCapture {
         }
     }
 
-    /// Breadcrumb for a call that failed or returned >= 400.
-    /// Calls served by a mock are skipped there too; a pass-through rule's calls really ran, so stay.
+    /// Mock-served calls are skipped; a pass-through rule's calls really ran, so they stay.
     static func breadcrumbMessage(for transaction: HttpExchange) -> String? {
         guard !transaction.isMocked || transaction.mockReachedNetwork else { return nil }
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
@@ -49,7 +46,6 @@ enum CrashCapture {
         CrashLog.shared.record(record(fromMetricKit: info))
     }
 
-    /// One MetricKit diagnostic, from a MetricKit-style property map (see `Bugeye.logError`).
     static func record(fromMetricKit info: [String: Any]) -> CrashEntry {
         func text(_ key: String) -> String? {
             guard let value = info[key] else { return nil }

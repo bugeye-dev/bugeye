@@ -9,7 +9,6 @@ enum LaunchMetric: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The spec v1 `metric` name.
     var specName: String {
         switch self {
         case .coldStart: return "coldStart"
@@ -42,8 +41,7 @@ struct LaunchSample: Equatable {
     var prewarmed = false
 }
 
-/// One entry of the spec's flat `samples` list. Metrics this platform does not measure
-/// (`warmStart`, `milestone`) are kept as they are, so they survive a rewrite.
+/// Metrics this platform doesn't measure (`warmStart`, `milestone`) are kept so they survive a rewrite.
 struct SpecLaunchSample: Codable, Equatable {
     var metric: String
     var name: String?
@@ -87,10 +85,9 @@ struct SpecLaunchSample: Codable, Equatable {
     }
 }
 
-/// The `launch-stats.json` body.
 struct LaunchStatsDocument: Codable, ReportsUnderstanding {
     var samples: [SpecLaunchSample]
-    /// False when a sample was skipped for content this build does not know, or the file has an unknown key.
+    /// False when a sample was skipped or a key is unknown to this build.
     private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case samples }
@@ -109,7 +106,6 @@ struct LaunchStatsDocument: Codable, ReportsUnderstanding {
         try c.encode(samples, forKey: .samples)
     }
 
-    /// Newest `limit` samples per metric (per name for milestones), oldest first.
     func trimmed(perMetric limit: Int) -> [SpecLaunchSample] {
         var seen: [String: Int] = [:]
         var keep = [SpecLaunchSample]()

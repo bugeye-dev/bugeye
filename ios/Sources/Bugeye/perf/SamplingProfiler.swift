@@ -2,7 +2,6 @@ import Foundation
 import Combine
 
 struct ProfileEntry: Identifiable, Equatable {
-    /// image + function: one row per function, whatever line inside it was sampled.
     let id: String
     let function: String
     let image: String
@@ -15,18 +14,13 @@ struct ProfileResult: Equatable {
     let threadName: String
     let duration: TimeInterval
     let sampleCount: Int
-    /// Most total samples first.
     let entries: [ProfileEntry]
-    /// Samples where the thread was on the CPU.
     var runningSamples = 0
-    /// Asleep in its run loop waiting for the next event — the healthy resting state of main.
     var idleSamples = 0
-    /// Waiting on a lock, semaphore, I/O or timer outside the run loop. On the main thread this
-    /// is a freeze in the making: it can't draw or take touches while it waits.
+    /// Waiting on a lock, I/O or timer. On main that is a freeze in the making.
     var blockedSamples = 0
 
-    /// Ranked by self, without the wait states: those are a thread NOT using the CPU, and on an
-    /// idle main thread they would otherwise always be the top row.
+    /// Ranked without wait states, or an idle main thread would always be the top row.
     var bySelf: [ProfileEntry] {
         entries.filter { $0.selfSamples > 0 && !SamplingProfiler.waitFunctions.contains($0.function) }
             .sorted { $0.selfSamples > $1.selfSamples }
@@ -41,7 +35,6 @@ struct ProfileResult: Equatable {
         sampleCount == 0 ? 0 : Double(samples) / Double(sampleCount) * 100
     }
 
-    /// Plain text for pasting into a bug report.
     var report: String {
         var lines = ["Profile of \(threadName): \(sampleCount) samples over \(String(format: "%.1f", duration)) s",
                      summary, "", "Self (doing the work itself):"]
@@ -56,7 +49,6 @@ final class SamplingProfiler: ObservableObject {
     static let shared = SamplingProfiler()
     static let sampleInterval: TimeInterval = 0.01
 
-    /// Kernel calls a thread sits in while it is waiting rather than running.
     static let waitFunctions: Set<String> = [
         "mach_msg2_trap", "mach_msg_trap", "mach_msg_overwrite_trap",
         "semaphore_wait_trap", "semaphore_timedwait_trap",
@@ -69,7 +61,6 @@ final class SamplingProfiler: ObservableObject {
     @Published private(set) var progress: Double = 0
     @Published private(set) var result: ProfileResult?
 
-    /// Profiles the thread with this id (main thread: `MachStats.mainThreadId`).
     func profile(threadId: UInt64, name: String, duration: TimeInterval = 5) {
         guard !isRunning else { return }
         isRunning = true
@@ -91,7 +82,7 @@ final class SamplingProfiler: ObservableObject {
         sampler.start()
     }
 
-    /// Raw stacks, one per sample. Runs on the sampler thread, never on the one being sampled.
+    /// Runs on the sampler thread, never the one being sampled.
     private static func collect(threadId: UInt64, duration: TimeInterval,
                                 progress: (Double) -> Void) -> [[UInt]] {
         guard threadId != MachStats.currentThreadId, let port = MachStats.port(ofThreadWithId: threadId) else { return [] }
@@ -104,7 +95,7 @@ final class SamplingProfiler: ObservableObject {
             let elapsed = Date().timeIntervalSince(start)
             guard elapsed < duration else { break }
             let stack = MachStats.rawBacktrace(of: port)
-            if stack.isEmpty { break }   // the thread exited
+            if stack.isEmpty { break }
             samples.append(stack)
             if elapsed - lastReported >= 0.25 {
                 lastReported = elapsed
@@ -115,13 +106,10 @@ final class SamplingProfiler: ObservableObject {
         return samples
     }
 
-    /// Counts self/total per function. Symbolicates each distinct address once.
     static func aggregate(_ samples: [[UInt]], threadName: String, duration: TimeInterval,
                           symbolicate: ([UInt]) -> [StackFrame]) -> ProfileResult {
         let unique = Array(Set(samples.flatMap { $0 }))
-        // symbolicate() looks up every address but the first one byte back, as a return address.
-        // That only changes the containing function when a sample lands on a function's very
-        // first instruction, which is rare enough not to matter for a ranking.
+        // Lookup steps back a byte, so a sample on a function's first instruction lands in its caller.
         var frameByAddress: [UInt: StackFrame] = [:]
         for frame in symbolicate(unique) {
             frameByAddress[frame.address] = frame
@@ -165,7 +153,6 @@ final class SamplingProfiler: ObservableObject {
 
     enum SampleState { case running, idle, blocked }
 
-    /// `functions` is one sample, top of stack first.
     static func classify(_ functions: [String]) -> SampleState {
         guard let leaf = functions.first, waitFunctions.contains(leaf) else { return .running }
         return functions.contains { $0.contains("__CFRunLoopServiceMachPort") } ? .idle : .blocked

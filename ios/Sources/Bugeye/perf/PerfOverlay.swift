@@ -11,12 +11,18 @@ final class PerfOverlay {
     private var label: UILabel?
     private var subscription: AnyCancellable?
 
+    /// Bugeye's own defaults suite; the key the old builds put in the app's standard defaults moves over once.
+    private static let preferences: UserDefaults = {
+        LegacyMigration.migratePreferences(keys: [enabledKey])
+        return BugeyeStorage.preferences
+    }()
+
     private init() {}
 
     var isEnabled: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.enabledKey) }
+        get { Self.preferences.bool(forKey: Self.enabledKey) }
         set {
-            UserDefaults.standard.set(newValue, forKey: Self.enabledKey)
+            Self.preferences.set(newValue, forKey: Self.enabledKey)
             if newValue {
                 show()
             } else {

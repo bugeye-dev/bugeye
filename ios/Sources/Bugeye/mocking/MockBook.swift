@@ -16,7 +16,8 @@ final class MockBook: ObservableObject {
             if let url { try? FileManager.default.removeItem(at: url) }
             return MockBook(fileURL: url)
         }
-        return MockBook(fileURL: BugeyeStorage.fileURL("mock-rules.json"))
+        return MockBook(fileURL: BugeyeStorage.fileURL("mock-rules.json"),
+                        legacyDefaults: .standard)
     }
 
     @Published private(set) var rules: [MockRule] = []
@@ -26,10 +27,11 @@ final class MockBook: ObservableObject {
     private let file: SpecFile?
     private let gate = LoadGate()
 
-    /// Tests pass their own file; loading starts at once, off the main thread.
-    init(fileURL: URL?) {
+    /// Tests pass their own file and defaults; loading starts at once, off the main thread.
+    /// `legacyDefaults` is searched for the pre-spec `bugeye.mockRules` key to migrate.
+    init(fileURL: URL?, legacyDefaults: UserDefaults? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
-        BugeyeStorage.ioQueue.async { [self] in load() }
+        BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults) }
     }
 
     /// Waits for pending I/O. Tests only.
@@ -79,9 +81,10 @@ final class MockBook: ObservableObject {
         }
     }
 
-    private func load() {
+    private func load(legacyDefaults: UserDefaults?) {
         defer { gate.open() }
         guard let file else { return }
+        if let legacyDefaults { LegacyMigration.migrateMockRules(from: legacyDefaults, to: file) }
         guard case .loaded(let document) = file.readDocument(MockRulesDocument.self) else { return }
         lock.lock()
         stored = document.rules

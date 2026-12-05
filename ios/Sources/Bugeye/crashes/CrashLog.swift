@@ -124,7 +124,8 @@ extension CrashEntry: Codable {
 /// The crash log (`crashes.jsonl`). All state lives on `BugeyeStorage.ioQueue`; `records` is the
 /// main-actor mirror, published after each change.
 final class CrashLog: ObservableObject {
-    static let shared = CrashLog(fileURL: BugeyeStorage.fileURL("crashes.jsonl"))
+    static let shared = CrashLog(fileURL: BugeyeStorage.fileURL("crashes.jsonl"),
+                                 legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_exceptions.jsonl"))
     static let capacity = 200
     /// Fatal entries are the last to go: while the log is over capacity, non-fatal entries
     /// (breadcrumbs, handled errors, hangs, diagnostics) are evicted first, oldest first. The
@@ -135,14 +136,16 @@ final class CrashLog: ObservableObject {
     @Published private(set) var records: [CrashEntry] = []
 
     private let file: SpecFile?
+    private let legacyFileURL: URL?
     /// On `ioQueue` only. Newest first, mirrors the file.
     private var persisted: [CrashEntry] = []
     /// On `ioQueue` only. True when the file holds more than `capacity` lines or a bad line.
     private var needsRewrite = false
 
     /// Tests pass their own file; the app uses `shared`. Loading starts at once, off the main thread.
-    init(fileURL: URL?) {
+    init(fileURL: URL?, legacyFileURL: URL? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/crash-log") }
+        self.legacyFileURL = legacyFileURL
         BugeyeStorage.ioQueue.async { [self] in load() }
     }
 
@@ -191,6 +194,7 @@ final class CrashLog: ObservableObject {
 
     private func load() {
         guard let file else { return }
+        if let legacyFileURL { LegacyMigration.migrateCrashes(from: legacyFileURL, to: file) }
         switch file.readLines() {
         case .loaded(let lines):
             let decoder = SpecJSON.makeDecoder()

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where Bugeye keeps its files and the one queue all disk I/O runs on.
+/// Where Bugeye keeps its files, the one queue all disk I/O runs on, and its UI preferences.
 enum BugeyeStorage {
     /// The one serial queue for every read and write Bugeye makes. Results are published to the main
     /// actor from here. The only synchronous callers are the crash path (the uncaught-exception
@@ -37,6 +37,9 @@ enum BugeyeStorage {
         applicationSupport?.appendingPathComponent("Bugeye-uitest", isDirectory: true)
     }
 
+    /// Where the pre-spec builds kept their files: Application Support itself.
+    static var legacyDirectory: URL? { applicationSupport }
+
     private static var applicationSupport: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
     }
@@ -45,6 +48,10 @@ enum BugeyeStorage {
     static func fileURL(_ name: String) -> URL? {
         defaultDirectory?.appendingPathComponent(name)
     }
+
+    /// Small UI preferences (bubble position, HUD switch). Never `UserDefaults.standard`, so the
+    /// host app's own defaults stay untouched.
+    static let preferences: UserDefaults = UserDefaults(suiteName: "dev.bugeye") ?? .standard
 }
 
 /// Opens once a store has finished its first load. Readers that cannot work from an empty store

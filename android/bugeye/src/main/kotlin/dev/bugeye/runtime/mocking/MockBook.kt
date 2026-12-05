@@ -134,9 +134,11 @@ internal class MockBook(
     private fun load() {
         var onDisk: List<MockRule> = emptyList()
         try {
-            legacyPrefs?.invoke()?.let { LegacyMigration.migrateMockRules(it, file) }
-            val read = file.readDocument { root, notes -> parse(root, notes) }
-            if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
+            file.guardedLoad {
+                legacyPrefs?.invoke()?.let { LegacyMigration.migrateMockRules(it, file) }
+                val read = file.readDocument { root, notes -> parse(root, notes) }
+                if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
+            }
         } finally {
             synchronized(lock) {
                 _rules.value = beforeLoad.fold(onDisk) { list, edit -> edit(list) }

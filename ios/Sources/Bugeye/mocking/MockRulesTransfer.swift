@@ -1,14 +1,9 @@
 import Foundation
 
-/// Why a mock rules document could not be imported.
 enum MockImportError: Error, Equatable {
-    /// Not JSON, not the `bugeye/mock-rules` format, or no `rules` list.
     case unreadable
-    /// Written by a newer Bugeye than this one understands.
     case newerVersion(Int)
-    /// Bigger than ``MockRulesTransfer/maxImportBytes``.
     case tooLarge
-    /// The file or clipboard could not be read.
     case unreadableSource
 
     var message: String {
@@ -25,27 +20,19 @@ enum MockImportError: Error, Equatable {
     }
 }
 
-/// One rule in a document that was left out, and why.
 struct MockImportSkip: Equatable {
-    /// 1-based position in the document's `rules` list.
     var position: Int
-    /// The rule's name when it had a readable one.
     var name: String?
     var reason: String
 
     var label: String { "#\(position)" + (name.map { " “\($0)”" } ?? "") + ": \(reason)" }
 }
 
-/// What importing a document added.
 struct MockImportSummary: Equatable {
     var added: Int
-    /// Rules in the document that failed validation and were left out.
     var skipped: Int
-    /// Added rules that got a new id because theirs was already taken.
     var renumbered: Int
-    /// Names of the added rules, in document order.
     var names: [String] = []
-    /// Why each skipped rule was left out.
     var skips: [MockImportSkip] = []
 
     private static let listedLimit = 8
@@ -56,7 +43,6 @@ struct MockImportSummary: Equatable {
         return text
     }
 
-    /// The alert text: counts, the imported names, the reason for each skip, and a note when ids changed.
     var detail: String {
         var lines = [message + "."]
         if !names.isEmpty {
@@ -76,20 +62,15 @@ struct MockImportSummary: Equatable {
     }
 }
 
-/// Reads and writes the `bugeye/mock-rules` document for sharing, by the same rules as the file on disk.
 enum MockRulesTransfer {
-    /// Documents bigger than this are refused before they are parsed.
     static let maxImportBytes = 5 * 1_024 * 1_024
 
-    /// The document for `rules`. A masked document hides secrets the way a masked session export does
-    /// (see ``MockRule/masked()``); the rules on the device are untouched either way.
     static func exportData(_ rules: [MockRule], masked: Bool) -> Data? {
         SpecFile.encodeDocument(format: "bugeye/mock-rules",
                                 body: MockRulesDocument(rules: masked ? rules.map { $0.masked() } : rules))
     }
 
-    /// The bytes of a file the document picker copied into the app, which is deleted afterwards
-    /// whatever the outcome. Blocking: call off the main thread.
+    /// Blocking, so call off the main thread. The picker's copy is deleted whatever happens.
     static func readPickedCopy(at url: URL) throws -> Data {
         defer { try? FileManager.default.removeItem(at: url) }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
@@ -102,8 +83,7 @@ enum MockRulesTransfer {
         return data
     }
 
-    /// The valid rules in `data`, and the entries left out with the reason. A bad rule costs only
-    /// itself; a wrong format, a newer version or an oversized document fails the whole import.
+    /// A bad rule is skipped; a wrong format, newer version or oversized document fails the import.
     static func parse(_ data: Data) throws -> (rules: [MockRule], skips: [MockImportSkip]) {
         if data.count > maxImportBytes { throw MockImportError.tooLarge }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -129,7 +109,6 @@ enum MockRulesTransfer {
         return (rules, skips)
     }
 
-    /// A short, human reason for a rule that did not decode.
     static func reason(for error: Error) -> String {
         guard let error = error as? DecodingError else { return "invalid rule" }
         func field(_ path: [CodingKey]) -> String { path.last.map(\.stringValue) ?? "rule" }
@@ -143,7 +122,6 @@ enum MockRulesTransfer {
         }
     }
 
-    /// One entry of `rules`, decoded on its own so a failure keeps its error and the name.
     private struct Attempt: Decodable {
         let result: Result<MockRule, Error>
         let name: String?
@@ -162,8 +140,6 @@ enum MockRulesTransfer {
 }
 
 extension MockBook {
-    /// Validates `data` as a mock rules document and appends its valid rules. Each keeps its own
-    /// `enabled` state.
     func importDocument(_ data: Data) throws -> MockImportSummary {
         let parsed = try MockRulesTransfer.parse(data)
         let renumbered = append(parsed.rules)

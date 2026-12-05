@@ -1,6 +1,5 @@
 import Foundation
 
-/// One name with an optional value: a query or header condition. An absent value means any value.
 struct MockCondition: Equatable, Codable {
     var name: String
     var value: String?
@@ -28,13 +27,11 @@ struct MockCondition: Equatable, Codable {
     }
 }
 
-/// One response header: spec `{name, value}`.
 struct MockHeader: Equatable, Codable {
     var name: String
     var value: String
 }
 
-/// How a rule's URL value is compared with the full request URL.
 enum MockMatchType: String, CaseIterable, Identifiable {
     case contains, exact, prefix, regex
     var id: String { rawValue }
@@ -48,7 +45,6 @@ enum MockMatchType: String, CaseIterable, Identifiable {
     }
 }
 
-/// The failure a `fail` action produces, by the spec's names.
 enum MockFailure: String, CaseIterable, Identifiable {
     case timeout, offline, connectionLost, cannotConnect, dnsFailure, tls, cancelled, custom
     var id: String { rawValue }
@@ -66,7 +62,6 @@ enum MockFailure: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The `URLError` code from the spec table.
     var code: URLError.Code {
         switch self {
         case .timeout: return .timedOut
@@ -80,19 +75,16 @@ enum MockFailure: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The error the app sees. `message`, when given, overrides `localizedDescription`.
     func urlError(message: String?) -> URLError {
         guard let message, !message.isEmpty else { return URLError(code) }
         return URLError(code, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }
 
-/// How a mock response body string is turned into bytes.
 enum MockBodyEncoding: String {
     case utf8, base64
 
-    /// Whether `body` can be turned into bytes under this encoding. Line breaks and spaces inside
-    /// base64 are tolerated (the editor and exported files may wrap it); anything else must be base64.
+    /// Whitespace is tolerated because the editor and exported files may wrap base64.
     func accepts(_ body: String) -> Bool {
         switch self {
         case .utf8: return true
@@ -100,22 +92,15 @@ enum MockBodyEncoding: String {
         }
     }
 
-    /// The bytes of a base64 `text`, or nil when it is not valid base64.
     static func bytes(base64 text: String) -> Data? {
         let compact = String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) })
         return Data(base64Encoded: compact)
     }
 }
 
-/// Compiles a rule's regular expression once and keeps it, so matching a request costs no
-/// compilation. Copies of a rule share it; a changed pattern or option set compiles again.
-///
-/// A pattern can come from an imported file, so matching is bounded: a pattern over
-/// `maxPatternLength` characters is invalid, and a match that runs past `matchBudget` is "no match"
-/// and marks the pattern too slow, so later requests skip it without trying again.
+// Imported patterns are bounded: too long is invalid, and a match past `matchBudget` is no match and flags the pattern as too slow.
 final class MockRegexCache: Equatable {
     static let maxPatternLength = 1_000
-    /// Longest one match may run, per rule per request.
     static let matchBudget: TimeInterval = 0.05
 
     private let lock = NSLock()
@@ -124,14 +109,12 @@ final class MockRegexCache: Equatable {
     private var compiled: NSRegularExpression?
     private var tooSlow = false
 
-    /// nil when `pattern` is not a valid regular expression (or is longer than `maxPatternLength`).
     func regex(for pattern: String, options: NSRegularExpression.Options) -> NSRegularExpression? {
         lock.lock()
         defer { lock.unlock() }
         return compile(pattern, options)
     }
 
-    /// True once a match with this pattern ran out of time. A different pattern or option set starts fresh.
     func isTooSlow(for pattern: String, options: NSRegularExpression.Options) -> Bool {
         lock.lock()
         defer { lock.unlock() }
@@ -139,8 +122,6 @@ final class MockRegexCache: Equatable {
         return tooSlow
     }
 
-    /// Whether `text` contains a match. Invalid, over-long and too-slow patterns never match, and a
-    /// match that runs past the time budget ends as "no match" and marks the pattern too slow.
     func containsMatch(in text: String, pattern: String, options: NSRegularExpression.Options) -> Bool {
         lock.lock()
         let regex = compile(pattern, options)
@@ -183,7 +164,6 @@ final class MockRegexCache: Equatable {
     static func == (lhs: MockRegexCache, rhs: MockRegexCache) -> Bool { true }
 }
 
-/// A mock rule, shaped like spec v1 `mock-rules`. The on-disk form is the spec JSON.
 struct MockRule: Identifiable, Equatable {
     struct URLMatch: Equatable {
         var type: MockMatchType = .contains
@@ -198,11 +178,9 @@ struct MockRule: Identifiable, Equatable {
         }
     }
 
-    /// The longest delay a rule can ask for; longer values are clamped.
     static let maxDelayMs = 60_000
 
     struct Match: Equatable {
-        /// Uppercase HTTP method; nil matches any method.
         var method: String?
         var url: URLMatch
         var query: [MockCondition] = []
@@ -210,11 +188,9 @@ struct MockRule: Identifiable, Equatable {
     }
 
     enum Action: Equatable {
-        /// Serve a canned response. Only the listed headers are sent: there is no implicit Content-Type.
+        /// Only the listed headers are sent: no implicit Content-Type.
         case respond(status: Int, headers: [MockHeader], body: String, bodyEncoding: MockBodyEncoding = .utf8)
-        /// Fail the call with a `URLError`.
         case fail(error: MockFailure, message: String? = nil)
-        /// Let the call through unchanged (useful with `delayMs` for slow-network simulation).
         case passthrough
 
         var summary: String {
@@ -228,17 +204,14 @@ struct MockRule: Identifiable, Equatable {
         }
     }
 
-    // IDs attach to persisted data, so they must be unique across everything the data
-    // outlives: UUIDs, never a per-launch counter.
+    // Persisted data outlives launches, so UUIDs, never a per-launch counter.
     var id: UUID = UUID()
     var name: String
     var enabled: Bool = true
     var match: Match
     var action: Action
-    /// Delay applied before serving, failing or passing through.
     var delayMs: Int = 0
 
-    /// A rule with the common shape: URL contains `pattern`, optional method.
     init(id: UUID = UUID(), name: String, enabled: Bool = true, method: String? = nil,
          url: URLMatch, query: [MockCondition] = [], headers: [MockCondition] = [],
          action: Action, delayMs: Int = 0) {
@@ -250,11 +223,7 @@ struct MockRule: Identifiable, Equatable {
         self.delayMs = delayMs
     }
 
-    /// "Mock this call": a new rule that replays the captured call: same method, the real status,
-    /// content type and response body, ready to tweak. The URL is matched by prefix on scheme,
-    /// host and path, so the query (paging, cache-busting params) may differ. A call on `/` or an
-    /// empty path would make that prefix match every call on the host, so it is matched exactly,
-    /// on its full URL.
+    /// A path of `/` or empty would prefix-match every call on the host, so it matches its full URL exactly.
     static func prefilled(from transaction: HttpExchange) -> MockRule {
         let contentType = transaction.responseHeader("Content-Type")
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
@@ -272,7 +241,6 @@ struct MockRule: Identifiable, Equatable {
 
     var outcomeSummary: String { action.summary }
 
-    /// True when this rule's regex ran out of time while matching a request: it is ignored for the rest of the run.
     var isRegexTooSlow: Bool {
         guard match.url.type == .regex else { return false }
         return match.url.regexCache.isTooSlow(for: match.url.value, options: match.url.caseSensitive ? [] : [.caseInsensitive])
@@ -280,9 +248,6 @@ struct MockRule: Identifiable, Equatable {
 
     // MARK: - Masking
 
-    /// The rule as a masked export carries it: a `respond` body goes through ``Redactor/maskBody(_:contentType:)``
-    /// by the rule's own Content-Type, and the values of sensitive headers (`respond.headers` and
-    /// `match.headers`) become the mask. The rule on the device is never changed.
     func masked() -> MockRule {
         var copy = self
         copy.match.headers = match.headers.map { condition in
@@ -309,8 +274,7 @@ struct MockRule: Identifiable, Equatable {
         return copy
     }
 
-    /// A base64 body that holds text is masked as text and written back as base64; one that holds
-    /// other bytes has no keys to mask and stays as it is.
+    /// Base64 text is masked as text and re-encoded; other bytes have no keys and stay.
     private static func maskedBody(_ body: String, encoding: MockBodyEncoding, contentType: String?) -> String {
         switch encoding {
         case .utf8:
@@ -324,8 +288,6 @@ struct MockRule: Identifiable, Equatable {
 
     // MARK: - Matching
 
-    /// Whether this rule applies to the request. Disabled rules never match. `headers` are the
-    /// request's header fields.
     func matches(method requestMethod: String, url: String, headers requestHeaders: [HeaderPair] = []) -> Bool {
         guard enabled else { return false }
         if let method = match.method, !method.isEmpty, method.uppercased() != requestMethod.uppercased() { return false }
@@ -362,7 +324,6 @@ struct MockRule: Identifiable, Equatable {
         }
     }
 
-    /// The URL's query as percent-decoded name/value pairs, in order, repeats kept.
     static func queryItems(of url: String) -> [(name: String, value: String)] {
         // A `?` after the `#` belongs to the fragment, not to a query.
         let beforeFragment = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
@@ -492,11 +453,9 @@ extension MockRule: Codable {
     }
 }
 
-/// The `mock-rules.json` body.
 struct MockRulesDocument: Codable, ReportsUnderstanding {
     var rules: [MockRule]
-    /// False when a rule was skipped for an unknown type or enum value, or the file has an unknown key:
-    /// the file is then read-only for the run.
+    /// False when something was skipped as unknown; the file is then read-only for the run.
     private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case rules }

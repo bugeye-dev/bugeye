@@ -9,13 +9,12 @@ enum CodeText {
         case keyword
     }
 
-    /// Above this many UTF-16 units live colouring is skipped, so typing in a huge body stays smooth.
+    /// Past this many UTF-16 units colouring is skipped so typing stays smooth.
     static let highlightLimit = 20_000
     static let maxMatches = 500
     static let indentUnit = "  "
 
-    /// JSON token ranges, in one pass over UTF-16 (NSRange-native, so they apply straight to the
-    /// text view's storage). Not a validator: anything that isn't a token is left uncoloured.
+    /// UTF-16 ranges, so they apply straight to the text view's storage.
     static func tokens(in text: NSString) -> [(range: NSRange, token: Token)] {
         var result: [(range: NSRange, token: Token)] = []
         let length = text.length
@@ -52,7 +51,6 @@ enum CodeText {
         return result
     }
 
-    /// Case-insensitive, non-overlapping, capped at 500 matches.
     static func matches(of needle: String, in text: NSString, limit: Int = maxMatches) -> [NSRange] {
         let trimmed = needle.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return [] }
@@ -68,9 +66,6 @@ enum CodeText {
         return ranges
     }
 
-    /// What Return should insert at `range`, and where the caret goes (an offset from
-    /// `range.location`): keep the line's indent; after `{` or `[` indent one more level; between
-    /// `{}` / `[]` open them onto three lines with the caret on the middle one.
     static func newline(in text: NSString, replacing range: NSRange) -> (insertion: String, caret: Int) {
         let lineStart = text.lineRange(for: NSRange(location: range.location, length: 0)).location
         let beforeCaret = text.substring(with: NSRange(location: lineStart, length: range.location - lineStart))
@@ -131,11 +126,9 @@ enum CodeText {
     }
 }
 
-/// An editable, monospaced, JSON-coloured text view with search-hit highlighting.
 struct CodeEditor: UIViewRepresentable {
     @Binding var text: String
     var matches: [NSRange] = []
-    /// Index into `matches` to select and scroll to.
     var activeMatch: Int?
 
     static let font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
@@ -149,7 +142,6 @@ struct CodeEditor: UIViewRepresentable {
         view.textColor = .white
         view.tintColor = .systemCyan
         view.keyboardAppearance = .dark
-        // A JSON editor: no smart quotes/dashes, no autocorrect, no auto-capitals.
         view.autocorrectionType = .no
         view.autocapitalizationType = .none
         view.spellCheckingType = .no
@@ -199,17 +191,16 @@ struct CodeEditor: UIViewRepresentable {
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             guard text == "\n" else { return true }
             let newline = CodeText.newline(in: textView.text as NSString, replacing: range)
-            // A bare newline needs nothing special — and replacing it ourselves would call back here.
+            // A bare newline needs nothing; replacing it ourselves would call back here.
             guard newline.insertion != "\n",
                   let start = textView.position(from: textView.beginningOfDocument, offset: range.location),
                   let end = textView.position(from: start, offset: range.length),
                   let textRange = textView.textRange(from: start, to: end) else { return true }
-            textView.replace(textRange, withText: newline.insertion)   // undoable, and fires textViewDidChange
+            textView.replace(textRange, withText: newline.insertion)
             textView.selectedRange = NSRange(location: range.location + newline.caret, length: 0)
             return false
         }
 
-        /// Recolours in place: attributes only, the text and selection are untouched.
         func restyle(_ textView: UITextView) {
             let storage = textView.textStorage
             let base: [NSAttributedString.Key: Any] = [.font: CodeEditor.font, .foregroundColor: UIColor.white]
@@ -228,7 +219,6 @@ struct CodeEditor: UIViewRepresentable {
             appliedMatches = parent.matches
         }
 
-        /// JSON token colours.
         private static func color(_ token: CodeText.Token) -> UIColor {
             switch token {
             case .key: return UIColor(red: 0.54, green: 0.77, blue: 1.0, alpha: 1)
@@ -240,7 +230,6 @@ struct CodeEditor: UIViewRepresentable {
     }
 }
 
-/// Full-screen editor for a mock's response body.
 struct PayloadEditorView: View {
     @Binding var text: String
     let onDone: () -> Void

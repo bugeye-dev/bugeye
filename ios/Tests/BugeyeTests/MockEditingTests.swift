@@ -2,10 +2,7 @@ import XCTest
 import SwiftUI
 @testable import Bugeye
 
-/// "Mock this call" and the response-body editor it opens.
 final class MockEditingTests: XCTestCase {
-
-    // MARK: - Mock this call
 
     func testMockThisCallReplaysTheCapturedResponse() {
         var request = URLRequest(url: URL(string: "https://api.example.test/api/v1/items/upcoming?userId=9&page=2")!)
@@ -56,8 +53,6 @@ final class MockEditingTests: XCTestCase {
                                              headers: [MockHeader(name: "Content-Type", value: "application/json")], body: ""))
     }
 
-    // MARK: - Colouring
-
     private func tokens(_ json: String) -> [String] {
         let text = json as NSString
         return CodeText.tokens(in: text).map { "\($0.token):\(text.substring(with: $0.range))" }
@@ -75,13 +70,11 @@ final class MockEditingTests: XCTestCase {
     }
 
     func testTokenRangesAreUTF16() {
-        // An emoji is two UTF-16 units; a Character-based range would be off by one after it.
+        // An emoji is two UTF-16 units, so a Character-based range would be off by one after it.
         let text = #"{"😀": 1}"# as NSString
         let ranges = CodeText.tokens(in: text).map(\.range)
         XCTAssertEqual(ranges.map { text.substring(with: $0) }, [#""😀""#, "1"])
     }
-
-    // MARK: - Find
 
     func testFindIsCaseInsensitiveNonOverlappingAndCapped() {
         XCTAssertEqual(CodeText.matches(of: "aa", in: "AAAA aa" as NSString).count, 3)
@@ -89,8 +82,6 @@ final class MockEditingTests: XCTestCase {
         let long = String(repeating: "x", count: 1_000) as NSString
         XCTAssertEqual(CodeText.matches(of: "x", in: long).count, CodeText.maxMatches)
     }
-
-    // MARK: - Auto-indent
 
     private func newline(_ text: String, at location: Int) -> (insertion: String, caret: Int) {
         CodeText.newline(in: text as NSString, replacing: NSRange(location: location, length: 0))
@@ -112,7 +103,7 @@ final class MockEditingTests: XCTestCase {
         XCTAssertEqual(result.caret, 3, "caret on the indented middle line")
     }
 
-    /// The real text view: Return goes through the delegate, which inserts the indent itself.
+    /// Return goes through the delegate, which inserts the indent itself.
     func testTheEditorAppliesAutoIndentToTheTextView() {
         var bound = "{}"
         let editor = CodeEditor(text: Binding(get: { bound }, set: { bound = $0 }))

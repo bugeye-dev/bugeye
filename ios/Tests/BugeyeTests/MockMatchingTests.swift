@@ -1,7 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// The spec's matching semantics, and the `fail.error` to `URLError` table.
 final class MockMatchingTests: XCTestCase {
 
     private func rule(_ type: MockMatchType, _ value: String, caseSensitive: Bool = false, method: String? = nil,
@@ -118,8 +117,6 @@ final class MockMatchingTests: XCTestCase {
         settle()
         XCTAssertEqual(relaunched.rules.map(\.id), ids)
     }
-
-    // MARK: - fail.error table
 
     func testEveryFailErrorMapsToItsURLErrorCode() {
         let table: [(MockFailure, Int)] = [

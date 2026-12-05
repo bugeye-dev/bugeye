@@ -262,7 +262,7 @@ internal fun MockEditorScreen(
             )
         }
 
-        Field("Delay (ms)", draft.delay) { draft = draft.copy(delay = it) }
+        Field("Delay (ms, at most 60000)", draft.delay) { draft = draft.copy(delay = it) }
         VGap.H24()
     }
 }

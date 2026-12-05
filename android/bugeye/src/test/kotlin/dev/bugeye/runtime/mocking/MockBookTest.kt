@@ -7,6 +7,7 @@ import dev.bugeye.runtime.persist.settle
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,5 +134,95 @@ class MockBookTest {
         book.upsert(newRule(3))
         settle()
         assertEquals(listOf(id(1), id(3)), idsOnDisk())
+    }
+
+    // ---- Reading details ----
+
+    @Test
+    fun delayMsIsClampedToSixtySecondsOnRead() {
+        writeRules(ruleJson(1, extra = ""","delayMs":9000000000000000"""), ruleJson(2, extra = ""","delayMs":1500"""))
+        val book = book()
+        settle()
+        assertEquals(listOf(60_000L, 1_500L), book.rules.value.map { it.delayMs })
+    }
+
+    @Test
+    fun invalidBase64InABase64BodyIsABadRecord() {
+        val bad = """{"type":"respond","status":200,"headers":[],"body":"not base64!","bodyEncoding":"base64"}"""
+        val good = """{"type":"respond","status":200,"headers":[],"body":"aGk=","bodyEncoding":"base64"}"""
+        writeRules(ruleJson(1, action = bad), ruleJson(2, action = good))
+        val book = book()
+        settle()
+        assertEquals(listOf(id(2)), book.rules.value.map { it.id })
+        assertNull("a bad record is corruption, not newer content", book.readOnlyReason.value)
+    }
+
+    @Test
+    fun theEditorClampsTheDelayAndRefusesInvalidBase64() {
+        val draft = MockEditorDraft(pattern = "/x", delay = "999999")
+        assertEquals(60_000L, draft.toRule("id", true)!!.delayMs)
+        val bad = draft.copy(bodyEncoding = MockBodyEncoding.BASE64, body = "***")
+        assertFalse(bad.isValid)
+        assertNull(bad.toRule("id", true))
+    }
+
+    // ---- Matching ----
+
+    private fun headerRule(value: String?) = newRule(1).copy(
+        match = MockRule.Match(
+            url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/r1"),
+            headers = listOf(MockCondition("X-Flag", value)),
+        ),
+    )
+
+    @Test
+    fun anEmptyHeaderConditionValueMeansPresentAndEmpty() {
+        val rule = headerRule("")
+        assertTrue(rule.matches("GET", "https://x.test/r1", listOf("x-flag" to "")))
+        assertFalse("a header with a value", rule.matches("GET", "https://x.test/r1", listOf("X-Flag" to "1")))
+        assertFalse("no such header", rule.matches("GET", "https://x.test/r1", emptyList()))
+        // Absent value is "any value", present or empty.
+        val any = headerRule(null)
+        assertTrue(any.matches("GET", "https://x.test/r1", listOf("X-Flag" to "")))
+        assertTrue(any.matches("GET", "https://x.test/r1", listOf("X-Flag" to "1")))
+        assertFalse(any.matches("GET", "https://x.test/r1", emptyList()))
+    }
+
+    @Test
+    fun aQuestionMarkInTheFragmentIsNotAQuery() {
+        assertEquals(emptyList<Pair<String, String>>(), MockRule.queryItems("https://x.test/#/a?b=1"))
+        assertEquals(listOf("a" to "1"), MockRule.queryItems("https://x.test/p?a=1#/x?b=2"))
+        val rule = newRule(1).copy(
+            match = MockRule.Match(
+                url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/r1"),
+                query = listOf(MockCondition("b", "1")),
+            ),
+        )
+        assertFalse(rule.matches("GET", "https://x.test/r1#/a?b=1"))
+        assertTrue(rule.matches("GET", "https://x.test/r1?b=1#frag"))
+    }
+
+    @Test
+    fun matchingTakesNoLockSoManyThreadsMatchWhileRulesChange() {
+        writeRules(ruleJson(1))
+        val book = book()
+        settle()
+        val regex = newRule(2).copy(match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.REGEX, "/r[0-9]+$")))
+        book.upsert(regex)
+        val hits = AtomicInteger()
+        val failures = AtomicInteger()
+        val threads = (1..6).map {
+            Thread {
+                try {
+                    repeat(2_000) { if (book.firstMatch("GET", "https://x.test/r2") != null) hits.incrementAndGet() }
+                } catch (_: Throwable) {
+                    failures.incrementAndGet()
+                }
+            }.also { it.start() }
+        }
+        repeat(50) { book.setEnabled(id(1), it % 2 == 0) }
+        threads.forEach { it.join(10_000) }
+        assertEquals(0, failures.get())
+        assertEquals(12_000, hits.get())
     }
 }

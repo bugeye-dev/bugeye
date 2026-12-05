@@ -116,6 +116,42 @@ class MigrationTest {
     }
 
     @Test
+    fun aLegacyCrashFileLeftBesideTheNewFileMovesOutOfBackupScopeUndeleted() {
+        val legacy = File(legacyDir, "bugeye_crashes.jsonl").apply { writeText("garbage\n") }
+        // First start: unconvertible, so it stays. The store then writes its own file.
+        val log = CrashLog(dir, legacyFile = { legacy })
+        settle()
+        assertTrue(legacy.exists())
+        log.record(dev.bugeye.runtime.crashes.CrashRecord(CrashKind.HANDLED_ERROR, "T", "m", null, "main"))
+        settle()
+        assertTrue(File(bugeyeDir, "crashes.jsonl").exists())
+
+        // Next start: the file is not converted, deleted or read again. It is moved, content intact.
+        CrashLog(dir, legacyFile = { legacy })
+        settle()
+        assertFalse(legacy.exists())
+        assertEquals("garbage\n", File(bugeyeDir, "legacy-bugeye_crashes.jsonl").readText())
+    }
+
+    @Test
+    fun aLegacyCrashFileThatReappearsIsMovedNotConvertedAgain() {
+        val legacy = File(legacyDir, "bugeye_crashes.jsonl").apply { writeText(legacyCrashes) }
+        CrashLog(dir, legacyFile = { legacy })
+        settle()
+        legacy.writeText(legacyCrashes)
+        CrashLog(dir, legacyFile = { legacy })
+        settle()
+        assertFalse(legacy.exists())
+        assertEquals(legacyCrashes, File(bugeyeDir, "legacy-bugeye_crashes.jsonl").readText())
+        // A third one does not overwrite the second.
+        legacy.writeText("again\n")
+        CrashLog(dir, legacyFile = { legacy })
+        settle()
+        assertEquals(legacyCrashes, File(bugeyeDir, "legacy-bugeye_crashes.jsonl").readText())
+        assertEquals("again\n", File(bugeyeDir, "legacy-bugeye_crashes.jsonl.1").readText())
+    }
+
+    @Test
     fun aFailedWriteLeavesTheLegacyCrashFile() {
         val legacy = File(legacyDir, "bugeye_crashes.jsonl").apply { writeText(legacyCrashes) }
         CrashLog(dir, legacyFile = { legacy }, newFile = { SpecFile(it, CrashLog.FORMAT, FailingOps) })
@@ -184,7 +220,52 @@ class MigrationTest {
         settle()
         assertEquals(first, File(bugeyeDir, "mock-rules.json").readText())
         assertEquals(3, book.rules.value.size)
-        assertFalse(restored.cleared)
+        // Not converted, not lost either: kept beside the new files, and gone from the backed-up preferences.
+        assertTrue(restored.cleared)
+        assertEquals("""[{"id":"x","label":"other","pattern":"/other"}]""", File(bugeyeDir, "mock-rules.unconverted.json").readText())
+    }
+
+    private val goodRule = """{"id":"rule_9","label":"ok","pattern":"/ok","responseCode":200,"responseBody":"","contentType":"application/json"}"""
+
+    @Test
+    fun rulesThatCouldNotBeConvertedAreKeptInAFileBeforeThePreferencesAreCleared() {
+        val prefs = FakePrefs(mapOf("rules" to "[$goodRule, 42, \"odd\"]"))
+        val book = MockBook(dir, legacyPrefs = { prefs })
+        settle()
+        assertEquals(1, book.rules.value.size)
+        assertTrue(prefs.cleared)
+        assertEquals("""[42,"odd"]""", File(bugeyeDir, "mock-rules.unconverted.json").readText())
+    }
+
+    @Test
+    fun cleanlyConvertedRulesLeaveNoUnconvertedFile() {
+        val prefs = FakePrefs(mapOf("rules" to "[$goodRule]"))
+        MockBook(dir, legacyPrefs = { prefs })
+        settle()
+        assertTrue(prefs.cleared)
+        assertFalse(File(bugeyeDir, "mock-rules.unconverted.json").exists())
+    }
+
+    @Test
+    fun theLegacyRulesStayInPreferencesWhenTheyCannotBeSavedElsewhere() {
+        // A directory where the file should go: saving fails, so nothing may be cleared.
+        File(bugeyeDir, "mock-rules.unconverted.json").mkdirs()
+        val prefs = FakePrefs(mapOf("rules" to "[$goodRule, 42]"))
+        MockBook(dir, legacyPrefs = { prefs })
+        settle()
+        assertFalse(prefs.cleared)
+        assertTrue(prefs.values["rules"] != null)
+    }
+
+    @Test
+    fun anExistingUnconvertedFileIsNeverOverwrittenWithDifferentRules() {
+        File(bugeyeDir, "mock-rules.unconverted.json").apply { parentFile.mkdirs(); writeText("[1]") }
+        val prefs = FakePrefs(mapOf("rules" to "[$goodRule, 42]"))
+        MockBook(dir, legacyPrefs = { prefs })
+        settle()
+        assertEquals("[1]", File(bugeyeDir, "mock-rules.unconverted.json").readText())
+        assertEquals("[42]", File(bugeyeDir, "mock-rules.unconverted-1.json").readText())
+        assertTrue(prefs.cleared)
     }
 
     @Test
@@ -385,6 +466,10 @@ class MigrationTest {
         LaunchStats(dir, legacyFile = { legacy })
         settle()
         assertEquals(first, File(bugeyeDir, "launch-stats.json").readText())
+
+        // The one that came back is moved, not deleted and not converted.
+        assertFalse(legacy.exists())
+        assertTrue(File(bugeyeDir, "legacy-bugeye_launch_stats.json").exists())
 
         val broken = File(legacyDir, "other.json").apply { writeText("[1,2") }
         val fresh = StorageDir { File(folder.root, "other/bugeye") }

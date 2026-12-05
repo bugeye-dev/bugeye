@@ -240,6 +240,7 @@ private fun ExchangeRow(
             text = buildString {
                 append(timeFormat.format(Date(exchange.startedAtMillis)))
                 append("  ·  ${exchange.durationMillis} ms")
+                if (exchange.state == HttpExchange.State.IN_FLIGHT) append("  ·  IN FLIGHT")
                 if (exchange.redirectHop) append("  ·  REDIRECT")
                 exchange.mock?.let { append(if (it.action == MockAction.PASSTHROUGH) "  ·  MOCK (PASSTHROUGH)" else "  ·  MOCKED") }
             },

@@ -62,7 +62,7 @@ class HarExporterTest {
         assertEquals(150, noHeaders.getInt("wait"))
         assertEquals(0, noHeaders.getInt("receive"))
 
-        val inFlight = one(exchange(3, responseBody = BodyCapture.Pending, durationMillis = 77))
+        val inFlight = one(exchange(3, responseBody = BodyCapture.Pending, durationMillis = 77, state = HttpExchange.State.IN_FLIGHT))
         assertEquals(0, inFlight.getInt("time"))
         val timings = inFlight.getJSONObject("timings")
         assertEquals(0, timings.getInt("wait") + timings.getInt("receive") + timings.getInt("send"))
@@ -300,10 +300,12 @@ class HarExporterTest {
     }
 
     @Test
-    fun aBodyStillBeingReadIsInFlightAndAnErrorIsFailed() {
-        val streaming = one(exchange(1, responseBody = BodyCapture.Pending))
+    fun theStoredStateDecidesWhatTheHarSays() {
+        // Headers and status are in, but the state says the body is still being read.
+        val streaming = one(exchange(1, responseBody = BodyCapture.Captured("x", 1), state = HttpExchange.State.IN_FLIGHT))
         assertEquals("inFlight", streaming.getJSONObject("_bugeye").getString("state"))
         assertEquals(0, streaming.getInt("time"))
+        // A mid-stream failure keeps its status in the exchange but is `failed` here.
         val failed = one(
             exchange(2, error = "IOException: reset", responseBody = BodyCapture.Incomplete("par", 3)),
         )

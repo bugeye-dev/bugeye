@@ -33,7 +33,21 @@ public data class HttpExchange(
     val mock: MockRecord? = null,
     /** True for an intermediate redirect response, recorded as a row of its own. */
     val redirectHop: Boolean = false,
+    /**
+     * Where the call stands. Set by whoever records it: [State.IN_FLIGHT] while the response body is
+     * still being read (even once the headers are in), [State.COMPLETED] when it ended or the app
+     * closed it, [State.FAILED] when the call threw or the body failed mid-stream.
+     */
+    val state: State = if (error != null) State.FAILED else State.COMPLETED,
 ) {
+    /** The lifecycle of a call, as the spec's exchange `state`. */
+    @BugeyeInternalApi
+    public enum class State(public val specName: String) {
+        IN_FLIGHT("inFlight"),
+        COMPLETED("completed"),
+        FAILED("failed"),
+    }
+
     /** The mock rule that applied to a call, as the spec's exchange `mock`. */
     @BugeyeInternalApi
     public data class MockRecord(

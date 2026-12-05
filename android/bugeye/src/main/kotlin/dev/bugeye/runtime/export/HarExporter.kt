@@ -68,11 +68,11 @@ internal class HarExporter(
         FAILED("failed"),
     }
 
-    /** An error is `failed`; a body still being read (headers in) is `inFlight`; anything else is `completed`. */
-    private fun stateOf(exchange: HttpExchange): State = when {
-        exchange.error != null -> State.FAILED
-        exchange.responseBody == BodyCapture.Pending -> State.IN_FLIGHT
-        else -> State.COMPLETED
+    /** The state the interceptor recorded. Headers in with the body still streaming is `inFlight`. */
+    private fun stateOf(exchange: HttpExchange): State = when (exchange.state) {
+        HttpExchange.State.IN_FLIGHT -> State.IN_FLIGHT
+        HttpExchange.State.COMPLETED -> State.COMPLETED
+        HttpExchange.State.FAILED -> State.FAILED
     }
 
     // ---- Request ----

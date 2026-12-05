@@ -1,0 +1,112 @@
+package dev.bugeye.runtime.flags
+
+import dev.bugeye.flags.Flag
+import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.SpecFile
+import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.settle
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class FlagBoardTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val checkout = Flag(key = "checkout", title = "Checkout", description = "d", defaultEnabled = false)
+    private val banner = Flag(key = "banner", title = "Banner", description = "d", defaultEnabled = true)
+
+    private fun board() = FlagBoard(StorageDir { folder.root })
+
+    @Test
+    fun overridesPersistAcrossARelaunch() {
+        val first = board()
+        first.register(listOf(checkout, banner))
+        first.set(checkout, true)
+        first.set(banner, false)
+        settle()
+        val doc = JSONObject(File(folder.root, "flags.json").readText())
+        assertEquals("bugeye/flags", doc.getString("format"))
+        assertTrue(doc.getJSONObject("overrides").getBoolean("checkout"))
+        assertFalse(doc.getJSONObject("overrides").getBoolean("banner"))
+
+        val second = board()
+        second.register(listOf(checkout, banner))
+        assertTrue(second.isEnabled("checkout"))
+        assertFalse(second.isEnabled("banner"))
+    }
+
+    @Test
+    fun isEnabledBeforeTheLoadCompletesReturnsThePersistedOverride() {
+        SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT)
+            .writeDocument(FlagBoard.documentOf(mapOf("checkout" to true)))
+
+        // Hold the I/O thread, so the board's first load is still queued when it is asked.
+        val release = CountDownLatch(1)
+        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val board = board()
+        board.register(listOf(checkout))
+
+        val answer = AtomicReference<Boolean>()
+        val asked = CountDownLatch(1)
+        val reader = Thread {
+            asked.countDown()
+            answer.set(board.isEnabled("checkout"))
+        }
+        reader.start()
+        asked.await()
+        Thread.sleep(150)
+        // Still waiting on the gate, not answering from the empty store.
+        assertTrue(reader.isAlive)
+        release.countDown()
+        reader.join(5_000)
+        assertEquals(true, answer.get())
+    }
+
+    @Test
+    fun theGateGivesUpAfterABoundedWaitAndAnswersFromWhatIsLoaded() {
+        val release = CountDownLatch(1)
+        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val board = board()
+        board.register(listOf(checkout))
+        val started = System.nanoTime()
+        val enabled = board.isEnabled("checkout")
+        val waitedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        release.countDown()
+        settle()
+        assertFalse(enabled)
+        assertTrue("waited $waitedMs ms", waitedMs in 900..4_000)
+    }
+
+    @Test
+    fun listenersHearAboutChanges() {
+        val board = board()
+        board.register(listOf(checkout, banner))
+        val heard = mutableListOf<Set<String>>()
+        board.addListener { heard += it }
+        board.set(checkout, true)
+        assertEquals(listOf(setOf("checkout", "banner")), heard)
+        settle()
+    }
+
+    @Test
+    fun aNewerFlagsFileIsLeftAlone() {
+        val file = File(folder.root, "flags.json")
+        file.writeText("""{"format":"bugeye/flags","version":2,"overrides":{"checkout":true}}""")
+        val board = board()
+        board.register(listOf(checkout))
+        board.set(checkout, false)
+        settle()
+        assertTrue(file.readText().contains("\"version\":2"))
+        assertTrue(file.readText().contains("true"))
+    }
+}

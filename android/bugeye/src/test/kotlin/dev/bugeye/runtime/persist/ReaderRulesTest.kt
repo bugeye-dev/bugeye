@@ -20,11 +20,74 @@ class ReaderRulesTest {
 
     private val format = "bugeye/test"
 
+    private class FailingRead(private val error: () -> Exception) : FileOps by LiveFileOps {
+        override fun read(file: File): ByteArray = throw error()
+    }
+
     private fun spec(name: String = "data.json", ops: FileOps = LiveFileOps, clock: () -> Long = { 5_000L }) =
         SpecFile(File(folder.root, name), format, ops, clock)
 
     private fun write(name: String, text: String) = File(folder.root, name).also { it.writeText(text) }
     private val valid = """{"format":"$format","version":1,"n":5}"""
+
+    // ---- Rule 6: read errors ----
+
+    @Test
+    fun anIoErrorMakesTheStoreReadOnlyAndTheFileIsNeverReplaced() {
+        val target = write("data.json", valid)
+        val spec = spec(ops = FailingRead { IOException("EIO") })
+        assertEquals(SpecFile.DocumentRead.ReadError, spec.readDocument { root, _ -> root })
+        assertEquals(ReadOnlyReason.READ_ERROR, spec.readOnlyReason)
+        assertFalse(spec.writeDocument(org.json.JSONObject().put("n", 0)))
+        spec.remove()
+        assertEquals(valid, target.readText())
+    }
+
+    @Test
+    fun aJsonLinesFileThatCannotBeReadIsNotAppendedToOrRewritten() {
+        val text = "{\"format\":\"$format\",\"version\":1}\n{\"a\":1}\n"
+        val target = write("data.jsonl", text)
+        val spec = spec("data.jsonl", FailingRead { IOException("EIO") })
+        assertEquals(SpecFile.LinesRead.ReadError, spec.readLines())
+        assertFalse(spec.append("""{"b":2}"""))
+        assertFalse(spec.rewrite(emptyList()))
+        assertEquals(text, target.readText())
+    }
+
+    @Test
+    fun permissionDeniedReportedAsFileNotFoundIsAReadErrorNotMissing() {
+        val target = write("data.json", valid)
+        // Java reports EACCES as a FileNotFoundException; the file is there, so it is not "missing".
+        val spec = spec(ops = FailingRead { FileNotFoundException("data.json (Permission denied)") })
+        assertEquals(SpecFile.DocumentRead.ReadError, spec.readDocument { root, _ -> root })
+        assertEquals(ReadOnlyReason.READ_ERROR, spec.readOnlyReason)
+        assertEquals(valid, target.readText())
+    }
+
+    @Test
+    fun aFileThatDoesNotExistIsMissingAndWritable() {
+        val spec = spec(ops = FailingRead { FileNotFoundException("data.json (No such file or directory)") })
+        assertEquals(SpecFile.DocumentRead.Missing, spec.readDocument { root, _ -> root })
+        assertNull(spec.readOnlyReason)
+        // Reading is hooked to fail, but writing is not.
+        assertTrue(spec.writeDocument(org.json.JSONObject().put("n", 1)))
+    }
+
+    @Test
+    fun aDirectoryInThePlaceOfTheFileIsAReadError() {
+        File(folder.root, "data.json").mkdirs()
+        val spec = spec()
+        assertEquals(SpecFile.DocumentRead.ReadError, spec.readDocument { root, _ -> root })
+        assertEquals(ReadOnlyReason.READ_ERROR, spec.readOnlyReason)
+    }
+
+    @Test
+    fun aWriterThatNeverReadStillRefusesWhenTheFileCannotBeRead() {
+        val target = write("data.json", valid)
+        val spec = spec(ops = FailingRead { IOException("EIO") })
+        assertFalse(spec.writeDocument(org.json.JSONObject().put("n", 0)))
+        assertEquals(valid, target.readText())
+    }
 
     // ---- Rule 5: content not understood ----
 

@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.crashes
 
 import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
@@ -202,5 +203,15 @@ class CrashLogTest {
         settle()
         assertFalse(file.readText().contains("from a newer build"))
         assertEquals(201, file.readLines().size)
+    }
+
+    @Test
+    fun aReadErrorMakesTheLogReadOnlyAndTheFileIsKept() {
+        file.mkdirs()
+        val log = log()
+        log.record(record())
+        settle()
+        assertEquals(ReadOnlyReason.READ_ERROR, log.readOnlyReason.value)
+        assertTrue(file.isDirectory)
     }
 }

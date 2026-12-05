@@ -1,6 +1,5 @@
 package dev.bugeye.runtime.persist
 
-import dev.bugeye.webview.NavigationPhase
 import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashLog
@@ -9,11 +8,12 @@ import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.mocking.MockMatchType
 import dev.bugeye.runtime.mocking.MockRule
+import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.webview.WebTrail
-import dev.bugeye.startup.LaunchMetric
-import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
+import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.webview.NavigationPhase
 import java.io.File
 import java.io.IOException
 import org.json.JSONObject
@@ -66,7 +66,9 @@ class WriteFailureTest {
 
     @Test
     fun aReadOnlyReasonOutranksAFailedWrite() {
-        val file = File(folder.root, "flags.json").apply { writeText("""{"format":"bugeye/flags","version":2,"overrides":{}}""") }
+        val file = File(folder.root, "flags.json").apply {
+            writeText("""{"format":"bugeye/flags","version":2,"overrides":{}}""")
+        }
         val spec = SpecFile(file, FlagBoard.FORMAT, disk)
         spec.readDocument { _, _ -> Unit }
         assertFalse(spec.writeDocument(FlagBoard.documentOf(emptyMap())))
@@ -89,7 +91,8 @@ class WriteFailureTest {
     fun aMockBookShowsTheNoticeAfterAFailedWriteAndClearsItAfterTheNext() {
         val book = MockBook(dir, newFile = { SpecFile(it, MockBook.FORMAT, disk) })
         fun rule(n: Int) = MockRule(
-            name = "r$n", match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/r$n")),
+            name = "r$n",
+            match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/r$n")),
             action = MockRule.Action.Passthrough,
         )
         book.upsert(rule(1))
@@ -132,7 +135,9 @@ class WriteFailureTest {
     @Test
     fun aWebTrailShowsTheNoticeAfterAFailedWrite() {
         val trail = WebTrail(dir, newFile = { SpecFile(it, WebTrail.FORMAT, disk) }, coalesceMs = 0)
-        trail.open(WebVisit(title = "t", requestedUrl = "https://x.test/", loadedUrl = "https://x.test/", authToken = ""))
+        trail.open(
+            WebVisit(title = "t", requestedUrl = "https://x.test/", loadedUrl = "https://x.test/", authToken = ""),
+        )
         settle()
         assertEquals(ReadOnlyReason.WRITE_FAILED, trail.readOnlyReason.value)
         disk.full = false

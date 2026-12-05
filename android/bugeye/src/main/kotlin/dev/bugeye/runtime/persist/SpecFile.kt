@@ -133,7 +133,8 @@ internal class SpecFile(
         return DocumentRead.Loaded(value)
     }
 
-    fun writeDocument(body: JSONObject): Boolean = replaceContents(encodeDocument(format, body).toByteArray(Charsets.UTF_8))
+    fun writeDocument(body: JSONObject): Boolean =
+        replaceContents(encodeDocument(format, body).toByteArray(Charsets.UTF_8))
 
     fun readLines(): LinesRead {
         val result = readLinesOnce()

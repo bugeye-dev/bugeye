@@ -37,8 +37,7 @@ public class BugeyeConfig private constructor(
         public fun badgeText(badgeText: String?): Builder = apply { this.badgeText = badgeText }
 
         /** Sets [BugeyeConfig.captureUncaughtExceptions]. */
-        public fun captureUncaughtExceptions(enabled: Boolean): Builder =
-            apply { captureUncaughtExceptions = enabled }
+        public fun captureUncaughtExceptions(enabled: Boolean): Builder = apply { captureUncaughtExceptions = enabled }
 
         /** Sets [BugeyeConfig.showNotification]. */
         public fun showNotification(enabled: Boolean): Builder = apply { showNotification = enabled }
@@ -87,8 +86,7 @@ public class BugeyeConfig private constructor(
         return result
     }
 
-    override fun toString(): String =
-        "BugeyeConfig(accent=$accent, badgeText=$badgeText, " +
-            "captureUncaughtExceptions=$captureUncaughtExceptions, showNotification=$showNotification, " +
-            "addAppShortcut=$addAppShortcut, openOnShake=$openOnShake, showBubble=$showBubble)"
+    override fun toString(): String = "BugeyeConfig(accent=$accent, badgeText=$badgeText, " +
+        "captureUncaughtExceptions=$captureUncaughtExceptions, showNotification=$showNotification, " +
+        "addAppShortcut=$addAppShortcut, openOnShake=$openOnShake, showBubble=$showBubble)"
 }

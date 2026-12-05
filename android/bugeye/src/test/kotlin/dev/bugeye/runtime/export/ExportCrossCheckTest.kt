@@ -15,8 +15,14 @@ class ExportCrossCheckTest {
 
     @Test
     fun writesTheDocumentsForTheSpecValidator() {
-        val exporter = SessionExporter(ExportFixtures.app, ExportFixtures.device, File(folder.root, "out"), clock = { ExportFixtures.BASE })
-        val bundle = exporter.export(ExportFixtures.snapshot(), SessionExportOptions(notes = "cross-check", screenshotPng = byteArrayOf(0x89.toByte(), 0x50)))
+        val exporter =
+            SessionExporter(ExportFixtures.app, ExportFixtures.device, File(folder.root, "out"), clock = {
+                ExportFixtures.BASE
+            })
+        val bundle = exporter.export(
+            ExportFixtures.snapshot(),
+            SessionExportOptions(notes = "cross-check", screenshotPng = byteArrayOf(0x89.toByte(), 0x50)),
+        )
         val (names, contents) = ExportFixtures.entries(bundle)
 
         assertEquals("manifest.json", names.first())

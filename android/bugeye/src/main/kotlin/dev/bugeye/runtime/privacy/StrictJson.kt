@@ -28,6 +28,7 @@ internal object StrictJson {
                             index++
                             expect = if (c == '{') Expect.FIRST_KEY else Expect.FIRST_ELEMENT
                         }
+
                         else -> {
                             index = scalarEnd(text, index)
                             if (index < 0) return false
@@ -35,6 +36,7 @@ internal object StrictJson {
                         }
                     }
                 }
+
                 Expect.FIRST_KEY -> {
                     if (c == '}') {
                         depth--
@@ -46,16 +48,19 @@ internal object StrictJson {
                         expect = Expect.COLON
                     }
                 }
+
                 Expect.KEY -> {
                     index = stringEnd(text, index)
                     if (index < 0) return false
                     expect = Expect.COLON
                 }
+
                 Expect.COLON -> {
                     if (c != ':') return false
                     index++
                     expect = Expect.VALUE
                 }
+
                 Expect.FIRST_ELEMENT -> {
                     if (c == ']') {
                         depth--
@@ -65,6 +70,7 @@ internal object StrictJson {
                         expect = Expect.VALUE
                     }
                 }
+
                 Expect.AFTER_VALUE -> {
                     val inObject = isObject[depth - 1]
                     when {
@@ -72,10 +78,12 @@ internal object StrictJson {
                             index++
                             expect = if (inObject) Expect.KEY else Expect.VALUE
                         }
+
                         (c == '}' && inObject) || (c == ']' && !inObject) -> {
                             depth--
                             index++
                         }
+
                         else -> return false
                     }
                 }
@@ -96,11 +104,17 @@ internal object StrictJson {
             if (index >= raw.length) return raw
             when (val escape = raw[index++]) {
                 '"', '\\', '/' -> out.append(escape)
+
                 'b' -> out.append('\b')
+
                 'f' -> out.append('\u000C')
+
                 'n' -> out.append('\n')
+
                 'r' -> out.append('\r')
+
                 't' -> out.append('\t')
+
                 'u' -> {
                     if (index + 4 > raw.length) return raw
                     val code = raw.substring(index, index + 4).toIntOrNull(16) ?: return raw
@@ -108,6 +122,7 @@ internal object StrictJson {
                     out.append(code.toChar())
                     index += 4
                 }
+
                 else -> return raw
             }
         }
@@ -131,19 +146,24 @@ internal object StrictJson {
             val c = text[index]
             when {
                 c == '"' -> return index + 1
+
                 c < ' ' -> return -1
+
                 c == '\\' -> {
                     if (index + 1 >= text.length) return -1
                     when (text[index + 1]) {
                         '"', '\\', '/', 'b', 'f', 'n', 'r', 't' -> index += 2
+
                         'u' -> {
                             if (index + 6 > text.length) return -1
                             for (offset in 2..5) if (!isHex(text[index + offset])) return -1
                             index += 6
                         }
+
                         else -> return -1
                     }
                 }
+
                 else -> index++
             }
         }

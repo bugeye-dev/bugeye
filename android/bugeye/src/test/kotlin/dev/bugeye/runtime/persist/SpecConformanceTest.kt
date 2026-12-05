@@ -26,10 +26,30 @@ class SpecConformanceTest {
     )
 
     private val cases = listOf(
-        DocumentCase("mock-rules.", MockBook.FORMAT) { root -> MockBook.parse(root).let { MockBook.documentOf(it) to it.size } },
-        DocumentCase("web-trail.", WebTrail.FORMAT) { root -> WebTrail.parse(root).let { WebTrail.documentOf(it) to it.size } },
-        DocumentCase("launch-stats.", LaunchStats.FORMAT) { root -> LaunchStats.parse(root).let { LaunchStats.documentOf(it) to it.size } },
-        DocumentCase("flags.", FlagBoard.FORMAT) { root -> FlagBoard.parse(root).let { FlagBoard.documentOf(it) to it.size } },
+        DocumentCase("mock-rules.", MockBook.FORMAT) { root ->
+            MockBook.parse(root).let {
+                MockBook.documentOf(it) to
+                    it.size
+            }
+        },
+        DocumentCase("web-trail.", WebTrail.FORMAT) { root ->
+            WebTrail.parse(root).let {
+                WebTrail.documentOf(it) to
+                    it.size
+            }
+        },
+        DocumentCase("launch-stats.", LaunchStats.FORMAT) { root ->
+            LaunchStats.parse(root).let {
+                LaunchStats.documentOf(it) to
+                    it.size
+            }
+        },
+        DocumentCase("flags.", FlagBoard.FORMAT) { root ->
+            FlagBoard.parse(root).let {
+                FlagBoard.documentOf(it) to
+                    it.size
+            }
+        },
     )
 
     private fun roundTrip(case: DocumentCase, source: File, target: File): Int? {
@@ -102,7 +122,9 @@ class SpecConformanceTest {
     @Test
     fun caseAndPrecisionSurviveAFixtureRoundTrip() {
         val fixture = fixtures("valid", "mock-rules.respond-and-regex").single()
-        val read = SpecFile(copyInto(fixture, folder.newFolder()), MockBook.FORMAT).readDocument { root, notes -> MockBook.parse(root, notes) }
+        val read = SpecFile(copyInto(fixture, folder.newFolder()), MockBook.FORMAT).readDocument { root, notes ->
+            MockBook.parse(root, notes)
+        }
         val rules = (read as SpecFile.DocumentRead.Loaded).value
         assertEquals(2, rules.size)
         assertEquals(MockMatchType.REGEX, rules[1].match.url.type)
@@ -115,7 +137,9 @@ class SpecConformanceTest {
     @Test
     fun theLaunchFixtureMapsToTheScreensMetrics() {
         val fixture = fixtures("valid", "launch-stats.all-metrics").single()
-        val read = SpecFile(copyInto(fixture, folder.newFolder()), LaunchStats.FORMAT).readDocument { root, notes -> LaunchStats.parse(root, notes) }
+        val read = SpecFile(copyInto(fixture, folder.newFolder()), LaunchStats.FORMAT).readDocument { root, notes ->
+            LaunchStats.parse(root, notes)
+        }
         val view = LaunchStats.viewOf((read as SpecFile.DocumentRead.Loaded).value)
         assertEquals(dev.bugeye.startup.LaunchMetric.entries.toSet(), view.filterValues { it.size == 1 }.keys)
     }

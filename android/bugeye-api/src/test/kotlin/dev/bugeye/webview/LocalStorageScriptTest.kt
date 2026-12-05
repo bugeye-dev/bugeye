@@ -58,7 +58,10 @@ class LocalStorageScriptTest {
         var result: Pair<Boolean, String?>? = null
         writeLocalStorage(
             main = fake.main,
-            evaluator = { script, callback -> scripts += script; callback("\"ok\"") },
+            evaluator = { script, callback ->
+                scripts += script
+                callback("\"ok\"")
+            },
             key = "k",
             json = "1",
             onResult = { ok, message -> result = ok to message },

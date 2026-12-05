@@ -1,13 +1,12 @@
 package dev.bugeye.runtime.core
 
-import dev.bugeye.webview.NavigationPhase
 import android.content.Context
 import dev.bugeye.BugeyeConfig
-import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.JsonValue
@@ -19,6 +18,7 @@ import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
+import dev.bugeye.webview.NavigationPhase
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -88,7 +88,11 @@ class DefaultRuntimeTest {
     private fun exchange(id: Long, body: String = "") = HttpExchange(
         id = id, startedAtMillis = 0, method = "GET", url = "https://x.test/", host = "x.test", path = "/",
         requestHeaders = emptyList(), requestBody = BodyCapture.Absent, responseCode = 200,
-        responseMessage = "OK", responseHeaders = emptyList(), responseBody = BodyCapture.Captured(body, body.length.toLong()),
+        responseMessage = "OK", responseHeaders = emptyList(),
+        responseBody = BodyCapture.Captured(
+            body,
+            body.length.toLong(),
+        ),
         durationMillis = 1,
     )
 
@@ -147,7 +151,10 @@ class DefaultRuntimeTest {
     fun twoThreadsRacingStartBuildTheHubOnce() {
         var built = 0
         val hub = FakeHub()
-        val runtime = DefaultRuntime(state()) { built++; hub }
+        val runtime = DefaultRuntime(state()) {
+            built++
+            hub
+        }
         val go = CountDownLatch(1)
         val done = CountDownLatch(2)
         repeat(2) {

@@ -8,10 +8,7 @@ import android.hardware.SensorManager
 import androidx.core.content.ContextCompat
 
 /** The sensor is registered only between [start] and [stop], so a backgrounded app costs nothing. */
-internal class ShakeTrigger(
-    context: Context,
-    private val onShake: () -> Unit,
-) : SensorEventListener {
+internal class ShakeTrigger(context: Context, private val onShake: () -> Unit) : SensorEventListener {
 
     private val sensorManager = ContextCompat.getSystemService(context, SensorManager::class.java)
     private val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)

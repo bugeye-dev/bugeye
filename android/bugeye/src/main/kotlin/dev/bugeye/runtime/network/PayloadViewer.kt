@@ -49,7 +49,11 @@ internal fun PayloadViewer(
                 val encoded = body.reason?.let { " ($it)" }.orEmpty()
                 CaptionText(text = "Binary, ${body.byteCount} bytes$encoded", color = OnSurfaceMutedColor)
                 val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
-                if (bytes != null && shareBinary != null) ActionButton("Share bytes (not masked)") { shareBinary(label, bytes) }
+                if (bytes != null &&
+                    shareBinary != null
+                ) {
+                    ActionButton("Share bytes (not masked)") { shareBinary(label, bytes) }
+                }
             }
 
             else -> Unit

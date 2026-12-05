@@ -10,11 +10,11 @@ import dev.bugeye.runtime.persist.LoadGate
 import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.ReadOnlyState
-import dev.bugeye.runtime.persist.SpecJson
-import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.WriteCoalescer
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,8 +71,7 @@ internal class FlagBoard(
         }
     }
 
-    fun isEnabled(flag: Flag, overrides: Map<String, Boolean>): Boolean =
-        overrides[flag.key] ?: flag.defaultEnabled
+    fun isEnabled(flag: Flag, overrides: Map<String, Boolean>): Boolean = overrides[flag.key] ?: flag.defaultEnabled
 
     fun isEnabled(key: String): Boolean {
         gate.await()

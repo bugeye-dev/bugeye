@@ -34,7 +34,11 @@ internal class EntryController<A : Any>(
         config = updated
 
         if (updated.showNotification) actions.postNotification() else actions.cancelNotification()
-        if (updated.addAppShortcut) actions.addShortcut() else if (previous.addAppShortcut) actions.removeShortcut()
+        if (updated.addAppShortcut) {
+            actions.addShortcut()
+        } else if (previous.addAppShortcut) {
+            actions.removeShortcut()
+        }
         if (updated.openOnShake && startedCount > 0) actions.startShake() else actions.stopShake()
         if (updated.showBubble) resumed.forEach(actions::showBubble) else actions.hideBubble(null)
     }

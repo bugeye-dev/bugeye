@@ -52,8 +52,7 @@ public object WebViewTracker {
     /** A [WebViewClient] that reports navigation and forwards every callback to [delegate]. */
     @JvmStatic
     @JvmOverloads
-    public fun client(delegate: WebViewClient = WebViewClient()): WebViewClient =
-        TrackingWebViewClient(delegate)
+    public fun client(delegate: WebViewClient = WebViewClient()): WebViewClient = TrackingWebViewClient(delegate)
 }
 
 @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
@@ -116,12 +115,7 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
         delegate.onReceivedSslError(view, handler, error)
     }
 
-    override fun onReceivedHttpAuthRequest(
-        view: WebView?,
-        handler: HttpAuthHandler?,
-        host: String?,
-        realm: String?,
-    ) {
+    override fun onReceivedHttpAuthRequest(view: WebView?, handler: HttpAuthHandler?, host: String?, realm: String?) {
         delegate.onReceivedHttpAuthRequest(view, handler, host, realm)
     }
 

@@ -84,11 +84,7 @@ internal fun EmptyPane(title: String, detail: String) {
 }
 
 @Composable
-internal fun RaisedCard(
-    modifier: Modifier = Modifier,
-    cornerRadius: Int = 12,
-    content: @Composable () -> Unit,
-) {
+internal fun RaisedCard(modifier: Modifier = Modifier, cornerRadius: Int = 12, content: @Composable () -> Unit) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(cornerRadius.dp),

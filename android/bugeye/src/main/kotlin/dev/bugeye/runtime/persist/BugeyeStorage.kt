@@ -79,7 +79,8 @@ internal object BugeyeStorage {
         critical.sync(FLUSH_TIMEOUT_MS) {}
     }
 
-    fun directory(context: Context): File = File(context.noBackupFilesDir ?: File(context.cacheDir, "no-backup"), DIRECTORY_NAME)
+    fun directory(context: Context): File =
+        File(context.noBackupFilesDir ?: File(context.cacheDir, "no-backup"), DIRECTORY_NAME)
 
     fun uiPreferences(context: Context): SharedPreferences =
         context.getSharedPreferences(UI_PREFERENCES, Context.MODE_PRIVATE)

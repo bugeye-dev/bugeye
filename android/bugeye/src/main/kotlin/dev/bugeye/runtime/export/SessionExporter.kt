@@ -43,7 +43,10 @@ internal class SessionExporter(
             masked = masked,
             notes = options.notes?.trim()?.takeIf { it.isNotEmpty() },
         )
-        val manifestBytes = SpecFile.encodeDocument(SessionManifest.FORMAT, manifest.toJson()).toByteArray(Charsets.UTF_8)
+        val manifestBytes = SpecFile.encodeDocument(
+            SessionManifest.FORMAT,
+            manifest.toJson(),
+        ).toByteArray(Charsets.UTF_8)
 
         val target = ExportFiles.makeSlot(ExportFiles.name(app.name, app.id, now, "bugeye"), outputDirectory, masked)
         try {
@@ -54,7 +57,13 @@ internal class SessionExporter(
                 for (name in names) {
                     if (isCancelled()) throw CancellationException("export cancelled")
                     put(zip, name, now) { out ->
-                        if (name == SCREENSHOT) out.write(options.screenshotPng!!) else writeDocument(name, snapshot, masked, out, isCancelled)
+                        if (name ==
+                            SCREENSHOT
+                        ) {
+                            out.write(options.screenshotPng!!)
+                        } else {
+                            writeDocument(name, snapshot, masked, out, isCancelled)
+                        }
                     }
                 }
             }
@@ -72,7 +81,15 @@ internal class SessionExporter(
         zip.closeEntry()
     }
 
-    fun writeDocument(name: String, snapshot: SessionSnapshot, masked: Boolean, out: OutputStream, isCancelled: () -> Boolean = { false }) {
+    fun writeDocument(
+        name: String,
+        snapshot: SessionSnapshot,
+        masked: Boolean,
+        out: OutputStream,
+        isCancelled: () -> Boolean = {
+            false
+        },
+    ) {
         if (name == "network.har") {
             // The HAR can be the biggest document by far: it goes out entry by entry.
             val writer = OutputStreamWriter(out, Charsets.UTF_8).buffered()
@@ -82,20 +99,29 @@ internal class SessionExporter(
         }
         val text = when (name) {
             "events.json" -> EventJson.document(snapshot.events.asReversed(), masked)
+
             // Raw stored lines. Crash messages and stack traces are the host's own text, so never masked.
             "crashes.jsonl" -> SpecFile.encodeLines("bugeye/crash-log", snapshot.crashLines)
+
             // The web trail is always written the way it is stored: masked, without the auth token and payload.
             "web-trail.json" -> SpecFile.encodeDocument(
                 WebTrail.FORMAT,
                 WebTrail.documentOf(snapshot.webVisits.asReversed().map { it.persistable() }),
             )
-            "launch-stats.json" -> SpecFile.encodeDocument(LaunchStats.FORMAT, LaunchStats.documentOf(snapshot.launchRecords))
+
+            "launch-stats.json" -> SpecFile.encodeDocument(
+                LaunchStats.FORMAT,
+                LaunchStats.documentOf(snapshot.launchRecords),
+            )
+
             "flags.json" -> SpecFile.encodeDocument(FlagBoard.FORMAT, FlagBoard.documentOf(snapshot.flagOverrides))
+
             // A masked export masks the rules too: "Mock this call" copies real response bodies into them.
             "mock-rules.json" -> SpecFile.encodeDocument(
                 MockBook.FORMAT,
                 MockBook.documentOf(if (masked) snapshot.mockRules.map { it.masked() } else snapshot.mockRules),
             )
+
             else -> throw IllegalArgumentException("unknown document $name")
         }
         out.write(text.toByteArray(Charsets.UTF_8))
@@ -104,7 +130,16 @@ internal class SessionExporter(
     companion object {
         const val SCREENSHOT = "screenshot.png"
 
-        val DOCUMENTS = listOf("network.har", "events.json", "crashes.jsonl", "web-trail.json", "launch-stats.json", "flags.json", "mock-rules.json")
+        val DOCUMENTS =
+            listOf(
+                "network.har",
+                "events.json",
+                "crashes.jsonl",
+                "web-trail.json",
+                "launch-stats.json",
+                "flags.json",
+                "mock-rules.json",
+            )
     }
 }
 

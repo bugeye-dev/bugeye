@@ -16,7 +16,11 @@ class AppSnapshotTest {
     @Test
     fun aWindowWithTheSecureFlagIsSecure() {
         assertTrue(AppSnapshot.isSecure(WindowManager.LayoutParams.FLAG_SECURE))
-        assertTrue(AppSnapshot.isSecure(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON))
+        assertTrue(
+            AppSnapshot.isSecure(
+                WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+            ),
+        )
         assertFalse(AppSnapshot.isSecure(0))
         assertFalse(AppSnapshot.isSecure(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON))
     }

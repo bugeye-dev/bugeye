@@ -13,7 +13,8 @@ internal enum class CrashKind(val specName: String, val label: String) {
     BREADCRUMB("breadcrumb", "breadcrumb"),
     HANG("hang", "froze the app"),
     ABNORMAL_EXIT("abnormalExit", "app died in the foreground"),
-    DIAGNOSTIC("diagnostic", "reported by the system");
+    DIAGNOSTIC("diagnostic", "reported by the system"),
+    ;
 
     /** Records that the app actually died. Eviction keeps these over everything else. */
     val isFatal: Boolean get() = this == UNCAUGHT || this == CRASH || this == ABNORMAL_EXIT
@@ -94,7 +95,13 @@ internal data class CrashRecord(
             message = entry.message,
             stackTrace = entry.stackTrace,
             threadName = entry.threadName,
-            details = if (entry.outcome == CrashEntry.Outcome.SUPPRESSED) mapOf(OUTCOME_KEY to SUPPRESSED) else emptyMap(),
+            details = if (entry.outcome ==
+                CrashEntry.Outcome.SUPPRESSED
+            ) {
+                mapOf(OUTCOME_KEY to SUPPRESSED)
+            } else {
+                emptyMap()
+            },
             timestampMillis = entry.timestampMillis,
         )
     }

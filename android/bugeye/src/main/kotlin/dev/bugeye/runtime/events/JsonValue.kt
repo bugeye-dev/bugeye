@@ -74,29 +74,51 @@ internal object EventValues {
     private fun convert(raw: Any?, level: Int, collapsed: Boolean): JsonValue {
         val value = when (raw) {
             null -> JsonValue.Null
+
             is JsonValue -> raw
+
             is String -> JsonValue.Str(raw)
+
             is Char -> JsonValue.Str(raw.toString())
+
             is Boolean -> JsonValue.Bool(raw)
+
             is Byte, is Short, is Int, is Long, is BigInteger, is BigDecimal -> JsonValue.Num(raw as Number)
+
             is AtomicInteger -> JsonValue.Num(raw.get())
+
             is AtomicLong -> JsonValue.Num(raw.get())
+
             // Via the text so 0.1f stays 0.1 instead of 0.10000000149011612.
             is Float -> finite(raw.toDouble()) { raw.toString().toDouble() }
+
             is Number -> finite(raw.toDouble()) { raw.toDouble() }
+
             is Date -> JsonValue.Str(iso(raw.time))
+
             is Map<*, *> -> container(raw, level, collapsed) { descend ->
-                JsonValue.Obj(LinkedHashMap<String, JsonValue>().also { out ->
-                    raw.forEach { (k, v) -> out[k.toString()] = descend(v) }
-                })
+                JsonValue.Obj(
+                    LinkedHashMap<String, JsonValue>().also { out ->
+                        raw.forEach { (k, v) -> out[k.toString()] = descend(v) }
+                    },
+                )
             }
+
             is Iterable<*> -> container(raw, level, collapsed) { descend -> JsonValue.Arr(raw.map(descend)) }
+
             is Array<*> -> container(raw, level, collapsed) { descend -> JsonValue.Arr(raw.map(descend)) }
+
             else -> when {
                 raw.javaClass.isArray -> container(raw, level, collapsed) { descend ->
-                    JsonValue.Arr((0 until java.lang.reflect.Array.getLength(raw)).map { descend(java.lang.reflect.Array.get(raw, it)) })
+                    JsonValue.Arr(
+                        (0 until java.lang.reflect.Array.getLength(raw)).map {
+                            descend(java.lang.reflect.Array.get(raw, it))
+                        },
+                    )
                 }
+
                 instantMillis(raw) != null -> JsonValue.Str(iso(instantMillis(raw)!!))
+
                 else -> JsonValue.Str(raw.toString())
             }
         }

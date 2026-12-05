@@ -4,8 +4,8 @@ import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.blockStorage
-import dev.bugeye.runtime.persist.waitUntil
 import dev.bugeye.runtime.persist.settle
+import dev.bugeye.runtime.persist.waitUntil
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -34,19 +34,26 @@ class MockBookTest {
     private fun book() = MockBook(StorageDir { folder.root })
 
     private fun id(n: Int) = "0000000$n-0000-4000-8000-00000000000$n"
-    private fun ruleJson(n: Int, url: String = "/r$n", extra: String = "", action: String = """{"type":"passthrough"}""") =
-        """{"id":"${id(n)}","name":"r$n","match":{"url":{"type":"contains","value":"$url"}},"action":$action$extra}"""
+    private fun ruleJson(
+        n: Int,
+        url: String = "/r$n",
+        extra: String = "",
+        action: String = """{"type":"passthrough"}""",
+    ) = """{"id":"${id(n)}","name":"r$n","match":{"url":{"type":"contains","value":"$url"}},"action":$action$extra}"""
 
     private fun writeRules(vararg rules: String, root: String = "") =
         file.writeText("""{"format":"bugeye/mock-rules","version":1$root,"rules":[${rules.joinToString(",")}]}""")
 
     private fun newRule(n: Int) = MockRule(
-        id = id(n), name = "r$n",
+        id = id(n),
+        name = "r$n",
         match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/r$n")),
         action = MockRule.Action.Passthrough,
     )
 
-    private fun idsOnDisk() = JSONObject(file.readText()).getJSONArray("rules").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("id") } }
+    private fun idsOnDisk() = JSONObject(file.readText()).getJSONArray("rules").let { a ->
+        (0 until a.length()).map { a.getJSONObject(it).getString("id") }
+    }
 
     @Test
     fun anEditMadeWhileTheExecutorIsBlockedKeepsBothTheOldAndTheNewRules() {

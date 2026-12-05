@@ -3,15 +3,15 @@ import com.vanniktech.maven.publish.AndroidSingleVariantLibrary
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import com.vanniktech.maven.publish.SourcesJar
+import kotlinx.validation.KotlinApiBuildTask
+import kotlinx.validation.KotlinApiCompareTask
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
+import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import kotlinx.validation.KotlinApiBuildTask
-import kotlinx.validation.KotlinApiCompareTask
-import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
-import org.jetbrains.dokka.gradle.DokkaExtension
 
 buildscript {
     repositories {
@@ -83,32 +83,34 @@ configure(libraryProjects.map { project(it) }) {
         }
 
         // AGP's built-in Kotlin hides the plugin ids the ABI validator keys on, so wire its tasks by hand.
-        if (project.path != ":bugeye") afterEvaluate {
-            val abiTool = configurations.create("abiTool") {
-                isCanBeConsumed = false
-                isCanBeResolved = true
-            }
-            dependencies.add(abiTool.name, "org.ow2.asm:asm:9.6")
-            dependencies.add(abiTool.name, "org.ow2.asm:asm-tree:9.6")
-            dependencies.add(abiTool.name, "org.jetbrains.kotlin:kotlin-metadata-jvm:${versionOf("kotlin")}")
+        if (project.path != ":bugeye") {
+            afterEvaluate {
+                val abiTool = configurations.create("abiTool") {
+                    isCanBeConsumed = false
+                    isCanBeResolved = true
+                }
+                dependencies.add(abiTool.name, "org.ow2.asm:asm:9.6")
+                dependencies.add(abiTool.name, "org.ow2.asm:asm-tree:9.6")
+                dependencies.add(abiTool.name, "org.jetbrains.kotlin:kotlin-metadata-jvm:${versionOf("kotlin")}")
 
-            val compileRelease = tasks.named<KotlinCompile>("compileReleaseKotlin")
-            val apiBuild = tasks.register<KotlinApiBuildTask>("apiBuild") {
-                runtimeClasspath.from(abiTool)
-                inputClassesDirs.from(compileRelease.flatMap { it.destinationDirectory })
-                inputDependencies.from(compileRelease.map { it.libraries })
-                outputApiFile.set(layout.buildDirectory.file("api/${project.name}.api"))
-                nonPublicMarkers.add("dev.bugeye.BugeyeInternalApi")
+                val compileRelease = tasks.named<KotlinCompile>("compileReleaseKotlin")
+                val apiBuild = tasks.register<KotlinApiBuildTask>("apiBuild") {
+                    runtimeClasspath.from(abiTool)
+                    inputClassesDirs.from(compileRelease.flatMap { it.destinationDirectory })
+                    inputDependencies.from(compileRelease.map { it.libraries })
+                    outputApiFile.set(layout.buildDirectory.file("api/${project.name}.api"))
+                    nonPublicMarkers.add("dev.bugeye.BugeyeInternalApi")
+                }
+                val apiCheck = tasks.register<KotlinApiCompareTask>("apiCheck") {
+                    projectApiFile.set(layout.projectDirectory.file("api/${project.name}.api"))
+                    generatedApiFile.set(apiBuild.flatMap { it.outputApiFile })
+                }
+                tasks.register<Copy>("apiDump") {
+                    from(apiBuild.flatMap { it.outputApiFile })
+                    into(layout.projectDirectory.dir("api"))
+                }
+                tasks.named("check") { dependsOn(apiCheck) }
             }
-            val apiCheck = tasks.register<KotlinApiCompareTask>("apiCheck") {
-                projectApiFile.set(layout.projectDirectory.file("api/${project.name}.api"))
-                generatedApiFile.set(apiBuild.flatMap { it.outputApiFile })
-            }
-            tasks.register<Copy>("apiDump") {
-                from(apiBuild.flatMap { it.outputApiFile })
-                into(layout.projectDirectory.dir("api"))
-            }
-            tasks.named("check") { dependsOn(apiCheck) }
         }
 
         // AGP's built-in Kotlin registers no source set Dokka can see, so point it at the sources.
@@ -122,7 +124,11 @@ configure(libraryProjects.map { project(it) }) {
 
         extensions.configure<MavenPublishBaseExtension> {
             configure(
-                AndroidSingleVariantLibrary(JavadocJar.Dokka("dokkaGeneratePublicationHtml"), SourcesJar.Sources(), "release")
+                AndroidSingleVariantLibrary(
+                    JavadocJar.Dokka("dokkaGeneratePublicationHtml"),
+                    SourcesJar.Sources(),
+                    "release",
+                ),
             )
             publishToMavenCentral()
             if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()

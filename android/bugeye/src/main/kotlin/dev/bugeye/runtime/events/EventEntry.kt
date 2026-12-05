@@ -31,7 +31,8 @@ internal data class EventEntry(
         fun Map<String, JsonValue>.has() = any { (key, value) -> key.has() || value.searchText().has() }
         return name.has() || source.has() || category?.has() == true || properties.has() || meta.has() ||
             deliveries.any { d ->
-                d.destination.has() || d.sentName?.has() == true || d.sentProperties?.has() == true || d.notes.any { it.has() }
+                d.destination.has() || d.sentName?.has() == true || d.sentProperties?.has() == true ||
+                    d.notes.any { it.has() }
             }
     }
 

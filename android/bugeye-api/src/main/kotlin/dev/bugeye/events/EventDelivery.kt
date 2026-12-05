@@ -18,10 +18,8 @@ public class EventDelivery @JvmOverloads constructor(
             sentName == other.sentName && sentProperties == other.sentProperties &&
             droppedKeys == other.droppedKeys && notes == other.notes
 
-    override fun hashCode(): Int =
-        listOf(destination, status, sentName, sentProperties, droppedKeys, notes).hashCode()
+    override fun hashCode(): Int = listOf(destination, status, sentName, sentProperties, droppedKeys, notes).hashCode()
 
-    override fun toString(): String =
-        "EventDelivery(destination=$destination, status=$status, sentName=$sentName, " +
-            "sentProperties=$sentProperties, droppedKeys=$droppedKeys, notes=$notes)"
+    override fun toString(): String = "EventDelivery(destination=$destination, status=$status, sentName=$sentName, " +
+        "sentProperties=$sentProperties, droppedKeys=$droppedKeys, notes=$notes)"
 }

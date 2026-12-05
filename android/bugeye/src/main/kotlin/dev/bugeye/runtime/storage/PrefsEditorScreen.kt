@@ -25,8 +25,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bugeye.runtime.core.BugeyeHub
-import dev.bugeye.runtime.theme.CaptionText
+import dev.bugeye.runtime.storage.PrefsSource
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.EmptyPane
 import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.MicroText
@@ -35,7 +36,6 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 import kotlinx.coroutines.flow.MutableStateFlow
-import dev.bugeye.runtime.storage.PrefsSource
 
 @Composable
 internal fun PrefsEditorScreen() {

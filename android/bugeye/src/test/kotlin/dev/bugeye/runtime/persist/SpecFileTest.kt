@@ -20,7 +20,9 @@ class SpecFileTest {
     private fun file(name: String = "data.json", ops: FileOps = LiveFileOps, clock: () -> Long = { 1234L }) =
         SpecFile(File(folder.root, name), format, ops, clock)
 
-    private fun body(vararg pairs: Pair<String, Any>) = JSONObject().also { o -> pairs.forEach { o.put(it.first, it.second) } }
+    private fun body(vararg pairs: Pair<String, Any>) = JSONObject().also { o ->
+        pairs.forEach { o.put(it.first, it.second) }
+    }
 
     private fun write(name: String, text: String) = File(folder.root, name).also { it.writeText(text) }
 

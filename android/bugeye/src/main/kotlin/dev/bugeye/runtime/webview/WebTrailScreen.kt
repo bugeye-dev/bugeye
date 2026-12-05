@@ -282,10 +282,7 @@ internal fun WebVisitDetailScreen(sessionId: String) {
 }
 
 @Composable
-private fun WebStorageEntry(
-    entry: WebSession.StorageWrite,
-    onCopy: () -> Unit,
-) {
+private fun WebStorageEntry(entry: WebSession.StorageWrite, onCopy: () -> Unit) {
     val pretty = remember(entry.value) { entry.text.prettyJsonOrRaw() }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -326,11 +323,7 @@ private fun WebSearchField(query: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun WebSection(
-    title: String,
-    action: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
+private fun WebSection(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     VGap.H16()
     Row(verticalAlignment = Alignment.CenterVertically) {
         SubtitleText(text = title, color = WebAccent, modifier = Modifier.weight(1f))
@@ -369,7 +362,7 @@ private fun WebKeyValue(key: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
+            .padding(vertical = 3.dp),
     ) {
         CaptionText(text = key, color = WebOnSurfaceMuted, modifier = Modifier.weight(0.4f))
         CaptionText(text = value, color = WebOnSurface, modifier = Modifier.weight(0.6f))
@@ -404,16 +397,15 @@ private fun String.prettyJsonOrRaw(): String {
 }
 
 /** Splits the raw string, not `Uri`, so a malformed URL still shows what it carries. */
-private fun String.queryParams(): List<Pair<String, String>> =
-    substringAfter('?', "")
-        .substringBefore('#')
-        .split('&')
-        .filter { it.isNotBlank() }
-        .map { pair ->
-            val key = pair.substringBefore('=')
-            val value = pair.substringAfter('=', "")
-            key to value
-        }
+private fun String.queryParams(): List<Pair<String, String>> = substringAfter('?', "")
+    .substringBefore('#')
+    .split('&')
+    .filter { it.isNotBlank() }
+    .map { pair ->
+        val key = pair.substringBefore('=')
+        val value = pair.substringAfter('=', "")
+        key to value
+    }
 
 private fun WebPhase.color(): Color = when (this) {
     WebPhase.STARTED -> WebAccent

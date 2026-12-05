@@ -1,9 +1,9 @@
 package dev.bugeye.runtime.network
 
+import dev.bugeye.network.HttpExchange
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import dev.bugeye.network.HttpExchange
 
 /** Memory only, except exceptions, since a crash kills the process. */
 internal class TrafficLog(
@@ -51,8 +51,7 @@ internal class TrafficLog(
         }
     }
 
-    fun findById(id: Long): HttpExchange? =
-        _exchanges.value.firstOrNull { it.id == id }
+    fun findById(id: Long): HttpExchange? = _exchanges.value.firstOrNull { it.id == id }
 
     private companion object {
         const val DEFAULT_CAPACITY = 500

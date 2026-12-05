@@ -8,11 +8,11 @@ import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.mocking.MockMatchType
 import dev.bugeye.runtime.mocking.MockRule
+import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.webview.WebTrail
-import dev.bugeye.startup.LaunchMetric
-import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
+import dev.bugeye.startup.LaunchMetric
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,7 +72,12 @@ class LoadCrashTest {
     fun anOrdinaryParseFailureStillSetsTheFileAside() {
         val file = fileOf("flags.json", header)
         val spec = SpecFile(file, FlagBoard.FORMAT)
-        assertEquals(SpecFile.DocumentRead.Unreadable, spec.readDocument<Unit> { _, _ -> throw IllegalStateException("bad") })
+        assertEquals(
+            SpecFile.DocumentRead.Unreadable,
+            spec.readDocument<Unit> { _, _ ->
+                throw IllegalStateException("bad")
+            },
+        )
         assertTrue(folder.root.list()!!.any { it.startsWith("flags.json.unreadable-") })
         assertEquals(null, spec.readOnlyReason)
     }
@@ -86,7 +91,8 @@ class LoadCrashTest {
         val book = MockBook(StorageDir { folder.root }, legacyPrefs = { throw crash })
         book.upsert(
             MockRule(
-                name = "new", match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/x")),
+                name = "new",
+                match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/x")),
                 action = MockRule.Action.Passthrough,
             ),
         )
@@ -113,7 +119,9 @@ class LoadCrashTest {
         val text = """{"format":"bugeye/web-trail","version":1,"visits":[]}"""
         val file = fileOf("web-trail.json", text)
         val trail = WebTrail(StorageDir { folder.root }, legacyFile = { throw crash }, coalesceMs = 0)
-        trail.open(WebVisit(title = "t", requestedUrl = "https://x.test/", loadedUrl = "https://x.test/", authToken = ""))
+        trail.open(
+            WebVisit(title = "t", requestedUrl = "https://x.test/", loadedUrl = "https://x.test/", authToken = ""),
+        )
         settle()
         assertEquals(ReadOnlyReason.READ_ERROR, trail.readOnlyReason.value)
         assertEquals(text, file.readText())

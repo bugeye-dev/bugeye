@@ -28,7 +28,7 @@ class SampleApp : Application() {
             listOf(
                 DevLink(title = "Sample home", url = "bugeyesample://demo/home"),
                 DevLink(title = "Sample details", url = "bugeyesample://demo/details"),
-            )
+            ),
         )
         Bugeye.setGlobalProperties(mapOf("app_version" to "0.1.0", "environment" to "sample"))
         getSharedPreferences("sample_prefs", MODE_PRIVATE).edit()

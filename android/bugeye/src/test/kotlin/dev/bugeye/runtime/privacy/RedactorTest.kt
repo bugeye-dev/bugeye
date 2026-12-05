@@ -28,8 +28,10 @@ class RedactorTest {
     private fun similar(a: Any?, b: Any?): Boolean = when {
         a is JSONObject && b is JSONObject ->
             a.length() == b.length() && a.keys().asSequence().all { b.has(it) && similar(a.get(it), b.get(it)) }
+
         a is JSONArray && b is JSONArray ->
             a.length() == b.length() && (0 until a.length()).all { similar(a.get(it), b.get(it)) }
+
         else -> a.toString() == b.toString()
     }
 
@@ -106,7 +108,13 @@ class RedactorTest {
 
     @Test
     fun onlyStrictRfc8259JsonCountsAsJson() {
-        for (valid in listOf("""{}""", "[]", """ {"a" : [1, -2.5e+3, true, false, null, "x\u00e9\n"]} """, "[[],{}]", "[0]")) {
+        for (valid in listOf(
+            """{}""",
+            "[]",
+            """ {"a" : [1, -2.5e+3, true, false, null, "x\u00e9\n"]} """,
+            "[[],{}]",
+            "[0]",
+        )) {
             assertTrue(valid, Redactor.isJsonContainer(valid))
         }
         val lenient = listOf(
@@ -122,12 +130,17 @@ class RedactorTest {
     @Test
     fun jsonNestedBeyondTheDepthLimitIsNotJson() {
         assertTrue(Redactor.isJsonContainer("[".repeat(StrictJson.MAX_DEPTH) + "]".repeat(StrictJson.MAX_DEPTH)))
-        assertFalse(Redactor.isJsonContainer("[".repeat(StrictJson.MAX_DEPTH + 1) + "]".repeat(StrictJson.MAX_DEPTH + 1)))
+        assertFalse(
+            Redactor.isJsonContainer("[".repeat(StrictJson.MAX_DEPTH + 1) + "]".repeat(StrictJson.MAX_DEPTH + 1)),
+        )
     }
 
     @Test
     fun singleQuotedKeysAndValuesAreMaskedByTheTextScanner() {
-        assertEquals("{'access_token':'${Redactor.MASK}','keep':'me'}", Redactor.maskBody("{'access_token':'abc','keep':'me'}"))
+        assertEquals(
+            "{'access_token':'${Redactor.MASK}','keep':'me'}",
+            Redactor.maskBody("{'access_token':'abc','keep':'me'}"),
+        )
         assertEquals("{'password': \"${Redactor.MASK}\"}", Redactor.maskBody("{'password': \"p\"}"))
     }
 
@@ -139,13 +152,19 @@ class RedactorTest {
 
     @Test
     fun commentsAndTrailingTextStillMaskThroughTheTextScanner() {
-        assertEquals("{\"a\":1, // note\n\"token\":\"${Redactor.MASK}\"}", Redactor.maskBody("{\"a\":1, // note\n\"token\":\"x\"}"))
+        assertEquals(
+            "{\"a\":1, // note\n\"token\":\"${Redactor.MASK}\"}",
+            Redactor.maskBody("{\"a\":1, // note\n\"token\":\"x\"}"),
+        )
         assertEquals("""{"password":"${Redactor.MASK}"} trailing""", Redactor.maskBody("""{"password":"p"} trailing"""))
     }
 
     @Test
     fun aLoneApostropheNeverEndsTheScan() {
-        assertEquals("""it's cut {"access_token":"${Redactor.MASK}""", Redactor.maskBody("""it's cut {"access_token":"abc"""))
+        assertEquals(
+            """it's cut {"access_token":"${Redactor.MASK}""",
+            Redactor.maskBody("""it's cut {"access_token":"abc"""),
+        )
         assertEquals("""don't {"password":"${Redactor.MASK}"}""", Redactor.maskBody("""don't {"password":"p"}"""))
     }
 
@@ -173,7 +192,7 @@ class RedactorTest {
                 "Set-Cookie" to "b=2",
                 "Accept" to "application/json",
                 "X-Authority-Hint" to "kept",
-            )
+            ),
         )
         assertEquals(
             listOf(

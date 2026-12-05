@@ -18,7 +18,9 @@ internal class EventLog(private val capacity: Int = DEFAULT_CAPACITY) {
         val event = incoming.copy(
             properties = EventProperties.cap(incoming.properties),
             meta = EventProperties.cap(incoming.meta),
-            deliveries = incoming.deliveries.map { it.copy(sentProperties = it.sentProperties?.let(EventProperties::cap)) },
+            deliveries = incoming.deliveries.map {
+                it.copy(sentProperties = it.sentProperties?.let(EventProperties::cap))
+            },
         )
         // Published inside the lock: a snapshot taken earlier must never overwrite a newer one.
         synchronized(lock) {

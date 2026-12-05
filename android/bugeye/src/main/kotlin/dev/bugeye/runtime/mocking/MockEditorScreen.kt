@@ -2,13 +2,13 @@ package dev.bugeye.runtime.mocking
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,11 +19,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,8 +54,8 @@ import dev.bugeye.runtime.network.textOrNull
 import dev.bugeye.runtime.network.withMatchesHighlighted
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.theme.BodyText
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
@@ -71,11 +71,7 @@ private val BodySaver = Saver<TextFieldValue, String>(
 )
 
 @Composable
-internal fun MockEditorScreen(
-    ruleId: String?,
-    prefillFromExchangeId: Long,
-    onDone: () -> Unit,
-) {
+internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDone: () -> Unit) {
     val controller = BugeyeHub.instance
     if (controller == null) {
         MockEmptyState("Bugeye not running", "The controller did not register.")
@@ -193,12 +189,19 @@ internal fun MockEditorScreen(
         ChoiceRow(methods, methods.indexOf(draft.method), { it }) { draft = draft.copy(method = methods[it]) }
 
         SectionLabel("URL match")
-        ChoiceRow(MockMatchType.entries, draft.urlType.ordinal, { it.label }) { draft = draft.copy(urlType = MockMatchType.entries[it]) }
+        ChoiceRow(MockMatchType.entries, draft.urlType.ordinal, { it.label }) {
+            draft =
+                draft.copy(urlType = MockMatchType.entries[it])
+        }
         Field("URL (compared with the full URL)", draft.pattern) { draft = draft.copy(pattern = it) }
-        if (existing?.isRegexTooSlow == true && draft.urlType == MockMatchType.REGEX && draft.pattern.trim() == existing.match.url.value) {
+        if (existing?.isRegexTooSlow == true && draft.urlType == MockMatchType.REGEX &&
+            draft.pattern.trim() == existing.match.url.value
+        ) {
             CaptionText(text = "This pattern is too slow and is ignored.", color = MockOnSurfaceMuted)
         }
-        if (existing?.isRegexBroken == true && draft.urlType == MockMatchType.REGEX && draft.pattern.trim() == existing.match.url.value) {
+        if (existing?.isRegexBroken == true && draft.urlType == MockMatchType.REGEX &&
+            draft.pattern.trim() == existing.match.url.value
+        ) {
             CaptionText(text = "This pattern failed while matching and is ignored.", color = MockOnSurfaceMuted)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -214,7 +217,10 @@ internal fun MockEditorScreen(
             namePlaceholder = "name",
             valuePlaceholder = "any value",
             onChange = { draft = draft.copy(query = it) },
-            onAdd = { draft = draft.copy(query = draft.query + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1) },
+            onAdd = {
+                draft =
+                    draft.copy(query = draft.query + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1)
+            },
         )
 
         SectionLabel("Request headers must include")
@@ -225,12 +231,20 @@ internal fun MockEditorScreen(
             valuePlaceholder = "any value",
             onChange = { draft = draft.copy(headerConditions = it) },
             onAdd = {
-                draft = draft.copy(headerConditions = draft.headerConditions + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1)
+                draft =
+                    draft.copy(
+                        headerConditions = draft.headerConditions + PairRow(draft.nextRowKey),
+                        nextRowKey =
+                            draft.nextRowKey + 1,
+                    )
             },
         )
 
         SectionLabel("Action")
-        ChoiceRow(ActionKind.entries, draft.action.ordinal, { it.label }) { draft = draft.copy(action = ActionKind.entries[it]) }
+        ChoiceRow(ActionKind.entries, draft.action.ordinal, { it.label }) {
+            draft =
+                draft.copy(action = ActionKind.entries[it])
+        }
 
         when (draft.action) {
             ActionKind.RESPOND -> {
@@ -243,7 +257,12 @@ internal fun MockEditorScreen(
                     valuePlaceholder = "application/json",
                     onChange = { draft = draft.copy(responseHeaders = it) },
                     onAdd = {
-                        draft = draft.copy(responseHeaders = draft.responseHeaders + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1)
+                        draft =
+                            draft.copy(
+                                responseHeaders = draft.responseHeaders + PairRow(draft.nextRowKey),
+                                nextRowKey =
+                                    draft.nextRowKey + 1,
+                            )
                     },
                 )
                 SectionLabel("Body is")
@@ -266,7 +285,13 @@ internal fun MockEditorScreen(
                     ChoiceLine(kind.label(), selected = draft.failure == kind) { draft = draft.copy(failure = kind) }
                 }
                 Field(
-                    if (draft.failure == FailKind.CUSTOM) "Error message (required)" else "Error message (blank = the usual wording)",
+                    if (draft.failure ==
+                        FailKind.CUSTOM
+                    ) {
+                        "Error message (required)"
+                    } else {
+                        "Error message (blank = the usual wording)"
+                    },
                     draft.failureMessage,
                 ) { draft = draft.copy(failureMessage = it) }
             }
@@ -376,11 +401,7 @@ private fun PairField(value: String, placeholder: String, modifier: Modifier, on
 private const val PREVIEW_CHARS = 1_200
 
 @Composable
-private fun ResponseBodyPreview(
-    body: String,
-    isJson: Boolean,
-    onEdit: () -> Unit,
-) {
+private fun ResponseBodyPreview(body: String, isJson: Boolean, onEdit: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -548,11 +569,7 @@ private fun autoIndentOnNewline(old: TextFieldValue, new: TextFieldValue): TextF
 private const val INDENT_UNIT = "  "
 
 @Composable
-private fun Field(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-) {
+private fun Field(label: String, value: String, onValueChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

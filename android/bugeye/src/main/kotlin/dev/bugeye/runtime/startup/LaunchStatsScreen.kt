@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.BugeyeTheme
@@ -32,7 +33,6 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.startup.LaunchMetric
-import dev.bugeye.runtime.startup.LaunchSample
 import kotlin.math.roundToLong
 
 private val METRIC_ORDER = LaunchMetric.entries.toList()

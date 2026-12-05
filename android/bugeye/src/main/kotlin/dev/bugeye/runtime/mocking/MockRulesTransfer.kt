@@ -12,18 +12,16 @@ internal sealed class MockImportError(override val message: String) : Exception(
     data object Unreadable : MockImportError("This is not a Bugeye mock rules document.")
 
     data class NewerVersion(val version: Int) :
-        MockImportError("These rules were saved with a newer Bugeye (format version $version). Update Bugeye to import them.")
+        MockImportError(
+            "These rules were saved with a newer Bugeye (format version $version). Update Bugeye to import them.",
+        )
 
     data object TooLarge : MockImportError("That file is too large to import (the limit is 5 MiB).")
 
     data object UnreadableSource : MockImportError("Could not read that file.")
 }
 
-internal data class MockImportSkip(
-    val position: Int,
-    val name: String?,
-    val reason: String,
-) {
+internal data class MockImportSkip(val position: Int, val name: String?, val reason: String) {
     val label: String get() = "#$position" + (name?.let { " “$it”" } ?: "") + ": $reason"
 }
 
@@ -36,7 +34,8 @@ internal data class MockImportSummary(
     val skipped: Int get() = skips.size
 
     val message: String
-        get() = (if (added == 1) "Imported 1 rule" else "Imported $added rules") + if (skipped > 0) ", skipped $skipped invalid" else ""
+        get() = (if (added == 1) "Imported 1 rule" else "Imported $added rules") +
+            if (skipped > 0) ", skipped $skipped invalid" else ""
 
     val needsDialog: Boolean get() = skipped > 0 || renumbered > 0 || added > 1
 
@@ -57,9 +56,8 @@ internal data class MockImportSummary(
             return lines.joinToString("\n\n")
         }
 
-    private fun listed(items: List<String>): String =
-        items.take(LISTED_LIMIT).joinToString("\n") { "• $it" } +
-            if (items.size > LISTED_LIMIT) "\n…and ${items.size - LISTED_LIMIT} more" else ""
+    private fun listed(items: List<String>): String = items.take(LISTED_LIMIT).joinToString("\n") { "• $it" } +
+        if (items.size > LISTED_LIMIT) "\n…and ${items.size - LISTED_LIMIT} more" else ""
 
     private companion object {
         const val LISTED_LIMIT = 8

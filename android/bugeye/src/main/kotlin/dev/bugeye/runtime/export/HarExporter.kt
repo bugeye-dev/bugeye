@@ -147,7 +147,9 @@ internal class HarExporter(
             .put("size", maxOf(0L, bodySize(exchange.responseBody)))
             .put("mimeType", contentType ?: "x-unknown")
         bodyText(exchange.responseBody, contentType)?.let { content.put("text", it) }
-        (maskedBinary(exchange.responseBody, contentType) as? BodyCapture.Binary)?.base64?.let { content.put("text", it).put("encoding", "base64") }
+        (maskedBinary(exchange.responseBody, contentType) as? BodyCapture.Binary)?.base64?.let {
+            content.put("text", it).put("encoding", "base64")
+        }
         val location = headerValue(headers, "Location").orEmpty()
         return JSONObject()
             .put("status", exchange.responseCode ?: 0)
@@ -206,7 +208,16 @@ internal class HarExporter(
             .put("id", exchangeId(exchange.id))
             .put("state", state.specName)
             .put("requestBodyState", bodyState(exchange.requestBody))
-            .put("responseBodyState", if (state == State.COMPLETED) bodyState(exchange.responseBody) else JSONObject().put("state", "absent"))
+            .put(
+                "responseBodyState",
+                if (state ==
+                    State.COMPLETED
+                ) {
+                    bodyState(exchange.responseBody)
+                } else {
+                    JSONObject().put("state", "absent")
+                },
+            )
         exchange.mock?.let { mock ->
             custom.put(
                 "mock",
@@ -258,26 +269,37 @@ internal class HarExporter(
 
         fun bodyState(body: BodyCapture): JSONObject = when (body) {
             BodyCapture.Absent -> JSONObject().put("state", "absent")
+
             BodyCapture.Pending -> JSONObject().put("state", "pending")
+
             is BodyCapture.Captured -> JSONObject().put("state", "captured").put("byteCount", body.byteCount)
+
             is BodyCapture.Truncated -> JSONObject().put("state", "truncated").put("byteCount", body.byteCount)
                 .put("reason", "cut at the capture limit")
+
             is BodyCapture.Incomplete -> JSONObject().put("state", "incomplete").put("byteCount", body.byteCount)
                 .put("reason", "the body ended before it was fully read")
+
             is BodyCapture.Binary -> JSONObject().put("state", "binary").put("byteCount", body.byteCount).also {
                 when {
                     body.reason != null -> it.put("reason", body.reason)
                     body.base64 == null -> it.put("reason", "binary body larger than the capture limit, not kept")
                 }
             }
+
             is BodyCapture.TooLarge -> JSONObject().put("state", "tooLarge").put("byteCount", body.byteCount)
                 .put("reason", "larger than the capture limit")
+
             is BodyCapture.NotReadable -> JSONObject().put("state", "notReadable").put("reason", body.reason)
         }
 
         /** Android call ids are counters, but the spec wants UUIDs. */
-        fun exchangeId(counter: Long): String =
-            String.format(Locale.ROOT, "%08x-0001-4000-8000-%012x", counter and 0xFFFFFFFFL, counter and 0xFFFFFFFFFFFFL)
+        fun exchangeId(counter: Long): String = String.format(
+            Locale.ROOT,
+            "%08x-0001-4000-8000-%012x",
+            counter and 0xFFFFFFFFL,
+            counter and 0xFFFFFFFFFFFFL,
+        )
 
         /** Percent-decoded, `+` stays. A `#fragment` is not part of the query. */
         fun queryString(url: String): JSONArray {
@@ -296,13 +318,19 @@ internal class HarExporter(
         fun timestamp(epochMillis: Long): String = timestamp(Date(epochMillis))
 
         private fun timestamp(date: Date): String =
-            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(date)
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }.format(date)
 
-        private val COOKIE_DATES = listOf("EEE, dd MMM yyyy HH:mm:ss zzz", "EEE, dd-MMM-yyyy HH:mm:ss zzz", "EEE, dd-MMM-yy HH:mm:ss zzz")
+        private val COOKIE_DATES =
+            listOf("EEE, dd MMM yyyy HH:mm:ss zzz", "EEE, dd-MMM-yyyy HH:mm:ss zzz", "EEE, dd-MMM-yy HH:mm:ss zzz")
 
         private fun parseCookieDate(text: String): Date? = COOKIE_DATES.firstNotNullOfOrNull { pattern ->
             try {
-                SimpleDateFormat(pattern, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC"); isLenient = false }.parse(text)
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                    isLenient = false
+                }.parse(text)
             } catch (_: Exception) {
                 null
             }

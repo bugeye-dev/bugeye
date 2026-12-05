@@ -1,6 +1,5 @@
 package dev.bugeye.runtime.webview
 
-import dev.bugeye.webview.NavigationPhase
 import android.content.Context
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.FieldCap
@@ -13,6 +12,7 @@ import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.runtime.webview.WebVisit
+import dev.bugeye.webview.NavigationPhase
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,7 +66,9 @@ internal class WebTrail(
             authToken = incoming.authToken,
             payload = incoming.payload,
             localStorage = incoming.localStorage.map { it.toWrite() },
-            navigations = incoming.navigations.map { WebSession.Navigation(it.url, it.phase.toSpec(), it.timestampMillis) },
+            navigations = incoming.navigations.map {
+                WebSession.Navigation(it.url, it.phase.toSpec(), it.timestampMillis)
+            },
             timestampMillis = incoming.timestampMillis,
         )
         synchronized(lock) { _sessions.value = (listOf(session) + _sessions.value).take(MAX_SESSIONS) }
@@ -83,7 +85,9 @@ internal class WebTrail(
         } else {
             WebSession.StorageWrite(StorageOp.SET, key, FieldCap.truncate(value, FieldCap.STORAGE_VALUE))
         }
-        updateNewest { session -> session.copy(localStorage = (session.localStorage + write).takeLast(MAX_ENTRIES_PER_SESSION)) }
+        updateNewest { session ->
+            session.copy(localStorage = (session.localStorage + write).takeLast(MAX_ENTRIES_PER_SESSION))
+        }
     }
 
     fun addNavigation(url: String, phase: NavigationPhase) {
@@ -95,7 +99,12 @@ internal class WebTrail(
                 session
             } else {
                 session.copy(
-                    navigations = (session.navigations + WebSession.Navigation(url, spec)).takeLast(MAX_ENTRIES_PER_SESSION),
+                    navigations = (
+                        session.navigations + WebSession.Navigation(
+                            url,
+                            spec,
+                        )
+                        ).takeLast(MAX_ENTRIES_PER_SESSION),
                 )
             }
         }
@@ -196,7 +205,10 @@ internal class WebTrail(
                 val dropStorage = navigations.isEmpty() ||
                     (storage.isNotEmpty() && storage.first().timestampMillis <= navigations.first().timestampMillis)
                 over -= 1 + if (dropStorage) {
-                    (60 + storage.first().key.orEmpty().length + storage.first().value.orEmpty().length).also { storage = storage.drop(1) }
+                    (60 + storage.first().key.orEmpty().length + storage.first().value.orEmpty().length).also {
+                        storage =
+                            storage.drop(1)
+                    }
                 } else {
                     (70 + navigations.first().url.length).also { navigations = navigations.drop(1) }
                 }

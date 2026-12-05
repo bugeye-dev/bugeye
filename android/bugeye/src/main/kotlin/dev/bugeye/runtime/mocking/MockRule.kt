@@ -5,8 +5,8 @@ import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.SpecFormatException
-import dev.bugeye.runtime.persist.UnknownContentException
 import dev.bugeye.runtime.persist.SpecJson
+import dev.bugeye.runtime.persist.UnknownContentException
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import org.json.JSONArray
@@ -20,7 +20,8 @@ internal enum class MockMatchType(val specName: String, val label: String) {
     CONTAINS("contains", "Contains"),
     EXACT("exact", "Exact"),
     PREFIX("prefix", "Prefix"),
-    REGEX("regex", "Regex");
+    REGEX("regex", "Regex"),
+    ;
 
     companion object {
         fun fromSpecName(name: String): MockMatchType? = entries.firstOrNull { it.specName == name }
@@ -29,7 +30,8 @@ internal enum class MockMatchType(val specName: String, val label: String) {
 
 internal enum class MockBodyEncoding(val specName: String) {
     UTF8("utf8"),
-    BASE64("base64");
+    BASE64("base64"),
+    ;
 
     companion object {
         fun fromSpecName(name: String): MockBodyEncoding? = entries.firstOrNull { it.specName == name }
@@ -114,7 +116,10 @@ internal data class MockRule(
         if (match.query.isNotEmpty()) {
             val items = queryItems(url)
             for (condition in match.query) {
-                val found = items.any { it.first == condition.name && (condition.value == null || it.second == condition.value) }
+                val found = items.any {
+                    it.first == condition.name &&
+                        (condition.value == null || it.second == condition.value)
+                }
                 if (!found) return false
             }
         }
@@ -164,7 +169,9 @@ internal data class MockRule(
             },
             delayMillis = delayMs,
         )
+
         is Action.Fail -> MockOutcome.Fail(current.error, current.message, delayMs)
+
         Action.Passthrough -> MockOutcome.Passthrough(delayMs)
     }
 
@@ -201,10 +208,12 @@ internal data class MockRule(
 
     private fun conditions(list: List<MockCondition>) = JSONArray().also { array ->
         list.forEach { condition ->
-            array.put(JSONObject().apply {
-                put("name", condition.name)
-                condition.value?.let { put("value", it) }
-            })
+            array.put(
+                JSONObject().apply {
+                    put("name", condition.name)
+                    condition.value?.let { put("value", it) }
+                },
+            )
         }
     }
 
@@ -222,11 +231,13 @@ internal data class MockRule(
                 put("body", action.body)
                 if (action.bodyEncoding != MockBodyEncoding.UTF8) put("bodyEncoding", action.bodyEncoding.specName)
             }
+
             is Action.Fail -> {
                 put("type", "fail")
                 put("error", action.error.specName)
                 action.message?.let { put("message", it) }
             }
+
             Action.Passthrough -> put("type", "passthrough")
         }
     }
@@ -290,7 +301,9 @@ internal data class MockRule(
             return SpecJson.objects(array).map { entry ->
                 SpecJson.checkKeys(entry, NAME_VALUE_KEYS, notes)
                 MockCondition(
-                    name = SpecJson.string(entry, "name").also { if (it.isEmpty()) throw SpecFormatException("empty name") },
+                    name = SpecJson.string(entry, "name").also {
+                        if (it.isEmpty()) throw SpecFormatException("empty name")
+                    },
                     value = SpecJson.optString(entry, "value"),
                 )
             }
@@ -316,7 +329,9 @@ internal data class MockRule(
                     headers = SpecJson.objects(SpecJson.requiredArray(json, "headers")).map {
                         SpecJson.checkKeys(it, NAME_VALUE_KEYS, notes)
                         MockHeader(
-                            name = SpecJson.string(it, "name").also { name -> if (name.isEmpty()) throw SpecFormatException("empty name") },
+                            name = SpecJson.string(it, "name").also { name ->
+                                if (name.isEmpty()) throw SpecFormatException("empty name")
+                            },
                             value = SpecJson.string(it, "value"),
                         )
                     },
@@ -324,17 +339,22 @@ internal data class MockRule(
                     bodyEncoding = encoding,
                 )
             }
+
             "fail" -> {
                 SpecJson.checkKeys(json, FAIL_KEYS, notes)
-                val error = FailKind.fromSpecName(SpecJson.string(json, "error")) ?: throw UnknownContentException("unknown error")
+                val error =
+                    FailKind.fromSpecName(SpecJson.string(json, "error"))
+                        ?: throw UnknownContentException("unknown error")
                 val message = SpecJson.optString(json, "message")
                 if (error == FailKind.CUSTOM && message == null) throw SpecFormatException("custom needs a message")
                 Action.Fail(error, message)
             }
+
             "passthrough" -> {
                 SpecJson.checkKeys(json, PASSTHROUGH_KEYS, notes)
                 Action.Passthrough
             }
+
             else -> throw UnknownContentException("unknown action type")
         }
 

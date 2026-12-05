@@ -38,8 +38,10 @@ internal fun highlightJson(json: String): AnnotatedString = buildAnnotatedString
             c.isDigit() || (c == '-' && i + 1 < json.length && json[i + 1].isDigit()) -> {
                 val start = i
                 i++
-                while (i < json.length && (json[i].isDigit() || json[i] == '.' ||
-                        json[i] == 'e' || json[i] == 'E' || json[i] == '+' || json[i] == '-')
+                while (i < json.length && (
+                        json[i].isDigit() || json[i] == '.' ||
+                            json[i] == 'e' || json[i] == 'E' || json[i] == '+' || json[i] == '-'
+                        )
                 ) {
                     i++
                 }

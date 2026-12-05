@@ -8,16 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.TitleText
 
 @Composable
-internal fun WipeDataButton(
-    dialogTitle: String,
-    dialogText: String,
-    onConfirm: () -> Unit,
-) {
+internal fun WipeDataButton(dialogTitle: String, dialogText: String, onConfirm: () -> Unit) {
     var confirming by remember { mutableStateOf(false) }
 
     TextButton(onClick = { confirming = true }) {
@@ -35,7 +31,7 @@ internal fun WipeDataButton(
                     onClick = {
                         onConfirm()
                         confirming = false
-                    }
+                    },
                 ) {
                     CaptionText(text = "Clear", color = ClearDanger)
                 }

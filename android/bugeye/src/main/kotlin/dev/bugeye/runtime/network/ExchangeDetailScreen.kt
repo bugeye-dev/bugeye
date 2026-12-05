@@ -39,8 +39,8 @@ import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportSharing
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.BodyText
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.PillTabRow
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
@@ -51,10 +51,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ExchangeDetailScreen(
-    exchangeId: Long,
-    onMockThisCall: () -> Unit,
-) {
+internal fun ExchangeDetailScreen(exchangeId: Long, onMockThisCall: () -> Unit) {
     // Collected because the response body is filled in after the call is first recorded.
     val exchanges by remember { BugeyeHub.instance?.traffic?.exchanges ?: MutableStateFlow(emptyList()) }
         .collectAsState()
@@ -145,7 +142,13 @@ internal fun ExchangeDetailScreen(
                     action = headerCopyAction(exchange.requestHeaders, "Request headers", copy),
                 ) { HeaderList(exchange.requestHeaders) }
                 Section("Request body") {
-                    PayloadViewer(exchange.requestBody, "Request body", exchange.requestHeader("content-type"), copy, shareBinary)
+                    PayloadViewer(
+                        exchange.requestBody,
+                        "Request body",
+                        exchange.requestHeader("content-type"),
+                        copy,
+                        shareBinary,
+                    )
                 }
             } else {
                 Section(
@@ -153,7 +156,13 @@ internal fun ExchangeDetailScreen(
                     action = headerCopyAction(exchange.responseHeaders, "Response headers", copy),
                 ) { HeaderList(exchange.responseHeaders) }
                 Section("Response body") {
-                    PayloadViewer(exchange.responseBody, "Response body", exchange.responseHeader("content-type"), copy, shareBinary)
+                    PayloadViewer(
+                        exchange.responseBody,
+                        "Response body",
+                        exchange.responseHeader("content-type"),
+                        copy,
+                        shareBinary,
+                    )
                 }
             }
             VGap.H24()
@@ -165,11 +174,7 @@ private const val TAB_REQUEST = 0
 private const val TAB_RESPONSE = 1
 
 @Composable
-internal fun Section(
-    title: String,
-    action: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
+internal fun Section(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     VGap.H16()
     Row(verticalAlignment = Alignment.CenterVertically) {
         SubtitleText(text = title, color = AccentColor, modifier = Modifier.weight(1f))
@@ -194,8 +199,7 @@ private fun headerCopyAction(
     return { ActionButton("Copy") { copy(label, Redactor.maskHeaders(headers).asHeaderText()) } }
 }
 
-private fun List<Pair<String, String>>.asHeaderText(): String =
-    joinToString("\n") { "${it.first}: ${it.second}" }
+private fun List<Pair<String, String>>.asHeaderText(): String = joinToString("\n") { "${it.first}: ${it.second}" }
 
 @Composable
 private fun HeaderList(headers: List<Pair<String, String>>) {

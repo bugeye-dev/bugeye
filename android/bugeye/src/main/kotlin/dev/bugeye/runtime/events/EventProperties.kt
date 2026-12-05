@@ -13,9 +13,12 @@ internal object EventProperties {
 
     private fun maskValue(value: JsonValue): JsonValue = when (value) {
         is JsonValue.Obj -> JsonValue.Obj(mask(value.fields))
+
         is JsonValue.Arr -> JsonValue.Arr(value.items.map(::maskValue))
+
         is JsonValue.Str ->
             if (Redactor.isJsonContainer(value.text)) JsonValue.Str(Redactor.maskBody(value.text)) else value
+
         else -> value
     }
 
@@ -32,7 +35,13 @@ internal object EventProperties {
             remaining -= keySize
             val value = capped.getValue(key)
             // A container that does not fit is cut as its JSON text.
-            val fitted = if (size(value) <= remaining) value else JsonValue.Str(FieldCap.truncate(value.searchText(), remaining))
+            val fitted = if (size(value) <=
+                remaining
+            ) {
+                value
+            } else {
+                JsonValue.Str(FieldCap.truncate(value.searchText(), remaining))
+            }
             kept[key] = fitted
             remaining -= size(fitted)
         }
@@ -40,9 +49,18 @@ internal object EventProperties {
     }
 
     private fun capLeaves(value: JsonValue, limit: Int): JsonValue = when (value) {
-        is JsonValue.Str -> if (FieldCap.utf8Length(value.text) <= limit) value else JsonValue.Str(FieldCap.truncate(value.text, limit))
+        is JsonValue.Str -> if (FieldCap.utf8Length(value.text) <=
+            limit
+        ) {
+            value
+        } else {
+            JsonValue.Str(FieldCap.truncate(value.text, limit))
+        }
+
         is JsonValue.Arr -> JsonValue.Arr(value.items.map { capLeaves(it, limit) })
+
         is JsonValue.Obj -> JsonValue.Obj(value.fields.mapValues { (_, v) -> capLeaves(v, limit) })
+
         else -> value
     }
 

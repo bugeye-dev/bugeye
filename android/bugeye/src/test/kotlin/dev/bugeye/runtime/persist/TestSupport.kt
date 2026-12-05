@@ -5,7 +5,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 
-internal fun blockStorage(blockers: MutableList<java.util.concurrent.CountDownLatch>): java.util.concurrent.CountDownLatch {
+internal fun blockStorage(
+    blockers: MutableList<java.util.concurrent.CountDownLatch>,
+): java.util.concurrent.CountDownLatch {
     val release = java.util.concurrent.CountDownLatch(1)
     blockers += release
     BugeyeStorage.post { release.await(30, java.util.concurrent.TimeUnit.SECONDS) }
@@ -22,11 +24,12 @@ internal fun waitUntil(timeoutMs: Long = 10_000, message: String = "condition", 
 
 internal fun settle() = BugeyeStorage.flush()
 
-internal fun specDirectory(): File =
-    File(System.getProperty("bugeye.spec.dir") ?: error("bugeye.spec.dir is not set"))
+internal fun specDirectory(): File = File(System.getProperty("bugeye.spec.dir") ?: error("bugeye.spec.dir is not set"))
 
 internal fun fixtures(folder: String, prefix: String): List<File> {
-    val found = File(specDirectory(), "fixtures/$folder").listFiles { file -> file.name.startsWith(prefix) }.orEmpty().sortedBy { it.name }
+    val found = File(specDirectory(), "fixtures/$folder").listFiles { file ->
+        file.name.startsWith(prefix)
+    }.orEmpty().sortedBy { it.name }
     check(found.isNotEmpty()) { "no $folder fixtures with prefix $prefix: is the spec path right?" }
     return found
 }
@@ -34,7 +37,11 @@ internal fun fixtures(folder: String, prefix: String): List<File> {
 internal fun copyInto(fixture: File, directory: File): File = File(directory, fixture.name).also { fixture.copyTo(it) }
 
 private val DEFAULTS: Map<String, Any> = mapOf(
-    "enabled" to true, "delayMs" to 0L, "caseSensitive" to false, "bodyEncoding" to "utf8", "prewarmed" to false,
+    "enabled" to true,
+    "delayMs" to 0L,
+    "caseSensitive" to false,
+    "bodyEncoding" to "utf8",
+    "prewarmed" to false,
 )
 
 internal fun normalized(value: Any?, key: String? = null): Any? = when (value) {
@@ -46,14 +53,21 @@ internal fun normalized(value: Any?, key: String? = null): Any? = when (value) {
             val normal = normalized(inner, name)
             if (DEFAULTS[name] == normal) continue
             val isRespondHeaders = name == "headers" && value.opt("type") == "respond"
-            if (normal is List<*> && normal.isEmpty() && name in setOf("query", "headers", "details", "attributes") && !isRespondHeaders) continue
+            if (normal is List<*> && normal.isEmpty() && name in setOf("query", "headers", "details", "attributes") &&
+                !isRespondHeaders
+            ) {
+                continue
+            }
             if (normal is Map<*, *> && normal.isEmpty() && name in setOf("details", "attributes")) continue
             out[name] = normal
         }
         out
     }
+
     is JSONArray -> List(value.length()) { normalized(value.get(it)) }
+
     is Int -> value.toLong()
+
     else -> value
 }
 

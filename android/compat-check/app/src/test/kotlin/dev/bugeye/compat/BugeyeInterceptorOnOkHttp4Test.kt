@@ -45,7 +45,7 @@ class BugeyeInterceptorOnOkHttp4Test {
             if (index >= 0) exchanges[index] = transform(exchanges[index])
         }
 
-        override fun resolveMock(method: String, url: String): MockOutcome? = null
+        override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun configure(config: BugeyeConfig) = Unit
         override fun open(context: Context?) = Unit
         override fun logEvent(entry: EventEntry) = Unit

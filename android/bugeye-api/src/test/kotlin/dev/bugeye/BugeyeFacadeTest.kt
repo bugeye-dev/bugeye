@@ -51,7 +51,7 @@ class BugeyeFacadeTest {
         override fun open(context: Context?) = Unit
         override fun recordExchange(exchange: HttpExchange) = Unit
         override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) = Unit
-        override fun resolveMock(method: String, url: String): MockOutcome? = null
+        override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun setGlobalProperties(properties: Map<String, String>) = Unit
         override fun logCrash(entry: CrashEntry) = Unit
         override fun setPrefsSource(source: PrefsSource) = Unit

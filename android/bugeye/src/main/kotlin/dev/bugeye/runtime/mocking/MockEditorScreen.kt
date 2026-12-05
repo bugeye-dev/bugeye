@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.bugeye.mocking.FailKind
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.network.BodySearchBar
 import dev.bugeye.runtime.network.findOccurrences
@@ -46,6 +49,7 @@ import dev.bugeye.runtime.network.formatJsonOrNull
 import dev.bugeye.runtime.network.highlightJson
 import dev.bugeye.runtime.network.textOrNull
 import dev.bugeye.runtime.network.withMatchesHighlighted
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
@@ -75,24 +79,10 @@ internal fun MockEditorScreen(
         controller.traffic.findById(prefillFromExchangeId)
     }
 
-    var label by remember { mutableStateOf(existing?.label ?: prefill?.path.orEmpty()) }
-    var method by remember { mutableStateOf(existing?.method ?: prefill?.method.orEmpty()) }
-    var pattern by remember { mutableStateOf(existing?.pattern ?: prefill?.path.orEmpty()) }
-    var useRegex by remember {
-        mutableStateOf(existing?.matchType == MockRule.MatchType.REGEX)
-    }
-    var responseCode by remember {
-        mutableStateOf((existing?.responseCode ?: prefill?.responseCode ?: 200).toString())
-    }
+    var draft by remember { mutableStateOf(MockEditorDraft.from(existing, prefill)) }
     // TextFieldValue rather than String: stepping through search hits moves the caret, and only a
     // selection the field owns will scroll the match into view.
-    var responseBody by remember {
-        mutableStateOf(
-            TextFieldValue(existing?.responseBody ?: prefill?.responseBody?.textOrNull().orEmpty())
-        )
-    }
-    var delay by remember { mutableStateOf((existing?.delayMillis ?: 0L).toString()) }
-    var failError by remember { mutableStateOf(existing?.failWithError.orEmpty()) }
+    var responseBody by remember { mutableStateOf(TextFieldValue(draft.body)) }
 
     var bodySearch by remember { mutableStateOf("") }
     val needle = bodySearch.trim()
@@ -141,6 +131,9 @@ internal fun MockEditorScreen(
         return
     }
 
+    val complete = draft.copy(body = responseBody.text)
+    val problem = complete.problem
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -155,67 +148,217 @@ internal fun MockEditorScreen(
         // Actions sit at the top: the response-body field can be tall, and burying Save beneath it
         // means scrolling past a wall of JSON to commit a one-character change.
         Row {
-            TextButton(onClick = {
-                controller.mockBook.upsert(
-                    MockRule(
-                        id = existing?.id ?: "rule_${System.currentTimeMillis()}",
-                        label = label,
-                        // A newly created rule is active immediately; editing preserves the
-                        // existing on/off state rather than silently re-enabling it.
-                        enabled = existing?.enabled ?: true,
-                        method = method.trim().ifBlank { null },
-                        matchType = if (useRegex) {
-                            MockRule.MatchType.REGEX
-                        } else {
-                            MockRule.MatchType.CONTAINS
-                        },
-                        pattern = pattern.trim(),
-                        responseCode = responseCode.trim().toIntOrNull() ?: 200,
-                        responseBody = responseBody.text,
-                        contentType = MockRule.DEFAULT_CONTENT_TYPE,
-                        delayMillis = delay.trim().toLongOrNull() ?: 0L,
-                        failWithError = failError.trim().ifBlank { null },
-                    )
-                )
-                onDone()
-            }) {
-                CaptionText(text = "Save", color = MockAccent)
+            TextButton(
+                enabled = problem == null,
+                onClick = {
+                    // A newly created rule is active immediately; editing preserves the existing
+                    // on/off state rather than silently re-enabling it.
+                    val rule = complete.toRule(id = existing?.id ?: SpecJson.newId(), enabled = existing?.enabled ?: true)
+                    if (rule != null) {
+                        controller.mockBook.upsert(rule)
+                        onDone()
+                    }
+                },
+            ) {
+                CaptionText(text = "Save", color = if (problem == null) MockAccent else MockOnSurfaceMuted)
             }
             TextButton(onClick = onDone) {
                 CaptionText(text = "Cancel", color = MockOnSurfaceMuted)
             }
         }
-        VGap.H8()
-
-        Field("Label", label) { label = it }
-        Field("Method (blank = any)", method) { method = it }
-        Field("URL pattern", pattern) { pattern = it }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = useRegex, onCheckedChange = { useRegex = it })
-            HGap.W8()
-            CaptionText(
-                text = if (useRegex) "Regex match" else "Substring match",
-                color = MockOnSurfaceMuted,
-            )
+        if (problem != null && complete.pattern.isNotBlank()) {
+            CaptionText(text = problem, color = MockError, modifier = Modifier.padding(horizontal = 12.dp))
         }
         VGap.H8()
 
-        Field("Response code", responseCode) { responseCode = it }
-        Field("Delay (ms)", delay) { delay = it }
-        Field("Fail with error (blank = respond normally)", failError) { failError = it }
+        Field("Name", draft.name) { draft = draft.copy(name = it) }
 
-        VGap.H8()
+        SectionLabel("Method")
+        val methods = remember(draft.method) {
+            MockEditorDraft.METHODS + draft.method.takeIf { it !in MockEditorDraft.METHODS }.let { listOfNotNull(it) }
+        }
+        ChoiceRow(methods, methods.indexOf(draft.method), { it }) { draft = draft.copy(method = methods[it]) }
 
-        // The body itself is edited on a dedicated surface; the form only shows a read-only preview
-        // (cheap — no text field, so the form scrolls smoothly) plus the validity chip and a way in.
-        ResponseBodyPreview(
-            body = responseBody.text,
-            isJson = formattedBody != null,
-            onEdit = { editorExpanded = true },
+        SectionLabel("URL match")
+        ChoiceRow(MockMatchType.entries, draft.urlType.ordinal, { it.label }) { draft = draft.copy(urlType = MockMatchType.entries[it]) }
+        Field("URL (compared with the full URL)", draft.pattern) { draft = draft.copy(pattern = it) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = draft.caseSensitive, onCheckedChange = { draft = draft.copy(caseSensitive = it) })
+            HGap.W8()
+            CaptionText(text = "Case sensitive", color = MockOnSurfaceMuted)
+        }
+
+        SectionLabel("Query must include")
+        PairEditor(
+            rows = draft.query,
+            addLabel = "Add query condition",
+            namePlaceholder = "name",
+            valuePlaceholder = "any value",
+            onChange = { draft = draft.copy(query = it) },
+            onAdd = { draft = draft.copy(query = draft.query + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1) },
         )
+
+        SectionLabel("Request headers must include")
+        PairEditor(
+            rows = draft.headerConditions,
+            addLabel = "Add header condition",
+            namePlaceholder = "name",
+            valuePlaceholder = "any value",
+            onChange = { draft = draft.copy(headerConditions = it) },
+            onAdd = {
+                draft = draft.copy(headerConditions = draft.headerConditions + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1)
+            },
+        )
+
+        SectionLabel("Action")
+        ChoiceRow(ActionKind.entries, draft.action.ordinal, { it.label }) { draft = draft.copy(action = ActionKind.entries[it]) }
+
+        when (draft.action) {
+            ActionKind.RESPOND -> {
+                Field("Status code", draft.status) { draft = draft.copy(status = it) }
+                SectionLabel("Response headers")
+                PairEditor(
+                    rows = draft.responseHeaders,
+                    addLabel = "Add header",
+                    namePlaceholder = "Content-Type",
+                    valuePlaceholder = "application/json",
+                    onChange = { draft = draft.copy(responseHeaders = it) },
+                    onAdd = {
+                        draft = draft.copy(responseHeaders = draft.responseHeaders + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1)
+                    },
+                )
+                SectionLabel("Body is")
+                ChoiceRow(
+                    MockBodyEncoding.entries,
+                    draft.bodyEncoding.ordinal,
+                    { if (it == MockBodyEncoding.UTF8) "Text" else "Base64" },
+                ) { draft = draft.copy(bodyEncoding = MockBodyEncoding.entries[it]) }
+                VGap.H8()
+                // The body itself is edited on a dedicated surface; the form only shows a read-only
+                // preview (cheap — no text field, so the form scrolls smoothly) plus the validity
+                // chip and a way in.
+                ResponseBodyPreview(
+                    body = responseBody.text,
+                    isJson = formattedBody != null,
+                    onEdit = { editorExpanded = true },
+                )
+            }
+
+            ActionKind.FAIL -> {
+                SectionLabel("Error")
+                FailKind.entries.forEach { kind ->
+                    ChoiceLine(kind.label(), selected = draft.failure == kind) { draft = draft.copy(failure = kind) }
+                }
+                Field(
+                    if (draft.failure == FailKind.CUSTOM) "Error message (required)" else "Error message (blank = the usual wording)",
+                    draft.failureMessage,
+                ) { draft = draft.copy(failureMessage = it) }
+            }
+
+            ActionKind.PASSTHROUGH -> CaptionText(
+                text = "The call goes to the network unchanged. Add a delay to simulate a slow connection.",
+                color = MockOnSurfaceMuted,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
+
+        Field("Delay (ms)", draft.delay) { draft = draft.copy(delay = it) }
         VGap.H24()
     }
+}
+
+/** A small caption above a group of controls. */
+@Composable
+private fun SectionLabel(text: String) {
+    VGap.H12()
+    CaptionText(text = text, color = MockOnSurfaceMuted)
+    VGap.H4()
+}
+
+/** A horizontally scrolling row of mutually exclusive choices. */
+@Composable
+private fun <T> ChoiceRow(options: List<T>, selected: Int, label: (T) -> String, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            val isSelected = index == selected
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (isSelected) MockAccent.copy(alpha = 0.25f) else MockCard,
+                modifier = Modifier.clickable { onSelect(index) },
+            ) {
+                CaptionText(
+                    text = label(option),
+                    color = if (isSelected) MockAccent else MockOnSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** One choice of a vertical list. */
+@Composable
+private fun ChoiceLine(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CaptionText(text = if (selected) "●" else "○", color = if (selected) MockAccent else MockOnSurfaceMuted)
+        HGap.W8()
+        CaptionText(text = label, color = if (selected) MockOnSurface else MockOnSurfaceMuted)
+    }
+}
+
+/** A list of name/value lines with Add and per-line Remove. */
+@Composable
+private fun PairEditor(
+    rows: List<PairRow>,
+    addLabel: String,
+    namePlaceholder: String,
+    valuePlaceholder: String,
+    onChange: (List<PairRow>) -> Unit,
+    onAdd: () -> Unit,
+) {
+    rows.forEach { row ->
+        key(row.key) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PairField(row.name, namePlaceholder, Modifier.weight(1f)) { text ->
+                    onChange(rows.map { if (it.key == row.key) it.copy(name = text) else it })
+                }
+                HGap.W8()
+                PairField(row.value, valuePlaceholder, Modifier.weight(1f)) { text ->
+                    onChange(rows.map { if (it.key == row.key) it.copy(value = text) else it })
+                }
+                TextButton(onClick = { onChange(rows.filterNot { it.key == row.key }) }) {
+                    CaptionText(text = "Remove", color = MockError)
+                }
+            }
+        }
+    }
+    TextButton(onClick = onAdd) {
+        CaptionText(text = addLabel, color = MockAccent)
+    }
+}
+
+@Composable
+private fun PairField(value: String, placeholder: String, modifier: Modifier, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        placeholder = { CaptionText(text = placeholder, color = MockOnSurfaceMuted) },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = MockOnSurface,
+            unfocusedTextColor = MockOnSurface,
+            cursorColor = MockAccent,
+            focusedBorderColor = MockAccent,
+            unfocusedBorderColor = MockOnSurfaceMuted,
+        ),
+        modifier = modifier.padding(vertical = 2.dp),
+    )
 }
 
 /** How many characters of the body to render in the collapsed preview. */

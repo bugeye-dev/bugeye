@@ -1,7 +1,25 @@
 package dev.bugeye.runtime.export
 
+import dev.bugeye.events.EventEntry
+import dev.bugeye.mocking.FailKind
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.crashes.CrashKind
+import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.mocking.MockBodyEncoding
+import dev.bugeye.runtime.mocking.MockCondition
+import dev.bugeye.runtime.mocking.MockHeader
+import dev.bugeye.runtime.mocking.MockMatchType
+import dev.bugeye.runtime.mocking.MockRule
+import dev.bugeye.runtime.persist.Base64Codec
+import dev.bugeye.runtime.startup.LaunchRecord
+import dev.bugeye.runtime.webview.StorageOp
+import dev.bugeye.runtime.webview.WebPhase
+import dev.bugeye.runtime.webview.WebSession
+import java.io.File
+import java.util.zip.ZipFile
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Realistic data for the export tests. */
 internal object ExportFixtures {
@@ -76,4 +94,93 @@ internal object ExportFixtures {
         ),
         exchange(1, "GET", "https://api.example.test/v1/items?page=2&q=a%20b+c&flag", BASE, durationMillis = 120, timeToHeadersMillis = 90),
     )
+
+    fun events(): List<EventEntry> = listOf(
+        EventEntry(
+            declaredName = "login", sentName = "login_v2",
+            declaredProperties = mapOf("method" to "password", "auth_token" to "tok-1"),
+            sentProperties = mapOf("method" to "password"),
+            destinations = listOf("analytics"), category = "auth", id = 2, timestampMillis = BASE + 2_000,
+        ),
+        EventEntry(
+            declaredName = "open", sentName = "open", declaredProperties = mapOf("screen" to "home"),
+            sentProperties = mapOf("screen" to "home"), id = 1, timestampMillis = BASE + 1_000,
+        ),
+    )
+
+    fun crashLines(): List<String> = listOf(
+        CrashRecord(
+            kind = CrashKind.UNCAUGHT, type = "IllegalStateException", message = "boom", stackTrace = "at a.b(C.kt:1)",
+            threadName = "main", id = "00000001-0000-4000-8000-000000000001", timestampMillis = BASE + 500,
+        ).toJson().toString(),
+        CrashRecord(
+            kind = CrashKind.BREADCRUMB, type = "nav", message = "opened cart", stackTrace = null, threadName = null,
+            details = mapOf("screen" to "cart"), id = "00000002-0000-4000-8000-000000000002", timestampMillis = BASE + 900,
+        ).toJson().toString(),
+    )
+
+    fun webVisits(): List<WebSession> = listOf(
+        WebSession(
+            title = "Checkout", requestedUrl = "https://shop.example.test/pay?token=t1", loadedUrl = "https://shop.example.test/pay?token=t1&x=1",
+            attributes = mapOf("campaign" to "spring"), authToken = "SECRET-TOKEN", payload = "{\"card\":\"4111\"}",
+            localStorage = listOf(
+                WebSession.StorageWrite(StorageOp.SET, "session_id", "s-1", BASE + 10),
+                WebSession.StorageWrite(StorageOp.CLEAR, null, null, BASE + 20),
+            ),
+            navigations = listOf(WebSession.Navigation("https://shop.example.test/pay", WebPhase.STARTED, BASE + 5)),
+            id = "00000003-0000-4000-8000-000000000003", timestampMillis = BASE + 1,
+        ),
+    )
+
+    fun launchRecords(): List<LaunchRecord> = listOf(
+        LaunchRecord("coldStart", null, 820, BASE + 1),
+        LaunchRecord("milestone", "secondaryContent", 1_400, BASE + 2),
+    )
+
+    fun rules(): List<MockRule> = listOf(
+        MockRule(
+            id = "0000000a-0000-4000-8000-00000000000a", name = "login",
+            match = MockRule.Match(
+                method = "POST",
+                url = MockRule.UrlMatch(MockMatchType.PREFIX, "https://api.example.test/v1/login?api_key=k-123"),
+                query = listOf(MockCondition("api_key", "k-123"), MockCondition("lang", "en")),
+                headers = listOf(MockCondition("Authorization", "Bearer abc.def")),
+            ),
+            action = MockRule.Action.Respond(
+                200, listOf(MockHeader("Content-Type", "application/json"), MockHeader("Set-Cookie", "sid=zzz")),
+                "{\"access_token\":\"eyJabc\",\"name\":\"Ann\"}",
+            ),
+            delayMs = 300,
+        ),
+        MockRule(
+            id = "0000000b-0000-4000-8000-00000000000b", name = "down", enabled = false,
+            match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/down")),
+            action = MockRule.Action.Fail(FailKind.CUSTOM, "boom"),
+        ),
+        MockRule(
+            id = "0000000c-0000-4000-8000-00000000000c", name = "b64",
+            match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.EXACT, "/b64")),
+            action = MockRule.Action.Respond(
+                200, listOf(MockHeader("Content-Type", "application/json")),
+                Base64Codec.encode("{\"password\":\"p\",\"ok\":1}".toByteArray()), MockBodyEncoding.BASE64,
+            ),
+        ),
+    )
+
+    fun snapshot() = SessionSnapshot(
+        exchanges = exchanges(), events = events(), crashLines = crashLines(), webVisits = webVisits(),
+        launchRecords = launchRecords(), flagOverrides = mapOf("newCheckout" to true), mockRules = rules(),
+    )
+
+    val app = SessionManifest.App(id = "com.example.shop", name = "Shop", version = "2.1", build = "77")
+    val device = SessionManifest.Device(osVersion = "15", model = "Pixel 9", locale = "en-IN", timeZone = "Asia/Kolkata")
+
+    /** The entry names of [bundle] in zip order, and their text by name. */
+    fun entries(bundle: File): Pair<List<String>, Map<String, ByteArray>> = ZipFile(bundle).use { zip ->
+        val names = zip.entries().asSequence().map { it.name }.toList()
+        names to names.associateWith { zip.getInputStream(zip.getEntry(it)).readBytes() }
+    }
+
+    fun json(bytes: ByteArray) = JSONObject(String(bytes, Charsets.UTF_8))
+    fun array(json: JSONObject, key: String): JSONArray = json.getJSONArray(key)
 }

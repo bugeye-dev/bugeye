@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.core
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -72,7 +73,7 @@ internal class BugeyeHub(private val application: Application, private val state
 
     override fun open(context: Context?) {
         val host = context ?: application
-        ExportLifecycle.onToolsOpening(application)
+        ExportLifecycle.onToolsOpening(application, host as? Activity ?: entryPoints.hostActivity)
         host.startActivity(
             Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )

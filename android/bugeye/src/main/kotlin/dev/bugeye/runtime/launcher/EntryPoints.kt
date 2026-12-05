@@ -56,6 +56,9 @@ internal class EntryPoints(
         }
     }
 
+    /** The activity currently in front, or null while none is resumed. Main thread. */
+    val hostActivity: Activity? get() = controller.front
+
     /** Applies a changed configuration: adds or removes each entry point as needed. */
     fun apply(updated: BugeyeConfig) = onMain { controller.apply(updated) }
 

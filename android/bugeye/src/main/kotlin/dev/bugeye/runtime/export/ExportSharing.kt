@@ -40,17 +40,13 @@ internal object ExportActions {
 
     /** Shares a masked HAR of [exchanges]; the sentence to show on failure, else null. */
     suspend fun shareHar(context: Context, exchanges: List<HttpExchange>): String? {
-        val label = try {
-            context.applicationInfo.loadLabel(context.packageManager).toString()
-        } catch (_: RuntimeException) {
-            null
-        }
+        val app = SessionManifest.App.current(context)
         val bytes = try {
             withContext(Dispatchers.Default) { HarExporter(masked = true).text(exchanges).toByteArray(Charsets.UTF_8) }
         } catch (error: Exception) {
             return "Could not build the HAR file: ${error.message ?: error::class.java.simpleName}."
         }
-        val name = ExportFiles.name(label, context.packageName, System.currentTimeMillis(), "har")
+        val name = ExportFiles.name(app.name, app.id, System.currentTimeMillis(), "har")
         return ExportSharing.share(context, name, bytes, "application/json")
     }
 }

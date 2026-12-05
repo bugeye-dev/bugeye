@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.export
 
+import android.app.Activity
 import android.content.Context
 import dev.bugeye.runtime.persist.BugeyeStorage
 
@@ -12,9 +13,13 @@ internal object ExportLifecycle {
         BugeyeStorage.post { ExportFiles.sweepAll(directory) }
     }
 
-    /** The tools are about to open: delete exports that are old by now. */
-    fun onToolsOpening(context: Context) {
+    /** The tools are about to open over [host]: take the screenshot, and delete exports that are old by now. */
+    fun onToolsOpening(context: Context, host: Activity?) {
         val directory = ExportFiles.directory(context)
         BugeyeStorage.post { ExportFiles.sweepOlder(directory) }
+        AppSnapshot.capture(host)
     }
+
+    /** The tools closed for good (not a rotation). */
+    fun onToolsClosed() = AppSnapshot.discard()
 }

@@ -144,6 +144,57 @@ final class HarExporterTests: XCTestCase {
         XCTAssertEqual(dict(dict(entry, "_bugeye"), "responseBodyState")["state"] as? String, "binary")
     }
 
+    private func b64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
+
+    func testMaskedExportMasksUtf8InsideABinaryBodyAndWritesItBackAsBase64() throws {
+        let json = #"{"user":"ann","password":"hunter2"}"#
+        let call = ExportFixtures.completed(
+            ExportFixtures.exchange("POST", url: "https://a.test/up", headers: ["Content-Type": "application/octet-stream"],
+                                    body: .binary(bytes: json.utf8.count, base64: b64(json))),
+            headers: ["Content-Type": "application/octet-stream"],
+            body: .binary(bytes: json.utf8.count, base64: b64(json)))
+        let entry = try XCTUnwrap(try entries([call]).first)
+        let post = dict(dict(entry, "request"), "postData")
+        XCTAssertEqual(post["_encoding"] as? String, "base64")
+        let postText = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(post["text"] as? String)))
+        let masked = try XCTUnwrap(try JSONSerialization.jsonObject(with: postText) as? [String: String])
+        XCTAssertEqual(masked, ["user": "ann", "password": "••••"])
+        let content = dict(dict(entry, "response"), "content")
+        XCTAssertEqual(content["encoding"] as? String, "base64")
+        let contentText = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(content["text"] as? String)))
+        XCTAssertFalse(String(decoding: contentText, as: UTF8.self).contains("hunter2"))
+        // The unmasked export keeps the bytes as they are.
+        let raw = try XCTUnwrap(try entries([call], masked: false).first)
+        XCTAssertEqual(dict(dict(raw, "response"), "content")["text"] as? String, b64(json))
+    }
+
+    func testMaskedExportLeavesNonUtf8BinaryBytesAlone() throws {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0xFF, 0x00]).base64EncodedString()
+        let call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/i.png"),
+                                            headers: ["Content-Type": "image/png"], body: .binary(bytes: 6, base64: png))
+        let content = dict(dict(try XCTUnwrap(try entries([call]).first), "response"), "content")
+        XCTAssertEqual(content["text"] as? String, png)
+    }
+
+    func testMaskedExportWritesAnEncodedBodyAsSizeOnly() throws {
+        let call = ExportFixtures.completed(
+            ExportFixtures.exchange("POST", url: "https://a.test/z", body: .binary(bytes: 6, base64: "KLUv/QEC", reason: "encoded: zstd")),
+            headers: ["Content-Type": "application/json", "Content-Encoding": "zstd"],
+            body: .binary(bytes: 6, base64: "KLUv/QEC", reason: "encoded: zstd"))
+        let entry = try XCTUnwrap(try entries([call]).first)
+        let content = dict(dict(entry, "response"), "content")
+        XCTAssertNil(content["text"])
+        XCTAssertNil(content["encoding"])
+        XCTAssertEqual(content["size"] as? Int, 6)
+        XCTAssertNil(dict(entry, "request")["postData"])
+        let state = dict(dict(entry, "_bugeye"), "responseBodyState")
+        XCTAssertEqual(state["state"] as? String, "binary")
+        XCTAssertEqual(state["reason"] as? String, "encoded: zstd")
+        // Unmasked, the encoded bytes are kept.
+        let raw = try XCTUnwrap(try entries([call], masked: false).first)
+        XCTAssertEqual(dict(dict(raw, "response"), "content")["text"] as? String, "KLUv/QEC")
+    }
+
     func testABodyThatWasNotCapturedKeepsItsSizeButHasNoText() throws {
         let call = ExportFixtures.completed(
             ExportFixtures.exchange("POST", url: "https://a.test/big", body: .tooLarge(bytes: 2_000_000)),

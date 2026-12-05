@@ -15,18 +15,30 @@ public data class HttpExchange(
     val url: String,
     val host: String,
     val path: String,
-    val requestHeaders: Map<String, String>,
+    /** Name and value pairs in wire order; a name may repeat (`Set-Cookie`). */
+    val requestHeaders: List<Pair<String, String>>,
     val requestBody: BodyCapture,
     val responseCode: Int?,
     val responseMessage: String?,
-    val responseHeaders: Map<String, String>,
+    val responseHeaders: List<Pair<String, String>>,
     val responseBody: BodyCapture,
+    /** Total time: until the response body finished or failed, or until the headers while it is still being read. */
     val durationMillis: Long,
     /** Set when the call threw instead of returning a response. */
     val error: String? = null,
     /** True when this response was served by a mock rule rather than the network. */
     val mocked: Boolean = false,
+    /** Time until the response headers arrived. */
+    val timeToHeadersMillis: Long = durationMillis,
 ) {
+    /** First value of the request header [name], ignoring case. */
+    public fun requestHeader(name: String): String? =
+        requestHeaders.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
+
+    /** First value of the response header [name], ignoring case. */
+    public fun responseHeader(name: String): String? =
+        responseHeaders.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
+
     /** True for a call that threw or came back with a 4xx or 5xx status. */
     public val isFailure: Boolean get() = error != null || (responseCode ?: 0) >= 400
 

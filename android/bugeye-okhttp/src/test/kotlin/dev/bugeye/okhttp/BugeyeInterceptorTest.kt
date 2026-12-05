@@ -112,7 +112,7 @@ class BugeyeInterceptorTest {
     }
 
     @Test
-    fun smallJsonIsCapturedAndDurationIsToHeaders() {
+    fun smallJsonIsCaptured() {
         server.enqueue(MockResponse.Builder().body("""{"ok":true}""").addHeader("Content-Type", "application/json").build())
         client.newCall(Request.Builder().url(server.url("/x")).build()).execute().use { it.body.string() }
 
@@ -174,7 +174,8 @@ class BugeyeInterceptorTest {
         assertEquals("""{"a":1}""", server.takeRequest().body?.utf8())
         val exchange = host.only()
         assertEquals(BodyCapture.Captured("""{"a":1}""", 7), exchange.requestBody)
-        assertEquals("application/json; charset=utf-8".substringBefore(";"), exchange.requestHeaders["Content-Type"]?.substringBefore(";"))
+        assertEquals("application/json; charset=utf-8".substringBefore(";"), exchange.requestHeader("Content-Type")?.substringBefore(";"))
+        assertEquals("7", exchange.requestHeader("Content-Length"))
     }
 
     @Test
@@ -221,5 +222,111 @@ class BugeyeInterceptorTest {
         assertTrue(exchange.mocked)
         assertEquals(BodyCapture.Captured("""{"m":1}""", 7), exchange.responseBody)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun uploadOfUnknownLengthIsNeverWrittenTwice() {
+        var writes = 0
+        val body = object : RequestBody() {
+            override fun contentType() = "text/plain".toMediaType()
+            override fun writeTo(sink: BufferedSink) {
+                writes++
+                sink.writeUtf8("chunked payload")
+            }
+        }
+        server.enqueue(MockResponse.Builder().build())
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+
+        assertEquals(1, writes)
+        assertEquals("chunked payload", server.takeRequest().body?.utf8())
+        assertEquals(BodyCapture.NotReadable("streamed, unknown length"), host.only().requestBody)
+    }
+
+    @Test
+    fun requestBodyIsCapturedBeforeTheCallIsSent() {
+        // The recorded exchange exists only once the response headers are in, so a body that were
+        // read after the call would be the response's problem; here the capture is complete as soon
+        // as the exchange is, and the server saw the bytes once.
+        server.enqueue(MockResponse.Builder().build())
+        val body = "known".toRequestBody("text/plain".toMediaType())
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+        assertEquals(BodyCapture.Captured("known", 5), host.only().requestBody)
+        assertEquals("known", server.takeRequest().body?.utf8())
+    }
+
+    @Test
+    fun headAndNoContentResponsesAreNotLeftIncomplete() {
+        server.enqueue(MockResponse.Builder().addHeader("Content-Length", "100").build())
+        client.newCall(Request.Builder().url(server.url("/")).head().build()).execute().close()
+        assertEquals(BodyCapture.Captured("", 0), host.exchanges[0].responseBody)
+
+        server.enqueue(MockResponse.Builder().code(204).build())
+        client.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
+        assertEquals(BodyCapture.Captured("", 0), host.exchanges[1].responseBody)
+
+        server.enqueue(MockResponse.Builder().code(304).build())
+        client.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
+        assertEquals(BodyCapture.Captured("", 0), host.exchanges[2].responseBody)
+    }
+
+    @Test
+    fun midStreamFailureIsRecordedAsFailedWithThePartialBody() {
+        val socket = ServerSocket(0)
+        val serverThread = thread {
+            socket.accept().use { conn ->
+                conn.getInputStream().bufferedReader().readLine()
+                conn.getOutputStream().apply {
+                    write("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 100\r\n\r\npartial".toByteArray())
+                    flush()
+                }
+            }
+        }
+        try {
+            client.newCall(Request.Builder().url("http://localhost:${socket.localPort}/").build()).execute()
+                .use { it.body.string() }
+            throw AssertionError("expected failure")
+        } catch (_: IOException) {
+        }
+        serverThread.join(5_000)
+        socket.close()
+
+        val exchange = host.only()
+        assertTrue(exchange.error != null)
+        assertTrue(exchange.isFailure)
+        assertEquals(200, exchange.responseCode)
+        assertEquals(BodyCapture.Incomplete("partial", 7), exchange.responseBody)
+    }
+
+    @Test
+    fun durationCoversTheBodyAndTimeToHeadersIsKeptApart() {
+        server.enqueue(
+            MockResponse.Builder().body("late").addHeader("Content-Type", "text/plain")
+                .bodyDelay(400, TimeUnit.MILLISECONDS).build()
+        )
+        client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.string() }
+
+        val exchange = host.only()
+        assertTrue("total ${exchange.durationMillis}", exchange.durationMillis >= 350)
+        assertTrue(
+            "headers ${exchange.timeToHeadersMillis} total ${exchange.durationMillis}",
+            exchange.timeToHeadersMillis < exchange.durationMillis - 300,
+        )
+    }
+
+    @Test
+    fun repeatedHeadersSurviveInOrder() {
+        server.enqueue(
+            MockResponse.Builder().addHeader("Set-Cookie", "a=1").addHeader("Set-Cookie", "b=2").build()
+        )
+        client.newCall(
+            Request.Builder().url(server.url("/")).addHeader("X-Tag", "one").addHeader("X-Tag", "two").build()
+        ).execute().close()
+
+        val exchange = host.only()
+        assertEquals(listOf("one", "two"), exchange.requestHeaders.filter { it.first == "X-Tag" }.map { it.second })
+        assertEquals(
+            listOf("a=1", "b=2"),
+            exchange.responseHeaders.filter { it.first == "Set-Cookie" }.map { it.second },
+        )
     }
 }

@@ -35,19 +35,22 @@ internal fun BodyCapture.textOrNull(): String? = when (this) {
 
 /**
  * Builds a cURL command for this call. With [masked] (the default) secrets in headers, query
- * parameters and JSON or form bodies are replaced by a mask; pass `false` to reproduce the request
- * exactly, tokens included.
+ * parameters and JSON, form or text bodies are replaced by a mask; pass `false` to reproduce the
+ * request exactly, tokens included. A repeated header is repeated as `-H`.
  */
 internal fun HttpExchange.toCurlCommand(masked: Boolean = true): String {
     val exchange = if (masked) Redactor.mask(this) else this
+    val body = (exchange.requestBody as? BodyCapture.Captured)?.content
+    // A masked body has another length than the one sent, so the recorded Content-Length would
+    // make the replayed request hang or fail.
+    val bodyChanged = body != (requestBody as? BodyCapture.Captured)?.content
     return buildString {
         append("curl -X ").append(exchange.method)
         exchange.requestHeaders.forEach { (name, value) ->
+            if (bodyChanged && name.equals("Content-Length", ignoreCase = true)) return@forEach
             append(" \\\n  -H ").append(shellQuote("$name: $value"))
         }
-        (exchange.requestBody as? BodyCapture.Captured)?.content?.let { body ->
-            append(" \\\n  --data-raw ").append(shellQuote(body))
-        }
+        body?.let { append(" \\\n  --data-raw ").append(shellQuote(it)) }
         append(" \\\n  ").append(shellQuote(exchange.url))
     }
 }

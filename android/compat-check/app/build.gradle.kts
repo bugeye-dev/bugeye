@@ -17,6 +17,15 @@ android {
         versionName = "1.0"
     }
 
+    buildTypes {
+        release {
+            // Proves an older host (AGP 8.7, Kotlin 1.9 metadata reader) can shrink a build that
+            // contains our artifacts.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

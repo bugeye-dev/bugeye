@@ -113,6 +113,9 @@ internal fun ExchangeDetailScreen(
                     KeyValue("Status", exchange.responseCode?.toString() ?: "—")
                     KeyValue("Message", exchange.responseMessage ?: "—")
                     KeyValue("Duration", "${exchange.durationMillis} ms")
+                    if (exchange.timeToHeadersMillis != exchange.durationMillis) {
+                        KeyValue("Time to headers", "${exchange.timeToHeadersMillis} ms")
+                    }
                     KeyValue("Host", exchange.host)
                     exchange.error?.let { KeyValue("Error", it) }
                 }
@@ -121,7 +124,7 @@ internal fun ExchangeDetailScreen(
                     action = headerCopyAction(exchange.requestHeaders, "Request headers", copy),
                 ) { HeaderList(exchange.requestHeaders) }
                 Section("Request body") {
-                    PayloadViewer(exchange.requestBody, "Request body", copy)
+                    PayloadViewer(exchange.requestBody, "Request body", exchange.requestHeader("content-type"), copy)
                 }
             } else {
                 Section(
@@ -129,7 +132,7 @@ internal fun ExchangeDetailScreen(
                     action = headerCopyAction(exchange.responseHeaders, "Response headers", copy),
                 ) { HeaderList(exchange.responseHeaders) }
                 Section("Response body") {
-                    PayloadViewer(exchange.responseBody, "Response body", copy)
+                    PayloadViewer(exchange.responseBody, "Response body", exchange.responseHeader("content-type"), copy)
                 }
             }
             VGap.H24()
@@ -161,9 +164,9 @@ internal fun Section(
     }
 }
 
-/** Section-title copy button that yields the whole header map, or null when there is nothing to copy. */
+/** Section-title copy button that yields every header, masked, or null when there is nothing to copy. */
 private fun headerCopyAction(
-    headers: Map<String, String>,
+    headers: List<Pair<String, String>>,
     label: String,
     copy: (String, String) -> Unit,
 ): (@Composable () -> Unit)? {
@@ -172,18 +175,19 @@ private fun headerCopyAction(
 }
 
 /** Headers as `name: value` lines — the form used for both display and clipboard. */
-private fun Map<String, String>.asHeaderText(): String =
-    entries.joinToString("\n") { "${it.key}: ${it.value}" }
+private fun List<Pair<String, String>>.asHeaderText(): String =
+    joinToString("\n") { "${it.first}: ${it.second}" }
 
 @Composable
-private fun HeaderList(headers: Map<String, String>) {
+private fun HeaderList(headers: List<Pair<String, String>>) {
     if (headers.isEmpty()) {
         CaptionText(text = "None", color = OnSurfaceMutedColor)
         return
     }
-    var revealed by remember(headers) { mutableStateOf(emptySet<String>()) }
-    headers.entries.forEach { (name, value) ->
-        val hidden = Redactor.isSensitiveHeader(name) && name !in revealed
+    var revealed by remember(headers) { mutableStateOf(emptySet<Int>()) }
+    headers.forEachIndexed { index, (name, value) ->
+        val sensitive = Redactor.isSensitiveName(name)
+        val hidden = sensitive && index !in revealed
         val display = buildAnnotatedString {
             withStyle(SpanStyle(color = OnSurfaceMutedColor)) { append("$name: ") }
             append(if (hidden) Redactor.MASK else value)
@@ -191,8 +195,8 @@ private fun HeaderList(headers: Map<String, String>) {
         CaptionText(
             text = display,
             color = OnSurfaceColor,
-            modifier = if (Redactor.isSensitiveHeader(name)) {
-                Modifier.clickable { revealed = if (hidden) revealed + name else revealed - name }
+            modifier = if (sensitive) {
+                Modifier.clickable { revealed = if (hidden) revealed + index else revealed - index }
             } else {
                 Modifier
             },

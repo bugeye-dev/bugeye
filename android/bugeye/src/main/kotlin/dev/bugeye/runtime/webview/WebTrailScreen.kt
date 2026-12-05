@@ -211,7 +211,7 @@ internal fun WebVisitDetailScreen(sessionId: Long) {
 
         WebSection(
             title = "Loaded URL",
-            action = { WebActionButton("Copy") { copy("URL", session.loadedUrl) } },
+            action = { WebActionButton("Copy") { copy("URL", Redactor.maskUrl(session.loadedUrl)) } },
         ) {
             CaptionText(text = session.loadedUrl, color = WebOnSurface)
             if (session.requestedUrl != session.loadedUrl) {
@@ -257,7 +257,7 @@ internal fun WebVisitDetailScreen(sessionId: Long) {
             } else {
                 session.localStorage.forEachIndexed { index, entry ->
                     if (index > 0) VGap.H12()
-                    WebStorageEntry(entry) { copy(entry.key, entry.value) }
+                    WebStorageEntry(entry) { copy(entry.key, Redactor.maskStorageValue(entry.value, entry.key)) }
                 }
             }
         }
@@ -424,65 +424,6 @@ private fun String.queryParams(): List<Pair<String, String>> =
             val value = pair.substringAfter('=', "")
             key to value
         }
-
-/**
- * A self-contained JSON dump of one session, for pasting into a bug report / chat. With [masked],
- * the token, payload and sensitive keys and URL parameters are replaced by a mask.
- */
-private fun WebVisit.toShareableJson(masked: Boolean): String {
-    fun url(value: String) = if (masked) Redactor.maskUrl(value) else value
-    return JSONObject().apply {
-        put("title", title)
-        put("when", webDateFormat.format(Date(timestampMillis)))
-        put("requestedUrl", url(requestedUrl))
-        put("loadedUrl", url(loadedUrl))
-        put(
-            "attributes",
-            JSONObject(
-                if (masked) {
-                    attributes.mapValues { (key, value) ->
-                        if (Redactor.isSensitiveKey(key)) Redactor.MASK else value
-                    }
-                } else {
-                    attributes
-                }
-            )
-        )
-        put("authToken", if (masked && authToken.isNotBlank()) Redactor.MASK else authToken)
-        val payload = payload
-        put(
-            "payload",
-            when {
-                payload == null -> JSONObject.NULL
-                !masked -> payload
-                else -> Redactor.maskJsonOrNull(payload) ?: Redactor.MASK
-            },
-        )
-        put(
-            "localStorage",
-            JSONObject().apply {
-                localStorage.forEach { entry ->
-                    put(
-                        entry.key,
-                        when {
-                            !masked -> entry.value
-                            Redactor.isSensitiveKey(entry.key) -> Redactor.MASK
-                            else -> Redactor.maskJson(entry.value)
-                        },
-                    )
-                }
-            }
-        )
-        put(
-            "navigations",
-            JSONArray().apply {
-                navigations.forEach {
-                    put("${webTimeFormat.format(Date(it.timestampMillis))} ${it.phase.name} ${url(it.url)}")
-                }
-            }
-        )
-    }.toString(2)
-}
 
 private fun WebVisit.Phase.label(): String = when (this) {
     WebVisit.Phase.STARTED -> "started"

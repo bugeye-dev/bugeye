@@ -3,6 +3,8 @@ package dev.bugeye.webview
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.util.Log
 import android.view.KeyEvent
@@ -178,31 +180,106 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
     }
 }
 
-/** Clears `localStorage` and records the clear in the trail. */
+/** Clears `localStorage` and records the clear in the trail. Safe to call from any thread. */
 public fun WebView.clearLocalStorageTracked() {
     // Reported here rather than at the call sites so every caller is covered.
     WebViewTracker.trackStorageWrite(WebVisit.CLEAR_KEY, "cleared")
-    evaluateJavascript("localStorage.clear();") {
-        Log.d("Bugeye", "localStorage cleared: $it")
+    val webView = this
+    MainThread.android.run {
+        webView.evaluateJavascript("localStorage.clear();") {
+            Log.d("Bugeye", "localStorage cleared: $it")
+        }
     }
 }
 
 /**
  * Writes [json] under [key] in `localStorage` and records the write in the trail. [json] is parsed
  * as JSON and re-serialised; text that is not valid JSON is stored as a plain string.
+ *
+ * WebView calls must run on the main thread: when called from another thread the write is posted
+ * there. [onResult] is called on the main thread once the page has answered, with `true` when the
+ * value was stored, or with `false` and the reason when it was not. The write fails on
+ * `about:blank` (and on any page where `localStorage` may not be touched) and when DOM storage is
+ * disabled (`WebSettings.setDomStorageEnabled(false)`); the trail records the attempt either way.
  */
-public fun WebView.setLocalStorageTracked(json: String, key: String) {
+@JvmOverloads
+public fun WebView.setLocalStorageTracked(
+    json: String,
+    key: String,
+    onResult: ((success: Boolean, message: String?) -> Unit)? = null,
+) {
+    val webView = this
+    writeLocalStorage(
+        main = MainThread.android,
+        evaluator = { script, callback -> webView.evaluateJavascript(script, callback) },
+        key = key,
+        json = json,
+        onResult = onResult,
+    )
+}
+
+/** Where WebView calls must run; a seam so the main-thread rule is testable without Android. */
+internal class MainThread(private val isCurrent: () -> Boolean, private val post: (Runnable) -> Unit) {
+
+    /** Runs [block] now when already on the main thread, otherwise posts it. */
+    fun run(block: () -> Unit) {
+        if (isCurrent()) block() else post(Runnable(block))
+    }
+
+    companion object {
+        val android: MainThread by lazy {
+            val looper = Looper.getMainLooper()
+            val handler = Handler(looper)
+            MainThread(isCurrent = { Looper.myLooper() == looper }, post = { handler.post(it) })
+        }
+    }
+}
+
+internal fun interface ScriptEvaluator {
+    fun evaluate(script: String, callback: (String?) -> Unit)
+}
+
+internal fun writeLocalStorage(
+    main: MainThread,
+    evaluator: ScriptEvaluator,
+    key: String,
+    json: String,
+    onResult: ((success: Boolean, message: String?) -> Unit)?,
+) {
     WebViewTracker.trackStorageWrite(key, json)
-    evaluateJavascript(localStorageSetScript(key, json), null)
+    main.run {
+        evaluator.evaluate(localStorageSetScript(key, json)) { raw ->
+            if (onResult != null) {
+                val (success, message) = parseStorageResult(raw)
+                onResult(success, message)
+            }
+        }
+    }
 }
 
 /**
- * Script that stores [json] under [key]. Both arguments travel as quoted JS string literals, so
- * neither can break out of the script.
+ * Reads what [localStorageSetScript] returned: `evaluateJavascript` hands over the result as JSON,
+ * so a string comes back quoted; `null` means the script did not run to its end.
+ */
+internal fun parseStorageResult(raw: String?): Pair<Boolean, String?> {
+    val text = raw?.takeIf { it != "null" }
+        ?.let { runCatching { JSONObject("{\"v\":$it}").optString("v") }.getOrNull() }
+        ?: return false to "The page did not run the script"
+    return if (text == STORAGE_OK) true to null else false to text.removePrefix(STORAGE_ERROR_PREFIX)
+}
+
+private const val STORAGE_OK = "ok"
+private const val STORAGE_ERROR_PREFIX = "error: "
+
+/**
+ * Script that stores [json] under [key] and returns `ok`, or `error: <reason>` when the page
+ * refuses (`about:blank`, DOM storage disabled, quota). Both arguments travel as quoted JS string
+ * literals, so neither can break out of the script.
  */
 internal fun localStorageSetScript(key: String, json: String): String {
     val quotedKey = JSONObject.quote(key)
     val quotedJson = JSONObject.quote(json)
     return "(function(){var v=$quotedJson;try{v=JSON.parse(v)}catch(e){}" +
-        "localStorage.setItem($quotedKey,JSON.stringify(v));})();"
+        "try{localStorage.setItem($quotedKey,JSON.stringify(v));return\"$STORAGE_OK\"}" +
+        "catch(e){return\"$STORAGE_ERROR_PREFIX\"+e}})();"
 }

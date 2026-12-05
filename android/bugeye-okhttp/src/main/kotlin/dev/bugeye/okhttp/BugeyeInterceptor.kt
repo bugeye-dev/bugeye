@@ -26,7 +26,8 @@ import okio.buffer
  *
  * The response body is never read by the interceptor. The app receives it untouched, as it
  * arrives, while a copy of up to 1 MB of text is kept on the side; the recorded call is updated
- * when the app finishes reading or closes the body.
+ * when the app finishes reading or closes the body. A request body of known size up to 1 MB is
+ * read once before the call is sent; a body of unknown size is never read by the interceptor.
  *
  * Without the Bugeye runtime attached every request takes a single-branch fast path with no buffering.
  */
@@ -42,21 +43,27 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val id = idGenerator.incrementAndGet()
         val startedAt = System.currentTimeMillis()
         val startNanos = System.nanoTime()
+        // Read before the request goes out, so the app's own write is the only one that can follow.
+        val requestBody = captureRequestBody(request)
+        val sent = SentRequest(request, requestBody)
 
         // A broken mock rule must never take down a real request.
         runCatching { host.resolveMock(request.method, request.url.toString()) }.getOrNull()?.let { outcome ->
-            return serveMock(chain.call(), id, startedAt, startNanos, request, outcome)
+            return serveMock(chain.call(), id, startedAt, startNanos, sent, outcome)
         }
 
         val response = try {
             chain.proceed(request)
         } catch (e: IOException) {
-            recordFailure(id, startedAt, startNanos, request, e, mocked = false)
+            recordFailure(id, startedAt, startNanos, sent, e, mocked = false)
             throw e
         }
 
-        return recordResponse(id, startedAt, startNanos, request, response)
+        return recordResponse(id, startedAt, startNanos, sent, response)
     }
+
+    /** The request together with what was captured of its body. */
+    private class SentRequest(val request: Request, val body: BodyCapture)
 
     /**
      * Builds the canned result without touching the network. Runs on an OkHttp worker thread, so
@@ -67,18 +74,19 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         id: Long,
         startedAt: Long,
         startNanos: Long,
-        request: Request,
+        sent: SentRequest,
         outcome: MockOutcome,
     ): Response {
+        val request = sent.request
         sleepUnlessCanceled(call, outcome.delayMillis)?.let { interrupted ->
-            recordFailure(id, startedAt, startNanos, request, interrupted, mocked = true)
+            recordFailure(id, startedAt, startNanos, sent, interrupted, mocked = true)
             throw interrupted
         }
 
         return when (outcome) {
             is MockOutcome.Fail -> {
                 val error = IOException(outcome.message)
-                recordFailure(id, startedAt, startNanos, request, error, mocked = true)
+                recordFailure(id, startedAt, startNanos, sent, error, mocked = true)
                 throw error
             }
 
@@ -94,7 +102,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 val body = BodyCapture.Captured(outcome.body, outcome.body.toByteArray().size.toLong())
                 runCatching {
                     host.record(
-                        exchangeOf(id, startedAt, startNanos, request, mockResponse, body, null, mocked = true)
+                        exchangeOf(id, startedAt, startNanos, sent, mockResponse, body, null, mocked = true)
                     )
                 }
                 mockResponse
@@ -122,50 +130,85 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         id: Long,
         startedAt: Long,
         startNanos: Long,
-        request: Request,
+        sent: SentRequest,
         error: IOException,
         mocked: Boolean,
     ) {
         // A capture failure must never take down a real request.
         runCatching {
             host.record(
-                exchangeOf(id, startedAt, startNanos, request, null, BodyCapture.Absent, error, mocked)
+                exchangeOf(id, startedAt, startNanos, sent, null, BodyCapture.Absent, error, mocked)
             )
         }
     }
 
     /**
      * Records the call as soon as its headers arrive and returns [response] with its body wrapped
-     * so the capture completes while the app reads.
+     * so the capture completes while the app reads. The duration then covers the whole body: it is
+     * updated when the body ends, fails or is closed, while the time to the headers is kept apart.
      */
     private fun recordResponse(
         id: Long,
         startedAt: Long,
         startNanos: Long,
-        request: Request,
+        sent: SentRequest,
         response: Response,
     ): Response {
         val body = response.body ?: return response
-        val tee = if (body.contentLength() == 0L) {
+        val tee = if (!response.hasBody()) {
             null
         } else {
             val kind = if (response.isEncoded()) BodyKind.BINARY else body.contentType().bodyKind()
-            TeeResponseBody(body, kind) { capture ->
-                host.update(id) { it.copy(responseBody = capture) }
+            TeeResponseBody(body, kind) { capture, failure ->
+                val total = elapsedMillis(startNanos)
+                host.update(id) {
+                    it.copy(
+                        responseBody = capture,
+                        durationMillis = total,
+                        error = failure?.let(::describe) ?: it.error,
+                    )
+                }
             }
         }
         runCatching {
             val initial = if (tee == null) BodyCapture.Captured("", 0) else BodyCapture.Pending
-            host.record(exchangeOf(id, startedAt, startNanos, request, response, initial, null, mocked = false))
+            host.record(exchangeOf(id, startedAt, startNanos, sent, response, initial, null, mocked = false))
         }
         return if (tee == null) response else response.newBuilder().body(tee).build()
     }
+
+    /**
+     * Whether bytes can follow the headers by HTTP rules: not for HEAD, 1xx, 204 and 304, nor for
+     * `Content-Length: 0`. (OkHttp's own check is internal, so it is restated here.) Such a body
+     * is never wrapped, so it cannot be left waiting for bytes that never come.
+     */
+    private fun Response.hasBody(): Boolean {
+        if (request.method == "HEAD") return false
+        if (code in 100..199 || code == 204 || code == 304) return false
+        return body?.contentLength() != 0L
+    }
+
+    private fun elapsedMillis(startNanos: Long) = (System.nanoTime() - startNanos) / 1_000_000
+
+    private fun describe(error: IOException) = "${error::class.java.simpleName}: ${error.message}"
 
     private fun exchangeOf(
         id: Long,
         startedAt: Long,
         startNanos: Long,
+        sent: SentRequest,
+        response: Response?,
+        responseBody: BodyCapture,
+        error: IOException?,
+        mocked: Boolean,
+    ) = exchangeOf(sent.request, sent.body, id, startedAt, elapsedMillis(startNanos), response, responseBody, error, mocked)
+
+    private fun exchangeOf(
         request: Request,
+        requestBody: BodyCapture,
+        id: Long,
+        startedAt: Long,
+        elapsedMillis: Long,
         response: Response?,
         responseBody: BodyCapture,
         error: IOException?,
@@ -178,26 +221,36 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         host = request.url.host,
         path = request.url.encodedPath,
         requestHeaders = requestHeadersOf(request),
-        requestBody = captureRequestBody(request),
+        requestBody = requestBody,
         responseCode = response?.code,
         responseMessage = response?.message,
-        responseHeaders = response?.headers?.toMap().orEmpty(),
+        responseHeaders = response?.headers?.toPairs().orEmpty(),
         responseBody = responseBody,
-        durationMillis = (System.nanoTime() - startNanos) / 1_000_000,
-        error = error?.let { "${it::class.java.simpleName}: ${it.message}" },
+        durationMillis = elapsedMillis,
+        error = error?.let(::describe),
         mocked = mocked,
+        timeToHeadersMillis = elapsedMillis,
     )
 
-    /** The headers as seen here plus the body's `Content-Type`, which OkHttp adds only later. */
-    private fun requestHeadersOf(request: Request): Map<String, String> {
-        val headers = request.headers.toMap().toMutableMap()
-        val contentType = request.body?.contentType()
-        if (contentType != null && headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
-            headers["Content-Type"] = contentType.toString()
-        }
+    /**
+     * The headers as seen here, plus the body's `Content-Type` and, when known, `Content-Length`,
+     * which OkHttp adds only later.
+     */
+    private fun requestHeadersOf(request: Request): List<Pair<String, String>> {
+        val headers = request.headers.toPairs().toMutableList()
+        fun missing(name: String) = headers.none { it.first.equals(name, ignoreCase = true) }
+        val body = request.body
+        val contentType = body?.contentType()
+        if (contentType != null && missing("Content-Type")) headers += "Content-Type" to contentType.toString()
+        val length = body?.let { runCatching { it.contentLength() }.getOrDefault(-1L) } ?: -1L
+        if (length >= 0 && missing("Content-Length")) headers += "Content-Length" to length.toString()
         return headers
     }
 
+    /**
+     * Reads the request body once, before the request is sent, and never for a body that cannot be
+     * read twice: one-shot, duplex or of unknown length are described, not replayed.
+     */
     private fun captureRequestBody(request: Request): BodyCapture {
         val body = request.body ?: return BodyCapture.Absent
         if (body.isDuplex() || body.isOneShot()) {
@@ -210,6 +263,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         if (body.contentType().bodyKind() == BodyKind.BINARY) {
             return if (length >= 0) BodyCapture.Binary(length) else BodyCapture.NotReadable("binary, unknown length")
         }
+        if (length < 0) return BodyCapture.NotReadable("streamed, unknown length")
         if (length > MAX_CAPTURED_BODY_BYTES) return BodyCapture.TooLarge(length)
 
         return runCatching {
@@ -217,14 +271,10 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
             val buffered = sink.buffer()
             body.writeTo(buffered)
             buffered.flush()
-            if (sink.totalBytes > MAX_CAPTURED_BODY_BYTES) {
-                BodyCapture.TooLarge(sink.totalBytes)
-            } else {
-                BodyCapture.Captured(
-                    content = sink.kept.readString(body.contentType().charsetOrUtf8()),
-                    byteCount = sink.totalBytes,
-                )
-            }
+            BodyCapture.Captured(
+                content = sink.kept.readString(body.contentType().charsetOrUtf8()),
+                byteCount = sink.totalBytes,
+            )
         }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }
     }
 
@@ -237,22 +287,11 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
     }
 
     /**
-     * Headers are captured verbatim, tokens included — the tools exist to reproduce a real call.
-     * Anything copied or shared out of the tools is masked unless asked for otherwise. Only ever
-     * install Bugeye in debug or internal builds.
-     *
-     * Note the explicit `headers` alias: inside `buildMap` the receiver is the MutableMap being
-     * built, so an unqualified `size` / `name(i)` would resolve against the map rather than these
-     * headers — which silently yields an empty result instead of a compile error.
+     * Headers are captured verbatim, tokens included, in wire order and with duplicates kept — the
+     * tools exist to reproduce a real call. Anything copied or shared out of the tools is masked
+     * unless asked for otherwise. Only ever install Bugeye in debug or internal builds.
      */
-    private fun Headers.toMap(): Map<String, String> {
-        val headers = this
-        return buildMap {
-            for (i in 0 until headers.size) {
-                put(headers.name(i), headers.value(i))
-            }
-        }
-    }
+    private fun Headers.toPairs(): List<Pair<String, String>> = List(size) { index -> name(index) to value(index) }
 
     private companion object {
         private val idGenerator = AtomicLong()

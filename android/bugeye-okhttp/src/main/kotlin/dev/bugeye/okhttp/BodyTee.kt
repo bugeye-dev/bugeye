@@ -48,13 +48,14 @@ internal fun MediaType?.charsetOrUtf8(): Charset = this?.charset() ?: Charsets.U
  * a copy of the first [MAX_CAPTURED_BODY_BYTES] of text. Nothing is read ahead, so streams such as
  * server-sent events are delivered with no added latency.
  *
- * [onFinished] is called once: at end of stream with the full capture, or when the app closes the
- * body early with whatever was read by then.
+ * [onFinished] is called once: at end of stream with the full capture, when the app closes the
+ * body early with whatever was read by then, or when a read fails, with the partial capture
+ * ([BodyCapture.Incomplete]) and the exception.
  */
 internal class TeeResponseBody(
     private val delegate: ResponseBody,
     private val kind: BodyKind,
-    private val onFinished: (BodyCapture) -> Unit,
+    private val onFinished: (BodyCapture, IOException?) -> Unit,
 ) : ResponseBody() {
 
     private val lock = Any()
@@ -68,7 +69,7 @@ internal class TeeResponseBody(
                 val read = try {
                     super.read(sink, byteCount)
                 } catch (e: IOException) {
-                    finish(reachedEnd = false)
+                    finish(reachedEnd = false, failure = e)
                     throw e
                 }
                 if (read == -1L) finish(reachedEnd = true) else copy(sink, read)
@@ -101,15 +102,16 @@ internal class TeeResponseBody(
         }
     }
 
-    private fun finish(reachedEnd: Boolean) {
+    private fun finish(reachedEnd: Boolean, failure: IOException? = null) {
         if (!finished.compareAndSet(false, true)) return
         val capture = runCatching {
             synchronized(lock) {
                 val length = delegate.contentLength()
-                toCapture(complete = reachedEnd || (length >= 0 && totalBytes >= length))
+                // A failed read is never complete, even when every promised byte had arrived.
+                toCapture(complete = failure == null && (reachedEnd || (length >= 0 && totalBytes >= length)))
             }
         }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }
-        runCatching { onFinished(capture) }
+        runCatching { onFinished(capture, failure) }
     }
 
     private fun toCapture(complete: Boolean): BodyCapture {

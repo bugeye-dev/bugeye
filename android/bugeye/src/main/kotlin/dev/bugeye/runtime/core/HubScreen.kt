@@ -1,6 +1,11 @@
 package dev.bugeye.runtime.core
 
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -18,10 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.crashes.CrashDetailScreen
 import dev.bugeye.runtime.crashes.CrashesList
@@ -29,6 +36,7 @@ import dev.bugeye.runtime.events.EventDetailScreen
 import dev.bugeye.runtime.events.EventsList
 import dev.bugeye.runtime.events.GlobalPropertiesScreen
 import dev.bugeye.runtime.flags.FlagsScreen
+import dev.bugeye.runtime.launcher.LauncherNotification
 import dev.bugeye.runtime.links.LinkLauncherScreen
 import dev.bugeye.runtime.mocking.MockEditorScreen
 import dev.bugeye.runtime.mocking.MockListScreen
@@ -183,6 +191,8 @@ private fun HomeContent(
         BodyText(text = "Internal builds only", color = OnSurfaceMutedColor)
         VGap.H24()
 
+        NotificationPermissionRow()
+
         ToolEntry(
             title = "Network",
             subtitle = "Inspect API calls, mock and tweak responses",
@@ -239,6 +249,46 @@ private fun HomeContent(
             onClick = onOpenPrefs,
         )
     }
+}
+
+/**
+ * Offers to grant the notification permission, which Android 13+ requires before the entry
+ * notification can appear. Shown only when it is wanted and still missing.
+ */
+@Composable
+private fun NotificationPermissionRow() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(LauncherNotification.hasPermission(context)) }
+    var denied by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        denied = !ok
+        if (ok) BugeyeHub.instance?.refreshNotification()
+    }
+    val wanted = BugeyeHub.instance?.config?.showNotification ?: false
+    if (granted || !wanted) return
+
+    ToolEntry(
+        title = "Show Bugeye in notifications",
+        subtitle = if (denied) {
+            "Permission was declined. Tap to open the app's notification settings."
+        } else {
+            "Allow notifications to keep a Bugeye shortcut in the shade."
+        },
+        status = null,
+        onClick = {
+            if (denied) {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                )
+            } else {
+                launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        },
+    )
+    VGap.H12()
 }
 
 @Composable

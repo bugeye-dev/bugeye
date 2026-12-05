@@ -9,7 +9,9 @@ import androidx.annotation.ColorInt
  * @property buildLabel Short text appended to the entry notification title, e.g. a build variant.
  * @property captureUncaughtExceptions When true, uncaught exceptions are recorded as crashes
  * before being passed on to whichever handler was installed first.
- * @property showNotification When true, a low-priority ongoing notification opens the tools.
+ * @property showNotification When true, a low-priority ongoing notification opens the tools. On
+ * Android 13 and later it needs the `POST_NOTIFICATIONS` permission; without it the notification
+ * is skipped and the Bugeye home screen offers a row to grant it.
  */
 public data class BugeyeConfig(
     @param:ColorInt @get:ColorInt val accent: Int? = null,

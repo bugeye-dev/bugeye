@@ -34,6 +34,11 @@ internal class EntryPoints(private val application: Application) : Application.A
     /** Applies a changed configuration: adds or removes each entry point as needed. */
     fun apply(updated: BugeyeConfig) = onMain { applyNow(updated) }
 
+    /** Puts the notification up if it is wanted, e.g. right after the user grants the permission. */
+    fun refreshNotification() = onMain {
+        if (config.showNotification) LauncherNotification.post(application)
+    }
+
     private fun applyNow(updated: BugeyeConfig) {
         config = updated
 

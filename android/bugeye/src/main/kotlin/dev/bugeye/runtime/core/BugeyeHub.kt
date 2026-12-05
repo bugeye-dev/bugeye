@@ -67,6 +67,9 @@ internal class BugeyeHub(private val state: RuntimeState) {
         entryPoints.apply(current)
     }
 
+    /** Posts the entry notification now, for after the user grants the notification permission. */
+    fun refreshNotification() = entryPoints.refreshNotification()
+
     fun open(context: Context?) {
         val host = context ?: application
         host.startActivity(

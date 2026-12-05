@@ -163,7 +163,7 @@ private struct FreezeBadge: View {
     @ObservedObject private var store = CrashLog.shared
 
     var body: some View {
-        let problems = store.records.filter { [.hang, .abnormalExit, .uncaught].contains($0.kind) }.count
+        let problems = store.records.filter { [.hang, .abnormalExit, .uncaught, .handledError].contains($0.kind) }.count
         if problems > 0 {
             CountBadge(text: "\(problems)", color: BugeyeTheme.burst.opacity(0.8))
         }

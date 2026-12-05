@@ -207,6 +207,13 @@ final class PerfTests: XCTestCase {
                        .killed(marker(foreground: true)), "an exception from an earlier session doesn't count")
     }
 
+    func testAHandledErrorDoesNotMakeThePreviousRunACrash() {
+        let handled = CrashEntry(kind: .handledError, type: "URLError", message: nil, stackTrace: nil,
+                                 threadName: "main", timestamp: Date(timeIntervalSince1970: 1_700_000_100))
+        XCTAssertEqual(ExitWatch.classify(marker(foreground: true), records: [handled]),
+                       .killed(marker(foreground: true)), "an app-logged error is not evidence of a crash")
+    }
+
     func testLikelyCausePointsAtMemoryOnlyWithEvidence() {
         XCTAssertTrue(ExitWatch.likelyCause(marker(foreground: true, available: 40)).hasPrefix("Out of memory"))
         XCTAssertTrue(ExitWatch.likelyCause(marker(foreground: true, warnings: 2)).hasPrefix("Possibly out of memory"))

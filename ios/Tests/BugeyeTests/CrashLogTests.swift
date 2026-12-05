@@ -121,4 +121,54 @@ final class CrashLogTests: XCTestCase {
         XCTAssertEqual(record.kind, .diagnostic)
         XCTAssertEqual(record.message, "Main thread blocked for 3.5 s")
     }
+
+    // MARK: - Eviction and handled errors
+
+    private func fatal(_ index: Int) -> CrashEntry {
+        CrashEntry(kind: .uncaught, type: "NSRangeException", message: "fatal \(index)", stackTrace: nil,
+                   threadName: "main", timestamp: Date(timeIntervalSince1970: TimeInterval(1_800_000_000 + index)))
+    }
+
+    func testBreadcrumbsNeverEvictRealCrashes() {
+        let store = CrashLog(fileURL: fileURL)
+        for index in 1...CrashLog.fatalReserve { store.record(fatal(index)) }
+        for index in 1...(CrashLog.capacity * 2) { store.record(entry(index)) }
+
+        XCTAssertEqual(store.records.count, CrashLog.capacity)
+        XCTAssertEqual(store.records.filter(\.isFatal).count, CrashLog.fatalReserve)
+        XCTAssertEqual(store.records.first?.message, "crumb \(CrashLog.capacity * 2)", "newest breadcrumbs survive too")
+        XCTAssertEqual(CrashLog(fileURL: fileURL).records.filter(\.isFatal).count, CrashLog.fatalReserve,
+                       "and the file agrees")
+    }
+
+    func testHandledErrorsAreEvictedBeforeFatalEntriesButAfterNothingNewer() {
+        let store = CrashLog(fileURL: fileURL)
+        store.record(fatal(1))
+        for _ in 1...CrashLog.capacity {
+            store.record(CrashEntry(kind: .handledError, type: "E", message: nil, stackTrace: nil,
+                                    threadName: nil, timestamp: Date()))
+        }
+        XCTAssertEqual(store.records.count, CrashLog.capacity)
+        XCTAssertTrue(store.records.contains { $0.kind == .uncaught })
+    }
+
+    func testOnlyFatalEntriesLeftDropsTheOldest() {
+        let store = CrashLog(fileURL: fileURL)
+        for index in 1...(CrashLog.capacity + 1) { store.record(fatal(index)) }
+        XCTAssertEqual(store.records.count, CrashLog.capacity)
+        XCTAssertEqual(store.records.first?.message, "fatal \(CrashLog.capacity + 1)")
+        XCTAssertEqual(store.records.last?.message, "fatal 2")
+    }
+
+    func testLogCrashRecordsAHandledErrorNotACrash() {
+        CrashLog.shared.clear()
+        Bugeye.logCrash(URLError(.timedOut), message: "handled in test")
+        Bugeye.logCrash(type: "Custom", message: "also handled")
+        let added = CrashLog.shared.records
+        XCTAssertEqual(added.count, 2)
+        XCTAssertEqual(added.map(\.kind), [.handledError, .handledError])
+        XCTAssertFalse(added.contains { $0.outcome.contains("crashed") })
+        XCTAssertFalse(added.contains { $0.isFatal })
+        CrashLog.shared.clear()
+    }
 }

@@ -7,6 +7,8 @@ struct CrashEntry: Identifiable, Codable, Equatable {
         case uncaught = "UNCAUGHT"
         /// Crash reported by MetricKit on a later launch.
         case crash = "CRASH"
+        /// An error the app caught and chose to log (`Bugeye.logCrash`). The app kept running.
+        case handledError = "HANDLED"
         /// Hang, CPU or disk-write exception reported by MetricKit.
         case diagnostic = "DIAGNOSTIC"
         case breadcrumb = "BREADCRUMB"
@@ -29,11 +31,20 @@ struct CrashEntry: Identifiable, Codable, Equatable {
     /// Extra context, e.g. MetricKit's last screen and whether a call was active.
     var details: [String: String] = [:]
 
+    /// Entries that record the app actually dying. Eviction keeps these over everything else.
+    var isFatal: Bool {
+        switch kind {
+        case .uncaught, .crash, .abnormalExit: return true
+        case .handledError, .diagnostic, .breadcrumb, .hang: return false
+        }
+    }
+
     /// The outcome label, ("crashed the app", "breadcrumb").
     var outcome: String {
         switch kind {
         case .uncaught: return "crashed the app"
         case .crash: return "crashed the app (MetricKit, next launch)"
+        case .handledError: return "handled error, app kept running"
         case .diagnostic: return "reported by MetricKit"
         case .breadcrumb: return "breadcrumb"
         case .hang: return "froze the app"
@@ -51,6 +62,10 @@ struct CrashEntry: Identifiable, Codable, Equatable {
 final class CrashLog: ObservableObject {
     static let shared = CrashLog(fileURL: CrashLog.defaultFileURL)
     static let capacity = 200
+    /// Fatal entries are the last to go: while the log is over capacity, non-fatal entries
+    /// (breadcrumbs, handled errors, hangs, diagnostics) are evicted first, oldest first. The
+    /// newest `fatalReserve` fatal entries are therefore never pushed out by anything else.
+    static let fatalReserve = 50
 
     /// Newest first. Published on main; the persisted copy is the source of truth across launches.
     @Published private(set) var records: [CrashEntry] = []
@@ -94,11 +109,23 @@ final class CrashLog: ObservableObject {
         stored.insert(record, at: 0)
         let overflow = stored.count > Self.capacity
         if overflow {
-            stored.removeLast(stored.count - Self.capacity)
+            trimLocked()
         }
         persistLocked(appending: overflow ? nil : record)
         lock.unlock()
         publish()
+    }
+
+    /// Brings `stored` (newest first) back to `capacity`. Must be called with `lock` held.
+    private func trimLocked() {
+        while stored.count > Self.capacity {
+            if let victim = stored.lastIndex(where: { !$0.isFatal }) {
+                stored.remove(at: victim)
+            } else {
+                // Only fatal entries remain, and capacity exceeds the reserve: drop the oldest.
+                stored.removeLast()
+            }
+        }
     }
 
     func breadcrumb(_ message: String) {

@@ -53,6 +53,9 @@ enum BugeyeHub {
     }
 
     private static func startEverything() {
+        // Flags are read on the launch path (feature checks), so their load goes first on the I/O
+        // queue, ahead of larger stores and migrations.
+        _ = FlagBoard.shared
         let config = BugeyeConfig.shared
         MachStats.recordMainThread()
         LaunchTimer.install()

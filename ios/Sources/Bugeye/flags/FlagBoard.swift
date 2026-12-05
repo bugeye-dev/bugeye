@@ -1,18 +1,30 @@
 import Foundation
 import Combine
 
-/// Registered flags and their per-device values, stored in UserDefaults.
+/// The `flags.json` body: persisted overrides only. Flag definitions come from code.
+struct FlagsDocument: Codable {
+    var overrides: [String: Bool]
+}
+
+/// Registered flags and their per-device overrides, stored in `flags.json`.
 final class FlagBoard: ObservableObject {
-    static let shared = FlagBoard()
+    static let shared = FlagBoard(fileURL: BugeyeStorage.fileURL("flags.json"))
 
     @Published private(set) var flags: [Flag] = []
 
-    private let defaults: UserDefaults
-    private let prefix = "bugeye.flag."
+    private let lock = NSLock()
+    private var overrides: [String: Bool] = [:]
+    private let file: SpecFile?
+    private let gate = LoadGate()
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    /// Tests pass their own file. Loading starts at once, off the main thread.
+    init(fileURL: URL?) {
+        file = fileURL.map { SpecFile(url: $0, format: "bugeye/flags") }
+        BugeyeStorage.ioQueue.async { [self] in load() }
     }
+
+    /// Waits for pending I/O. Tests only.
+    func flush() { BugeyeStorage.flush() }
 
     /// Adds flags, replacing any already registered under the same key.
     func register(_ newFlags: [Flag]) {
@@ -28,18 +40,47 @@ final class FlagBoard: ObservableObject {
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }
 
+    /// The override if there is one, else the registered default. Waits (bounded) for the first
+    /// load rather than answering from an empty store.
     func isEnabled(_ key: String) -> Bool {
-        if defaults.object(forKey: prefix + key) != nil { return defaults.bool(forKey: prefix + key) }
+        gate.wait()
+        lock.lock()
+        let override = overrides[key]
+        lock.unlock()
+        if let override { return override }
         return flags.first { $0.key == key }?.defaultValue ?? false
     }
 
     func set(_ key: String, enabled: Bool) {
-        defaults.set(enabled, forKey: prefix + key)
-        objectWillChange.send()
+        update { $0[key] = enabled }
     }
 
     func reset() {
-        for flag in flags { defaults.removeObject(forKey: prefix + flag.key) }
+        let keys = Set(flags.map(\.key))
+        update { overrides in
+            for key in keys { overrides.removeValue(forKey: key) }
+        }
+    }
+
+    private func update(_ edit: (inout [String: Bool]) -> Void) {
+        gate.wait()
+        lock.lock()
+        edit(&overrides)
+        let snapshot = overrides
+        lock.unlock()
         objectWillChange.send()
+        BugeyeStorage.ioQueue.async { [file] in
+            file?.writeDocument(FlagsDocument(overrides: snapshot))
+        }
+    }
+
+    private func load() {
+        defer { gate.open() }
+        guard let file else { return }
+        guard case .loaded(let document) = file.readDocument(FlagsDocument.self) else { return }
+        lock.lock()
+        overrides = document.overrides
+        lock.unlock()
+        DispatchQueue.main.async { self.objectWillChange.send() }
     }
 }

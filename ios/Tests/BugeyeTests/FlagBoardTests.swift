@@ -3,13 +3,11 @@ import XCTest
 
 final class FlagBoardTests: XCTestCase {
 
-    private var defaults: UserDefaults!
     private var board: FlagBoard!
 
     override func setUp() {
         super.setUp()
-        defaults = UserDefaults(suiteName: "bugeye.tests.\(UUID().uuidString)")
-        board = FlagBoard(defaults: defaults)
+        board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
     }
 
     private func drainMain() {
@@ -45,5 +43,24 @@ final class FlagBoardTests: XCTestCase {
         board.set("a", enabled: false)
         board.reset()
         XCTAssertTrue(board.isEnabled("a"))
+    }
+}
+
+extension FlagBoardTests {
+    func testOverridesSurviveARelaunchAsSpecJSON() throws {
+        let url = makeTempDirectory().appendingPathComponent("flags.json")
+        let first = FlagBoard(fileURL: url)
+        first.set("new_checkout", enabled: true)
+        first.set("dark_mode_v2", enabled: false)
+        settle()
+
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        XCTAssertEqual(object["format"] as? String, "bugeye/flags")
+        XCTAssertEqual(object["version"] as? Int, 1)
+        XCTAssertEqual(object["overrides"] as? [String: Bool], ["new_checkout": true, "dark_mode_v2": false])
+
+        let relaunched = FlagBoard(fileURL: url)
+        XCTAssertTrue(relaunched.isEnabled("new_checkout"))
+        XCTAssertFalse(relaunched.isEnabled("dark_mode_v2"))
     }
 }

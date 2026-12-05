@@ -6,6 +6,7 @@ import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
+import dev.bugeye.runtime.persist.waitUntil
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.webview.WebVisit
 import java.io.File
@@ -166,7 +167,7 @@ class WebTrailTest {
     fun theTimerWritesWithoutAFlush() {
         val trail = WebTrail(StorageDir { folder.root }, coalesceMs = 50)
         trail.open(visit())
-        Thread.sleep(400)
+        waitUntil(message = "the timer to write the file") { file.exists() }
         settle()
         assertTrue(file.exists())
         trail.flush()

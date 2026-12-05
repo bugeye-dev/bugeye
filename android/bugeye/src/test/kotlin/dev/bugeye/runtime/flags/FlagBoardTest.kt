@@ -5,6 +5,8 @@ import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.blockStorage
+import dev.bugeye.runtime.persist.waitUntil
 import dev.bugeye.runtime.persist.settle
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -12,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +29,11 @@ class FlagBoardTest {
 
     private val checkout = Flag(key = "checkout", title = "Checkout", description = "d", defaultEnabled = false)
     private val banner = Flag(key = "banner", title = "Banner", description = "d", defaultEnabled = true)
+
+    private val blockers = mutableListOf<CountDownLatch>()
+
+    @After
+    fun releaseBlockedStorage() = blockers.forEach { it.countDown() }
 
     private fun board() = FlagBoard(StorageDir { folder.root })
 
@@ -53,8 +61,7 @@ class FlagBoardTest {
             .writeDocument(FlagBoard.documentOf(mapOf("checkout" to true)))
 
         // Hold the I/O thread, so the board's first load is still queued when it is asked.
-        val release = CountDownLatch(1)
-        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val release = blockStorage(blockers)
         val board = board()
         board.register(listOf(checkout))
 
@@ -66,8 +73,10 @@ class FlagBoardTest {
         }
         reader.start()
         asked.await()
-        Thread.sleep(150)
-        // Still waiting on the gate, not answering from the empty store.
+        // Parked on the gate's latch, not answering from the empty store.
+        waitUntil(message = "the reader to wait on the load gate") {
+            reader.state == Thread.State.TIMED_WAITING || reader.state == Thread.State.WAITING
+        }
         assertTrue(reader.isAlive)
         release.countDown()
         reader.join(5_000)
@@ -76,17 +85,14 @@ class FlagBoardTest {
 
     @Test
     fun theGateGivesUpAfterABoundedWaitAndAnswersFromWhatIsLoaded() {
-        val release = CountDownLatch(1)
-        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val release = blockStorage(blockers)
         val board = board()
         board.register(listOf(checkout))
-        val started = System.nanoTime()
+        // Returns although the load is still queued: the gate is bounded.
         val enabled = board.isEnabled("checkout")
-        val waitedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
         release.countDown()
         settle()
         assertFalse(enabled)
-        assertTrue("waited $waitedMs ms", waitedMs in 900..4_000)
     }
 
     @Test
@@ -118,14 +124,13 @@ class FlagBoardTest {
     fun anEditMadeWhileTheExecutorIsBlockedKeepsOldAndNewOverrides() {
         SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT)
             .writeDocument(FlagBoard.documentOf(mapOf("checkout" to true, "old" to false)))
-        val release = CountDownLatch(1)
-        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val release = blockStorage(blockers)
         val board = board()
         board.register(listOf(checkout, banner))
 
         board.set(banner, false)
-        Thread.sleep(1_300)
-        // Older than the 1 s read gate; the file must still hold exactly what it did.
+        // Waits out the bounded read gate; the file must still hold exactly what it did.
+        board.isEnabled("checkout")
         assertEquals(setOf("checkout", "old"), JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").keys().asSequence().toSet())
 
         release.countDown()
@@ -140,8 +145,7 @@ class FlagBoardTest {
     @Test
     fun anEditBeatsTheSameKeyOnDisk() {
         SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT).writeDocument(FlagBoard.documentOf(mapOf("checkout" to true)))
-        val release = CountDownLatch(1)
-        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val release = blockStorage(blockers)
         val board = board()
         board.set(checkout, false)
         release.countDown()

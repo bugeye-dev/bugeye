@@ -156,7 +156,7 @@ Semantics:
 | Android `sentProperties` | `deliveries[].sentProperties` (when it differs) |
 | Android `destinations[i]` | `deliveries[i].destination` |
 | Android `droppedProperties` (derived) | `deliveries[].droppedKeys` |
-| Android status | `notSent` is never produced; `sent` if name and properties match, else `sentWithChanges` |
+| Android status | as given by the host's `EventDelivery`; without one, `sent` if name and properties match, else `sentWithChanges` |
 | Android with empty `destinations` | no deliveries (a rename is not recorded) |
 | Android `category` | `category` |
 | iOS `EventEntry.name`, `properties` | `name`, `properties` |
@@ -170,7 +170,7 @@ Semantics:
 ### crash-log
 JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-log","version":1}`. Record: `{id, timestamp, kind, type, message?, stackTrace?, thread?, details?: {string: string}}`.
 
-`kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries**: every other record, fatal or not, ages out oldest first. (Dropping all non-fatal records first would stop the log recording breadcrumbs once 200 crashes had piled up.) The outcome ("crashed the app", "handled", ...) is derived from `kind` and never stored.
+`kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries**: every other record, fatal or not, ages out oldest first. (Dropping all non-fatal records first would stop the log recording breadcrumbs once 200 crashes had piled up.) The outcome ("crashed the app", "handled", ...) is derived from `kind`; the one exception is a suppressed error, stored as `details.outcome = "suppressed"`.
 
 | Android raw | iOS raw | Spec `kind` |
 |---|---|---|
@@ -194,18 +194,26 @@ JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-
 - `navigations: [{url, phase, timestamp}]`; `phase`: `started`, `committed`, `finished`, `redirected`, `blocked`, `historyUpdated`, `openedExternally`.
 - `storage: [{op, key?, value?, timestamp}]`; `op`: `set` (needs `key`), `remove` (needs `key`, no `value`), `clear` (no `key`, no `value`). Values are masked by the redaction rule using `key`.
 - The auth token and the load payload are **never** written. The current URL is the last navigation's `url`, else `requestedUrl`.
-- A visit belongs to one web view. When a tracked web view starts a main-frame load, it claims the newest unclaimed visit the host opened for exactly that URL, even if it already has one, so a reused web view moves on. Failing that, a web view with no visit claims the newest unclaimed host-opened visit, or opens one whose `requestedUrl` is that URL. Its navigations and storage writes go to its current visit only.
+- A visit belongs to one web view, and its navigations and storage writes go to that web view's current visit only.
+- A host that passes the web view when it opens a visit (Android `trackLoad(..., webView)`, iOS `started(..., webView:)`) binds the visit to it directly. That is the reliable way.
+- Otherwise, when a tracked web view starts a main-frame load, it claims the newest unbound visit the host opened for that URL, even if it already has a visit, so a reused web view moves on. Failing that, a web view with no live visit (none yet, or its visit was cleared or evicted) claims the newest unbound host-opened visit, or opens its own: `requestedUrl` is the URL and there is no `title`.
+- The URL matched is the one the host loads (Android `loadedUrl`, iOS the `url` passed to `started`). URLs match after lowercasing the scheme and host, dropping a default port and the fragment, and reading an empty path as `/`.
+- Only visits opened in the current run can be claimed.
 - The file is capped at **8 MiB** of encoded JSON. Writers evict the oldest visits first; if the newest visit alone is over the cap, its oldest storage entries and navigations go first.
 
-| Android `Phase` | iOS | Spec |
+Phases each platform records today. A reader must accept every phase from either platform.
+
+| Spec | Android | iOS |
 |---|---|---|
-| `STARTED` | `requested` | `started` |
-| | `committed` | `committed` |
-| `FINISHED` | `finished` | `finished` |
-| `REDIRECT` | | `redirected` |
-| `BLOCKED` | | `blocked` |
-| `HISTORY` | | `historyUpdated` |
-| | `openedInSafari` | `openedExternally` |
+| `started` | `onPageStarted` | `didStartProvisionalNavigation` |
+| `committed` | `onPageCommitVisible` | `didCommit` |
+| `finished` | `onPageFinished` | `didFinish` |
+| `redirected` | | server redirect of the main frame |
+| `blocked` | | the app's delegate cancelled a main-frame navigation |
+| `historyUpdated` | `doUpdateVisitedHistory` | |
+| `openedExternally` | the app's client handled the URL itself | |
+
+Storage: Android records the writes the host makes through `setLocalStorageTracked` and `clearLocalStorageTracked`. iOS records every localStorage write the page makes, through a script added by `WebViewTracker.attach`.
 
 Android's `LocalStorageEntry` with key `"localStorage.clear()"` becomes `{op: "clear", timestamp}` (no key, no value).
 

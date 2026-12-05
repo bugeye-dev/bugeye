@@ -138,11 +138,14 @@ final class PerfTests: XCTestCase {
         // Let the watchdog complete a healthy round trip first.
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        // Long enough that a starved watchdog still sees the freeze; its measured duration is
-        // compared with how long the spin really took.
+        // The spin lasts until the watchdog reports that it has captured the freeze, so how fast
+        // the machine runs it does not matter (the helper stops a broken run after 30 s).
+        let captured = Box(false)
+        detector.onFreezeCaptured = { captured.value = true }
         let spinStart = Date()
-        bugeyeTestBusyMainThread(seconds: 2)
+        bugeyeTestBusyMainThread(seconds: 0.4, until: { captured.value })
         let spun = Date().timeIntervalSince(spinStart)
+        XCTAssertTrue(captured.value, "the watchdog never saw the freeze")
 
         // The watchdog can log a second, shorter freeze while the test is waiting; look for the one
         // that names the spinning function.

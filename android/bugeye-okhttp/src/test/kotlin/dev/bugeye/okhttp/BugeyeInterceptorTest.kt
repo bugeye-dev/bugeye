@@ -375,7 +375,7 @@ class BugeyeInterceptorTest {
 
         assertEquals(1, writes)
         assertEquals("chunked payload", server.takeRequest().body?.utf8())
-        assertEquals(BodyCapture.NotReadable("streamed, unknown length"), host.only().requestBody)
+        assertEquals(BodyCapture.Captured("chunked payload", 15), host.only().requestBody)
     }
 
     @Test
@@ -464,5 +464,80 @@ class BugeyeInterceptorTest {
             listOf("a=1", "b=2"),
             exchange.responseHeaders.filter { it.first == "Set-Cookie" }.map { it.second },
         )
+    }
+
+    @Test
+    fun singlePassBodyNotFlaggedOneShotReachesTheServerIntact() {
+        // The review's probe: known length, but writeTo drains a stream opened up front.
+        val stream = java.io.ByteArrayInputStream("hello world!".toByteArray())
+        val body = object : RequestBody() {
+            override fun contentType() = "text/plain".toMediaType()
+            override fun contentLength() = 12L
+            override fun writeTo(sink: BufferedSink) {
+                sink.write(stream.readBytes())
+            }
+        }
+        server.enqueue(MockResponse.Builder().build())
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+
+        assertEquals("hello world!", server.takeRequest().body?.utf8())
+        assertEquals(BodyCapture.Captured("hello world!", 12), host.only().requestBody)
+    }
+
+    @Test
+    fun uploadProgressIsReportedOnce() {
+        val reported = mutableListOf<Long>()
+        val payload = "p".repeat(20_000)
+        val body = object : RequestBody() {
+            override fun contentType() = "text/plain".toMediaType()
+            override fun contentLength() = payload.length.toLong()
+            override fun writeTo(sink: BufferedSink) {
+                var written = 0L
+                val source = okio.Buffer().writeUtf8(payload)
+                while (!source.exhausted()) {
+                    val n = source.read(sink.buffer, 4_096)
+                    sink.emit()
+                    written += n
+                    reported += written
+                }
+            }
+        }
+        server.enqueue(MockResponse.Builder().build())
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+
+        assertEquals(5, reported.size)
+        assertEquals(20_000L, reported.last())
+        assertEquals(payload, server.takeRequest().body?.utf8())
+        assertEquals(BodyCapture.Captured(payload, 20_000), host.only().requestBody)
+    }
+
+    @Test
+    fun requestThatFailsBeforeTheBodyIsWrittenRecordsNotSent() {
+        val dead = server.url("/")
+        server.close()
+        var writes = 0
+        val body = object : RequestBody() {
+            override fun contentType() = "text/plain".toMediaType()
+            override fun writeTo(sink: BufferedSink) {
+                writes++
+                sink.writeUtf8("never")
+            }
+        }
+        try {
+            client.newCall(Request.Builder().url(dead).post(body).build()).execute()
+            throw AssertionError("expected failure")
+        } catch (_: IOException) {
+        }
+        assertEquals(0, writes)
+        assertEquals(BodyCapture.NotReadable("not sent"), host.only().requestBody)
+    }
+
+    @Test
+    fun aMockedCallNeverSendsItsBody() {
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        val body = "payload".toRequestBody("text/plain".toMediaType())
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+        assertEquals(0, server.requestCount)
+        assertEquals(BodyCapture.NotReadable("not sent"), host.only().requestBody)
     }
 }

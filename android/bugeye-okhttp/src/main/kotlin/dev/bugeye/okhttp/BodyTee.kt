@@ -5,12 +5,13 @@ import java.io.IOException
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.MediaType
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import okio.Buffer
+import okio.BufferedSink
 import okio.BufferedSource
+import okio.ForwardingSink
 import okio.ForwardingSource
-import okio.Sink
-import okio.Timeout
 import okio.buffer
 
 /** Bodies above this are cut off in the capture; the app always receives them whole. */
@@ -129,22 +130,68 @@ internal class TeeResponseBody(
     }
 }
 
-/** A sink that keeps the first [limit] bytes written to it and only counts the rest. */
-internal class CappedSink(private val limit: Long) : Sink {
-    val kept = Buffer()
-    var totalBytes = 0L
-        private set
+/**
+ * A [RequestBody] that writes the real body once, straight to OkHttp's sink, and keeps a copy of
+ * the first [MAX_CAPTURED_BODY_BYTES] on the side. Everything else about the body (type, length,
+ * one-shot and duplex flags) is the delegate's. The capture can be read after the call.
+ */
+internal class TeeRequestBody(private val delegate: RequestBody) : RequestBody() {
 
-    override fun write(source: Buffer, byteCount: Long) {
-        totalBytes += byteCount
-        val keep = minOf(byteCount, maxOf(limit - kept.size, 0L))
-        if (keep > 0) kept.write(source, keep)
-        source.skip(byteCount - keep)
+    private enum class Phase { NOT_STARTED, WRITING, DONE, FAILED }
+
+    private val lock = Any()
+    private var phase = Phase.NOT_STARTED
+    private var copied = Buffer()
+    private var totalBytes = 0L
+
+    override fun contentType(): MediaType? = delegate.contentType()
+
+    override fun contentLength(): Long = delegate.contentLength()
+
+    override fun isOneShot(): Boolean = delegate.isOneShot()
+
+    override fun isDuplex(): Boolean = delegate.isDuplex()
+
+    override fun writeTo(sink: BufferedSink) {
+        // OkHttp may write again (a redirect that keeps the body, a retry): the last write wins.
+        synchronized(lock) {
+            phase = Phase.WRITING
+            copied = Buffer()
+            totalBytes = 0L
+        }
+        val tee = object : ForwardingSink(sink) {
+            override fun write(source: Buffer, byteCount: Long) {
+                synchronized(lock) {
+                    totalBytes += byteCount
+                    val room = MAX_CAPTURED_BODY_BYTES - copied.size
+                    if (room > 0) source.copyTo(copied, 0, minOf(byteCount, room))
+                }
+                super.write(source, byteCount)
+            }
+
+            // The body does not own OkHttp's sink; closing it is not its call.
+            override fun close() = Unit
+        }.buffer()
+        try {
+            delegate.writeTo(tee)
+            tee.flush()
+        } catch (e: Throwable) {
+            synchronized(lock) { phase = Phase.FAILED }
+            throw e
+        }
+        synchronized(lock) { phase = Phase.DONE }
     }
 
-    override fun flush() = Unit
-
-    override fun timeout(): Timeout = Timeout.NONE
-
-    override fun close() = Unit
+    /** What was captured so far; `NotReadable("not sent")` if the body was never written. */
+    fun capture(): BodyCapture = synchronized(lock) {
+        if (phase == Phase.NOT_STARTED) return BodyCapture.NotReadable("not sent")
+        runCatching {
+            val content = copied.snapshot().string(delegate.contentType().charsetOrUtf8())
+            when {
+                phase != Phase.DONE -> BodyCapture.Incomplete(content, totalBytes)
+                totalBytes > MAX_CAPTURED_BODY_BYTES -> BodyCapture.Truncated(content, totalBytes)
+                else -> BodyCapture.Captured(content, totalBytes)
+            }
+        }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }
+    }
 }

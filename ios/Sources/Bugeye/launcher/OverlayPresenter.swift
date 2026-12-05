@@ -7,9 +7,19 @@ final class OverlayPresenter {
     private var window: UIWindow?
     private weak var previousKeyWindow: UIWindow?
 
-    private init() {}
+    private let resolver: PresentationHostResolver
+    private let center: NotificationCenter
 
-    /// Waits for the first scene to activate, then shows the tools after a short delay so that
+    private convenience init() {
+        self.init(resolver: .live, center: .default)
+    }
+
+    init(resolver: PresentationHostResolver, center: NotificationCenter) {
+        self.resolver = resolver
+        self.center = center
+    }
+
+    /// Waits for the app to become active, then shows the tools after a short delay so that
     /// startup traffic has been captured and there is something in the list.
     func openOnFirstActiveScene(delay: TimeInterval = 3) {
         onFirstActiveScene { [weak self] _ in
@@ -17,31 +27,33 @@ final class OverlayPresenter {
         }
     }
 
-    /// The floating bubble needs a live window scene, which does not exist yet at install() time.
+    /// The floating bubble needs a window to attach to, which does not exist yet at install() time.
     func showFloatingButtonOnFirstActiveScene() {
-        onFirstActiveScene { scene in
-            FloatingBubble.shared.show(in: scene)
+        onFirstActiveScene { host in
+            FloatingBubble.shared.show(in: host)
         }
     }
 
-    func onFirstActiveScene(_ work: @escaping (UIWindowScene) -> Void) {
-        if let scene = Self.activeScene() {
-            work(scene)
+    /// Runs `work` once, as soon as there is somewhere to attach: the first active scene, or, in an
+    /// app without scenes, the app's window once the app becomes active.
+    func onFirstActiveScene(_ work: @escaping (PresentationHost) -> Void) {
+        if let host = resolver.resolve() {
+            work(host)
             return
         }
-        var token: NSObjectProtocol?
-        token = NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification,
-                                                       object: nil,
-                                                       queue: .main) { notification in
-            guard let scene = notification.object as? UIWindowScene else { return }
-            if let token { NotificationCenter.default.removeObserver(token) }
-            work(scene)
+        var tokens: [NSObjectProtocol] = []
+        var done = false
+        let attempt: (Notification) -> Void = { [weak self] _ in
+            guard !done, let host = self?.resolver.resolve() else { return }
+            done = true
+            tokens.forEach { self?.center.removeObserver($0) }
+            tokens.removeAll()
+            work(host)
         }
-    }
-
-    private static func activeScene() -> UIWindowScene? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        tokens.append(center.addObserver(forName: UIScene.didActivateNotification,
+                                         object: nil, queue: .main, using: attempt))
+        tokens.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                         object: nil, queue: .main, using: attempt))
     }
 
     func toggle() {
@@ -77,11 +89,11 @@ final class OverlayPresenter {
 
     private func presentWindow() {
         guard window == nil else { return }
-        guard let scene = Self.activeScene() else { return }
+        guard let host = resolver.resolve() else { return }
         // The bubble would float on top of the tools it just opened.
         FloatingBubble.shared.setHiddenWhileToolsVisible(true)
-        previousKeyWindow = scene.windows.first { $0.isKeyWindow }
-        let overlay = UIWindow(windowScene: scene)
+        previousKeyWindow = host.keyWindow
+        let overlay = host.makeWindow(UIWindow.self)
         overlay.windowLevel = .statusBar + 1
         overlay.backgroundColor = .clear
         overlay.rootViewController = UIHostingController(rootView: RootView(onClose: { [weak self] in

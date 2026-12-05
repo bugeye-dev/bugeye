@@ -39,7 +39,6 @@ final class SessionExportTests: XCTestCase {
         let device = try XCTUnwrap(manifest["device"] as? [String: String])
         XCTAssertEqual(device, ["platform": "ios", "osVersion": "26.1", "model": "iPhone17,1",
                                 "locale": "en_IN", "timeZone": "Asia/Kolkata"])
-        // `files` lists exactly the other entries, not the manifest itself.
         XCTAssertEqual(Set(try XCTUnwrap(manifest["files"] as? [String])), Set(zip.names).subtracting(["manifest.json"]))
     }
 
@@ -106,8 +105,6 @@ final class SessionExportTests: XCTestCase {
         XCTAssertTrue(lines[1].contains("opened cart"))
         XCTAssertTrue(lines[2].contains("URLError"))
     }
-
-    // MARK: - Zip format
 
     func testCrc32MatchesTheStandardCheckValue() {
         XCTAssertEqual(ZipArchive.crc32(Data("123456789".utf8)), 0xCBF4_3926)

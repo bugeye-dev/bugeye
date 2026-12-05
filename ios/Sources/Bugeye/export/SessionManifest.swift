@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// `manifest.json` of a `.bugeye` bundle (`session-manifest.schema.json`).
+/// Spec: `session-manifest.schema.json`.
 struct SessionManifest: Encodable {
     struct App: Encodable, Equatable {
         var id: String
@@ -9,7 +9,6 @@ struct SessionManifest: Encodable {
         var version: String?
         var build: String?
 
-        /// Read from the Info.plist of `bundle`.
         static func current(bundle: Bundle = .main) -> App {
             let info = bundle.infoDictionary ?? [:]
             func text(_ key: String) -> String? {
@@ -34,8 +33,7 @@ struct SessionManifest: Encodable {
                    locale: Locale.current.identifier, timeZone: TimeZone.current.identifier)
         }
 
-        /// `utsname.machine` (`iPhone17,1`). On the simulator that is the Mac's CPU, so the
-        /// simulated device's identifier is used instead when the simulator provides it.
+        /// On the simulator `utsname.machine` is the Mac's CPU, so the simulated device id is used.
         static func machineIdentifier() -> String {
             if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"], !simulated.isEmpty {
                 return simulated

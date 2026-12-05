@@ -1,18 +1,13 @@
 import Foundation
 
-/// Turns captured exchanges into a HAR 1.2 document, as `spec/har.md` describes.
-///
-/// Masked by default: header values, URL parameters and body keys go through ``Redactor`` before
-/// anything is written. Unmasked output is for a tester who asked for it.
+/// HAR 1.2 per `spec/har.md`. Masked through ``Redactor`` unless the tester asked otherwise.
 struct HarExporter {
     var masked = true
     var creatorVersion = Bugeye.version
 
     private static let jsonOptions: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
 
-    /// The whole HAR document in memory, entries ordered by start time (oldest first). Exports use
-    /// ``write(_:to:)``, which writes the same bytes one entry at a time; this stays for small inputs
-    /// and as the reference the streaming output is checked against.
+    /// In memory, for small inputs and as the reference the streaming output is checked against.
     func data(for exchanges: [HttpExchange]) throws -> Data {
         try JSONSerialization.data(withJSONObject: document(for: exchanges), options: Self.jsonOptions)
     }
@@ -32,9 +27,7 @@ struct HarExporter {
             .map(\.element)
     }
 
-    /// Writes the document to `sink` in pieces, byte for byte what ``data(for:)`` returns. Only one
-    /// entry is built at a time, so memory stays near the size of the largest exchange whatever the
-    /// number of exchanges. Errors from `sink` (a full disk, for one) are rethrown.
+    /// Same bytes as ``data(for:)``, one entry at a time. Errors from `sink` are rethrown.
     func write(_ exchanges: [HttpExchange], to sink: (Data) throws -> Void) throws {
         let creator = try JSONSerialization.data(withJSONObject: ["name": "Bugeye", "version": creatorVersion],
                                                  options: Self.jsonOptions)
@@ -55,8 +48,7 @@ struct HarExporter {
         try sink(Data("    ],\n    \"version\" : \"1.2\"\n  }\n}".utf8))
     }
 
-    /// `data` with `width` spaces after every line break except before a blank line. JSON text has
-    /// no raw line break inside a string.
+    /// JSON text has no raw line break inside a string, so scanning for line breaks is safe.
     private static func indented(_ data: Data, by width: Int) -> Data {
         let padding = Data(repeating: UInt8(ascii: " "), count: width)
         var result = Data()
@@ -64,7 +56,6 @@ struct HarExporter {
         data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             var start = 0
             while start < raw.count {
-                // Lines are short next to the body strings, so jump from one line break to the next.
                 var end = raw.count
                 if let found = memchr(raw.baseAddress! + start, Int32(UInt8(ascii: "\n")), raw.count - start) {
                     end = raw.baseAddress!.distance(to: UnsafeRawPointer(found)) + 1
@@ -84,8 +75,7 @@ struct HarExporter {
 
     private func entry(for exchange: HttpExchange) -> [String: Any] {
         let duration = exchange.state == .inFlight ? 0 : max(0, exchange.durationMs ?? 0)
-        // The time until the headers arrived is the wait; the rest of the call is the receive.
-        // Without it (or while in flight) the whole time is the wait, as `spec/har.md` has it.
+        // The time until the headers arrived is the wait, the rest is the receive.
         let wait = exchange.state == .inFlight ? 0 : min(duration, max(0, exchange.timeToHeadersMs ?? duration))
         return [
             "startedDateTime": Self.timestamp(exchange.startedAt),
@@ -227,7 +217,7 @@ struct HarExporter {
         custom["state"] = Self.stateName(exchange.state)
         custom["requestBodyState"] = Self.bodyState(exchange.requestBody)
         custom["responseBodyState"] = responseState
-        // Written whenever the rule is known by name or by id; the schema wants both, so a missing name is "".
+        // The schema wants both name and id, so a missing name is written as "".
         if exchange.mockRuleName != nil || exchange.mockRuleId != nil {
             var mock: [String: Any] = ["ruleName": exchange.mockRuleName ?? "", "action": Self.mockAction(of: exchange),
                                        "delayMs": exchange.injectedLatencyMs]
@@ -252,8 +242,6 @@ struct HarExporter {
         return exchange.state == .failed ? "fail" : "respond"
     }
 
-    /// The body-capture object without `text` and `encoding`. `byteCount` and `reason` are written
-    /// whenever they are known.
     private static func bodyState(_ body: PayloadState) -> [String: Any] {
         switch body {
         case .absent:
@@ -278,9 +266,7 @@ struct HarExporter {
         masked ? Redactor.maskBody(text, contentType: contentType) : text
     }
 
-    /// The base64 a binary body is written with. Unmasked, the bytes as kept. Masked, bytes that are
-    /// valid UTF-8 go through the body rule and come back as base64 (other bytes, such as images,
-    /// are written as they are), and a body still content-encoded is not written at all.
+    /// Masked: only valid UTF-8 goes through the body rule, and a still content-encoded body is dropped.
     private func shownBinary(_ base64: String?, reason: String?, contentType: String?) -> String? {
         guard let base64 else { return nil }
         guard masked else { return base64 }
@@ -290,7 +276,6 @@ struct HarExporter {
         return maskedText == text ? base64 : Data(maskedText.utf8).base64EncodedString()
     }
 
-    /// Headers in order, sensitive values masked when exporting masked.
     private func pairs(_ list: [HeaderPair]) -> [HeaderPair] {
         masked ? Redactor.maskHeaders(list) : list
     }
@@ -303,7 +288,7 @@ struct HarExporter {
         headers.firstValue(of: name)
     }
 
-    /// `bodySize`: the known byte count, 0 for no body, and -1 when the size is unknown.
+    /// `bodySize` is -1 when the size is unknown.
     private static func bodySize(_ body: PayloadState) -> Int {
         switch body {
         case .absent: return 0
@@ -314,12 +299,12 @@ struct HarExporter {
         }
     }
 
-    /// `content.size`: like `bodySize`, but 0 when unknown (the field may not be negative).
+    /// `content.size` is 0 when unknown: the field may not be negative.
     private static func contentSize(_ body: PayloadState) -> Int {
         max(0, bodySize(body))
     }
 
-    /// `[{name, value}]` from the query of `url`, in order, percent-decoded. A `#fragment` is not part of it.
+    /// Percent-decoded, in order. A `#fragment` is not part of it.
     static func queryString(of url: String) -> [[String: Any]] {
         let beforeFragment = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
         guard let question = beforeFragment.firstIndex(of: "?") else { return [] }
@@ -330,13 +315,11 @@ struct HarExporter {
             }
     }
 
-    /// `name=value` into its two halves; a text without `=` is all name.
     private static func split(_ text: String) -> (String, String) {
         guard let equals = text.firstIndex(of: "=") else { return (text, "") }
         return (String(text[..<equals]), String(text[text.index(after: equals)...]))
     }
 
-    /// ISO 8601 UTC with milliseconds, e.g. `2026-12-05T10:40:00.000Z`.
     static func timestamp(_ date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

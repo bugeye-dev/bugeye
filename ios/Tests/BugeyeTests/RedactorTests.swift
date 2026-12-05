@@ -167,8 +167,6 @@ final class RedactorTests: XCTestCase {
         XCTAssertTrue(WebVisitDetailView.json(visit, masked: false).contains("t1"))
     }
 
-    // MARK: - Strict JSON
-
     func testOnlyStrictJSONContainersAreRecognised() {
         let valid = [#"{"a":1}"#, "[]", "{}", #" {"a" : [1, -2.5e+3, true, false, null, "x\u00e9\n"] } "#, #"[{"a":{}}]"#,
                      #"{"a":1,"a":2}"#, "[0]", "[-0.5]"]
@@ -195,7 +193,6 @@ final class RedactorTests: XCTestCase {
     }
 
     func testLenientJSONIsNotParsedSoNestedStringifiedJSONIsLeftToTheLinearScan() {
-        // Strict JSON would mask inside the stringified value; with a trailing comma it is plain text.
         let strict = #"{"data":"{\"token\":\"x\"}"}"#
         XCTAssertFalse(Redactor.maskBody(strict, contentType: "application/json").contains("\\\"x\\\""))
         let lenient = #"{"data":"{\"token\":\"x\"}",}"#

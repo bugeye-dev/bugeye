@@ -1,7 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// The HAR and the session bundle are written to disk as they are built.
 final class StreamingExportTests: XCTestCase {
 
     private func streamed(_ exchanges: [HttpExchange], masked: Bool) throws -> Data {
@@ -9,8 +8,6 @@ final class StreamingExportTests: XCTestCase {
         try HarExporter(masked: masked).write(exchanges) { data.append($0) }
         return data
     }
-
-    // MARK: - HAR
 
     func testStreamedHarIsByteIdenticalToTheInMemoryOne() throws {
         let calls = ExportFixtures.snapshot().exchanges
@@ -56,8 +53,6 @@ final class StreamingExportTests: XCTestCase {
         XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [], [])
     }
 
-    // MARK: - Zip
-
     func testStreamedZipEntriesReadBackWithTheRightChecksums() throws {
         let payload = Data((0..<200_000).map { UInt8($0 % 251) })
         let url = makeTempDirectory().appendingPathComponent("s.zip")
@@ -88,9 +83,6 @@ final class StreamingExportTests: XCTestCase {
         XCTAssertEqual(split, 0xCBF4_3926)
     }
 
-    // MARK: - Memory
-
-    /// 2,000 exchanges of 512 KiB each: more than a gigabyte of HAR, written with a small footprint.
     func testExportingAThousandsOfLargeExchangesStaysNearOneExchange() throws {
         let calls = Self.largeExchanges(count: 2_000)
         let url = makeTempDirectory().appendingPathComponent("big.har")
@@ -134,16 +126,12 @@ final class StreamingExportTests: XCTestCase {
         XCTAssertGreaterThan(size, 150 << 20)
         XCTAssertLessThan(growth, 64 << 20, "peak growth \(growth >> 20) MiB")
 
-        // Still a valid bundle: the manifest comes first and the HAR entry holds every call.
         let zip = try ZipReader(data: Data(contentsOf: bundle, options: .alwaysMapped))
         XCTAssertEqual(zip.names.first, "manifest.json")
         XCTAssertTrue(zip.names.contains("network.har"))
         XCTAssertGreaterThan(try XCTUnwrap(zip.entries.first { $0.name == "network.har" }).size, 150 << 20)
     }
 
-    // MARK: - Helpers
-
-    /// Every exchange shares one body string, so the fixtures themselves stay small in memory.
     private static func largeExchanges(count: Int) -> [HttpExchange] {
         let text = String(repeating: "abcdefgh", count: 512 * 1024 / 8)
         return (0..<count).map { index in
@@ -153,7 +141,6 @@ final class StreamingExportTests: XCTestCase {
         }
     }
 
-    /// Physical memory footprint of this process, in bytes.
     private static func footprint() -> UInt64 {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)

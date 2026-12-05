@@ -1,9 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// Every fixture in `spec/fixtures` that belongs to a persisted type goes through the iOS reader
-/// and writer. Valid files must survive decode and re-encode; invalid ones must be rejected whole
-/// or have their bad record skipped.
 final class SpecConformanceTests: XCTestCase {
 
     private let specDirectory = URL(fileURLWithPath: #filePath)
@@ -26,12 +23,9 @@ final class SpecConformanceTests: XCTestCase {
         return target
     }
 
-    // MARK: - Normalising for semantic comparison
-
     private static let defaults: [String: Any] = ["enabled": true, "delayMs": 0, "caseSensitive": false,
                                                   "bodyEncoding": "utf8", "prewarmed": false]
 
-    /// Drops nulls and values equal to their spec default, and empty optional lists/maps.
     private func normalized(_ value: Any, key: String? = nil) -> Any {
         if let dictionary = value as? [String: Any] {
             var out: [String: Any] = [:]
@@ -55,12 +49,9 @@ final class SpecConformanceTests: XCTestCase {
                       file: file, line: line)
     }
 
-    // MARK: - Documents
-
     private struct DocumentCase {
         let prefix: String
         let format: String
-        /// Decodes the file; returns the number of records read, or nil if the reader rejected the file.
         let roundTrip: (SpecFile, SpecFile) -> Int?
     }
 
@@ -100,14 +91,11 @@ final class SpecConformanceTests: XCTestCase {
                 let directory = makeTempDirectory()
                 let source = SpecFile(url: try copy(fixture, into: directory), format: testCase.format)
                 let target = SpecFile(url: directory.appendingPathComponent("out.json"), format: testCase.format)
-                // nil: the whole document was rejected. 0: it loaded and the bad record was skipped.
                 let kept = testCase.roundTrip(source, target)
                 XCTAssertTrue(kept == nil || kept == 0, "\(fixture.lastPathComponent) was accepted with \(kept ?? -1) records")
             }
         }
     }
-
-    // MARK: - Crash log (JSON Lines)
 
     private func readCrashLines(_ file: SpecFile) -> [CrashEntry]? {
         guard case .loaded(let lines) = file.readLines() else { return nil }
@@ -139,8 +127,6 @@ final class SpecConformanceTests: XCTestCase {
             XCTAssertTrue(kept == nil || kept?.isEmpty == true, "\(fixture.lastPathComponent) was accepted")
         }
     }
-
-    // MARK: - Behaviour the fixtures only hint at
 
     func testCaseAndPrecisionSurviveAFixtureRoundTrip() throws {
         let fixture = try XCTUnwrap(fixtures("valid", prefix: "mock-rules.respond-and-regex").first)

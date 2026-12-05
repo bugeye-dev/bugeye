@@ -1,7 +1,6 @@
 import XCTest
 @testable import Bugeye
 
-/// A realistic session, shared by the export tests.
 enum ExportFixtures {
     static let base = Date(timeIntervalSince1970: 1_796_000_000)
 
@@ -24,7 +23,6 @@ enum ExportFixtures {
         return call
     }
 
-    /// Newest first, as the traffic log holds them.
     static func snapshot() -> SessionSnapshot {
         let login = completed(
             exchange("POST", url: "https://api.example.test/v1/login?lang=en&token=abc123",

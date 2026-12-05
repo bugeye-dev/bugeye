@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Whether the person walked away from an export before it finished.
 final class ExportJob {
     private let lock = NSLock()
     private var cancelled = false
@@ -18,7 +17,6 @@ final class ExportJob {
     }
 }
 
-/// The sheet behind "Share session": a note, two switches, and Share.
 struct ShareSessionView: View {
     let onDone: () -> Void
 
@@ -27,7 +25,7 @@ struct ShareSessionView: View {
     @State private var includeSecrets = false
     @State private var isWorking = false
     @State private var errorText: String?
-    /// The export in progress. Cancel marks it, so its result is dropped instead of opening a late share sheet.
+    /// Cancel marks it, so its result is dropped instead of opening a late share sheet.
     @State private var job: ExportJob?
 
     private var hasScreenshot: Bool { OverlayPresenter.shared.appScreenshot != nil }
@@ -140,7 +138,6 @@ struct ShareSessionView: View {
         }
     }
 
-    /// "Could not build the session file: the session is too large for one .bugeye file."
     static func failureText(_ error: Error) -> String {
         let reason = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
         return reason.isEmpty ? "Could not build the session file." : "Could not build the session file: \(reason)."

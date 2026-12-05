@@ -1,10 +1,6 @@
 import Foundation
 
-/// The single place that decides what counts as a secret, and how it is hidden.
-///
-/// Every function is pure. One name rule serves header names, query and fragment parameters,
-/// JSON keys, form keys and localStorage keys. The Android build implements the same rule and
-/// both are checked against the shared vectors in `spec/fixtures/redaction`.
+/// The one place that decides what is secret. Android shares the rule via `spec/fixtures/redaction`.
 enum Redactor {
     static let mask = "••••"
 
@@ -20,8 +16,7 @@ enum Redactor {
 
     // MARK: - Names
 
-    /// Lowercased words of `name`: split on every non-alphanumeric character and on
-    /// lower-to-upper camelCase boundaries (`cardPin` -> `card`, `pin`).
+    /// Lowercased words, split on non-alphanumerics and camelCase boundaries (`cardPin` -> `card`, `pin`).
     static func words(of name: String) -> [String] {
         var result: [String] = []
         var current = ""
@@ -58,13 +53,11 @@ enum Redactor {
         return fragments.contains { joined.contains($0) }
     }
 
-    /// Same headers, with the value of every sensitive one replaced by the mask.
     static func maskHeaders(_ headers: [HeaderPair]) -> [HeaderPair] {
         headers.map { HeaderPair(name: $0.name, value: maskHeaderValue(name: $0.name, value: $0.value)) }
     }
 
-    /// The mask for a sensitive header name; otherwise the value, run through the URL rule when it
-    /// is an absolute `http(s)` URL (`Location`, `Referer`, `Content-Location`).
+    /// Absolute http(s) URLs (`Location`, `Referer`) go through the URL rule.
     static func maskHeaderValue(name: String, value: String) -> String {
         if isSensitiveName(name) { return mask }
         let lower = value.lowercased()
@@ -73,9 +66,7 @@ enum Redactor {
 
     // MARK: - URLs
 
-    /// Hides the userinfo password, sensitive query values and sensitive values in a
-    /// `a=b&c=d` fragment. Every other character stays exactly as it was (no re-encoding,
-    /// no reordering).
+    /// Every other character stays as it was: no re-encoding, no reordering.
     static func maskURL(_ url: String) -> String {
         let hash = url.firstIndex(of: "#")
         let beforeFragment = hash.map { url[..<$0] } ?? url[...]
@@ -102,8 +93,7 @@ enum Redactor {
         return String(locator[..<locator.index(after: colon)]) + mask + String(locator[at...])
     }
 
-    /// Masks the value of every `name=value` pair whose name is sensitive. Pairs without `=`
-    /// and all separators are kept as they are. Used for queries, fragments and form bodies.
+    /// Pairs without `=` and all separators are kept as they are.
     static func maskPairs(_ text: Substring) -> String {
         text.split(separator: "&", omittingEmptySubsequences: false).map { pair -> String in
             guard let equals = pair.firstIndex(of: "=") else { return String(pair) }
@@ -115,11 +105,7 @@ enum Redactor {
 
     // MARK: - Bodies
 
-    /// Masks secrets in a body that is about to be copied, shared or stored.
-    /// - A form body (`application/x-www-form-urlencoded`) is masked pair by pair.
-    /// - JSON that parses within the cap is masked key by key at any depth, byte for byte
-    ///   otherwise: when nothing is sensitive the original text comes back unchanged.
-    /// - Anything else (truncated JSON, odd text) gets best-effort masking of `"name": "value"`.
+    /// Form bodies mask by pair, JSON by key, other text best-effort. Unchanged when nothing is sensitive.
     static func maskBody(_ text: String, contentType: String? = nil) -> String {
         if let contentType, contentType.lowercased().contains("application/x-www-form-urlencoded") {
             return maskPairs(text[...])
@@ -129,10 +115,9 @@ enum Redactor {
         return maskStringPairs(text)
     }
 
-    /// Deeper nesting than this is not handed to the system JSON parser (same limit as Android).
+    /// Deeper nesting than this skips the system JSON parser (same limit as Android).
     private static let maxParseDepth = 256
 
-    /// Whether brackets outside strings nest deeper than `limit`; one iterative pass.
     private static func nestsDeeperThan(_ text: String, limit: Int) -> Bool {
         let bytes = Array(text.utf8)
         var depth = 0
@@ -154,29 +139,19 @@ enum Redactor {
         return false
     }
 
-    /// nil when `text` is not a JSON object or array under strict RFC 8259 JSON.
+    /// Nil when `text` is not a JSON object or array under strict RFC 8259.
     private static func maskParsedJSON(_ text: String) -> String? {
         let bytes = Array(text.utf8)
         guard StrictJSON.isContainer(bytes) else { return nil }
         return String(bytes: JSONKeyScanner.mask(bytes, with: mask), encoding: .utf8)
     }
 
-    /// Whether `text` is a JSON object or array within the cap and the nesting limit.
     static func isJSONContainer(_ text: String) -> Bool {
         guard text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth) else { return false }
         return StrictJSON.isContainer(Array(text.utf8))
     }
 
-    /// Best-effort `"name" : "value"` masking in one linear pass (no regex, no recursion). At each
-    /// quote: a name string (a backslash escapes the next byte), optional whitespace, `:`, optional
-    /// whitespace, then a quoted value. A match is consumed whole, sensitive or not. When the name
-    /// is sensitive the value's contents become the mask; a value cut off at the end of the text
-    /// is masked to the end. An attempt that does not match moves on one byte. A name with no
-    /// closing `"` ends the scan, since nothing after it can be told apart from its content.
-    ///
-    /// Single quotes work like double quotes, so text that only a lenient parser calls JSON
-    /// (`{'token': 'abc'}`) is masked too. A name or value closes at the next unescaped quote of
-    /// its own kind. A lone apostrophe is just text: it never ends the scan.
+    /// One linear pass, no regex or recursion. Single quotes count, so `{'token': 'abc'}` is masked.
     private static func maskStringPairs(_ text: String) -> String {
         let bytes = Array(text.utf8)
         let colon = UInt8(ascii: ":")
@@ -218,14 +193,12 @@ enum Redactor {
 
     private static func isQuote(_ byte: UInt8) -> Bool { byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") }
 
-    /// Index of the next `"` or `'` at or after `start`; `bytes.count` when there is none.
     private static func nextQuote(_ bytes: [UInt8], from start: Int) -> Int {
         var i = start
         while i < bytes.count, !isQuote(bytes[i]) { i += 1 }
         return i
     }
 
-    /// Index of the closing `quote` of a string whose contents start at `start`; nil when there is none.
     private static func quotedEnd(_ bytes: [UInt8], from start: Int, quote: UInt8 = UInt8(ascii: "\"")) -> Int? {
         var i = start
         while i < bytes.count {
@@ -250,8 +223,7 @@ enum Redactor {
         return first
     }
 
-    /// A localStorage value as it is written to disk: wholly masked for a sensitive key,
-    /// otherwise masked inside when it holds JSON.
+    /// Wholly masked for a sensitive key, otherwise masked inside when it holds JSON.
     static func maskStorageValue(_ value: String?, forKey key: String?) -> String? {
         guard let value else { return nil }
         if let key, isSensitiveName(key) { return mask }
@@ -259,7 +231,6 @@ enum Redactor {
     }
 }
 
-/// Replaces the value of every sensitive key in valid JSON, leaving every other byte alone.
 private enum JSONKeyScanner {
     private static let quote = UInt8(ascii: "\""), backslash = UInt8(ascii: "\\"), colon = UInt8(ascii: ":")
     private static let space: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
@@ -283,7 +254,6 @@ private enum JSONKeyScanner {
             let start = index
             let end = stringEnd(bytes, from: start)
             index = end
-            // A string followed by a colon is a key.
             let colonIndex = skipSpace(bytes, from: end)
             let isKey = colonIndex < bytes.count && bytes[colonIndex] == colon
             if !isKey, level < maxEmbeddedLevels, let embedded = maskedEmbedded(bytes[start..<end], level: level) {
@@ -302,8 +272,7 @@ private enum JSONKeyScanner {
         return output
     }
 
-    /// A string value holding a JSON object or array: the quoted compact masked JSON when something
-    /// inside was masked, nil when it is not JSON or nothing was masked.
+    /// Nil when the string is not JSON or nothing was masked.
     private static func maskedEmbedded(_ literal: ArraySlice<UInt8>, level: Int) -> [UInt8]? {
         guard literal.count > 2, literal.last == quote,
               let raw = String(bytes: literal.dropFirst().dropLast(), encoding: .utf8) else { return nil }
@@ -332,7 +301,6 @@ private enum JSONKeyScanner {
         return output
     }
 
-    /// One byte as it is written inside a JSON string literal.
     private static func escaped(_ byte: UInt8) -> [UInt8] {
         switch byte {
         case quote: return [backslash, quote]
@@ -345,7 +313,6 @@ private enum JSONKeyScanner {
         }
     }
 
-    /// One past the closing quote of the string starting at `start`.
     private static func stringEnd(_ bytes: [UInt8], from start: Int) -> Int {
         var index = start + 1
         while index < bytes.count {
@@ -362,7 +329,6 @@ private enum JSONKeyScanner {
         return index
     }
 
-    /// One past the JSON value that starts at `start`.
     private static func valueEnd(_ bytes: [UInt8], from start: Int) -> Int {
         guard start < bytes.count else { return start }
         if bytes[start] == quote { return stringEnd(bytes, from: start) }
@@ -385,9 +351,7 @@ private enum JSONKeyScanner {
     }
 }
 
-/// A strict RFC 8259 check, written out because the system parser is lenient: it accepts trailing
-/// commas and a byte order mark. No single quotes, comments, trailing commas, unquoted keys, BOM
-/// or JSON5. The top-level value must be an object or an array. One pass, no recursion.
+/// Strict RFC 8259, since the system parser accepts trailing commas and a BOM. One pass, no recursion.
 enum StrictJSON {
     private enum Expect { case value, valueOrEnd, keyOrEnd, key, colon, afterValue }
 
@@ -451,7 +415,6 @@ enum StrictJSON {
         }
     }
 
-    /// Index of the closing quote; nil for a raw control character, a bad escape or no closing quote.
     private static func stringEnd(_ b: [UInt8], from start: Int) -> Int? {
         var i = start
         while i < b.count {
@@ -481,7 +444,7 @@ enum StrictJSON {
         (0x30...0x39).contains(c) || (0x41...0x46).contains(c) || (0x61...0x66).contains(c)
     }
 
-    /// Index just past a number: `-? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?`.
+    /// Grammar: `-? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?`.
     private static func numberEnd(_ b: [UInt8], from start: Int) -> Int? {
         var i = start
         func digits() -> Bool {

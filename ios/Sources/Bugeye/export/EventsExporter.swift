@@ -1,6 +1,6 @@
 import Foundation
 
-/// Maps `EventEntry` to the spec `bugeye/events` document (`spec/README.md`, event).
+/// Writes the spec `bugeye/events` document (`spec/README.md`, event).
 struct EventsExporter {
     var masked = true
 
@@ -9,14 +9,13 @@ struct EventsExporter {
                                    options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
-    /// `{format, version, events}`, oldest first.
     func document(events: [EventEntry]) -> [String: Any] {
         ["format": "bugeye/events", "version": SpecFile.supportedVersion,
          "events": events.enumerated().sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
             .map { record(for: $0.element) }]
     }
 
-    /// One event as `events.json` holds it. Also what "Copy JSON" copies, so both outputs share this code.
+    /// Also what "Copy JSON" copies, so both outputs share this code.
     func record(for entry: EventEntry) -> [String: Any] {
         var record: [String: Any] = [
             "id": SpecJSON.string(entry.id),
@@ -31,10 +30,9 @@ struct EventsExporter {
         return record
     }
 
-    /// The record as pretty-printed JSON text, for the clipboard.
     func json(for entry: EventEntry) -> String { Self.text(record(for: entry), fallback: entry.name) }
 
-    /// A property map as JSON text, masked like event properties.
+    /// Masked like event properties.
     func json(properties: [String: EventValue]) -> String {
         Self.text(self.properties(properties), fallback: "{}")
     }

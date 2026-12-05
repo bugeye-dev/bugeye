@@ -39,6 +39,10 @@ struct ShareSessionView: View {
                     Text("Bundles network calls, events, crashes, web history, launch timing, flags and mock rules into one .bugeye file.")
                         .font(.footnote)
                         .foregroundColor(BugeyeTheme.textSecondary)
+                    Text("Crash messages and stack traces are the app’s own text and are not masked.")
+                        .font(.caption)
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                        .accessibilityIdentifier("bugeye.share.crashNote")
 
                     SectionTitle("Note")
                     TextField("", text: $note)
@@ -53,11 +57,11 @@ struct ShareSessionView: View {
                     Toggle("Attach screenshot", isOn: $attachScreenshot)
                         .disabled(!hasScreenshot)
                         .accessibilityIdentifier("bugeye.share.screenshot")
-                    if !hasScreenshot {
-                        Text("No screenshot of the app was taken when the tools opened.")
-                            .font(.caption)
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                    }
+                    Text(hasScreenshot ? "Shows the screen as it was. Not masked."
+                                       : "No screenshot of the app is available: it is taken when the tools open and dropped after an export.")
+                        .font(.caption)
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                        .accessibilityIdentifier("bugeye.share.screenshotNote")
 
                     Toggle("Include secrets", isOn: $includeSecrets)
                         .accessibilityIdentifier("bugeye.share.secrets")
@@ -126,7 +130,9 @@ struct ShareSessionView: View {
                 }
                 isWorking = false
                 switch result {
-                case .success(let url): OverlayPresenter.shared.share(fileURL: url)
+                case .success(let url):
+                    OverlayPresenter.shared.discardScreenshot()
+                    OverlayPresenter.shared.share(fileURL: url)
                 case .failure(let error):
                     errorText = Self.failureText(error)
                 }

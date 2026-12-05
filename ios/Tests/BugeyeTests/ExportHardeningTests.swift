@@ -154,4 +154,12 @@ final class ExportHardeningTests: XCTestCase {
         XCTAssertEqual(ShareSessionView.failureText(SessionExportError.manifestFailed),
                        "Could not build the session file: the manifest could not be written.")
     }
+
+    // MARK: M2-09
+
+    func testDiscardingTheScreenshotClearsIt() {
+        let presenter = OverlayPresenter(resolver: PresentationHostResolver(scenes: { [] }, appWindow: { nil }), center: NotificationCenter())
+        presenter.discardScreenshot()
+        XCTAssertNil(presenter.appScreenshot)
+    }
 }

@@ -5,6 +5,7 @@ import dev.bugeye.runtime.persist.LiveFileOps
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.blockStorage
 import dev.bugeye.runtime.persist.settle
 import dev.bugeye.runtime.persist.waitUntil
 import dev.bugeye.runtime.privacy.Redactor
@@ -12,6 +13,7 @@ import dev.bugeye.webview.WebVisit
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +25,11 @@ class WebTrailTest {
 
     @get:Rule
     val folder = TemporaryFolder()
+
+    private val blockers = mutableListOf<java.util.concurrent.CountDownLatch>()
+
+    @After
+    fun releaseBlockedStorage() = blockers.forEach { it.countDown() }
 
     private val file get() = File(folder.root, "web-trail.json")
     private fun trail() = WebTrail(StorageDir { folder.root }, coalesceMs = 0)
@@ -125,6 +132,27 @@ class WebTrailTest {
         settle()
         assertFalse(file.exists())
         assertTrue(trail.sessions.value.isEmpty())
+    }
+
+    @Test
+    fun aVisitOpenedRightAfterClearingIsStillWritten() {
+        val trail = trail()
+        trail.open(visit("https://old.test/"))
+        settle()
+        assertTrue(file.exists())
+
+        // Hold the I/O thread so the clear's job runs only after the new visit is opened.
+        val release = blockStorage(blockers)
+        trail.clear()
+        trail.open(visit("https://new.test/"))
+        release.countDown()
+        settle()
+
+        assertTrue(file.exists())
+        val visits = JSONObject(file.readText()).getJSONArray("visits")
+        assertEquals(1, visits.length())
+        assertTrue(visits.getJSONObject(0).toString().contains("new.test"))
+        assertEquals(1, trail.sessions.value.size)
     }
 
     @Test

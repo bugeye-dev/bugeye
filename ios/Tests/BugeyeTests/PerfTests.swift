@@ -11,9 +11,15 @@ func bugeyeTestBusyMainThread(seconds: TimeInterval, until finished: (() -> Bool
                               onStart: (() -> Void)? = nil) {
     let start = Date()
     onStart?()
+    var nextCheck = seconds
     while true {
         let elapsed = Date().timeIntervalSince(start)
-        if elapsed >= 30 || (elapsed >= seconds && (finished?() ?? true)) { return }
+        if elapsed >= 30 { return }
+        if elapsed >= nextCheck {
+            // Ask rarely, so a stack grabbed mid-spin names this function and not the caller's closure.
+            if finished?() ?? true { return }
+            nextCheck = elapsed + 0.01
+        }
         spinSink &+= 1
     }
 }
@@ -138,10 +144,13 @@ final class PerfTests: XCTestCase {
         // Let the watchdog complete a healthy round trip first.
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        // The spin lasts until the watchdog reports that it has captured the freeze, so how fast
-        // the machine runs it does not matter (the helper stops a broken run after 30 s).
+        // Spin until the watchdog has caught this freeze, however slow the machine is. A loaded
+        // machine can show it an unrelated stall first, so only a capture blaming the spin counts.
         let captured = Box(false)
-        detector.onFreezeCaptured = { captured.value = true }
+        detector.onFreezeCaptured = { stack in
+            let culprit = stack.first(where: \.isInformativeAppFrame)?.symbol ?? ""
+            if culprit.contains("bugeyeTestBusyMainThread") { captured.value = true }
+        }
         let spinStart = Date()
         bugeyeTestBusyMainThread(seconds: 0.4, until: { captured.value })
         let spun = Date().timeIntervalSince(spinStart)

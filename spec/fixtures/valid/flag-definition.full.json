@@ -1,0 +1,7 @@
+{
+  "key": "new_checkout",
+  "title": "New checkout",
+  "description": "Enables the single-page checkout.",
+  "defaultValue": false,
+  "note": "Only applies after restart"
+}

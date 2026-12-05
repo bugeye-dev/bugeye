@@ -1,0 +1,54 @@
+[
+ {
+  "input": "https://example.com/search?q=shoes&page=2",
+  "expected": "https://example.com/search?q=shoes&page=2"
+ },
+ {
+  "input": "https://example.com/cb?code=abc123&access_token=eyFAKE&state=xyz",
+  "expected": "https://example.com/cb?code=abc123&access_token=••••&state=xyz"
+ },
+ {
+  "input": "https://example.com/cb#access_token=eyFAKE&token_type=bearer&expires_in=3600",
+  "expected": "https://example.com/cb#access_token=••••&token_type=••••&expires_in=3600"
+ },
+ {
+  "input": "https://example.com/a?token=one&x=1&token=two&sessionId=s1",
+  "expected": "https://example.com/a?token=••••&x=1&token=••••&sessionId=••••"
+ },
+ {
+  "input": "https://example.com/a?access%5Ftoken=abc&api%2Dkey=k1&name=bob",
+  "expected": "https://example.com/a?access%5Ftoken=••••&api%2Dkey=••••&name=bob"
+ },
+ {
+  "input": "https://example.com/a?sid=1&sidebar=open&pwd=hunter2&jwt=aaa.bbb.ccc",
+  "expected": "https://example.com/a?sid=••••&sidebar=open&pwd=••••&jwt=••••"
+ },
+ {
+  "input": "https://example.com/a?author=jane&authorName=Jane&authority=root&pin=1234&cardPin=9",
+  "expected": "https://example.com/a?author=jane&authorName=Jane&authority=root&pin=••••&cardPin=••••"
+ },
+ {
+  "input": "https://user:pass@example.com/path?x=1",
+  "expected": "https://user:••••@example.com/path?x=1"
+ },
+ {
+  "input": "https://user@example.com/path",
+  "expected": "https://user@example.com/path"
+ },
+ {
+  "input": "https://user:p%40ss@example.com:8443/p?password=pw#frag",
+  "expected": "https://user:••••@example.com:8443/p?password=••••#frag"
+ },
+ {
+  "input": "https://example.com/page#section-2",
+  "expected": "https://example.com/page#section-2"
+ },
+ {
+  "input": "https://example.com/a?flag&token&x=",
+  "expected": "https://example.com/a?flag&token&x="
+ },
+ {
+  "input": "https://example.com/a?q=1#a=b&client_secret=zzz&c=d",
+  "expected": "https://example.com/a?q=1#a=b&client_secret=••••&c=d"
+ }
+]

@@ -1,0 +1,11 @@
+{
+  "format": "bugeye/events",
+  "version": 1,
+  "events": [
+    {
+      "timestamp": 1764900000000,
+      "name": "x",
+      "properties": {}
+    }
+  ]
+}

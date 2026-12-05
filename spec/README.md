@@ -1,0 +1,214 @@
+# Bugeye data spec v1
+
+The single data language that the Android and iOS implementations read, write, export and test against. Everything here is JSON. Schemas are JSON Schema draft 2020-12 in `schemas/`; examples are in `fixtures/`.
+
+| File | Purpose |
+|---|---|
+| `schemas/*.schema.json` | One schema per document or record type. `common.schema.json` holds shared `$defs`. |
+| `fixtures/valid`, `fixtures/invalid` | Conformance fixtures. Both platforms should load every one in their tests. The filename prefix is the type; the rest says why a fixture is invalid. |
+| `fixtures/redaction/*.json` | Shared redaction test vectors (see Redaction). |
+| `har.md` | Exchange to HAR 1.2 mapping. |
+| `MIGRATION.md` | Old Android/iOS fields and file names to spec names. |
+| `tools/validate.py` | Fixture validator. |
+
+Run the validator (needs `pip install jsonschema`):
+
+```
+python3 spec/tools/validate.py
+```
+
+## Conventions
+
+- JSON, UTF-8, no BOM. Keys are camelCase; acronyms are words (`url`, `requestedUrl`, `id`).
+- **Ids** are strings holding a UUID. Writers emit lowercase; readers compare case-insensitively.
+- **Instants** are integer epoch milliseconds (UTC). A record's own time is `timestamp`; any other instant ends in `At` (`startedAt`, `createdAt`).
+- **Durations** are non-negative integers ending in `Ms` (`durationMs`, `delayMs`).
+- **Enums** are lowerCamelCase strings.
+- **Optional fields are omitted** when absent. Readers also accept `null` as absent (the schemas describe writer output; normalise `null` away before validating). Readers **ignore unknown keys**; schemas use `additionalProperties: true`.
+- **Headers** are an ordered array of `{"name", "value"}` pairs. Duplicates (several `Set-Cookie`) are kept in order. Names keep their original case; compare case-insensitively.
+- **Envelope.** Every document is `{"format": "bugeye/<name>", "version": 1, ...}`. JSON Lines files start with a header line `{"format": "bugeye/<name>", "version": 1}`, then one record per line.
+
+## Files on disk
+
+Both platforms store these in a directory named `bugeye/`, excluded from backups (Android: `noBackupFilesDir/bugeye/`, which the system never backs up, so no host backup rules are needed; iOS: `Application Support/Bugeye/` with `isExcludedFromBackup = true` and complete file protection).
+
+| File | Content | Format name |
+|---|---|---|
+| `mock-rules.json` | mock rules | `bugeye/mock-rules` |
+| `crashes.jsonl` | crash log (JSON Lines) | `bugeye/crash-log` |
+| `web-trail.json` | web visits | `bugeye/web-trail` |
+| `launch-stats.json` | launch samples | `bugeye/launch-stats` |
+| `flags.json` | persisted flag overrides | `bugeye/flags` |
+
+Network exchanges and events are in memory only; they appear in session bundles.
+
+## Reader and writer rules
+
+Readers:
+
+1. `version` greater than the reader supports: read nothing, treat the store as empty, and **never overwrite** the file (downgrade safety). Surface "saved with a newer Bugeye" where useful.
+2. A whole file that does not parse (not JSON, wrong `format`, header unreadable): rename it to `<name>.unreadable-<timestamp>` (epoch ms) and start empty.
+3. A single bad record (a JSONL line that does not parse, a rule or visit that fails validation): skip that record, keep the rest.
+4. `version` below the supported maximum: read it (older versions stay readable forever).
+
+Writers write the full content to a temp file in the same directory, then atomically rename over the target. JSON Lines files may be appended to by a single writer, but any rewrite (trimming) uses the temp-and-rename path.
+
+## Redaction
+
+Exports and persisted documents never contain web auth tokens or web payloads. Sensitive values are replaced by the mask `••••` (U+2022 x4). One rule decides whether a **name** is sensitive. It applies to header names, query and fragment parameter names, JSON keys, form keys and localStorage keys:
+
+1. Split the name into words: break on every non-alphanumeric character and on lower-to-upper camelCase boundaries, then lowercase every word.
+2. Ignore any word in the exception list `author, authors, authored, authority`.
+3. The name is sensitive if any remaining word **equals** one of `otp, pin, cvv, pwd, ssn, sid, jwt`, **or** the concatenation of the remaining words **contains** one of `token, password, passwd, secret, apikey, auth, session, cookie, credential, signature, privatekey, sessid`.
+
+Examples: `PHPSESSID`, `JSESSIONID`, `X-Amz-Security-Token`, `accessToken`, `otpCode`, `cardPin`, `X-Session-Id`, `Api-Key` are sensitive; `footprint`, `hotpath`, `pinned`, `sidebar`, `authorName`, `userId`, `content-type` are not.
+
+**URLs.** Mask the value of every sensitive parameter in the query and in a `#fragment` written as `a=b&c=d` (OAuth implicit flow); parameter names are percent-decoded before the check. Also mask the password in userinfo: `https://user:pass@host` becomes `https://user:••••@host`. Everything else stays byte-identical (a parameter without `=`, a fragment without `=`, the path, the port, the original percent-encoding of names).
+
+**Bodies** (the capture and masking cap is **1 MiB = 1,048,576 bytes on both platforms**; bodies over it are `tooLarge` and are never stored as text):
+
+- If the text parses as a JSON object or array: mask every sensitive key at any depth, replacing its whole value (string, number, object or array) with the string `"••••"`. If nothing was masked, return the **original text unchanged**; never re-serialise unless something was masked. When masked, compare output as parsed JSON (key order and whitespace are not specified).
+- If the content type is `application/x-www-form-urlencoded`: replace the value of every `name=value` pair whose (percent-decoded, `+` as space) name is sensitive.
+- Otherwise best-effort text masking: every `"<name>"\s*:\s*"<value>"` whose name is sensitive gets its value replaced. A value cut off at the end of the text (`"token":"abc` with no closing quote) is masked to the end: `"<name>"\s*:\s*"[^"]*$`. This is exact-text output.
+
+Test vectors in `fixtures/redaction/`: `names.json` (`{name, sensitive}`), `urls.json` and `bodies.json` (`{input, contentType?, expected}`). Both platforms load them in unit tests.
+
+## Models
+
+Each type has a schema of the same name. Required fields are exactly the schema's `required`.
+
+### exchange
+In-memory model of one HTTP call (used in session bundles and by agents). `id`, `startedAt`, `state` (`inFlight|completed|failed`), `request {method, url, headers, body}`; `durationMs` is absent while in flight. `host`, `path` and `query` are **not stored**; derive them from `url` (full URL including the query). `method` is uppercase.
+
+- `inFlight`: no `durationMs`, no `response`.
+- `completed`: `durationMs` and `response {status, statusText?, headers, body}` required. HTTP error statuses (4xx/5xx) are still `completed`.
+- `failed`: transport failure; `durationMs` and `error` (string) required, `response` absent.
+- `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`). `redirectHop` is true for an intermediate redirect response.
+
+**Body capture** (`body-capture`): `{state, text?, encoding? (utf8|base64, default utf8), byteCount?, reason?}`.
+
+| state | meaning | requires | forbids |
+|---|---|---|---|
+| `absent` | no body | | `text` |
+| `pending` | body not yet available | | `text` |
+| `captured` | whole body captured | `text` | |
+| `truncated` | first part kept, cap hit | `text`; `byteCount` = full size if known | |
+| `incomplete` | stream failed mid-read; `text` is what arrived | `text`; `reason` advised | |
+| `binary` | not text; not stored unless `text` + `encoding: base64` | `byteCount` | |
+| `tooLarge` | over the capture limit | `byteCount` | `text` |
+| `notReadable` | could not be read (one-shot stream, etc.) | `reason` | `text` |
+
+### mock-rules
+Document `{format, version, rules}`. Rule: `id, name, enabled (default true), match, action, delayMs (default 0)`.
+
+`match = {method?, url {type: contains|exact|prefix|regex, value, caseSensitive? (default false)}, query?: [{name, value?}], headers?: [{name, value?}]}`.
+
+Semantics:
+- The **first enabled matching rule in list order wins**. Disabled rules never match.
+- `method` is uppercase; absent matches any method.
+- `url.value` is compared with the **full URL** (scheme, host, path, query). `contains` is a substring test; `exact` is equality; `prefix` is starts-with; `regex` is an unanchored find. Matching is case-insensitive unless `caseSensitive` is true.
+- An empty `url.value` never matches. An invalid regex never matches.
+- `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value.
+- `delayMs` is applied before the outcome is produced.
+
+`action` is tagged by `type`:
+- `respond {status, headers, body, bodyEncoding? (utf8|base64)}`. **No implicit Content-Type**: only the listed headers are sent.
+- `fail {error, message?}`; `error: custom` requires `message`.
+- `passthrough`: send the request on the network (the `delayMs` still applies).
+
+`fail.error` mapping:
+
+| `error` | Android exception | iOS `URLError` |
+|---|---|---|
+| `timeout` | `java.net.SocketTimeoutException` | `-1001` timedOut |
+| `offline` | `java.net.ConnectException("Network is unreachable")` | `-1009` notConnectedToInternet |
+| `connectionLost` | `java.net.SocketException("Connection reset")` | `-1005` networkConnectionLost |
+| `cannotConnect` | `java.net.ConnectException("Failed to connect")` | `-1004` cannotConnectToHost |
+| `dnsFailure` | `java.net.UnknownHostException` | `-1003` cannotFindHost |
+| `tls` | `javax.net.ssl.SSLHandshakeException` | `-1200` secureConnectionFailed |
+| `cancelled` | `java.io.IOException("Canceled")` (OkHttp convention) | `-999` cancelled |
+| `custom` | `java.io.IOException(message)` | `-1` unknown, `NSLocalizedDescription` = message |
+
+`message` overrides the exception message or `localizedDescription` when given. The mapping is one-way (spec to platform error); platforms never map an error back to `fail.error`.
+
+### event
+`{id, timestamp, name, properties, source?, category?, meta?, deliveries?}`. `meta` is an optional object of JSON values for SDK-specific metadata that is not an event property (`distinctId`, `uuid`, `isAutomatic`). `properties` is an object of JSON values (types are kept). `source` is `app` or an analytics-SDK adapter name. `deliveries: [{destination, status: sent|sentWithChanges|notSent, sentName?, sentProperties?, droppedKeys?, notes?}]`. `name` is the name the app declared; `sentName`/`sentProperties` are what was sent when they differ. An `events.json` document is `{format: "bugeye/events", version, events}`.
+
+| Source | Spec |
+|---|---|
+| Android `declaredName` | `name` |
+| Android `declaredProperties` | `properties` |
+| Android `sentName` | `deliveries[].sentName` (set on every delivery when it differs from `name`) |
+| Android `sentProperties` | `deliveries[].sentProperties` (when it differs) |
+| Android `destinations[i]` | `deliveries[i].destination` |
+| Android `droppedProperties` (derived) | `deliveries[].droppedKeys` |
+| Android status | `notSent` is never produced; `sent` if name and properties match, else `sentWithChanges` |
+| Android with empty `destinations` | no deliveries (a rename is not recorded) |
+| Android `category` | `category` |
+| iOS `EventEntry.name`, `properties` | `name`, `properties` |
+| iOS `kind` | `category` (omit when `"event"`); `source` = `app` |
+| iOS `deliveries[]` | `deliveries[]` (same `destination`, `status`, `notes`, `droppedKeys`) |
+| iOS `SdkEvent.sdk` | `source` |
+| iOS `SdkEvent.name`, `timestamp` | `name`, `timestamp` |
+| iOS `SdkEvent.properties[]` | `properties` (flat `key: value`; `group` is UI-only and dropped) |
+| iOS `SdkEvent.distinctId`, `uuid`, `isAutomatic` | `meta.distinctId`, `meta.uuid`, `meta.isAutomatic` (omit absent ones) |
+
+### crash-log
+JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-log","version":1}`. Record: `{id, timestamp, kind, type, message?, stackTrace?, thread?, details?: {string: string}}`.
+
+`kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries** (drop the oldest non-protected records first). The outcome ("crashed the app", "handled", ...) is derived from `kind` and never stored.
+
+| Android raw | iOS raw | Spec `kind` |
+|---|---|---|
+| `UNCAUGHT` | `UNCAUGHT` | `uncaught` |
+| | `CRASH` | `crash` |
+| `HANDLED` | `HANDLED` | `handledError` |
+| `BREADCRUMB` | `BREADCRUMB` | `breadcrumb` |
+| | `FREEZE` | `hang` |
+| | `KILLED` | `abnormalExit` |
+| | `DIAGNOSTIC` | `diagnostic` |
+
+### flags
+`flags.json`: `{format, version, overrides: {key: bool}}`, persisted overrides only; flag definitions come from code. A key without an override uses `defaultValue`. Flag definition (exports and agents): `{key, title, description?, defaultValue, note?}`.
+
+### link
+`{title, url, group?}`. Provided by host code; not persisted. (Templates are planned for a later version.)
+
+### web-trail
+`web-trail.json`: `{format, version, visits}`. Visit: `{id, startedAt, title?, requestedUrl, attributes?: {string: string}, navigations, storage}`.
+
+- `navigations: [{url, phase, timestamp}]`; `phase`: `started`, `committed`, `finished`, `redirected`, `blocked`, `historyUpdated`, `openedExternally`.
+- `storage: [{op, key?, value?, timestamp}]`; `op`: `set` (needs `key`), `remove` (needs `key`, no `value`), `clear` (no `key`, no `value`). Values are masked by the redaction rule using `key`.
+- The auth token and the load payload are **never** written. The current URL is the last navigation's `url`, else `requestedUrl`.
+
+| Android `Phase` | iOS | Spec |
+|---|---|---|
+| `STARTED` | `requested` | `started` |
+| | `committed` | `committed` |
+| `FINISHED` | `finished` | `finished` |
+| `REDIRECT` | | `redirected` |
+| `BLOCKED` | | `blocked` |
+| `HISTORY` | | `historyUpdated` |
+| | `openedInSafari` | `openedExternally` |
+
+Android's `LocalStorageEntry` with key `"localStorage.clear()"` becomes `{op: "clear", timestamp}` (no key, no value).
+
+### launch-stats
+`{format, version, samples: [{metric, name?, durationMs, timestamp, prewarmed?}]}`; flat list ordered oldest first. `metric`: `coldStart`, `warmStart`, `hotStart`, `fullyDrawn`, `milestone`; `name` is required for `milestone`. Platforms keep the newest 11 samples per metric (per `name` for milestones).
+
+| Android | iOS | Spec |
+|---|---|---|
+| `COLD_START` | `COLD_START` | `coldStart` |
+| `WARM_START` | | `warmStart` |
+| `HOT_START` | `HOT_START` | `hotStart` |
+| `PRIMARY_CONTENT` | `FULLY_DRAWN` | `fullyDrawn` |
+| `SECONDARY_CONTENT` | | `milestone`, `name: "secondaryContent"` |
+
+### session bundle
+A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale?, timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked; writers must set it to `false` for an unmasked export. `files` lists the entries present. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `screenshot.png`. Exports are **masked by default** with the redaction rule above.
+
+## Versioning policy
+
+- **Additive changes keep v1**: new optional fields, new enum values for readers that already treat unknown values defensively, new files in a bundle. Readers ignore what they do not know. A reader meeting an unknown enum value treats the record as unreadable only if it cannot ignore it (skip the record, rule 3).
+- **Breaking changes bump `version` to 2** (removed or renamed fields, changed meaning, new required fields). A v2 reader must keep reading v1; a v1 reader follows reader rule 1 and leaves v2 files alone.
+- Each document type is versioned independently through its own envelope.

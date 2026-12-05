@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mock-rules.schema.json",
+  "title": "Mock rules document",
+  "type": "object",
+  "properties": {
+    "format": { "const": "bugeye/mock-rules" },
+    "version": { "$ref": "common.schema.json#/$defs/version" },
+    "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } }
+  },
+  "required": ["format", "version", "rules"],
+  "additionalProperties": true,
+  "$defs": {
+    "nameValue": {
+      "type": "object",
+      "properties": { "name": { "type": "string", "minLength": 1 }, "value": { "type": "string" } },
+      "required": ["name"],
+      "additionalProperties": true
+    },
+    "match": {
+      "type": "object",
+      "properties": {
+        "method": { "$ref": "common.schema.json#/$defs/httpMethod" },
+        "url": {
+          "type": "object",
+          "properties": {
+            "type": { "enum": ["contains", "exact", "prefix", "regex"] },
+            "value": { "type": "string" },
+            "caseSensitive": { "type": "boolean", "default": false }
+          },
+          "required": ["type", "value"],
+          "additionalProperties": true
+        },
+        "query": { "type": "array", "items": { "$ref": "#/$defs/nameValue" } },
+        "headers": { "type": "array", "items": { "$ref": "#/$defs/nameValue" } }
+      },
+      "required": ["url"],
+      "additionalProperties": true
+    },
+    "respond": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "respond" },
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "headers": { "$ref": "common.schema.json#/$defs/headers" },
+        "body": { "type": "string" },
+        "bodyEncoding": { "enum": ["utf8", "base64"], "default": "utf8" }
+      },
+      "required": ["type", "status", "headers", "body"],
+      "additionalProperties": true
+    },
+    "fail": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "fail" },
+        "error": { "enum": ["timeout", "offline", "connectionLost", "cannotConnect", "dnsFailure", "tls", "cancelled", "custom"] },
+        "message": { "type": "string" }
+      },
+      "required": ["type", "error"],
+      "additionalProperties": true,
+      "if": { "properties": { "error": { "const": "custom" } } },
+      "then": { "required": ["message"] }
+    },
+    "passthrough": {
+      "type": "object",
+      "properties": { "type": { "const": "passthrough" } },
+      "required": ["type"],
+      "additionalProperties": true
+    },
+    "rule": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/uuid" },
+        "name": { "type": "string" },
+        "enabled": { "type": "boolean", "default": true },
+        "match": { "$ref": "#/$defs/match" },
+        "action": {
+          "oneOf": [
+            { "$ref": "#/$defs/respond" },
+            { "$ref": "#/$defs/fail" },
+            { "$ref": "#/$defs/passthrough" }
+          ]
+        },
+        "delayMs": { "$ref": "common.schema.json#/$defs/durationMs", "default": 0 }
+      },
+      "required": ["id", "name", "match", "action"],
+      "additionalProperties": true
+    }
+  }
+}

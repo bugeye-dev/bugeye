@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "event.schema.json",
+  "title": "Event",
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/uuid" },
+    "timestamp": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "name": { "type": "string" },
+    "properties": { "type": "object", "description": "Property values are any JSON value; types are preserved." },
+    "source": { "type": "string" },
+    "category": { "type": "string" },
+    "meta": { "type": "object", "description": "SDK-specific metadata (distinctId, uuid, isAutomatic); any JSON values." },
+    "deliveries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "destination": { "type": "string", "minLength": 1 },
+          "status": { "enum": ["sent", "sentWithChanges", "notSent"] },
+          "sentName": { "type": "string" },
+          "sentProperties": { "type": "object" },
+          "droppedKeys": { "type": "array", "items": { "type": "string" } },
+          "notes": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["destination", "status"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": ["id", "timestamp", "name", "properties"],
+  "additionalProperties": true
+}

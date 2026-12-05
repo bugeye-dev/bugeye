@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events.schema.json",
+  "title": "Events document (events.json in a session bundle)",
+  "type": "object",
+  "properties": {
+    "format": { "const": "bugeye/events" },
+    "version": { "$ref": "common.schema.json#/$defs/version" },
+    "events": { "type": "array", "items": { "$ref": "event.schema.json" } }
+  },
+  "required": ["format", "version", "events"],
+  "additionalProperties": true
+}

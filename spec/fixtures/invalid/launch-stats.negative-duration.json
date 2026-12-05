@@ -1,0 +1,11 @@
+{
+  "format": "bugeye/launch-stats",
+  "version": 1,
+  "samples": [
+    {
+      "metric": "coldStart",
+      "durationMs": -5,
+      "timestamp": 1764900000000
+    }
+  ]
+}

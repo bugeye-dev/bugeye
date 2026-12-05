@@ -1,0 +1,76 @@
+{
+  "format": "bugeye/web-trail",
+  "version": 1,
+  "visits": [
+    {
+      "id": "00000064-0000-4000-8000-000000000064",
+      "startedAt": 1764900000000,
+      "title": "Checkout – Zürich",
+      "requestedUrl": "https://example.com/checkout?token=••••",
+      "attributes": {
+        "flow": "checkout",
+        "variant": "b"
+      },
+      "navigations": [
+        {
+          "url": "https://example.com/checkout?token=••••",
+          "phase": "started",
+          "timestamp": 1764900000000
+        },
+        {
+          "url": "https://example.com/checkout",
+          "phase": "committed",
+          "timestamp": 1764900000050
+        },
+        {
+          "url": "https://example.com/login",
+          "phase": "redirected",
+          "timestamp": 1764900000080
+        },
+        {
+          "url": "https://example.com/ads",
+          "phase": "blocked",
+          "timestamp": 1764900000090
+        },
+        {
+          "url": "https://example.com/step2",
+          "phase": "historyUpdated",
+          "timestamp": 1764900000400
+        },
+        {
+          "url": "https://example.com/step2",
+          "phase": "finished",
+          "timestamp": 1764900000500
+        },
+        {
+          "url": "https://example.org/help",
+          "phase": "openedExternally",
+          "timestamp": 1764900000900
+        }
+      ],
+      "storage": [
+        {
+          "op": "set",
+          "key": "theme",
+          "value": "dark",
+          "timestamp": 1764900000010
+        },
+        {
+          "op": "set",
+          "key": "access_token",
+          "value": "••••",
+          "timestamp": 1764900000011
+        },
+        {
+          "op": "remove",
+          "key": "theme",
+          "timestamp": 1764900000020
+        },
+        {
+          "op": "clear",
+          "timestamp": 1764900000030
+        }
+      ]
+    }
+  ]
+}

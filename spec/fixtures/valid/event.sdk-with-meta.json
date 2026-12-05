@@ -1,0 +1,14 @@
+{
+  "id": "00000041-0000-4000-8000-000000000041",
+  "timestamp": 1764900000000,
+  "name": "signed_up",
+  "source": "example-analytics-sdk",
+  "properties": {
+    "plan": "free"
+  },
+  "meta": {
+    "distinctId": "user-123",
+    "uuid": "0f0f0f0f-0000-4000-8000-000000000001",
+    "isAutomatic": false
+  }
+}

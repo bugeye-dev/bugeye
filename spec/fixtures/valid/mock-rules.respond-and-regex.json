@@ -1,0 +1,49 @@
+{
+  "format": "bugeye/mock-rules",
+  "version": 1,
+  "rules": [
+    {
+      "id": "00000028-0000-4000-8000-000000000028",
+      "name": "Profile ok",
+      "match": {
+        "method": "GET",
+        "url": {
+          "type": "contains",
+          "value": "/v1/me"
+        }
+      },
+      "action": {
+        "type": "respond",
+        "status": 200,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": "{\"name\":\"Zoë\"}"
+      },
+      "enabled": true,
+      "delayMs": 300
+    },
+    {
+      "id": "00000029-0000-4000-8000-000000000029",
+      "name": "Any item id",
+      "match": {
+        "url": {
+          "type": "regex",
+          "value": "/v1/items/\\d+$",
+          "caseSensitive": true
+        }
+      },
+      "action": {
+        "type": "respond",
+        "status": 404,
+        "headers": [],
+        "body": "bm90IGZvdW5k",
+        "bodyEncoding": "base64"
+      },
+      "enabled": false
+    }
+  ]
+}

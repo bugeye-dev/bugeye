@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "crash-log-header.schema.json",
+  "title": "Crash log header line (first line of crashes.jsonl)",
+  "type": "object",
+  "properties": {
+    "format": { "const": "bugeye/crash-log" },
+    "version": { "$ref": "common.schema.json#/$defs/version" }
+  },
+  "required": ["format", "version"],
+  "additionalProperties": true
+}

@@ -1,0 +1,5 @@
+{
+  "state": "incomplete",
+  "text": "{\"items\":[{\"id\":1},",
+  "reason": "connection reset while reading"
+}

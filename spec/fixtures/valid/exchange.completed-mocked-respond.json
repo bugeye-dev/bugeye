@@ -1,0 +1,30 @@
+{
+  "id": "00000005-0000-4000-8000-000000000005",
+  "startedAt": 1764900000000,
+  "durationMs": 250,
+  "state": "completed",
+  "request": {
+    "method": "GET",
+    "url": "https://api.example.com/v1/me",
+    "headers": [],
+    "body": {
+      "state": "absent"
+    }
+  },
+  "response": {
+    "status": 503,
+    "statusText": "Service Unavailable",
+    "headers": [],
+    "body": {
+      "state": "captured",
+      "text": "",
+      "byteCount": 0
+    }
+  },
+  "mock": {
+    "ruleId": "00000029-0000-4000-8000-000000000029",
+    "ruleName": "Me is down",
+    "action": "respond",
+    "delayMs": 250
+  }
+}

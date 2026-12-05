@@ -1,0 +1,14 @@
+{
+  "id": "00000007-0000-4000-8000-000000000007",
+  "startedAt": 1764900000000,
+  "durationMs": 5,
+  "state": "inFlight",
+  "request": {
+    "method": "GET",
+    "url": "https://example.com/",
+    "headers": [],
+    "body": {
+      "state": "absent"
+    }
+  }
+}

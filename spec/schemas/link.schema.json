@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "link.schema.json",
+  "title": "Developer link",
+  "type": "object",
+  "properties": {
+    "title": { "type": "string", "minLength": 1 },
+    "url": { "type": "string", "minLength": 1 },
+    "group": { "type": "string" }
+  },
+  "required": ["title", "url"],
+  "additionalProperties": true
+}

@@ -1,0 +1,266 @@
+[
+ {
+  "name": "Authorization",
+  "sensitive": true
+ },
+ {
+  "name": "Proxy-Authorization",
+  "sensitive": true
+ },
+ {
+  "name": "Cookie",
+  "sensitive": true
+ },
+ {
+  "name": "Set-Cookie",
+  "sensitive": true
+ },
+ {
+  "name": "x-api-key",
+  "sensitive": true
+ },
+ {
+  "name": "Api-Key",
+  "sensitive": true
+ },
+ {
+  "name": "X-Api-Key",
+  "sensitive": true
+ },
+ {
+  "name": "X-Auth-Token",
+  "sensitive": true
+ },
+ {
+  "name": "X-CSRF-Token",
+  "sensitive": true
+ },
+ {
+  "name": "X-Access-Token",
+  "sensitive": true
+ },
+ {
+  "name": "X-Amz-Security-Token",
+  "sensitive": true
+ },
+ {
+  "name": "X-Amz-Signature",
+  "sensitive": true
+ },
+ {
+  "name": "X-Session-Id",
+  "sensitive": true
+ },
+ {
+  "name": "refresh_token",
+  "sensitive": true
+ },
+ {
+  "name": "accessToken",
+  "sensitive": true
+ },
+ {
+  "name": "sessionId",
+  "sensitive": true
+ },
+ {
+  "name": "otp",
+  "sensitive": true
+ },
+ {
+  "name": "otpCode",
+  "sensitive": true
+ },
+ {
+  "name": "cardPin",
+  "sensitive": true
+ },
+ {
+  "name": "pin",
+  "sensitive": true
+ },
+ {
+  "name": "cvv",
+  "sensitive": true
+ },
+ {
+  "name": "privateKey",
+  "sensitive": true
+ },
+ {
+  "name": "private_key",
+  "sensitive": true
+ },
+ {
+  "name": "password",
+  "sensitive": true
+ },
+ {
+  "name": "passwd",
+  "sensitive": true
+ },
+ {
+  "name": "client_secret",
+  "sensitive": true
+ },
+ {
+  "name": "clientSecret",
+  "sensitive": true
+ },
+ {
+  "name": "pwd",
+  "sensitive": true
+ },
+ {
+  "name": "sid",
+  "sensitive": true
+ },
+ {
+  "name": "jwt",
+  "sensitive": true
+ },
+ {
+  "name": "JWT",
+  "sensitive": true
+ },
+ {
+  "name": "userPwd",
+  "sensitive": true
+ },
+ {
+  "name": "ssn",
+  "sensitive": true
+ },
+ {
+  "name": "credentials",
+  "sensitive": true
+ },
+ {
+  "name": "apiKey",
+  "sensitive": true
+ },
+ {
+  "name": "api_key",
+  "sensitive": true
+ },
+ {
+  "name": "id_token",
+  "sensitive": true
+ },
+ {
+  "name": "Authorization-Bearer",
+  "sensitive": true
+ },
+ {
+  "name": "OTP",
+  "sensitive": true
+ },
+ {
+  "name": "user-pin",
+  "sensitive": true
+ },
+ {
+  "name": "PHPSESSID",
+  "sensitive": true
+ },
+ {
+  "name": "JSESSIONID",
+  "sensitive": true
+ },
+ {
+  "name": "sessid",
+  "sensitive": true
+ },
+ {
+  "name": "content-type",
+  "sensitive": false
+ },
+ {
+  "name": "Content-Type",
+  "sensitive": false
+ },
+ {
+  "name": "userId",
+  "sensitive": false
+ },
+ {
+  "name": "footprint",
+  "sensitive": false
+ },
+ {
+  "name": "hotpath",
+  "sensitive": false
+ },
+ {
+  "name": "author",
+  "sensitive": false
+ },
+ {
+  "name": "authors",
+  "sensitive": false
+ },
+ {
+  "name": "authored",
+  "sensitive": false
+ },
+ {
+  "name": "authority",
+  "sensitive": false
+ },
+ {
+  "name": "authorName",
+  "sensitive": false
+ },
+ {
+  "name": "Authority-Name",
+  "sensitive": false
+ },
+ {
+  "name": "pinned",
+  "sensitive": false
+ },
+ {
+  "name": "spinner",
+  "sensitive": false
+ },
+ {
+  "name": "sidebar",
+  "sensitive": false
+ },
+ {
+  "name": "accept",
+  "sensitive": false
+ },
+ {
+  "name": "User-Agent",
+  "sensitive": false
+ },
+ {
+  "name": "X-Request-Id",
+  "sensitive": false
+ },
+ {
+  "name": "page",
+  "sensitive": false
+ },
+ {
+  "name": "username",
+  "sensitive": false
+ },
+ {
+  "name": "offset",
+  "sensitive": false
+ },
+ {
+  "name": "description",
+  "sensitive": false
+ },
+ {
+  "name": "inside",
+  "sensitive": false
+ },
+ {
+  "name": "tokenizer",
+  "sensitive": true
+ }
+]

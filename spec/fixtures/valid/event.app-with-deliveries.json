@@ -1,0 +1,47 @@
+{
+  "id": "0000003c-0000-4000-8000-00000000003c",
+  "timestamp": 1764900000000,
+  "name": "purchase",
+  "source": "app",
+  "category": "commerce",
+  "properties": {
+    "amount": 19.99,
+    "currency": "EUR",
+    "items": [
+      "a",
+      "b"
+    ],
+    "gift": false,
+    "coupon": null,
+    "note": "Café ☕"
+  },
+  "deliveries": [
+    {
+      "destination": "analytics-a",
+      "status": "sent"
+    },
+    {
+      "destination": "analytics-b",
+      "status": "sentWithChanges",
+      "sentName": "Purchase",
+      "sentProperties": {
+        "amount": 19.99
+      },
+      "droppedKeys": [
+        "items",
+        "note"
+      ],
+      "notes": [
+        "renamed",
+        "2 properties dropped"
+      ]
+    },
+    {
+      "destination": "analytics-c",
+      "status": "notSent",
+      "notes": [
+        "consent denied"
+      ]
+    }
+  ]
+}

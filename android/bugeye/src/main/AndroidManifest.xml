@@ -18,7 +18,7 @@
 
         <activity
             android:name="dev.bugeye.launcher.BugeyeHostActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="Bugeye"
             android:launchMode="singleTask" />
 

@@ -21,20 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * The mock rules (`mock-rules.json`, spec `bugeye/mock-rules`).
- *
- * Rules must survive process death (that is the whole point of sitting in a mocked state while
- * using the app), but they are also read on every single request, so the authoritative copy is
- * kept in memory ([rules]) and written through to disk, on the I/O thread, after a change.
- *
- * Edits never depend on the load having finished. An edit changes memory at once and, until the
- * first load completes, is also remembered as an operation; the load then replays those
- * operations over what it read, so old and new rules are both there. The file is written from the
- * memory state *after* the load (the write is queued behind it), never from a snapshot taken
- * earlier, so no timeout can make a partial list replace the file. Only [firstMatch] waits (bounded)
- * on the load gate; it holds no lock while it matches.
- */
+/** Edits before the first load replay over it, and writes come from memory after the load, so a partial list never replaces the file. */
 internal class MockBook(
     private val dir: StorageDir,
     private val legacyPrefs: (() -> LegacyPrefs?)? = null,
@@ -54,15 +41,12 @@ internal class MockBook(
 
     private val _loaded = MutableStateFlow(false)
 
-    /** True once the first load has finished, so [findById] can be trusted for a rule saved earlier. */
     val isLoaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     private val readOnly = ReadOnlyState()
 
-    /** Why changes are not saved, or null. Shown on the Mocks screen. */
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
-    /** Guarded by [lock]: edits made before the first load finished, in order. */
     private val beforeLoad = ArrayList<(List<MockRule>) -> List<MockRule>>()
     private var loaded = false
 
@@ -75,21 +59,16 @@ internal class MockBook(
         BugeyeStorage.post { load() }
     }
 
-    /**
-     * Hot path: called from OkHttp threads for every request. Reads the in-memory list only,
-     * never touches disk. The first enabled rule in list order that matches wins.
-     */
+    /** Hot path, called from OkHttp threads on every request: reads memory only, never disk. */
     fun resolve(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockOutcome? =
         firstMatch(method, url, headers)?.let { rule -> rule.toOutcome().identifiedAs(rule) }
 
-    /** The first enabled rule in list order that matches the request, or null. */
     fun firstMatch(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockRule? {
         gate.await()
-        // A rule that fails while matching is skipped; it never stops the rules after it.
+        // A rule that fails while matching is skipped so it can't block the rules after it.
         return _rules.value.firstOrNull { rule -> runCatching { rule.matches(method, url, headers) }.getOrDefault(false) }
     }
 
-    /** [this] stamped with the id and name of the [rule] that produced it. */
     private fun MockOutcome.identifiedAs(rule: MockRule): MockOutcome = when (this) {
         is MockOutcome.Respond -> copy(ruleId = rule.id, ruleName = rule.name)
         is MockOutcome.Fail -> copy(ruleId = rule.id, ruleName = rule.name)
@@ -101,11 +80,7 @@ internal class MockBook(
         if (index >= 0) list.toMutableList().also { it[index] = rule } else list + rule
     }
 
-    /**
-     * Appends [incoming] after the rules already here. An id that is already taken (by an existing rule
-     * or an earlier incoming one) is replaced by a new one. Returns how many rules got a new id.
-     * Waits for the first load, so the count is real: call off the main thread.
-     */
+    /** Blocks on the first load, so call it off the main thread. */
     fun append(incoming: List<MockRule>): Int {
         gate.await()
         var renumbered = 0
@@ -121,10 +96,8 @@ internal class MockBook(
         return renumbered
     }
 
-    /** A rule taken out of the list and where it was, so [restore] can put it back. */
     data class Deleted(val rule: MockRule, val index: Int)
 
-    /** Removes the rule with [id]. Returns what was removed, or null when there was no such rule. */
     fun delete(id: String): Deleted? {
         var removed: Deleted? = null
         change { list ->
@@ -135,7 +108,6 @@ internal class MockBook(
         return removed
     }
 
-    /** Puts a [delete]d rule back at its old position (or the end, if the list is now shorter). */
     fun restore(deleted: Deleted) = change { list ->
         if (list.any { it.id == deleted.rule.id }) {
             list
@@ -185,16 +157,11 @@ internal class MockBook(
 
         private val ROOT_KEYS = setOf("format", "version", "rules")
 
-        /**
-         * The rules of a `mock-rules.json` document. A bad rule is skipped; a missing `rules` array
-         * is an error. Anything not understood is recorded in [notes].
-         */
         fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): List<MockRule> {
             SpecJson.checkKeys(root, ROOT_KEYS, notes)
             return SpecJson.lossy(SpecJson.requiredArray(root, "rules"), notes) { MockRule.fromJson(it, notes) }
         }
 
-        /** The `mock-rules.json` body (without the envelope) for [rules]. */
         fun documentOf(rules: List<MockRule>): JSONObject =
             JSONObject().put("rules", JSONArray().also { array -> rules.forEach { array.put(it.toJson()) } })
     }

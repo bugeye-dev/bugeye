@@ -57,7 +57,6 @@ class MockEditorDraftTest {
         assertFalse(ok.copy(delay = "-5").isValid)
         assertFalse(ok.copy(bodyEncoding = MockBodyEncoding.BASE64, body = "***").isValid)
         assertTrue(ok.copy(bodyEncoding = MockBodyEncoding.BASE64, body = "aGk=").isValid)
-        // A bad status is irrelevant when the rule does not respond.
         assertTrue(ok.copy(status = "x", action = ActionKind.PASSTHROUGH).isValid)
     }
 
@@ -69,7 +68,6 @@ class MockEditorDraftTest {
         assertNull(regex.copy(pattern = "/items/\\d+").problem)
         assertEquals("A pattern can be at most 1000 characters", regex.copy(pattern = "a".repeat(1_001)).problem)
         assertNull(regex.copy(pattern = "a".repeat(1_000)).problem)
-        // Other match types take any text.
         assertNull(blank.copy(urlType = MockMatchType.CONTAINS, pattern = "([a-z").problem)
     }
 

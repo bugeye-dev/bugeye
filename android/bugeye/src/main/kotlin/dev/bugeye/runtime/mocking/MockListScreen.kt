@@ -188,7 +188,6 @@ private fun MockRuleRow(
     }
 }
 
-/** Import and export of the rules document: the state behind the "Share" menu of the Mocks screen. */
 private class Transfer(
     val exportRules: (masked: Boolean) -> Unit,
     val openFilePicker: () -> Unit,
@@ -207,8 +206,6 @@ private fun rememberTransfer(store: MockBook): Transfer {
     var importing by remember { mutableStateOf(false) }
     var summary by remember { mutableStateOf<String?>(null) }
 
-    // Parses off the main thread. A clean import of one rule is a status line; more than one rule,
-    // skips or new ids is a dialog, so the names can be read.
     fun runImport(load: () -> ByteArray) {
         importing = true
         status = null

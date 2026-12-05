@@ -15,7 +15,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The spec's matching semantics, the rule JSON and the outcome a rule produces. */
 class MockMatchingTest {
 
     @get:Rule
@@ -44,12 +43,11 @@ class MockMatchingTest {
 
     @Test
     fun aCatastrophicRegexIsNoMatchAndMarkedTooSlow() {
-        val slow = rule(MockMatchType.REGEX, "(.*a){12}$") // the JVM already short-circuits (a+)+$
+        val slow = rule(MockMatchType.REGEX, "(.*a){12}$") // (a+)+$ is already short-circuited by the JVM
         val input = "a".repeat(30) + "!"
         assertFalse(slow.isRegexTooSlow)
         assertFalse(slow.matches("GET", input))
         assertTrue(slow.isRegexTooSlow)
-        // Skipped from then on, without trying the pattern again.
         assertFalse(slow.matches("GET", input))
         assertTrue(slow.isRegexTooSlow)
 
@@ -58,7 +56,7 @@ class MockMatchingTest {
         assertTrue(edited.matches("GET", input))
     }
 
-    /** Runs [block] on a thread with a small stack, where a backtracking regex overflows it quickly. */
+    /** A small stack makes a backtracking regex overflow quickly. */
     private fun <T> onSmallStack(block: () -> T): T {
         var result: Result<T>? = null
         val thread = Thread(null, { result = runCatching(block) }, "small-stack", 256 * 1024)
@@ -74,7 +72,6 @@ class MockMatchingTest {
         assertFalse(onSmallStack { overflowing.matches("GET", long) })
         assertTrue(overflowing.isRegexBroken)
         assertFalse(overflowing.isRegexTooSlow)
-        // Skipped from then on, without trying again.
         assertFalse(overflowing.matches("GET", "https://a.test/abc"))
     }
 
@@ -267,8 +264,6 @@ class MockMatchingTest {
         settle()
         assertEquals(listOf("renamed"), relaunched.rules.value.map { it.name })
     }
-
-    // ---- Outcomes ----
 
     @Test
     fun aRespondRuleBecomesAnOutcomeWithItsHeadersAndABase64Body() {

@@ -8,41 +8,29 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Why a mock rules document could not be imported. [message] is shown as it is. */
 internal sealed class MockImportError(override val message: String) : Exception(message) {
-    /** Not JSON, not the `bugeye/mock-rules` format, or no `rules` list. */
     data object Unreadable : MockImportError("This is not a Bugeye mock rules document.")
 
-    /** Written by a newer Bugeye than this one understands. */
     data class NewerVersion(val version: Int) :
         MockImportError("These rules were saved with a newer Bugeye (format version $version). Update Bugeye to import them.")
 
-    /** Bigger than [MockRulesTransfer.MAX_IMPORT_BYTES]. */
     data object TooLarge : MockImportError("That file is too large to import (the limit is 5 MiB).")
 
-    /** The file or clipboard could not be read. */
     data object UnreadableSource : MockImportError("Could not read that file.")
 }
 
-/** One rule in a document that was left out, and why. */
 internal data class MockImportSkip(
-    /** 1-based position in the document's `rules` list. */
     val position: Int,
-    /** The rule's name when it had a readable one. */
     val name: String?,
     val reason: String,
 ) {
     val label: String get() = "#$position" + (name?.let { " “$it”" } ?: "") + ": $reason"
 }
 
-/** What importing a document added. */
 internal data class MockImportSummary(
     val added: Int,
-    /** Added rules that got a new id because theirs was already taken. */
     val renumbered: Int = 0,
-    /** Names of the added rules, in document order. */
     val names: List<String> = emptyList(),
-    /** Rules in the document that failed validation and were left out, with the reason for each. */
     val skips: List<MockImportSkip> = emptyList(),
 ) {
     val skipped: Int get() = skips.size
@@ -50,10 +38,8 @@ internal data class MockImportSummary(
     val message: String
         get() = (if (added == 1) "Imported 1 rule" else "Imported $added rules") + if (skipped > 0) ", skipped $skipped invalid" else ""
 
-    /** Whether the result needs a dialog: a single clean import is a status line, as on iOS. */
     val needsDialog: Boolean get() = skipped > 0 || renumbered > 0 || added > 1
 
-    /** The dialog text: counts, the imported names, the reason for each skip, and a note when ids changed. */
     val detail: String
         get() {
             val lines = mutableListOf("$message.")
@@ -80,23 +66,14 @@ internal data class MockImportSummary(
     }
 }
 
-/** Reads and writes the `bugeye/mock-rules` document for sharing, by the same rules as the file on disk. */
 internal object MockRulesTransfer {
 
-    /** Documents bigger than this are refused before they are parsed. */
     const val MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
-    /**
-     * The document for [rules]. A masked document hides secrets the way a masked session export does
-     * (see [masked]); the rules on the device are untouched either way.
-     */
     fun exportText(rules: List<MockRule>, masked: Boolean): String =
         SpecFile.encodeDocument(MockBook.FORMAT, MockBook.documentOf(if (masked) rules.map { it.masked() } else rules))
 
-    /**
-     * Everything [source] holds, up to the limit. Blocking: call off the main thread. The stream is
-     * closed. One byte past the limit tells a file that is too big from one that just fits.
-     */
+    /** Blocking. Reads one byte past the limit to tell a too-big file from one that just fits. */
     fun read(source: InputStream): ByteArray = try {
         source.use { input ->
             val out = java.io.ByteArrayOutputStream()
@@ -113,13 +90,8 @@ internal object MockRulesTransfer {
         throw MockImportError.UnreadableSource
     }
 
-    /** The valid rules in [data] and the entries left out with their reasons. */
     class Parsed(val rules: List<MockRule>, val skips: List<MockImportSkip>)
 
-    /**
-     * A bad rule costs only itself; a wrong format, a newer version or an oversized document fails the
-     * whole import. Throws [MockImportError].
-     */
     fun parse(data: ByteArray): Parsed {
         if (data.size > MAX_IMPORT_BYTES) throw MockImportError.TooLarge
         val root = try {
@@ -161,11 +133,7 @@ internal object MockRulesTransfer {
     }
 }
 
-/**
- * Validates [data] as a mock rules document and appends its valid rules. Each keeps its own `enabled`
- * state; an id already taken is replaced by a new one; the existing rules are never touched. Blocking
- * (it waits for the first load of the store): call off the main thread.
- */
+/** Blocks on the first store load, so call it off the main thread. */
 internal fun MockBook.importDocument(data: ByteArray): MockImportSummary {
     val parsed = MockRulesTransfer.parse(data)
     val renumbered = append(parsed.rules)

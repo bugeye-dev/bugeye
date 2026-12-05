@@ -20,7 +20,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The mock store: ordering of edits against the load, what it does not understand, and matching details. */
 class MockBookTest {
 
     @get:Rule
@@ -49,17 +48,14 @@ class MockBookTest {
 
     private fun idsOnDisk() = JSONObject(file.readText()).getJSONArray("rules").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("id") } }
 
-    // ---- Edits after load ----
-
     @Test
     fun anEditMadeWhileTheExecutorIsBlockedKeepsBothTheOldAndTheNewRules() {
         writeRules(ruleJson(1), ruleJson(2))
         val release = blockStorage(blockers)
         val book = book()
 
-        // The load is queued behind the blocked executor: nothing is loaded for well over the 1 s read gate.
+        // The load is queued behind a blocked executor, so nothing loads within the 1 s read gate.
         book.upsert(newRule(3))
-        // Waits out the bounded read gate (the load is still queued), which is what "older than the gate" means.
         book.firstMatch("GET", "https://x.test/none")
         assertEquals("the edit is visible at once", listOf(id(3)), book.rules.value.map { it.id })
         assertEquals("nothing may be written yet", listOf(id(1), id(2)), idsOnDisk())
@@ -90,15 +86,12 @@ class MockBookTest {
         writeRules(ruleJson(1))
         val release = blockStorage(blockers)
         val book = book()
-        // Returns although the load never finished: the gate is bounded.
         assertNull(book.firstMatch("GET", "https://x.test/r1"))
         release.countDown()
         settle()
         assertEquals(listOf(id(1)), idsOnDisk())
         assertEquals(id(1), book.firstMatch("GET", "https://x.test/r1")?.id)
     }
-
-    // ---- Not understood ----
 
     @Test
     fun aRuleWithAnUnknownActionTypeSurvivesBecauseTheStoreIsReadOnly() {
@@ -139,7 +132,6 @@ class MockBookTest {
         assertNull(book.delete(id(2)))
         book.restore(deleted)
         assertEquals(listOf(id(1), id(2), id(3)), book.rules.value.map { it.id })
-        // Restoring twice never duplicates, and a shorter list puts it last.
         book.restore(deleted)
         assertEquals(3, book.rules.value.size)
         val last = book.delete(id(3))!!
@@ -161,8 +153,6 @@ class MockBookTest {
         settle()
         assertEquals(listOf(id(1), id(3)), idsOnDisk())
     }
-
-    // ---- Reading details ----
 
     @Test
     fun delayMsIsClampedToSixtySecondsOnRead() {
@@ -192,8 +182,6 @@ class MockBookTest {
         assertNull(bad.toRule("id", true))
     }
 
-    // ---- Matching ----
-
     private fun headerRule(value: String?) = newRule(1).copy(
         match = MockRule.Match(
             url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/r1"),
@@ -207,7 +195,6 @@ class MockBookTest {
         assertTrue(rule.matches("GET", "https://x.test/r1", listOf("x-flag" to "")))
         assertFalse("a header with a value", rule.matches("GET", "https://x.test/r1", listOf("X-Flag" to "1")))
         assertFalse("no such header", rule.matches("GET", "https://x.test/r1", emptyList()))
-        // Absent value is "any value", present or empty.
         val any = headerRule(null)
         assertTrue(any.matches("GET", "https://x.test/r1", listOf("X-Flag" to "")))
         assertTrue(any.matches("GET", "https://x.test/r1", listOf("X-Flag" to "1")))

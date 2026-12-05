@@ -112,12 +112,12 @@ struct HttpExchange: Identifiable {
     }
 
     let id: UUID
-    let method: String
-    let url: String
-    let host: String
-    let path: String
+    private(set) var method: String
+    private(set) var url: String
+    private(set) var host: String
+    private(set) var path: String
     var requestHeaders: [HeaderPair]
-    let requestBody: PayloadState
+    private(set) var requestBody: PayloadState
     let startedAt: Date
 
     var state: State = .inFlight
@@ -137,16 +137,31 @@ struct HttpExchange: Identifiable {
 
     init(id: UUID = UUID(), request: URLRequest, requestBody: PayloadState, startedAt: Date = Date()) {
         self.id = id
-        self.method = request.httpMethod?.uppercased() ?? "GET"
-        let requestURL = request.url
-        self.url = requestURL?.absoluteString ?? "—"
-        self.host = requestURL?.host ?? "—"
-        var fullPath = requestURL?.path ?? ""
-        if let query = requestURL?.query, !query.isEmpty { fullPath += "?\(query)" }
-        self.path = fullPath.isEmpty ? "/" : fullPath
-        self.requestHeaders = HeaderPair.pairs(from: request.allHTTPHeaderFields ?? [:])
+        self.method = ""
+        self.url = ""
+        self.host = ""
+        self.path = ""
+        self.requestHeaders = []
         self.requestBody = requestBody
         self.startedAt = startedAt
+        setRequest(request)
+    }
+
+    /// Points the exchange at the request actually sent, such as a redirect target.
+    mutating func retarget(to request: URLRequest, requestBody: PayloadState) {
+        setRequest(request)
+        self.requestBody = requestBody
+    }
+
+    private mutating func setRequest(_ request: URLRequest) {
+        method = request.httpMethod?.uppercased() ?? "GET"
+        let requestURL = request.url
+        url = requestURL?.absoluteString ?? "—"
+        host = requestURL?.host ?? "—"
+        var fullPath = requestURL?.path ?? ""
+        if let query = requestURL?.query, !query.isEmpty { fullPath += "?\(query)" }
+        path = fullPath.isEmpty ? "/" : fullPath
+        requestHeaders = HeaderPair.pairs(from: request.allHTTPHeaderFields ?? [:])
     }
 
     var isMocked: Bool { mockRuleName != nil }

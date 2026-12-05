@@ -7,7 +7,6 @@ import dev.bugeye.runtime.persist.Base64Codec
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One editable name/value line of a list editor. [key] only identifies the line in the UI. */
 internal data class PairRow(val key: Int, val name: String = "", val value: String = "")
 
 internal enum class ActionKind(val label: String) {
@@ -16,13 +15,8 @@ internal enum class ActionKind(val label: String) {
     PASSTHROUGH("Pass through"),
 }
 
-/**
- * What the mock editor holds while a rule is being edited: plain strings and rows, as typed. It
- * turns into a [MockRule] only when it is valid, so a half-typed form can never be saved.
- */
 internal data class MockEditorDraft(
     val name: String = "",
-    /** One of [METHODS], or any other uppercase method an existing rule has. */
     val method: String = ANY,
     val urlType: MockMatchType = MockMatchType.CONTAINS,
     val pattern: String = "",
@@ -42,7 +36,6 @@ internal data class MockEditorDraft(
     private val statusCode: Int? get() = status.trim().toIntOrNull()?.takeIf { it in 100..599 }
     private val delayMs: Long? get() = delay.trim().ifEmpty { "0" }.toLongOrNull()?.takeIf { it >= 0 }
 
-    /** Why the rule cannot be saved yet, or null when it can. */
     val problem: String?
         get() = when {
             pattern.isBlank() -> "Enter the URL to match"
@@ -61,7 +54,6 @@ internal data class MockEditorDraft(
 
     val isValid: Boolean get() = problem == null
 
-    /** The rule this draft describes; null while [problem] is set. */
     fun toRule(id: String, enabled: Boolean): MockRule? {
         if (!isValid) return null
         fun conditions(rows: List<PairRow>) =
@@ -90,10 +82,7 @@ internal data class MockEditorDraft(
         )
     }
 
-    /**
-     * This draft as text that survives a configuration change or process death. The saved-state
-     * bundle is small, so the body is left out (the screen saves it on its own, when it is short).
-     */
+    /** Body is left out: the saved-state bundle is small, and the screen saves a short body itself. */
     fun toSavedState(): String {
         fun rows(list: List<PairRow>) = JSONArray().also { array ->
             list.forEach { array.put(JSONObject().put("k", it.key).put("n", it.name).put("v", it.value)) }
@@ -108,7 +97,6 @@ internal data class MockEditorDraft(
     }
 
     companion object {
-        /** The draft [toSavedState] wrote, with an empty body, or null when [saved] cannot be read. */
         fun fromSavedState(saved: String): MockEditorDraft? = try {
             val json = JSONObject(saved)
             fun rows(key: String): List<PairRow> {
@@ -139,15 +127,9 @@ internal data class MockEditorDraft(
             null
         }
 
-        /** The longest body the editor puts in saved state; a longer one is rebuilt from the rule. */
         const val MAX_SAVED_BODY = 100_000
 
-        /**
-         * How "Mock this call" matches [call]. A path longer than `/` becomes a prefix on scheme, host
-         * and path, so the rule follows that endpoint whatever its query. A call on `/` (a GraphQL or RPC
-         * endpoint at the root) or on no path gets an exact match of the full URL: a prefix on the host
-         * alone would catch every call it makes.
-         */
+        /** A call on "/" or no path gets an exact URL match; a host-only prefix would catch every call. */
         internal fun callMatch(call: HttpExchange): Pair<MockMatchType, String> {
             val withoutQuery = call.url.substringBefore('#').substringBefore('?')
             return if (call.path.length > 1) MockMatchType.PREFIX to withoutQuery else MockMatchType.EXACT to call.url
@@ -157,12 +139,7 @@ internal data class MockEditorDraft(
         val METHODS = listOf(ANY, "GET", "POST", "PUT", "PATCH", "DELETE")
         private const val DEFAULT_CONTENT_TYPE = "application/json"
 
-        /**
-         * The form for [rule] (edit), for a new rule seeded from [prefill] ("Mock this call": the
-         * same method, a URL match from [callMatch], the real status, content type and body), or an
-         * empty new rule. A new response starts with an explicit `Content-Type` to edit, since the
-         * spec has no implicit one.
-         */
+        /** A new response starts with an explicit Content-Type, since the spec has no implicit one. */
         fun from(rule: MockRule?, prefill: HttpExchange?): MockEditorDraft {
             var next = 0
             fun rows(pairs: List<Pair<String, String>>) = pairs.map { PairRow(next++, it.first, it.second) }

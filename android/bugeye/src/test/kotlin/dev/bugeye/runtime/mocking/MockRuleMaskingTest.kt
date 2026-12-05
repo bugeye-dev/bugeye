@@ -27,7 +27,6 @@ class MockRuleMaskingTest {
         assertTrue(masked.body.contains("Ann"))
         assertEquals(listOf("application/json", "••••", "t"), masked.headers.map { it.value })
         assertEquals(listOf("Content-Type", "Set-Cookie", "X-Trace"), masked.headers.map { it.name })
-        // The rule itself is untouched.
         assertTrue(rule.respondAction().body.contains("eyJ"))
     }
 

@@ -130,7 +130,6 @@ class MockRulesTransferTest {
         assertEquals(shared.id, target.rules.value[0].id)
         assertEquals("the first twin keeps its id", twinA.id, target.rules.value[2].id)
         assertTrue(summary.detail.contains("2 rules got new ids"))
-        // And it was persisted.
         val reloaded = MockBook(StorageDir { folder.root.listFiles()!!.first { it.isDirectory && it.listFiles()!!.isNotEmpty() } })
         settle()
         assertEquals(listOf("login", "clash", "a", "b"), reloaded.rules.value.map { it.name })

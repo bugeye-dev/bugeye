@@ -12,13 +12,10 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One name with an optional value: a query or header condition. An absent value means any value. */
 internal data class MockCondition(val name: String, val value: String? = null)
 
-/** One response header: spec `{name, value}`. */
 internal data class MockHeader(val name: String, val value: String)
 
-/** How a rule's URL value is compared with the full request URL. */
 internal enum class MockMatchType(val specName: String, val label: String) {
     CONTAINS("contains", "Contains"),
     EXACT("exact", "Exact"),
@@ -30,7 +27,6 @@ internal enum class MockMatchType(val specName: String, val label: String) {
     }
 }
 
-/** How a mock response body string is turned into bytes. */
 internal enum class MockBodyEncoding(val specName: String) {
     UTF8("utf8"),
     BASE64("base64");
@@ -40,7 +36,6 @@ internal enum class MockBodyEncoding(val specName: String) {
     }
 }
 
-/** The label the editor shows for a failure. */
 internal fun FailKind.label(): String = when (this) {
     FailKind.TIMEOUT -> "Timeout"
     FailKind.OFFLINE -> "Offline"
@@ -52,17 +47,12 @@ internal fun FailKind.label(): String = when (this) {
     FailKind.CUSTOM -> "Custom message"
 }
 
-/**
- * A mock rule, shaped like spec v1 `mock-rules`. The on-disk form is the spec JSON ([toJson],
- * [fromJson]); ids are lowercase UUID strings that stay the same across restarts.
- */
 internal data class MockRule(
     val id: String = SpecJson.newId(),
     val name: String,
     val enabled: Boolean = true,
     val match: Match,
     val action: Action,
-    /** Delay applied before serving, failing or passing through. */
     val delayMs: Long = 0,
 ) {
     data class UrlMatch(
@@ -72,7 +62,6 @@ internal data class MockRule(
     )
 
     data class Match(
-        /** Uppercase HTTP method; null matches any method. */
         val method: String? = null,
         val url: UrlMatch,
         val query: List<MockCondition> = emptyList(),
@@ -80,7 +69,7 @@ internal data class MockRule(
     )
 
     sealed interface Action {
-        /** Serve a canned response. Only the listed headers are sent: there is no implicit Content-Type. */
+        /** No implicit Content-Type; only the listed headers are sent. */
         data class Respond(
             val status: Int,
             val headers: List<MockHeader>,
@@ -88,18 +77,12 @@ internal data class MockRule(
             val bodyEncoding: MockBodyEncoding = MockBodyEncoding.UTF8,
         ) : Action
 
-        /** Fail the call; [message], when given, overrides the exception text. */
         data class Fail(val error: FailKind, val message: String? = null) : Action
 
-        /** Let the call through unchanged (useful with a delay for slow-network simulation). */
         data object Passthrough : Action
     }
 
-    /**
-     * Compiled once per rule, on first use, and reused for every request (a rule is immutable, so
-     * an edited rule is a new object with its own compile). Null when the value is not a valid
-     * regex. `lazy` is thread-safe and nothing here holds a lock while matching.
-     */
+    /** Compiled once per rule; a rule is immutable, so an edit gets a new object and compile. */
     private val compiledRegex: Regex? by lazy {
         if (match.url.type != MockMatchType.REGEX) {
             null
@@ -113,36 +96,19 @@ internal data class MockRule(
         }
     }
 
-    /**
-     * Set once a regex match ran past [REGEX_BUDGET_MS]: the rule is skipped for the rest of the run
-     * (in memory only; an edited rule is a new object and starts fresh).
-     */
+    /** Set after a regex match ran past [REGEX_BUDGET_MS]; the rule is skipped for the rest of the run. */
     @Volatile
     var isRegexTooSlow: Boolean = false
         private set
 
-    /**
-     * Set when matching this rule's regex failed in any other way (a `StackOverflowError` on a long URL,
-     * say). Like a too-slow pattern, the rule is skipped for the rest of the run, so one bad rule never
-     * stops the others from being tried.
-     */
+    /** Set when the regex fails otherwise (e.g. StackOverflowError); skipped so one bad rule never stops the others. */
     @Volatile
     var isRegexBroken: Boolean = false
         private set
 
-    /**
-     * True when this rule can never match: a regex rule whose pattern is invalid or too long, or one
-     * that ran too slow or failed while matching. The list shows it so the rule does not look live.
-     */
     val cannotMatch: Boolean
         get() = match.url.type == MockMatchType.REGEX && (compiledRegex == null || isRegexTooSlow || isRegexBroken)
 
-    // ---- Matching ----
-
-    /**
-     * Whether this rule applies to the request. Disabled rules never match. [requestHeaders] are
-     * the request's header fields as sent, in order.
-     */
     fun matches(requestMethod: String, url: String, requestHeaders: List<Pair<String, String>> = emptyList()): Boolean {
         if (!enabled) return false
         match.method?.takeIf { it.isNotEmpty() }?.let { if (!it.equals(requestMethod, ignoreCase = true)) return false }
@@ -171,16 +137,12 @@ internal data class MockRule(
             MockMatchType.CONTAINS -> url.contains(rule.value, ignoreCase)
             MockMatchType.EXACT -> url.equals(rule.value, ignoreCase)
             MockMatchType.PREFIX -> url.startsWith(rule.value, ignoreCase)
-            // An invalid regex must not break real traffic; treat it as "no match".
+            // An invalid regex must not break real traffic.
             MockMatchType.REGEX -> regexMatches(url)
         }
     }
 
-    /**
-     * Bounded by time: a match that runs out of it is "no match" and marks the rule too slow. Anything
-     * else that goes wrong while matching, errors such as a stack overflow included, is "no match" too
-     * and marks the rule broken.
-     */
+    /** Out of time is "no match" and marks the rule too slow; any other error, StackOverflowError included, marks it broken. */
     private fun regexMatches(url: String): Boolean {
         val regex = compiledRegex ?: return false
         if (isRegexTooSlow || isRegexBroken) return false
@@ -195,7 +157,6 @@ internal data class MockRule(
         }
     }
 
-    /** What the integration should do for a call this rule matched. */
     fun toOutcome(): MockOutcome = when (val current = action) {
         is Action.Respond -> MockOutcome.Respond(
             code = current.status,
@@ -210,15 +171,12 @@ internal data class MockRule(
         Action.Passthrough -> MockOutcome.Passthrough(delayMs)
     }
 
-    /** A one-line description of the action for lists. */
     val summary: String
         get() = when (val current = action) {
             is Action.Respond -> "Mock ${current.status}"
             is Action.Fail -> "Fail: " + (current.message?.takeIf { it.isNotEmpty() } ?: current.error.label())
             Action.Passthrough -> "Pass through"
         }
-
-    // ---- Spec v1 coding ----
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -277,13 +235,10 @@ internal data class MockRule(
     }
 
     companion object {
-        /** Longest delay a rule may carry. Readers clamp to it; so does the editor. */
         const val MAX_DELAY_MS = 60_000L
 
-        /** Longest regex pattern; a longer one is invalid and never matches. */
         const val MAX_PATTERN_LENGTH = 1_000
 
-        /** Whether [pattern] compiles as a regular expression. */
         fun isValidRegex(pattern: String): Boolean = try {
             Regex(pattern)
             true
@@ -291,7 +246,6 @@ internal data class MockRule(
             false
         }
 
-        /** Longest one regex match may run, per rule per request. */
         const val REGEX_BUDGET_MS = 50L
 
         private val RULE_KEYS = setOf("id", "name", "enabled", "match", "action", "delayMs")
@@ -302,11 +256,7 @@ internal data class MockRule(
         private val FAIL_KEYS = setOf("type", "error", "message")
         private val PASSTHROUGH_KEYS = setOf("type")
 
-        /**
-         * Spec v1 rule. A rule that fails any check here is skipped by the reader. An unknown enum
-         * value or `type` throws [UnknownContentException] (the rule is skipped and the file is
-         * left alone); an unknown key is recorded in [notes] and the rule is still read.
-         */
+        /** Unknown enum values or types throw [UnknownContentException]: the rule is skipped and the file left alone. */
         fun fromJson(json: JSONObject, notes: ReadNotes = ReadNotes()): MockRule {
             SpecJson.checkKeys(json, RULE_KEYS, notes)
             val matchJson = SpecJson.requiredObject(json, "match")
@@ -361,7 +311,7 @@ internal data class MockRule(
                     MockBodyEncoding.fromSpecName(encodingName) ?: throw UnknownContentException("unknown encoding")
                 }
                 val body = SpecJson.string(json, "body")
-                // Serving it would otherwise produce an empty body without saying why: a bad record.
+                // Serving this would give an empty body with no explanation.
                 if (encoding == MockBodyEncoding.BASE64 && Base64Codec.decode(body) == null) {
                     throw SpecFormatException("body is not valid base64")
                 }
@@ -392,9 +342,9 @@ internal data class MockRule(
             else -> throw UnknownContentException("unknown action type")
         }
 
-        /** The URL's query as percent-decoded name/value pairs, in order, repeats kept. `+` stays `+`. */
+        /** Query pairs in order, repeats kept; `+` stays `+`. */
         fun queryItems(url: String): List<Pair<String, String>> {
-            // Cut the fragment first: a `?` inside it (`https://x/#/a?b=1`) is not a query.
+            // Cut the fragment first: a '?' inside it isn't a query.
             val withoutFragment = url.substringBefore('#')
             val mark = withoutFragment.indexOf('?')
             if (mark < 0) return emptyList()
@@ -407,7 +357,6 @@ internal data class MockRule(
             }
         }
 
-        /** Percent-decodes UTF-8; text that is not valid percent-encoding is returned as it was. */
         fun percentDecode(text: String): String {
             if (text.indexOf('%') < 0) return text
             val out = ByteArrayOutputStream(text.length)
@@ -434,7 +383,7 @@ private class RegexTimeout : RuntimeException() {
     override fun fillInStackTrace(): Throwable = this
 }
 
-/** Reads of the input check the deadline, so a backtracking regex cannot run past it. */
+/** Checks the deadline on each read so a backtracking regex can't run past it. */
 private class DeadlineCharSequence(
     private val text: CharSequence,
     private val deadlineNanos: Long,

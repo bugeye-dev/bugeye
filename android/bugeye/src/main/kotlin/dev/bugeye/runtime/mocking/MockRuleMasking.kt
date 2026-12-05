@@ -4,17 +4,7 @@ import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.privacy.strictUtf8
 
-/**
- * The rule as a masked export carries it (`spec/README.md`, session bundle). The rule on the device
- * is never changed.
- *
- * - A `respond` body goes through [Redactor.maskBody] by the rule's own `Content-Type`; a base64
- *   body that holds text is masked as text and written back as base64.
- * - Values of `respond.headers` and `match.headers` go through [Redactor.maskHeaderValue]: the mask
- *   for a sensitive name, the URL rule for a header whose value is an absolute URL.
- * - Values of sensitive names in `match.query` become the mask.
- * - `match.url.value` goes through [Redactor.maskUrl] when it is an absolute `http(s)` URL.
- */
+/** Masked-export form of the rule; the rule on the device is never changed. */
 internal fun MockRule.masked(): MockRule {
     val maskedHeaders = match.headers.map { condition ->
         val value = condition.value ?: return@map condition
@@ -39,7 +29,7 @@ internal fun MockRule.masked(): MockRule {
     return copy(match = match.copy(url = maskedUrl, query = maskedQuery, headers = maskedHeaders), action = maskedAction)
 }
 
-/** A base64 body that holds text is masked as text; one that holds other bytes has no keys to mask. */
+/** Base64 bodies holding non-text bytes have no keys to mask. */
 private fun maskedBody(body: String, encoding: MockBodyEncoding, contentType: String?): String = when (encoding) {
     MockBodyEncoding.UTF8 -> Redactor.maskBody(body, contentType)
     MockBodyEncoding.BASE64 -> {

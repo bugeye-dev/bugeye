@@ -4,6 +4,8 @@ import dev.bugeye.mocking.FailKind
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.network.textOrNull
 import dev.bugeye.runtime.persist.Base64Codec
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** One editable name/value line of a list editor. [key] only identifies the line in the UI. */
 internal data class PairRow(val key: Int, val name: String = "", val value: String = "")
@@ -88,7 +90,58 @@ internal data class MockEditorDraft(
         )
     }
 
+    /**
+     * This draft as text that survives a configuration change or process death. The saved-state
+     * bundle is small, so the body is left out (the screen saves it on its own, when it is short).
+     */
+    fun toSavedState(): String {
+        fun rows(list: List<PairRow>) = JSONArray().also { array ->
+            list.forEach { array.put(JSONObject().put("k", it.key).put("n", it.name).put("v", it.value)) }
+        }
+        return JSONObject()
+            .put("name", name).put("method", method).put("urlType", urlType.name).put("pattern", pattern)
+            .put("caseSensitive", caseSensitive).put("query", rows(query)).put("headers", rows(headerConditions))
+            .put("action", action.name).put("status", status).put("responseHeaders", rows(responseHeaders))
+            .put("bodyEncoding", bodyEncoding.name).put("failure", failure.name)
+            .put("failureMessage", failureMessage).put("delay", delay).put("nextRowKey", nextRowKey)
+            .toString()
+    }
+
     companion object {
+        /** The draft [toSavedState] wrote, with an empty body, or null when [saved] cannot be read. */
+        fun fromSavedState(saved: String): MockEditorDraft? = try {
+            val json = JSONObject(saved)
+            fun rows(key: String): List<PairRow> {
+                val array = json.getJSONArray(key)
+                return (0 until array.length()).map {
+                    val row = array.getJSONObject(it)
+                    PairRow(row.getInt("k"), row.getString("n"), row.getString("v"))
+                }
+            }
+            MockEditorDraft(
+                name = json.getString("name"),
+                method = json.getString("method"),
+                urlType = MockMatchType.valueOf(json.getString("urlType")),
+                pattern = json.getString("pattern"),
+                caseSensitive = json.getBoolean("caseSensitive"),
+                query = rows("query"),
+                headerConditions = rows("headers"),
+                action = ActionKind.valueOf(json.getString("action")),
+                status = json.getString("status"),
+                responseHeaders = rows("responseHeaders"),
+                bodyEncoding = MockBodyEncoding.valueOf(json.getString("bodyEncoding")),
+                failure = FailKind.valueOf(json.getString("failure")),
+                failureMessage = json.getString("failureMessage"),
+                delay = json.getString("delay"),
+                nextRowKey = json.getInt("nextRowKey"),
+            )
+        } catch (_: Exception) {
+            null
+        }
+
+        /** The longest body the editor puts in saved state; a longer one is rebuilt from the rule. */
+        const val MAX_SAVED_BODY = 100_000
+
         /**
          * How "Mock this call" matches [call]. A path longer than `/` becomes a prefix on scheme, host
          * and path, so the rule follows that endpoint whatever its query. A call on `/` (a GraphQL or RPC

@@ -21,6 +21,28 @@ class MockEditorDraftTest {
     }
 
     @Test
+    fun aDraftSurvivesBeingSavedAndRestored() {
+        val draft = blank.copy(
+            name = "Login",
+            method = "POST",
+            urlType = MockMatchType.REGEX,
+            pattern = "/v\\d+/login",
+            caseSensitive = true,
+            query = listOf(PairRow(3, "a", "b")),
+            headerConditions = listOf(PairRow(4, "X-Env", "")),
+            action = ActionKind.FAIL,
+            status = "418",
+            failure = FailKind.CUSTOM,
+            failureMessage = "boom \"quoted\"",
+            delay = "250",
+            nextRowKey = 9,
+            body = "left out of saved state",
+        )
+        assertEquals(draft.copy(body = ""), MockEditorDraft.fromSavedState(draft.toSavedState()))
+        assertNull(MockEditorDraft.fromSavedState("not json"))
+    }
+
+    @Test
     fun aRuleNeedsAUrl() {
         assertFalse(blank.isValid)
         assertNull(blank.toRule("id", true))

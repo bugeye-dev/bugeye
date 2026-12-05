@@ -52,6 +52,11 @@ internal class MockBook(
     private val _rules = MutableStateFlow<List<MockRule>>(emptyList())
     val rules: StateFlow<List<MockRule>> = _rules.asStateFlow()
 
+    private val _loaded = MutableStateFlow(false)
+
+    /** True once the first load has finished, so [findById] can be trusted for a rule saved earlier. */
+    val isLoaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     private val readOnly = ReadOnlyState()
 
     /** Why changes are not saved, or null. Shown on the Mocks screen. */
@@ -147,6 +152,7 @@ internal class MockBook(
             }
             readOnly.update(file)
             gate.open()
+            _loaded.value = true
         }
     }
 

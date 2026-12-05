@@ -3,6 +3,7 @@ package dev.bugeye
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.crashes.ErrorOutcome
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
@@ -46,7 +47,14 @@ class BugeyeFacadeTest {
             return AutoCloseable { listeners -= listener }
         }
 
-        override fun logEvent(name: String, properties: Map<String, Any?>, destinations: List<String>) {
+        override fun logEvent(
+            name: String,
+            properties: Map<String, Any?>,
+            category: String?,
+            source: String,
+            meta: Map<String, Any?>,
+            deliveries: List<EventDelivery>,
+        ) {
             events++
         }
 

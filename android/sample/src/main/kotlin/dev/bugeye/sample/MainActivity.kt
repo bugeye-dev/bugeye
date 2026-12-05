@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.bugeye.Bugeye
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.okhttp.BugeyeInterceptor
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
@@ -64,7 +65,7 @@ private fun SampleScreen(onFireRequest: () -> Unit) {
                 Bugeye.logEvent(
                     name = "button_tapped",
                     properties = mapOf("screen" to "sample", "count" to 1),
-                    destinations = listOf("Console"),
+                    deliveries = listOf(EventDelivery("Console")),
                 )
             },
         ) { Text("Log event") }

@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.events
 
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.runtime.privacy.Redactor
 import java.io.File
 import java.math.BigInteger
@@ -44,21 +45,40 @@ class EventJsonTest {
     private fun entry(
         id: Long = 60,
         name: String = "purchase",
-        sentName: String = name,
         declared: Map<String, Any?> = emptyMap(),
-        sent: Map<String, Any?> = declared,
-        destinations: List<String> = emptyList(),
         category: String? = null,
-    ) = EventEntry(
-        declaredName = name,
-        sentName = sentName,
-        declaredProperties = EventValues.properties(declared),
-        sentProperties = EventValues.properties(sent),
-        destinations = destinations,
-        category = category,
-        id = id,
-        timestampMillis = 1764900000000,
+        source: String = "app",
+        meta: Map<String, Any?> = emptyMap(),
+        deliveries: List<EventDelivery> = emptyList(),
+    ) = EventEntry.from(name, declared, category, source, meta, deliveries).copy(id = id, timestampMillis = 1764900000000)
+
+    private fun delivery(json: JSONObject) = EventDelivery(
+        destination = json.getString("destination"),
+        status = when (json.getString("status")) {
+            "sent" -> EventDelivery.Status.SENT
+            "sentWithChanges" -> EventDelivery.Status.SENT_WITH_CHANGES
+            else -> EventDelivery.Status.NOT_SENT
+        },
+        sentName = json.optString("sentName").takeIf { json.has("sentName") },
+        sentProperties = json.optJSONObject("sentProperties")?.let(::propertiesOf),
+        droppedKeys = json.optJSONArray("droppedKeys")?.let(::strings).orEmpty(),
+        notes = json.optJSONArray("notes")?.let(::strings).orEmpty(),
     )
+
+    private fun entryOf(json: JSONObject) = EventEntry.from(
+        name = json.getString("name"),
+        properties = propertiesOf(properties(json)),
+        category = json.optString("category").takeIf { json.has("category") },
+        source = json.optString("source", "app"),
+        meta = json.optJSONObject("meta")?.let(::propertiesOf).orEmpty(),
+        deliveries = json.optJSONArray("deliveries")?.let { array -> (0 until array.length()).map { delivery(array.getJSONObject(it)) } }.orEmpty(),
+    ).copy(id = java.lang.Long.parseLong(json.getString("id").take(8), 16), timestampMillis = json.getLong("timestamp"))
+
+    // An absent source means "app" and an empty deliveries list means none; the writer states one and omits the other.
+    private fun normalised(event: JSONObject): JSONObject = JSONObject(event.toString()).also {
+        if (!it.has("source")) it.put("source", "app")
+        if (it.optJSONArray("deliveries")?.length() == 0) it.remove("deliveries")
+    }
 
     private fun properties(json: JSONObject) = json.getJSONObject("properties")
 
@@ -80,101 +100,66 @@ class EventJsonTest {
     }
 
     @Test
-    fun twoEventsFixtureRoundTripsExceptForTheImpliedSource() {
-        val expected = fixture("events.two-events")
-        val events = expected.getJSONArray("events")
-        val entries = (0 until events.length()).map { index ->
-            val event = events.getJSONObject(index)
-            entry(
-                id = index + 60L,
-                name = event.getString("name"),
-                declared = propertiesOf(properties(event)),
-            ).copy(timestampMillis = event.getLong("timestamp"))
+    fun everyEventFixtureRoundTripsExactly() {
+        for (name in listOf("event.app-with-deliveries", "event.minimal-sdk", "event.sdk-with-meta")) {
+            val want = normalised(fixture(name))
+            val got = EventJson.event(entryOf(fixture(name)), masked = false)
+            assertTrue("$name: $got", similar(want, got))
         }
-        val doc = parsedDocument(entries, masked = true)
-        val got = doc.getJSONArray("events")
-        for (i in 0 until got.length()) {
-            // An absent source means "app"; the writer states it.
-            assertEquals("app", got.getJSONObject(i).remove("source"))
-        }
-        assertTrue(doc.toString(), similar(expected, doc))
     }
 
     @Test
-    fun appEventFixtureDeliveryToTheRenamingDestinationRoundTrips() {
-        val want = fixture("event.app-with-deliveries")
-        val renamed = want.getJSONArray("deliveries").getJSONObject(1)
-        val sent = propertiesOf(renamed.getJSONObject("sentProperties"))
-        val event = entry(
-            name = want.getString("name"),
-            sentName = renamed.getString("sentName"),
-            declared = propertiesOf(properties(want)),
-            sent = sent,
-            destinations = listOf(renamed.getString("destination")),
-            category = want.getString("category"),
-        ).toSpecJson(masked = true)
-
-        assertTrue(event.toString(), similar(properties(want), properties(event)))
-        assertEquals(want.getString("source"), event.getString("source"))
-        assertEquals(want.getString("category"), event.getString("category"))
-        val delivery = event.getJSONArray("deliveries").getJSONObject(0)
-        assertEquals(renamed.getString("status"), delivery.getString("status"))
-        assertEquals(renamed.getString("sentName"), delivery.getString("sentName"))
-        assertTrue(similar(renamed.getJSONObject("sentProperties"), delivery.getJSONObject("sentProperties")))
-        assertEquals(strings(renamed.getJSONArray("droppedKeys")).toSet(), strings(delivery.getJSONArray("droppedKeys")).toSet())
+    fun theEventsDocumentFixtureRoundTripsExactly() {
+        val want = fixture("events.two-events")
+        val events = want.getJSONArray("events")
+        val entries = (0 until events.length()).map { entryOf(events.getJSONObject(it)) }
+        val got = parsedDocument(entries, masked = false)
+        val wantNormalised = JSONObject(want.toString()).put("events", JSONArray().also { array ->
+            for (i in 0 until events.length()) array.put(normalised(events.getJSONObject(i)))
+        })
+        assertTrue(got.toString(), similar(wantNormalised, got))
     }
 
-    // ---- deliveries ----
+    // ---- deliveries and meta ----
 
     @Test
-    fun noDestinationsMeansNoDeliveriesKey() {
+    fun noDeliveriesMeansNoDeliveriesKey() {
         assertFalse(entry(declared = mapOf("a" to "1")).toSpecJson().has("deliveries"))
-        assertFalse(entry(destinations = listOf("", "")).toSpecJson().has("deliveries"))
     }
 
     @Test
-    fun unchangedEventIsSentToEveryDestination() {
-        val json = entry(declared = mapOf("a" to "1"), destinations = listOf("x", "y")).toSpecJson()
+    fun deliveryFieldsAreWrittenAsGiven() {
+        val json = entry(
+            name = "purchase",
+            declared = mapOf("a" to 1, "b" to 2),
+            deliveries = listOf(
+                EventDelivery("x"),
+                EventDelivery("y", EventDelivery.Status.SENT_WITH_CHANGES, "Purchase", mapOf("a" to 1), listOf("b"), listOf("renamed")),
+                EventDelivery("z", EventDelivery.Status.NOT_SENT, notes = listOf("consent denied")),
+            ),
+        ).toSpecJson()
         val deliveries = json.getJSONArray("deliveries")
-        assertEquals(2, deliveries.length())
-        for (i in 0 until 2) {
-            val d = deliveries.getJSONObject(i)
-            assertEquals("sent", d.getString("status"))
-            assertFalse(d.has("sentName"))
-            assertFalse(d.has("sentProperties"))
-            assertFalse(d.has("droppedKeys"))
-        }
-        assertEquals("x", deliveries.getJSONObject(0).getString("destination"))
-        assertEquals("y", deliveries.getJSONObject(1).getString("destination"))
+        assertEquals(3, deliveries.length())
+        val x = deliveries.getJSONObject(0)
+        assertEquals("sent", x.getString("status"))
+        assertEquals(setOf("destination", "status"), x.keyNames())
+        val y = deliveries.getJSONObject(1)
+        assertEquals("sentWithChanges", y.getString("status"))
+        assertEquals("Purchase", y.getString("sentName"))
+        assertEquals(1, y.getJSONObject("sentProperties").getInt("a"))
+        assertEquals(listOf("b"), strings(y.getJSONArray("droppedKeys")))
+        assertEquals(listOf("renamed"), strings(y.getJSONArray("notes")))
+        val z = deliveries.getJSONObject(2)
+        assertEquals("notSent", z.getString("status"))
+        assertEquals(listOf("consent denied"), strings(z.getJSONArray("notes")))
     }
 
     @Test
-    fun renameAloneIsSentWithChanges() {
-        val d = entry(name = "a", sentName = "b", destinations = listOf("x")).toSpecJson()
-            .getJSONArray("deliveries").getJSONObject(0)
-        assertEquals("sentWithChanges", d.getString("status"))
-        assertEquals("b", d.getString("sentName"))
-        assertFalse(d.has("sentProperties"))
-        assertFalse(d.has("droppedKeys"))
-    }
-
-    @Test
-    fun changedValueIsSentWithChangesAndListsSentProperties() {
-        val d = entry(declared = mapOf("a" to 1), sent = mapOf("a" to 2), destinations = listOf("x")).toSpecJson()
-            .getJSONArray("deliveries").getJSONObject(0)
-        assertEquals("sentWithChanges", d.getString("status"))
-        assertEquals(2, d.getJSONObject("sentProperties").getInt("a"))
-        assertFalse(d.has("droppedKeys"))
-        assertFalse(d.has("sentName"))
-    }
-
-    @Test
-    fun droppedKeysAreListed() {
-        val d = entry(declared = mapOf("a" to "1", "b" to "2"), sent = mapOf("a" to "1"), destinations = listOf("x")).toSpecJson()
-            .getJSONArray("deliveries").getJSONObject(0)
-        assertEquals("sentWithChanges", d.getString("status"))
-        assertEquals(listOf("b"), strings(d.getJSONArray("droppedKeys")))
-        assertEquals(setOf("a"), d.getJSONObject("sentProperties").keyNames())
+    fun metaIsWrittenOnlyWhenPresentAndKeepsTypes() {
+        assertFalse(entry().toSpecJson().has("meta"))
+        val meta = entry(source = "sdk", meta = mapOf("distinctId" to "u-1", "isAutomatic" to false)).toSpecJson()
+        assertEquals("sdk", meta.getString("source"))
+        assertEquals(false, meta.getJSONObject("meta").get("isAutomatic"))
     }
 
     // ---- source and category ----
@@ -285,13 +270,20 @@ class EventJsonTest {
     }
 
     @Test
-    fun sentPropertiesAreMaskedToo() {
-        val event = entry(declared = secrets, sent = mapOf("token" to "abc123", "plan" to "paid"), destinations = listOf("x"))
-        val masked = event.toSpecJson(masked = true).getJSONArray("deliveries").getJSONObject(0)
-        assertEquals(Redactor.MASK, masked.getJSONObject("sentProperties").getString("token"))
-        assertEquals("paid", masked.getJSONObject("sentProperties").getString("plan"))
-        val raw = event.toSpecJson(masked = false).getJSONArray("deliveries").getJSONObject(0)
-        assertEquals("abc123", raw.getJSONObject("sentProperties").getString("token"))
+    fun sentPropertiesAndMetaAreMaskedToo() {
+        val event = entry(
+            declared = secrets,
+            meta = mapOf("apiKey" to "k-1", "uuid" to "u-1"),
+            deliveries = listOf(EventDelivery("x", EventDelivery.Status.SENT_WITH_CHANGES, sentProperties = mapOf("token" to "abc123", "plan" to "paid"))),
+        )
+        val masked = event.toSpecJson(masked = true)
+        val sent = masked.getJSONArray("deliveries").getJSONObject(0).getJSONObject("sentProperties")
+        assertEquals(Redactor.MASK, sent.getString("token"))
+        assertEquals("paid", sent.getString("plan"))
+        assertEquals(Redactor.MASK, masked.getJSONObject("meta").getString("apiKey"))
+        assertEquals("u-1", masked.getJSONObject("meta").getString("uuid"))
+        val raw = event.toSpecJson(masked = false)
+        assertEquals("abc123", raw.getJSONArray("deliveries").getJSONObject(0).getJSONObject("sentProperties").getString("token"))
     }
 
     @Test

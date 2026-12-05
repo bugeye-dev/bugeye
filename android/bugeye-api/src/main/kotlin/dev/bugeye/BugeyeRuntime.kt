@@ -2,6 +2,7 @@ package dev.bugeye
 
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
@@ -23,7 +24,14 @@ public interface BugeyeRuntime {
     public fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange)
     public fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome?
 
-    public fun logEvent(name: String, properties: Map<String, Any?>, destinations: List<String>)
+    public fun logEvent(
+        name: String,
+        properties: Map<String, Any?>,
+        category: String?,
+        source: String,
+        meta: Map<String, Any?>,
+        deliveries: List<EventDelivery>,
+    )
     public fun setGlobalProperties(properties: Map<String, Any?>)
     public fun logCrash(entry: CrashEntry)
 

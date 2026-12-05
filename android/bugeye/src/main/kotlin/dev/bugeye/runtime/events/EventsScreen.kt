@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
@@ -131,7 +132,7 @@ private fun EventRow(event: EventEntry, onClick: () -> Unit) {
             SubtitleText(text = event.category?.uppercase() ?: "EVENT", color = LogAccent)
             HGap.W8()
             SubtitleText(
-                text = event.sentName,
+                text = event.name,
                 color = LogOnSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -142,13 +143,11 @@ private fun EventRow(event: EventEntry, onClick: () -> Unit) {
         CaptionText(
             text = buildString {
                 append(logTimeFormat.format(Date(event.timestampMillis)))
-                append("  →  ${event.destinations.joinToString(", ")}")
-                append("  ·  ${event.sentProperties.size} props")
-                if (event.droppedProperties.isNotEmpty()) {
-                    append("  ·  ${event.droppedProperties.size} dropped")
-                }
+                if (event.deliveries.isNotEmpty()) append("  →  ${event.deliveries.joinToString(", ") { it.destination }}")
+                append("  ·  ${event.properties.size} props")
+                if (event.droppedKeys.isNotEmpty()) append("  ·  ${event.droppedKeys.size} dropped")
             },
-            color = if (event.droppedProperties.isNotEmpty()) LogWarning else LogOnSurfaceMuted,
+            color = if (event.droppedKeys.isNotEmpty()) LogWarning else LogOnSurfaceMuted,
         )
     }
 }
@@ -171,7 +170,7 @@ internal fun EventDetailScreen(eventId: Long) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TitleText(
-                text = event.sentName,
+                text = event.name,
                 color = LogOnSurface,
                 modifier = Modifier.weight(1f),
             )
@@ -182,55 +181,52 @@ internal fun EventDetailScreen(eventId: Long) {
         }
         VGap.H4()
         CaptionText(
-            text = "${event.category?.uppercase() ?: "EVENT"}  ·  ${event.destinations.joinToString(", ")}",
+            text = "${event.category?.uppercase() ?: "EVENT"}  ·  ${event.source}",
             color = LogOnSurfaceMuted,
         )
         CaptionText(
-            text = "Note: global properties your SDK merges onto every event after capture are not " +
-                "shown here — see the Global properties card on the Events list.",
+            text = "Global properties your SDK merges onto every event after capture are not " +
+                "shown here. See the Global properties card on the Events list.",
             color = LogOnSurfaceMuted,
         )
         VGap.H16()
 
-        LogSection("What was sent") {
-            LogKeyValue("Sent name", event.sentName)
-            if (event.wasRenamed) {
-                LogKeyValue("Declared as", event.declaredName)
-                CaptionText(
-                    text = "Renamed before sending.",
-                    color = LogWarning,
-                )
-            }
-            event.category?.let { LogKeyValue("Category", it) }
-            LogKeyValue("Destinations", event.destinations.joinToString(", "))
-        }
-
-        LogSection("Properties sent (${event.sentProperties.size})") {
-            if (event.sentProperties.isEmpty()) {
+        LogSection("Properties (${event.properties.size})") {
+            if (event.properties.isEmpty()) {
                 CaptionText(text = "None", color = LogOnSurfaceMuted)
             } else {
-                event.sentProperties.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
+                event.properties.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
             }
         }
 
-        if (event.droppedProperties.isNotEmpty()) {
-            LogSection("Dropped before sending (${event.droppedProperties.size})") {
-                CaptionText(
-                    text = "Declared at the call site but filtered out before reaching the SDK.",
-                    color = LogWarning,
-                )
-                VGap.H8()
-                event.droppedProperties.forEach { key ->
-                    LogKeyValue(key, event.declaredProperties[key]?.displayText().orEmpty())
+        if (event.meta.isNotEmpty()) {
+            LogSection("Meta (${event.meta.size})") {
+                event.meta.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
+            }
+        }
+
+        event.deliveries.forEach { delivery ->
+            LogSection(delivery.destination) {
+                LogKeyValue("Status", deliveryLabel(delivery.status))
+                delivery.sentName?.let { LogKeyValue("Sent as", it) }
+                delivery.sentProperties?.let { sent ->
+                    LogKeyValue("Properties sent", "${sent.size}")
+                    sent.forEach { (k, v) -> LogKeyValue("  $k", v.displayText()) }
                 }
+                if (delivery.droppedKeys.isNotEmpty()) {
+                    LogKeyValue("Dropped", delivery.droppedKeys.joinToString(", "))
+                }
+                delivery.notes.forEach { CaptionText(text = it, color = LogWarning) }
             }
-        }
-
-        LogSection("Properties declared (${event.declaredProperties.size})") {
-            event.declaredProperties.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
         }
         VGap.H24()
     }
+}
+
+private fun deliveryLabel(status: EventDelivery.Status): String = when (status) {
+    EventDelivery.Status.SENT -> "Sent"
+    EventDelivery.Status.SENT_WITH_CHANGES -> "Sent with changes"
+    EventDelivery.Status.NOT_SENT -> "Not sent"
 }
 
 @Composable

@@ -60,7 +60,7 @@ class DefaultRuntimeTest {
         }
 
         override fun logEvent(entry: EventEntry) {
-            calls += "event:${entry.declaredName}"
+            calls += "event:${entry.name}"
         }
 
         override fun setGlobalProperties(properties: Map<String, JsonValue>) = Unit
@@ -90,7 +90,7 @@ class DefaultRuntimeTest {
         val (runtime, hub) = runtime()
         runtime.recordExchange(exchange(1))
         runtime.updateExchange(1) { it }
-        runtime.logEvent("e", emptyMap(), emptyList())
+        runtime.logEvent("e", emptyMap(), null, "app", emptyMap(), emptyList())
         runtime.recordExchange(exchange(2))
         assertTrue(hub.calls.isEmpty())
 
@@ -116,7 +116,7 @@ class DefaultRuntimeTest {
     fun anUpdateWhoseRecordWasDroppedStillReachesTheHub() {
         val (runtime, hub) = runtime()
         runtime.recordExchange(exchange(1))
-        repeat(256) { runtime.logEvent("e$it", emptyMap(), emptyList()) }
+        repeat(256) { runtime.logEvent("e$it", emptyMap(), null, "app", emptyMap(), emptyList()) }
         runtime.updateExchange(1) { it }
         runtime.start()
 

@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.export
 
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
@@ -106,15 +107,16 @@ internal object ExportFixtures {
 
     fun events(): List<EventEntry> = listOf(
         EventEntry(
-            declaredName = "login", sentName = "login_v2",
-            declaredProperties = props("method" to "password", "auth_token" to "tok-1"),
-            sentProperties = props("method" to "password"),
-            destinations = listOf("analytics"), category = "auth", id = 2, timestampMillis = BASE + 2_000,
+            name = "login", properties = props("method" to "password", "auth_token" to "tok-1"),
+            category = "auth", id = 2, timestampMillis = BASE + 2_000,
+            deliveries = listOf(
+                EventEntry.Delivery(
+                    "analytics", EventDelivery.Status.SENT_WITH_CHANGES, sentName = "login_v2",
+                    sentProperties = props("method" to "password"), droppedKeys = listOf("auth_token"),
+                ),
+            ),
         ),
-        EventEntry(
-            declaredName = "open", sentName = "open", declaredProperties = props("screen" to "home"),
-            sentProperties = props("screen" to "home"), id = 1, timestampMillis = BASE + 1_000,
-        ),
+        EventEntry(name = "open", properties = props("screen" to "home"), id = 1, timestampMillis = BASE + 1_000),
     )
 
     fun crashLines(): List<String> = listOf(

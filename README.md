@@ -27,4 +27,38 @@ variant's manifest only; putting it in `main` ships the tools to production. The
 start: removing the `dev.bugeye.runtime.launcher.BugeyeStartup` entry from
 `androidx.startup.InitializationProvider` (`tools:node="remove"`) turns Bugeye off.
 
+### Using it
+
+```kotlin
+class App : Application() {
+    override fun onCreate() {
+        LaunchTimer.install(this, MainActivity::class.java)   // first line, for launch timings
+        super.onCreate()
+
+        Bugeye.configure {
+            accent(0xFF2DD4BF.toInt())
+            badgeText("QA")
+        }
+        Bugeye.registerFlags(Flag("new_checkout", "New checkout", summary = "Try the new flow."))
+        Bugeye.setLinks(listOf(DevLink("Cart", "myapp://cart")))
+    }
+}
+
+Bugeye.logEvent("purchase", mapOf("amount" to 19.99, "items" to listOf("a", "b")))
+Bugeye.logError(exception)
+Bugeye.leaveBreadcrumb("opened cart")
+Bugeye.isEnabled("new_checkout")
+Bugeye.markFullyDrawn(activity)            // when the first screen is on screen
+```
+
+Java uses the same static methods and `BugeyeConfig.Builder`:
+
+```java
+Bugeye.configure(new BugeyeConfig.Builder().accent(0xFF2DD4BF).badgeText("QA").build());
+Bugeye.logEvent("purchase", properties);
+```
+
+For OkHttp add `.addInterceptor(new BugeyeInterceptor())` to the client; for a WebView use
+`webView.webViewClient = WebViewTracker.client()` and `webView.setLocalStorageTracked(json, key)`.
+
 Licensed under Apache 2.0.

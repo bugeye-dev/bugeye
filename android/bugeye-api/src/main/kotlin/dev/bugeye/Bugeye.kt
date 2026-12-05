@@ -1,5 +1,6 @@
 package dev.bugeye
 
+import android.app.Activity
 import android.content.Context
 import dev.bugeye.api.BuildConfig
 import dev.bugeye.crashes.ErrorOutcome
@@ -11,7 +12,6 @@ import dev.bugeye.network.HttpExchange
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
 import dev.bugeye.webview.NavigationPhase
-import android.app.Activity
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -34,8 +34,23 @@ import java.util.concurrent.CopyOnWriteArrayList
  *
  * Registrations made before the runtime is attached are kept and handed over when it attaches.
  * When no runtime is on the classpath (a release build), flag definitions are kept so their
- * defaults keep working, and everything else (listeners, links, preference sources) is dropped,
- * so nothing registered here can hold on to an `Activity`.
+ * defaults keep working, and everything else (listeners, links) is dropped, so nothing registered
+ * here can hold on to an `Activity`.
+ *
+ * ```kotlin
+ * class App : Application() {
+ *     override fun onCreate() {
+ *         LaunchTimer.install(this, MainActivity::class.java)
+ *         super.onCreate()
+ *         Bugeye.configure { accent(0xFF2DD4BF.toInt()); badgeText("QA") }
+ *         Bugeye.registerFlags(Flag("new_checkout", "New checkout", defaultEnabled = true))
+ *         Bugeye.setLinks(listOf(DevLink("Cart", "myapp://cart")))
+ *     }
+ * }
+ *
+ * Bugeye.logEvent("purchase", mapOf("amount" to 19.99, "items" to listOf("a", "b")))
+ * Bugeye.logError(exception, ErrorOutcome.SUPPRESSED)
+ * ```
  */
 public object Bugeye {
 

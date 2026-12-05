@@ -58,15 +58,21 @@ internal class SharedPreferencesLegacy(private val context: Context, private val
  * Each `migrate...` runs on the I/O thread at the start of its store's first load. It converts only
  * when the new file does not exist yet and the old store does, writes the new file atomically, and
  * only then deletes the old store. If anything fails the old store stays where it is, untouched.
- * Mock rules that could not be converted are never deleted: the old list stays when any one failed.
  * Running it again is a no-op.
+ *
+ * Nothing that was not converted is ever deleted. A legacy file that is still there once the new
+ * file exists (conversion was declined, or the delete failed) is moved next to the new files, into
+ * the app's no-backup directory as `legacy-<name>`, so old stack traces stop riding along in
+ * backups. Mock rules that could not be converted are saved as `mock-rules.unconverted.json` in
+ * that directory, and only then is the old preferences key cleared.
  */
 internal object LegacyMigration {
 
     // ---- Crash log ----
 
     fun migrateCrashes(legacy: File, to: SpecFile) {
-        if (to.exists || !legacy.exists()) return
+        if (to.exists) return setAside(legacy, to)
+        if (!legacy.exists()) return
         val lines = try {
             legacy.readText().split('\n').map { it.trimEnd('\r') }.filter { it.isNotBlank() }
         } catch (_: Exception) {
@@ -109,25 +115,60 @@ internal object LegacyMigration {
     // ---- Mock rules ----
 
     fun migrateMockRules(legacy: LegacyPrefs, to: SpecFile) {
-        if (to.exists) return
-        val raw = legacy.string(MockBook.LEGACY_KEY) ?: return
+        val raw = legacy.string(MockBook.LEGACY_KEY)
+        if (to.exists) {
+            // Rules still in the preferences next to a new file (declined earlier, or restored from a
+            // backup): keep them in a no-backup file, then drop the key.
+            if (raw != null && saveUnconverted(to, raw)) legacy.clear()
+            return
+        }
+        if (raw == null) return
         val array = try {
             JSONArray(raw)
         } catch (_: Exception) {
             return
         }
+        val failed = JSONArray()
         val rules = (0 until array.length()).mapNotNull { index ->
             try {
                 mockRuleOf(array.getJSONObject(index))
             } catch (_: Exception) {
+                failed.put(array.opt(index))
                 null
             }
         }
         if (array.length() > 0 && rules.isEmpty()) return
         if (!to.writeDocument(MockBook.documentOf(rules))) return
-        // A rule that failed conversion exists nowhere else: keep the legacy list so it is not lost.
+        // A rule that failed conversion exists nowhere else: it is saved before the old list goes.
         // The new file exists now, so this migration does not run again.
-        if (rules.size == array.length()) legacy.clear()
+        if (failed.length() == 0 || saveUnconverted(to, failed.toString())) legacy.clear()
+    }
+
+    /**
+     * Saves [text], rules that were not converted, as `mock-rules.unconverted.json` beside [to]. A file
+     * that is already there is never overwritten with different content. True once the text is on disk.
+     */
+    private fun saveUnconverted(to: SpecFile, text: String): Boolean {
+        val directory = to.file.parentFile ?: return false
+        return try {
+            directory.mkdirs()
+            var target = File(directory, UNCONVERTED_RULES)
+            var count = 0
+            while (target.exists() && target.readText() != text) {
+                target = File(directory, "mock-rules.unconverted-${++count}.json")
+            }
+            if (!target.exists()) {
+                val temp = File(directory, ".${target.name}.tmp")
+                temp.writeText(text)
+                if (!temp.renameTo(target)) {
+                    temp.delete()
+                    return false
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun mockRuleOf(old: JSONObject): MockRule {
@@ -265,7 +306,8 @@ internal object LegacyMigration {
     // ---- Launch stats ----
 
     fun migrateLaunchStats(legacy: File, to: SpecFile) {
-        if (to.exists || !legacy.exists()) return
+        if (to.exists) return setAside(legacy, to)
+        if (!legacy.exists()) return
         val root = try {
             JSONObject(legacy.readText())
         } catch (_: Exception) {
@@ -289,6 +331,29 @@ internal object LegacyMigration {
         if (!to.writeDocument(LaunchStats.documentOf(trimmed))) return
         legacy.delete()
     }
+
+    /**
+     * Moves a legacy file that is still here although the new file exists out of the backed-up app
+     * directory, beside the new files as `legacy-<name>`. Nothing is deleted: an existing target keeps
+     * its place and the file gets a numbered name instead.
+     */
+    private fun setAside(legacy: File, to: SpecFile) {
+        if (!legacy.exists()) return
+        val directory = to.file.parentFile ?: return
+        try {
+            directory.mkdirs()
+            var target = File(directory, "legacy-${legacy.name}")
+            var count = 0
+            while (target.exists()) target = File(directory, "legacy-${legacy.name}.${++count}")
+            if (legacy.renameTo(target)) return
+            legacy.copyTo(target)
+            legacy.delete()
+        } catch (_: Exception) {
+            // It stays where it is and is tried again at the next start.
+        }
+    }
+
+    private const val UNCONVERTED_RULES = "mock-rules.unconverted.json"
 
     private val LAUNCH_NAMES = listOf(
         Triple("COLD_START", "coldStart", null),

@@ -172,30 +172,41 @@ enum Redactor {
     /// whitespace, then a quoted value. A match is consumed whole, sensitive or not. When the name
     /// is sensitive the value's contents become the mask; a value cut off at the end of the text
     /// is masked to the end. An attempt that does not match moves on one byte. A name with no
-    /// closing quote ends the scan, since nothing after it can be told apart from its content.
+    /// closing `"` ends the scan, since nothing after it can be told apart from its content.
+    ///
+    /// Single quotes work like double quotes, so text that only a lenient parser calls JSON
+    /// (`{'token': 'abc'}`) is masked too. A name or value closes at the next unescaped quote of
+    /// its own kind. A lone apostrophe is just text: it never ends the scan.
     private static func maskStringPairs(_ text: String) -> String {
         let bytes = Array(text.utf8)
-        let quote = UInt8(ascii: "\""), colon = UInt8(ascii: ":")
-        let replacement = Array("\"\(mask)".utf8)
+        let colon = UInt8(ascii: ":")
+        let maskBytes = Array(mask.utf8)
         var output: [UInt8] = []
         var changed = false
         var cursor = 0
         var index = nextQuote(bytes, from: 0)
         while index < bytes.count {
-            guard let nameEnd = quotedEnd(bytes, from: index + 1) else { break }
+            let nameQuote = bytes[index]
+            guard let nameEnd = quotedEnd(bytes, from: index + 1, quote: nameQuote) else {
+                if nameQuote == UInt8(ascii: "\"") { break }
+                index = nextQuote(bytes, from: index + 1)
+                continue
+            }
             var at = skipPairSpace(bytes, from: nameEnd + 1)
             guard at < bytes.count, bytes[at] == colon else { index = nextQuote(bytes, from: index + 1); continue }
             at = skipPairSpace(bytes, from: at + 1)
-            guard at < bytes.count, bytes[at] == quote else { index = nextQuote(bytes, from: index + 1); continue }
-            let valueEnd = quotedEnd(bytes, from: at + 1)
+            guard at < bytes.count, isQuote(bytes[at]) else { index = nextQuote(bytes, from: index + 1); continue }
+            let valueQuote = bytes[at]
+            let valueEnd = quotedEnd(bytes, from: at + 1, quote: valueQuote)
             let next = valueEnd.map { $0 + 1 } ?? bytes.count
             if let name = String(bytes: bytes[(index + 1)..<nameEnd], encoding: .utf8),
                isSensitiveName(jsonUnescaped(name)) {
                 if !changed { output.reserveCapacity(bytes.count) }
                 changed = true
                 output.append(contentsOf: bytes[cursor..<at])
-                output.append(contentsOf: replacement)
-                if valueEnd != nil { output.append(quote) }
+                output.append(valueQuote)
+                output.append(contentsOf: maskBytes)
+                if valueEnd != nil { output.append(valueQuote) }
                 cursor = next
             }
             index = nextQuote(bytes, from: next)
@@ -205,18 +216,21 @@ enum Redactor {
         return String(decoding: output, as: UTF8.self)
     }
 
+    private static func isQuote(_ byte: UInt8) -> Bool { byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'") }
+
+    /// Index of the next `"` or `'` at or after `start`; `bytes.count` when there is none.
     private static func nextQuote(_ bytes: [UInt8], from start: Int) -> Int {
         var i = start
-        while i < bytes.count, bytes[i] != UInt8(ascii: "\"") { i += 1 }
+        while i < bytes.count, !isQuote(bytes[i]) { i += 1 }
         return i
     }
 
-    /// Index of the closing quote of a string whose contents start at `start`; nil when there is none.
-    private static func quotedEnd(_ bytes: [UInt8], from start: Int) -> Int? {
+    /// Index of the closing `quote` of a string whose contents start at `start`; nil when there is none.
+    private static func quotedEnd(_ bytes: [UInt8], from start: Int, quote: UInt8 = UInt8(ascii: "\"")) -> Int? {
         var i = start
         while i < bytes.count {
             let byte = bytes[i]
-            if byte == UInt8(ascii: "\\") { i += 2 } else if byte == UInt8(ascii: "\"") { return i } else { i += 1 }
+            if byte == UInt8(ascii: "\\") { i += 2 } else if byte == quote { return i } else { i += 1 }
         }
         return nil
     }

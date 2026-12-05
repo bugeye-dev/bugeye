@@ -122,5 +122,25 @@
   "input": "{\"data\": \"{ \\\"k\\\" : \\\"a\\\\\\\"b\\\" , \\\"apiKey\\\" : \\\"x\\\" }\"}",
   "contentType": "application/json",
   "expected": "{\"data\": \"{\\\"k\\\":\\\"a\\\\\\\"b\\\",\\\"apiKey\\\":\\\"••••\\\"}\"}"
+ },
+ {
+  "input": "{'access_token':'abc','user':'ann'}",
+  "contentType": "text/plain",
+  "expected": "{'access_token':'••••','user':'ann'}"
+ },
+ {
+  "input": "{'password': 'hunter2', 'id': 7}",
+  "contentType": "text/plain",
+  "expected": "{'password': '••••', 'id': 7}"
+ },
+ {
+  "input": "it's fine \"token\":\"abc\" ok",
+  "contentType": "text/plain",
+  "expected": "it's fine \"token\":\"••••\" ok"
+ },
+ {
+  "input": "'secret': 'abc",
+  "contentType": "text/plain",
+  "expected": "'secret': '••••"
  }
 ]

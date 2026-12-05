@@ -70,6 +70,16 @@ class SpecConformanceTest {
         }
     }
 
+    @Test
+    fun theNonBooleanFlagOverrideFixtureIsSkippedNotRejected() {
+        val case = cases.single { it.prefix == "flags." }
+        val fixture = fixtures("invalid", "flags.non-bool-override").single()
+        val directory = folder.newFolder()
+        // Reader rule 3: the file still loads, with the bad record counted out.
+        assertEquals(0, roundTrip(case, copyInto(fixture, directory), File(directory, "out.json")))
+        assertEquals(0, JSONObject(File(directory, "out.json").readText()).getJSONObject("overrides").length())
+    }
+
     private fun readCrashes(file: File): List<CrashRecord>? {
         val read = SpecFile(file, "bugeye/crash-log").readLines() as? SpecFile.LinesRead.Loaded ?: return null
         return read.lines.mapNotNull { runCatching { CrashRecord.fromJson(JSONObject(it)) }.getOrNull() }

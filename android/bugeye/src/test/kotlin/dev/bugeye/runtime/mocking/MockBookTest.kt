@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.mocking
 
 import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
 import java.io.File
@@ -89,5 +90,48 @@ class MockBookTest {
         settle()
         assertEquals(listOf(id(1)), idsOnDisk())
         assertEquals(id(1), book.firstMatch("GET", "https://x.test/r1")?.id)
+    }
+
+    // ---- Not understood ----
+
+    @Test
+    fun aRuleWithAnUnknownActionTypeSurvivesBecauseTheStoreIsReadOnly() {
+        writeRules(ruleJson(1), ruleJson(2, action = """{"type":"record","target":"x"}"""))
+        val before = file.readText()
+        val book = book()
+        settle()
+        assertEquals(listOf(id(1)), book.rules.value.map { it.id })
+        assertEquals(ReadOnlyReason.UNKNOWN_CONTENT, book.readOnlyReason.value)
+
+        book.upsert(newRule(3))
+        settle()
+        assertEquals("the edit works for this run", listOf(id(1), id(3)), book.rules.value.map { it.id })
+        assertEquals("the file is untouched", before, file.readText())
+    }
+
+    @Test
+    fun aRuleWithAnUnknownKeyIsUsedButTheFileIsNeverRewritten() {
+        writeRules(ruleJson(1, extra = ""","description":"from a newer build""""), root = ""","note":1""")
+        val before = file.readText()
+        val book = book()
+        settle()
+        assertEquals(listOf(id(1)), book.rules.value.map { it.id })
+        assertEquals(ReadOnlyReason.UNKNOWN_CONTENT, book.readOnlyReason.value)
+        book.setEnabled(id(1), false)
+        book.delete(id(1))
+        settle()
+        assertEquals(before, file.readText())
+    }
+
+    @Test
+    fun aCorruptRuleIsStillSkippedAndDroppedOnTheNextWrite() {
+        writeRules(ruleJson(1), """{"id":"${id(2)}","name":"broken"}""")
+        val book = book()
+        settle()
+        assertEquals(listOf(id(1)), book.rules.value.map { it.id })
+        assertNull(book.readOnlyReason.value)
+        book.upsert(newRule(3))
+        settle()
+        assertEquals(listOf(id(1), id(3)), idsOnDisk())
     }
 }

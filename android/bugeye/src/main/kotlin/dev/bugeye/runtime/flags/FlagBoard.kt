@@ -7,6 +7,10 @@ import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.LegacyMigration
 import dev.bugeye.runtime.persist.LegacyPrefs
 import dev.bugeye.runtime.persist.LoadGate
+import dev.bugeye.runtime.persist.ReadNotes
+import dev.bugeye.runtime.persist.ReadOnlyReason
+import dev.bugeye.runtime.persist.ReadOnlyState
+import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.SharedPreferencesLegacy
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
@@ -49,6 +53,11 @@ internal class FlagBoard(
 
     /** The state chosen by hand per flag key; absent keys follow their default. */
     val overrides: StateFlow<Map<String, Boolean>> = _overrides.asStateFlow()
+
+    private val readOnly = ReadOnlyState()
+
+    /** Why changes are not saved, or null. Shown on the Flags screen. */
+    val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
     init {
         BugeyeStorage.post { load() }
@@ -94,13 +103,14 @@ internal class FlagBoard(
         var onDisk: Map<String, Boolean> = emptyMap()
         try {
             legacyPrefs?.invoke()?.let { LegacyMigration.migrateFlags(it, file) }
-            val read = file.readDocument { parse(it) }
+            val read = file.readDocument { root, notes -> parse(root, notes) }
             if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
         } finally {
             // Anything set before the load finished wins over what was on disk, key by key.
             synchronized(this) {
                 _overrides.value = onDisk + _overrides.value
             }
+            readOnly.update(file)
             gate.open()
         }
     }
@@ -112,8 +122,14 @@ internal class FlagBoard(
         const val LEGACY_KEY_ENABLED = "enabled"
         const val LEGACY_KEY_DISABLED = "disabled"
 
-        /** The overrides of a `flags.json` document; anything but a boolean value is an error. */
-        fun parse(root: JSONObject): Map<String, Boolean> {
+        private val ROOT_KEYS = setOf("format", "version", "overrides")
+
+        /**
+         * The overrides of a `flags.json` document; anything but a boolean value is an error. An
+         * unknown key at the top is recorded in [notes].
+         */
+        fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): Map<String, Boolean> {
+            SpecJson.checkKeys(root, ROOT_KEYS, notes)
             val map = root.optJSONObject("overrides") ?: throw IllegalArgumentException("overrides missing")
             return map.keys().asSequence().associateWith { key ->
                 map.opt(key) as? Boolean ?: throw IllegalArgumentException("override $key is not a boolean")

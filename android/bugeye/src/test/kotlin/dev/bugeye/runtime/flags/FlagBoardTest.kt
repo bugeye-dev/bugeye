@@ -2,6 +2,7 @@ package dev.bugeye.runtime.flags
 
 import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
@@ -146,5 +147,20 @@ class FlagBoardTest {
         settle()
         assertEquals(mapOf("checkout" to false), board.overrides.value)
         assertFalse(JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").getBoolean("checkout"))
+    }
+
+    @Test
+    fun anUnknownKeyMakesTheFlagsReadOnlyButTheOverridesStillApply() {
+        val file = File(folder.root, "flags.json")
+        file.writeText("""{"format":"bugeye/flags","version":1,"overrides":{"checkout":true},"groups":[]}""")
+        val before = file.readText()
+        val board = board()
+        board.register(listOf(checkout))
+        assertTrue(board.isEnabled("checkout"))
+        board.set(checkout, false)
+        settle()
+        assertEquals(ReadOnlyReason.UNKNOWN_CONTENT, board.readOnlyReason.value)
+        assertFalse("the change holds for this run", board.isEnabled("checkout"))
+        assertEquals(before, file.readText())
     }
 }

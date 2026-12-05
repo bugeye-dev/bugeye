@@ -3,9 +3,13 @@ package dev.bugeye.runtime.startup
 import android.content.Context
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.LegacyMigration
+import dev.bugeye.runtime.persist.ReadNotes
+import dev.bugeye.runtime.persist.ReadOnlyReason
+import dev.bugeye.runtime.persist.ReadOnlyState
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.UnknownContentException
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchSample
 import java.io.File
@@ -58,9 +62,12 @@ internal data class LaunchRecord(
         private val METRICS = setOf("coldStart", "warmStart", "hotStart", "fullyDrawn", "milestone")
 
         /** Spec v1 sample. A sample that fails any rule here is skipped by the reader. */
-        fun fromJson(json: JSONObject): LaunchRecord {
+        private val SAMPLE_KEYS = setOf("metric", "name", "durationMs", "timestamp", "prewarmed")
+
+        fun fromJson(json: JSONObject, notes: ReadNotes = ReadNotes()): LaunchRecord {
+            SpecJson.checkKeys(json, SAMPLE_KEYS, notes)
             val metric = SpecJson.string(json, "metric")
-            require(metric in METRICS) { "unknown metric" }
+            if (metric !in METRICS) throw UnknownContentException("unknown metric")
             val name = SpecJson.optString(json, "name")
             require(name == null || name.isNotEmpty()) { "empty name" }
             require(metric != "milestone" || name != null) { "milestone needs a name" }
@@ -101,6 +108,11 @@ internal class LaunchStats(
     /** On the I/O thread only: the file's flat list, oldest first. */
     private var onDisk: List<LaunchRecord> = emptyList()
 
+    private val readOnly = ReadOnlyState()
+
+    /** Why changes are not saved, or null. Shown on the Launch screen. */
+    val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
+
     init {
         BugeyeStorage.post { load() }
     }
@@ -121,12 +133,14 @@ internal class LaunchStats(
             onDisk = emptyList()
             _samples.value = viewOf(emptyList())
             file.remove()
+            readOnly.update(file)
         }
     }
 
     private fun load() {
         legacyFile?.invoke()?.let { LegacyMigration.migrateLaunchStats(it, file) }
-        val read = file.readDocument { parse(it) }
+        val read = file.readDocument { root, notes -> parse(root, notes) }
+        readOnly.update(file)
         if (read is SpecFile.DocumentRead.Loaded) {
             // Samples taken before the load finished are already in `onDisk`, after the loaded ones.
             onDisk = trimmed(read.value + onDisk)
@@ -140,9 +154,13 @@ internal class LaunchStats(
         const val LEGACY_FILE_NAME = "bugeye_launch_stats.json"
         const val MAX_SAMPLES = 11
 
+        private val ROOT_KEYS = setOf("format", "version", "samples")
+
         /** The samples of a `launch-stats.json` document, oldest first. A bad sample is skipped. */
-        fun parse(root: JSONObject): List<LaunchRecord> =
-            SpecJson.lossy(SpecJson.requiredArray(root, "samples"), LaunchRecord::fromJson)
+        fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): List<LaunchRecord> {
+            SpecJson.checkKeys(root, ROOT_KEYS, notes)
+            return SpecJson.lossy(SpecJson.requiredArray(root, "samples"), notes) { LaunchRecord.fromJson(it, notes) }
+        }
 
         /** The `launch-stats.json` body (without the envelope). */
         fun documentOf(records: List<LaunchRecord>): JSONObject =

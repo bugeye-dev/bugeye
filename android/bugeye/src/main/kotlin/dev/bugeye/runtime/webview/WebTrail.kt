@@ -4,6 +4,9 @@ import android.content.Context
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.FieldCap
 import dev.bugeye.runtime.persist.LegacyMigration
+import dev.bugeye.runtime.persist.ReadNotes
+import dev.bugeye.runtime.persist.ReadOnlyReason
+import dev.bugeye.runtime.persist.ReadOnlyState
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
@@ -46,6 +49,11 @@ internal class WebTrail(
 
     /** On the I/O thread only: the visits as last seen on disk, newest first (masked copies). */
     private var onDisk: List<WebSession> = emptyList()
+
+    private val readOnly = ReadOnlyState()
+
+    /** Why changes are not saved, or null. Shown on the Web screen. */
+    val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
     init {
         BugeyeStorage.post { load() }
@@ -102,6 +110,7 @@ internal class WebTrail(
         BugeyeStorage.post {
             onDisk = emptyList()
             file.remove()
+            readOnly.update(file)
         }
     }
 
@@ -137,7 +146,8 @@ internal class WebTrail(
 
     private fun load() {
         legacyFile?.invoke()?.let { LegacyMigration.migrateWebTrail(it, file) }
-        val read = file.readDocument { parse(it) }
+        val read = file.readDocument { root, notes -> parse(root, notes) }
+        readOnly.update(file)
         if (read !is SpecFile.DocumentRead.Loaded) return
         // On disk oldest first; held newest first. Re-masked, in case another writer left something behind.
         val loaded = read.value.map { it.persistable() }.asReversed().take(MAX_SESSIONS)
@@ -161,9 +171,13 @@ internal class WebTrail(
         const val MAX_SESSIONS = 20
         const val MAX_ENTRIES_PER_SESSION = 200
 
-        /** The visits of a `web-trail.json` document, oldest first. A bad visit is skipped. */
-        fun parse(root: JSONObject): List<WebSession> =
-            SpecJson.lossy(SpecJson.requiredArray(root, "visits"), WebSession::fromJson)
+        private val ROOT_KEYS = setOf("format", "version", "visits")
+
+        /** The visits of a `web-trail.json` document, oldest first. A bad visit is skipped; what is not understood goes in [notes]. */
+        fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): List<WebSession> {
+            SpecJson.checkKeys(root, ROOT_KEYS, notes)
+            return SpecJson.lossy(SpecJson.requiredArray(root, "visits"), notes) { WebSession.fromJson(it, notes) }
+        }
 
         /** The `web-trail.json` body (without the envelope); [visits] oldest first. */
         fun documentOf(visits: List<WebSession>): JSONObject =

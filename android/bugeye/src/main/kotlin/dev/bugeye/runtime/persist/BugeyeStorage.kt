@@ -10,6 +10,9 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Where Bugeye keeps its files, the one thread all disk I/O runs on, and its UI preferences.
@@ -87,6 +90,19 @@ internal object BugeyeStorage {
     const val UI_PREFERENCES = "dev.bugeye.ui"
     private const val SYNC_TIMEOUT_MS = 3_000L
     private const val FLUSH_TIMEOUT_MS = 30_000L
+}
+
+/** What a store tells its screen about [ReadOnlyReason]: set from the I/O thread, read anywhere. */
+internal class ReadOnlyState {
+    private val state = MutableStateFlow<ReadOnlyReason?>(null)
+
+    /** Null while changes are saved. */
+    val reason: StateFlow<ReadOnlyReason?> = state.asStateFlow()
+
+    /** I/O thread: copies the file's current state. */
+    fun update(file: SpecFile) {
+        state.value = file.readOnlyReason
+    }
 }
 
 /**

@@ -3,6 +3,7 @@ package dev.bugeye.runtime.crashes
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.runtime.persist.FieldCap
 import dev.bugeye.runtime.persist.SpecJson
+import dev.bugeye.runtime.persist.UnknownContentException
 import org.json.JSONObject
 
 /** What a crash log record is, by the spec's `kind` names. */
@@ -67,18 +68,33 @@ internal data class CrashRecord(
         const val OUTCOME_KEY = "outcome"
         const val SUPPRESSED = "suppressed"
 
-        /** Spec v1 record. A record that fails any rule here is skipped by the reader. */
-        fun fromJson(json: JSONObject): CrashRecord = CrashRecord(
-            id = SpecJson.id(json, "id"),
-            timestampMillis = SpecJson.instant(json, "timestamp"),
-            kind = CrashKind.fromSpecName(SpecJson.string(json, "kind"))
-                ?: throw IllegalArgumentException("unknown kind"),
-            type = SpecJson.string(json, "type"),
-            message = SpecJson.optString(json, "message"),
-            stackTrace = SpecJson.optString(json, "stackTrace"),
-            threadName = SpecJson.optString(json, "thread"),
-            details = SpecJson.stringMap(json, "details"),
-        )
+        /**
+         * Spec v1 record. A record that fails any rule here is skipped by the reader; one whose
+         * `kind` is unknown throws [UnknownContentException] instead (see `CrashLog`).
+         */
+        fun fromJson(json: JSONObject): CrashRecord {
+            val id = SpecJson.id(json, "id")
+            val timestamp = SpecJson.instant(json, "timestamp")
+            val kindName = SpecJson.string(json, "kind")
+            val type = SpecJson.string(json, "type")
+            val message = SpecJson.optString(json, "message")
+            val stackTrace = SpecJson.optString(json, "stackTrace")
+            val thread = SpecJson.optString(json, "thread")
+            val details = SpecJson.stringMap(json, "details")
+            // Checked last: a well-formed record with a kind from a newer build is "not understood"
+            // (kept on disk, not shown); one that is malformed some other way is corrupt.
+            val kind = CrashKind.fromSpecName(kindName) ?: throw UnknownContentException("unknown kind")
+            return CrashRecord(
+                id = id,
+                timestampMillis = timestamp,
+                kind = kind,
+                type = type,
+                message = message,
+                stackTrace = stackTrace,
+                threadName = thread,
+                details = details,
+            )
+        }
 
         /** The record for what the host (or the uncaught-exception handler) handed over. */
         fun of(entry: CrashEntry): CrashRecord = CrashRecord(

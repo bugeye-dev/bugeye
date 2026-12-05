@@ -29,7 +29,7 @@ class SpecFileTest {
         val target = write("data.json", """{"format":"$format","version":2,"items":[1]}""")
         val before = target.readText()
         val spec = file()
-        assertEquals(SpecFile.DocumentRead.NewerVersion, spec.readDocument { it })
+        assertEquals(SpecFile.DocumentRead.NewerVersion, spec.readDocument { root, _ -> root })
         assertFalse(spec.writeDocument(body("items" to 0)))
         spec.remove()
         assertEquals(before, target.readText())
@@ -58,7 +58,7 @@ class SpecFileTest {
     @Test
     fun anOlderOrCurrentVersionReads() {
         write("data.json", """{"format":"$format","version":1,"n":5}""")
-        val read = file().readDocument { it.getInt("n") }
+        val read = file().readDocument { root, _ -> root.getInt("n") }
         assertEquals(SpecFile.DocumentRead.Loaded(5), read)
     }
 
@@ -66,7 +66,7 @@ class SpecFileTest {
     fun anUnparseableDocumentIsRenamedWithATimestampAndTheStoreStartsEmpty() {
         write("data.json", "not json {")
         val spec = file(clock = { 777L })
-        assertEquals(SpecFile.DocumentRead.Unreadable, spec.readDocument { it })
+        assertEquals(SpecFile.DocumentRead.Unreadable, spec.readDocument { root, _ -> root })
         assertFalse(File(folder.root, "data.json").exists())
         assertEquals("not json {", File(folder.root, "data.json.unreadable-777").readText())
         // The next write is free to create the file again.
@@ -76,14 +76,14 @@ class SpecFileTest {
     @Test
     fun theWrongFormatIsUnreadable() {
         write("data.json", """{"format":"bugeye/events","version":1}""")
-        assertEquals(SpecFile.DocumentRead.Unreadable, file().readDocument { it })
+        assertEquals(SpecFile.DocumentRead.Unreadable, file().readDocument { root, _ -> root })
         assertNotNull(folder.root.list()!!.firstOrNull { it.startsWith("data.json.unreadable-") })
     }
 
     @Test
     fun aBodyTheParserRejectsMakesTheFileUnreadable() {
         write("data.json", """{"format":"$format","version":1}""")
-        assertEquals(SpecFile.DocumentRead.Unreadable, file().readDocument { it.getJSONArray("missing") })
+        assertEquals(SpecFile.DocumentRead.Unreadable, file().readDocument { root, _ -> root.getJSONArray("missing") })
     }
 
     @Test

@@ -4,8 +4,11 @@ import android.content.Context
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.LegacyMigration
+import dev.bugeye.runtime.persist.ReadOnlyReason
+import dev.bugeye.runtime.persist.ReadOnlyState
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.UnknownContentException
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,8 +23,12 @@ import org.json.JSONObject
  * write ([record] with `synchronous = true`) waits until the line is on disk. Everything else is
  * queued.
  *
- * Append-only, with an atomic temp-and-rename rewrite once the log outgrows [CAPACITY] or a bad
+ * Append-only, with an atomic temp-and-rename rewrite once the log outgrows [CAPACITY] or a corrupt
  * line was found. Eviction follows [CrashTrimPolicy].
+ *
+ * Lines are kept as they are on disk. A line this build does not understand (a `kind` from a newer
+ * build) is not shown but is kept, and a rewrite copies every kept line byte for byte. Only corrupt
+ * lines (not JSON, or malformed) are dropped.
  */
 internal class CrashLog(
     private val dir: StorageDir,
@@ -33,17 +40,27 @@ internal class CrashLog(
         legacyFile = { File(context.filesDir, LEGACY_FILE_NAME) },
     )
 
+    /** One log line: the record it decodes to (null when not understood) and its exact text. */
+    private class Line(val record: CrashRecord?, val raw: String) {
+        val isFatal: Boolean get() = record?.isFatal == true
+    }
+
     private val _records = MutableStateFlow<List<CrashRecord>>(emptyList())
 
     /** Newest first. The file is the source of truth across launches. */
     val records: StateFlow<List<CrashRecord>> = _records.asStateFlow()
 
+    private val readOnly = ReadOnlyState()
+
+    /** Why changes are not saved (a newer or unreadable file), or null. Shown on the Crashes screen. */
+    val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
+
     private val file: SpecFile by lazy { newFile(dir.file(FILE_NAME)) }
 
     /** On the I/O thread only. Newest first, mirrors the file. */
-    private var persisted: List<CrashRecord> = emptyList()
+    private var persisted: List<Line> = emptyList()
 
-    /** On the I/O thread only. True when the file holds more than [CAPACITY] lines or a bad one. */
+    /** On the I/O thread only. True when the file holds more than [CAPACITY] lines or a corrupt one. */
     private var needsRewrite = false
 
     init {
@@ -81,18 +98,22 @@ internal class CrashLog(
         legacyFile?.invoke()?.let { LegacyMigration.migrateCrashes(it, file) }
         when (val read = file.readLines()) {
             is SpecFile.LinesRead.Loaded -> {
-                // A torn last line (the process died mid-write) or any bad line is skipped, not fatal.
+                var corrupt = 0
                 val decoded = read.lines.mapNotNull { line ->
                     try {
-                        CrashRecord.fromJson(JSONObject(line)).capped()
+                        Line(CrashRecord.fromJson(JSONObject(line)).capped(), line)
+                    } catch (_: UnknownContentException) {
+                        Line(null, line)
                     } catch (_: Exception) {
+                        // A torn last line (the process died mid-write) or any other bad line is dropped.
+                        corrupt++
                         null
                     }
                 }
-                needsRewrite = decoded.size != read.lines.size || decoded.size > CAPACITY
-                val loaded = CrashTrimPolicy.trim(decoded.asReversed(), CAPACITY)
+                needsRewrite = corrupt > 0 || decoded.size > CAPACITY
+                val loaded = trim(decoded.asReversed())
                 // Anything recorded before the load finished is already in `persisted`, newest first.
-                persisted = CrashTrimPolicy.trim(persisted + loaded, CAPACITY)
+                persisted = trim(persisted + loaded)
             }
             else -> Unit
         }
@@ -100,19 +121,22 @@ internal class CrashLog(
     }
 
     private fun apply(entry: CrashRecord) {
-        val combined = listOf(entry) + persisted
-        persisted = CrashTrimPolicy.trim(combined, CAPACITY)
+        val line = Line(entry, entry.toJson().toString())
+        val combined = listOf(line) + persisted
+        persisted = trim(combined)
         if (persisted.size < combined.size || needsRewrite) {
-            file.rewrite(persisted.asReversed().map { it.toJson().toString() })
-            needsRewrite = false
+            if (file.rewrite(persisted.asReversed().map { it.raw })) needsRewrite = false
         } else {
-            file.append(entry.toJson().toString())
+            file.append(line.raw)
         }
         publish()
     }
 
+    private fun trim(newestFirst: List<Line>): List<Line> = CrashTrimPolicy.trim(newestFirst, CAPACITY) { it.isFatal }
+
     private fun publish() {
-        _records.value = persisted
+        _records.value = persisted.mapNotNull { it.record }
+        readOnly.update(file)
     }
 
     companion object {

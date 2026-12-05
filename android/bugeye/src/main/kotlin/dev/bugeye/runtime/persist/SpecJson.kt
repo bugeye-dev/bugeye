@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Thrown by the strict readers when a value does not have the type the spec asks for. */
-internal class SpecFormatException(message: String) : Exception(message)
+internal open class SpecFormatException(message: String) : Exception(message)
 
 /**
  * Strict readers over `org.json`. Its own getters coerce (`getInt` turns `"200"` into 200), which
@@ -99,12 +99,28 @@ internal object SpecJson {
 
     /**
      * Decodes each element on its own: a bad one is skipped and the rest are kept (reader rule 3).
+     * An element skipped because it uses an enum value or `type` this build does not know is
+     * recorded in [notes], so the file is not rewritten later (reader rule 5).
      */
-    fun <T : Any> lossy(array: JSONArray, decode: (JSONObject) -> T): List<T> = (0 until array.length()).mapNotNull { index ->
-        try {
-            decode(array.opt(index) as? JSONObject ?: throw SpecFormatException("not an object"))
-        } catch (_: Exception) {
-            null
+    fun <T : Any> lossy(array: JSONArray, notes: ReadNotes, decode: (JSONObject) -> T): List<T> =
+        (0 until array.length()).mapNotNull { index ->
+            try {
+                decode(array.opt(index) as? JSONObject ?: throw SpecFormatException("not an object"))
+            } catch (_: UnknownContentException) {
+                notes.unknownContent = true
+                null
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    /** Records in [notes] when [json] has a key outside [known]; the record itself is still read. */
+    fun checkKeys(json: JSONObject, known: Set<String>, notes: ReadNotes) {
+        for (key in json.keys()) {
+            if (key !in known) {
+                notes.unknownContent = true
+                return
+            }
         }
     }
 

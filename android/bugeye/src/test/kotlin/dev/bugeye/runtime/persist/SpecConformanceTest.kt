@@ -40,7 +40,7 @@ class SpecConformanceTest {
 
     /** The number of records read, or null when the reader rejected the whole file. */
     private fun roundTrip(case: DocumentCase, source: File, target: File): Int? {
-        val read = SpecFile(source, case.format).readDocument(case.roundTrip)
+        val read = SpecFile(source, case.format).readDocument { root, _ -> case.roundTrip(root) }
         val (body, count) = (read as? SpecFile.DocumentRead.Loaded)?.value ?: return null
         assertTrue(SpecFile(target, case.format).writeDocument(body))
         return count
@@ -100,7 +100,7 @@ class SpecConformanceTest {
     @Test
     fun caseAndPrecisionSurviveAFixtureRoundTrip() {
         val fixture = fixtures("valid", "mock-rules.respond-and-regex").single()
-        val read = SpecFile(copyInto(fixture, folder.newFolder()), MockBook.FORMAT).readDocument { MockBook.parse(it) }
+        val read = SpecFile(copyInto(fixture, folder.newFolder()), MockBook.FORMAT).readDocument { root, notes -> MockBook.parse(root, notes) }
         val rules = (read as SpecFile.DocumentRead.Loaded).value
         assertEquals(2, rules.size)
         assertEquals(MockMatchType.REGEX, rules[1].match.url.type)
@@ -113,7 +113,7 @@ class SpecConformanceTest {
     @Test
     fun theLaunchFixtureMapsToTheScreensMetrics() {
         val fixture = fixtures("valid", "launch-stats.all-metrics").single()
-        val read = SpecFile(copyInto(fixture, folder.newFolder()), LaunchStats.FORMAT).readDocument { LaunchStats.parse(it) }
+        val read = SpecFile(copyInto(fixture, folder.newFolder()), LaunchStats.FORMAT).readDocument { root, notes -> LaunchStats.parse(root, notes) }
         val view = LaunchStats.viewOf((read as SpecFile.DocumentRead.Loaded).value)
         assertEquals(dev.bugeye.startup.LaunchMetric.entries.toSet(), view.filterValues { it.size == 1 }.keys)
     }

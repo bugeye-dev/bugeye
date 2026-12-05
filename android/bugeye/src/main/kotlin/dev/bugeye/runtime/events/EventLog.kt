@@ -24,19 +24,21 @@ internal class EventLog(private val capacity: Int = DEFAULT_CAPACITY) {
             declaredProperties = FieldCap.capProperties(incoming.declaredProperties),
             sentProperties = FieldCap.capProperties(incoming.sentProperties),
         )
-        val snapshot = synchronized(lock) {
+        // Published inside the lock: a snapshot taken earlier must never overwrite a newer one.
+        synchronized(lock) {
             entries.addFirst(event)
             while (entries.size > capacity) {
                 entries.removeLast()
             }
-            entries.toList()
+            _events.value = entries.toList()
         }
-        _events.value = snapshot
     }
 
     fun clear() {
-        synchronized(lock) { entries.clear() }
-        _events.value = emptyList()
+        synchronized(lock) {
+            entries.clear()
+            _events.value = emptyList()
+        }
     }
 
     fun findById(id: Long): EventEntry? = _events.value.firstOrNull { it.id == id }

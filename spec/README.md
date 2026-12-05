@@ -108,7 +108,7 @@ Semantics:
 - `method` is uppercase; absent matches any method.
 - `url.value` is compared with the **full URL** (scheme, host, path, query). `contains` is a substring test; `exact` is equality; `prefix` is starts-with; `regex` is an unanchored find. Matching is case-insensitive unless `caseSensitive` is true.
 - An empty `url.value` never matches. An invalid regex never matches.
-- `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value.
+- `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). Names and values are compared **percent-decoded and case-sensitively**; `+` is not turned into a space. An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value. Header conditions see the request **as sent**, after the app's own interceptors (auth, user agent) have run.
 - `delayMs` is applied before the outcome is produced.
 
 `action` is tagged by `type`:
@@ -156,7 +156,7 @@ Semantics:
 ### crash-log
 JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-log","version":1}`. Record: `{id, timestamp, kind, type, message?, stackTrace?, thread?, details?: {string: string}}`.
 
-`kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries** (drop the oldest non-protected records first). The outcome ("crashed the app", "handled", ...) is derived from `kind` and never stored.
+`kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries** (drop the oldest non-protected records first; if only protected and fatal records remain, drop the oldest fatal one). The outcome ("crashed the app", "handled", ...) is derived from `kind` and never stored.
 
 | Android raw | iOS raw | Spec `kind` |
 |---|---|---|

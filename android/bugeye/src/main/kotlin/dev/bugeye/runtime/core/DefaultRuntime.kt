@@ -48,7 +48,8 @@ internal class DefaultRuntime(application: Application) : BugeyeRuntime {
             if (state.config.captureUncaughtExceptions) {
                 runCatching {
                     state.crashLog.add(
-                        CrashEntry(
+                        synchronous = true,
+                        entry = CrashEntry(
                             kind = CrashEntry.Kind.UNCAUGHT,
                             type = throwable::class.java.simpleName,
                             message = throwable.message,

@@ -1,0 +1,8 @@
+# Mass reformats. GitHub blame skips these; locally run
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(ios): format Swift with swift-format
+de7a25d636af465e2ac643a946f760377fd16cd9
+
+# style(android): format Kotlin with ktlint
+93b250d9bf5ac45453dec3cc2e77f1d299a2e9d7

@@ -135,22 +135,6 @@ internal object FieldCap {
 
     fun truncateOrNull(text: String?, limit: Int): String? = text?.let { truncate(it, limit) }
 
-    fun capProperties(properties: Map<String, String>, limit: Int = PROPERTY_MAP): Map<String, String> {
-        val total = properties.entries.sumOf { utf8Length(it.key) + utf8Length(it.value) }
-        if (total <= limit) return properties
-        val kept = LinkedHashMap<String, String>()
-        var remaining = limit
-        for (key in properties.keys.sorted()) {
-            val keySize = utf8Length(key)
-            if (remaining <= keySize) break
-            remaining -= keySize
-            val value = truncate(properties.getValue(key), remaining)
-            kept[key] = value
-            remaining -= utf8Length(value)
-        }
-        return kept
-    }
-
     fun utf8Length(text: String): Int {
         var count = 0
         var index = 0

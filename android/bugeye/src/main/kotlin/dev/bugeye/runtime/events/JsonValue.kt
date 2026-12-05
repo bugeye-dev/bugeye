@@ -1,0 +1,136 @@
+package dev.bugeye.runtime.events
+
+import android.annotation.SuppressLint
+import java.math.BigDecimal
+import java.math.BigInteger
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** A JSON value as the spec's event properties hold it. */
+internal sealed class JsonValue {
+    object Null : JsonValue()
+    class Str(val text: String) : JsonValue()
+    class Bool(val value: Boolean) : JsonValue()
+    class Num(val number: Number) : JsonValue()
+    class Arr(val items: List<JsonValue>) : JsonValue()
+    class Obj(val fields: Map<String, JsonValue>) : JsonValue()
+
+    val isContainer: Boolean get() = this is Arr || this is Obj
+
+    /** The org.json form, for writers. */
+    fun toJson(): Any = when (this) {
+        is Null -> JSONObject.NULL
+        is Str -> text
+        is Bool -> value
+        is Num -> number
+        is Arr -> JSONArray().also { array -> items.forEach { array.put(it.toJson()) } }
+        is Obj -> JSONObject().also { obj -> fields.forEach { (key, value) -> obj.put(key, value.toJson()) } }
+    }
+
+    /** Plain text for search: scalars as written, containers as compact JSON. */
+    fun searchText(): String = when (this) {
+        is Null -> "null"
+        is Str -> text
+        is Bool -> value.toString()
+        is Num -> number.toString()
+        is Arr, is Obj -> toJson().toString()
+    }
+
+    /** Text for the UI: containers indented. */
+    fun displayText(): String = when (this) {
+        is Arr -> (toJson() as JSONArray).toString(2)
+        is Obj -> (toJson() as JSONObject).toString(2)
+        else -> searchText()
+    }
+
+    override fun equals(other: Any?): Boolean = other is JsonValue && toJson().toString() == other.toJson().toString()
+
+    override fun hashCode(): Int = toJson().toString().hashCode()
+
+    override fun toString(): String = searchText()
+}
+
+/** Turns what the host passed in into [JsonValue]s the way `spec/README.md` says. */
+internal object EventValues {
+
+    /** Containers deeper than this below the top-level object are written as JSON text. */
+    const val MAX_DEPTH = 4
+
+    /** Stops runaway or cyclic structures once they are being written as text. */
+    private const val MAX_TEXT_DEPTH = 64
+
+    fun properties(raw: Map<String, Any?>): Map<String, JsonValue> {
+        val out = LinkedHashMap<String, JsonValue>(raw.size)
+        raw.forEach { (key, value) -> out[key] = convert(value, 1, collapsed = false) }
+        return out
+    }
+
+    fun iso(millis: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT)
+        .apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .format(Date(millis))
+
+    private fun convert(raw: Any?, level: Int, collapsed: Boolean): JsonValue {
+        val value = when (raw) {
+            null -> JsonValue.Null
+            is JsonValue -> raw
+            is String -> JsonValue.Str(raw)
+            is Char -> JsonValue.Str(raw.toString())
+            is Boolean -> JsonValue.Bool(raw)
+            is Byte, is Short, is Int, is Long, is BigInteger, is BigDecimal -> JsonValue.Num(raw as Number)
+            is AtomicInteger -> JsonValue.Num(raw.get())
+            is AtomicLong -> JsonValue.Num(raw.get())
+            // Via the text so 0.1f stays 0.1 instead of 0.10000000149011612.
+            is Float -> finite(raw.toDouble()) { raw.toString().toDouble() }
+            is Number -> finite(raw.toDouble()) { raw.toDouble() }
+            is Date -> JsonValue.Str(iso(raw.time))
+            is Map<*, *> -> container(raw, level, collapsed) { descend ->
+                JsonValue.Obj(LinkedHashMap<String, JsonValue>().also { out ->
+                    raw.forEach { (k, v) -> out[k.toString()] = descend(v) }
+                })
+            }
+            is Iterable<*> -> container(raw, level, collapsed) { descend -> JsonValue.Arr(raw.map(descend)) }
+            is Array<*> -> container(raw, level, collapsed) { descend -> JsonValue.Arr(raw.map(descend)) }
+            else -> when {
+                raw.javaClass.isArray -> container(raw, level, collapsed) { descend ->
+                    JsonValue.Arr((0 until java.lang.reflect.Array.getLength(raw)).map { descend(java.lang.reflect.Array.get(raw, it)) })
+                }
+                instantMillis(raw) != null -> JsonValue.Str(iso(instantMillis(raw)!!))
+                else -> JsonValue.Str(raw.toString())
+            }
+        }
+        return value
+    }
+
+    private inline fun container(
+        raw: Any,
+        level: Int,
+        collapsed: Boolean,
+        build: ((Any?) -> JsonValue) -> JsonValue,
+    ): JsonValue {
+        if (level > MAX_TEXT_DEPTH) return JsonValue.Str(raw.toString())
+        val deep = collapsed || level > MAX_DEPTH
+        val built = build { child -> convert(child, level + 1, deep) }
+        return if (level > MAX_DEPTH && !collapsed) JsonValue.Str(built.toJson().toString()) else built
+    }
+
+    private inline fun finite(value: Double, number: () -> Double): JsonValue = when {
+        value.isNaN() -> JsonValue.Str("NaN")
+        value == Double.POSITIVE_INFINITY -> JsonValue.Str("Infinity")
+        value == Double.NEGATIVE_INFINITY -> JsonValue.Str("-Infinity")
+        else -> JsonValue.Num(number())
+    }
+
+    // java.time needs API 26; below that the class is missing and the cast throws.
+    @SuppressLint("NewApi")
+    private fun instantMillis(raw: Any): Long? = try {
+        (raw as? java.time.Instant)?.toEpochMilli()
+    } catch (_: LinkageError) {
+        null
+    }
+}

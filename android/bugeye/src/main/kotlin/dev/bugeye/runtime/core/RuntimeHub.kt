@@ -2,7 +2,8 @@ package dev.bugeye.runtime.core
 
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
-import dev.bugeye.events.EventEntry
+import dev.bugeye.runtime.events.EventEntry
+import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.startup.LaunchSample
 import dev.bugeye.webview.WebVisit
@@ -18,7 +19,7 @@ internal interface RuntimeHub {
     fun recordExchange(exchange: HttpExchange)
     fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange)
     fun logEvent(entry: EventEntry)
-    fun setGlobalProperties(properties: Map<String, String>)
+    fun setGlobalProperties(properties: Map<String, JsonValue>)
     fun logCrash(entry: CrashEntry)
     fun recordLaunchSample(sample: LaunchSample)
     fun recordWebVisit(visit: WebVisit)

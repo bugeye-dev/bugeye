@@ -6,11 +6,12 @@ import dev.bugeye.BugeyeConfig
 import dev.bugeye.BugeyeRuntime
 import dev.bugeye.FlagsListener
 import dev.bugeye.crashes.CrashEntry
-import dev.bugeye.events.EventEntry
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.runtime.events.EventEntry
+import dev.bugeye.runtime.events.EventValues
 import dev.bugeye.startup.LaunchSample
 import dev.bugeye.storage.PrefsSource
 import dev.bugeye.webview.WebVisit
@@ -130,10 +131,16 @@ internal class DefaultRuntime(
     override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? =
         state.mockBook.resolve(method, url, headers)
 
-    override fun logEvent(entry: EventEntry) = dispatch { it.logEvent(entry) }
+    // Converted before dispatch: the caller may mutate its map once this returns.
+    override fun logEvent(name: String, properties: Map<String, Any?>, destinations: List<String>) {
+        val entry = EventEntry.plain(name, properties, destinations)
+        dispatch { it.logEvent(entry) }
+    }
 
-    override fun setGlobalProperties(properties: Map<String, String>) =
-        dispatch { it.setGlobalProperties(properties) }
+    override fun setGlobalProperties(properties: Map<String, Any?>) {
+        val values = EventValues.properties(properties)
+        dispatch { it.setGlobalProperties(values) }
+    }
 
     override fun logCrash(entry: CrashEntry) = dispatch { it.logCrash(entry) }
 

@@ -1,6 +1,5 @@
 package dev.bugeye.runtime.events
 
-import dev.bugeye.events.EventEntry
 import java.util.concurrent.CountDownLatch
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals

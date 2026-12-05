@@ -1,10 +1,13 @@
 package dev.bugeye.runtime.persist
 
-import dev.bugeye.events.EventEntry
 import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.EventLog
+import dev.bugeye.runtime.events.EventProperties
+import dev.bugeye.runtime.events.EventValues
+import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.runtime.webview.WebTrail
 import dev.bugeye.webview.WebVisit
 import java.io.File
@@ -69,22 +72,35 @@ class FieldCapTest {
         assertTrue(File(folder.root, "web-trail.json").length() < 40 * 1024)
     }
 
+    private fun size(map: Map<String, JsonValue>) =
+        map.entries.sumOf { FieldCap.utf8Length(it.key) + FieldCap.utf8Length(it.value.searchText()) }
+
     @Test
     fun eventPropertyMapsAreCappedAt64KiBInTotal() {
         val properties = (0 until 10).associate { "key$it" to "p".repeat(20_000) }
-        val capped = FieldCap.capProperties(properties)
-        assertTrue(capped.entries.sumOf { FieldCap.utf8Length(it.key) + FieldCap.utf8Length(it.value) } <= 64 * 1024)
-        assertTrue(capped.values.any { it.endsWith(" …[truncated]") })
+        val capped = EventProperties.cap(EventValues.properties(properties))
+        assertTrue(size(capped) <= 64 * 1024)
+        assertTrue(capped.values.any { it.searchText().endsWith(" …[truncated]") })
 
         val log = EventLog()
         log.add(EventEntry.plain("big", properties))
         val logged = log.events.value.first()
-        assertTrue(logged.declaredProperties.entries.sumOf { FieldCap.utf8Length(it.key) + FieldCap.utf8Length(it.value) } <= 64 * 1024)
-        assertTrue(logged.sentProperties.entries.sumOf { FieldCap.utf8Length(it.key) + FieldCap.utf8Length(it.value) } <= 64 * 1024)
+        assertTrue(size(logged.declaredProperties) <= 64 * 1024)
+        assertTrue(size(logged.sentProperties) <= 64 * 1024)
+    }
+
+    @Test
+    fun aContainerThatDoesNotFitIsCutAsJsonText() {
+        val properties = mapOf("list" to List(5) { "q".repeat(20_000) })
+        val capped = EventProperties.cap(EventValues.properties(properties))
+        val value = capped.getValue("list")
+        assertTrue(value is JsonValue.Str)
+        assertTrue(size(capped) <= 64 * 1024)
     }
 
     @Test
     fun smallMapsAreUntouched() {
-        assertEquals(mapOf("a" to "1"), FieldCap.capProperties(mapOf("a" to "1")))
+        val small = EventValues.properties(mapOf("a" to 1, "b" to listOf("x")))
+        assertEquals(small, EventProperties.cap(small))
     }
 }

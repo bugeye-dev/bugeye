@@ -34,7 +34,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
-import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.CaptionText
@@ -48,7 +47,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.json.JSONObject
-import dev.bugeye.events.EventEntry
 
 internal const val LOG_PAGE_SIZE = 40
 
@@ -70,12 +68,7 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
         if (query.isBlank()) {
             events
         } else {
-            events.filter {
-                it.declaredName.contains(query, true) ||
-                    it.sentName.contains(query, true) ||
-                    (it.category?.contains(query, true) == true) ||
-                    it.destinations.any { d -> d.contains(query, true) }
-            }
+            events.filter { it.matches(query) }
         }
     }
 
@@ -216,7 +209,7 @@ internal fun EventDetailScreen(eventId: Long) {
             if (event.sentProperties.isEmpty()) {
                 CaptionText(text = "None", color = LogOnSurfaceMuted)
             } else {
-                event.sentProperties.forEach { (k, v) -> LogKeyValue(k, v) }
+                event.sentProperties.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
             }
         }
 
@@ -228,13 +221,13 @@ internal fun EventDetailScreen(eventId: Long) {
                 )
                 VGap.H8()
                 event.droppedProperties.forEach { key ->
-                    LogKeyValue(key, event.declaredProperties[key].orEmpty())
+                    LogKeyValue(key, event.declaredProperties[key]?.displayText().orEmpty())
                 }
             }
         }
 
         LogSection("Properties declared (${event.declaredProperties.size})") {
-            event.declaredProperties.forEach { (k, v) -> LogKeyValue(k, v) }
+            event.declaredProperties.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
         }
         VGap.H24()
     }
@@ -312,8 +305,10 @@ internal fun LogEmptyState(title: String, detail: String) {
 internal fun EventEntry.toShareableJson(): String = toSpecJson(masked = true).toString(2)
 
 /** A JSON dump of the registered global properties, masked by property name, for pasting into a bug report / chat. */
-internal fun Map<String, String>.toShareableJson(): String =
-    JSONObject(this.toSortedMap().mapValues { (key, value) -> if (Redactor.isSensitiveName(key)) Redactor.MASK else value }).toString(2)
+internal fun Map<String, JsonValue>.toShareableJson(): String =
+    JSONObject().also { out ->
+        EventProperties.mask(this).toSortedMap().forEach { (key, value) -> out.put(key, value.toJson()) }
+    }.toString(2)
 
 internal val logTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 internal val logDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)

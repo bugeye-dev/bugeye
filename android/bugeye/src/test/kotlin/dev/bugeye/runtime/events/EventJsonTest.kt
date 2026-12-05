@@ -1,8 +1,10 @@
 package dev.bugeye.runtime.events
 
-import dev.bugeye.events.EventEntry
 import dev.bugeye.runtime.privacy.Redactor
 import java.io.File
+import java.math.BigInteger
+import java.time.Instant
+import java.util.Date
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -17,7 +19,6 @@ class EventJsonTest {
         return JSONObject(File(dir, "fixtures/valid/$name.json").readText())
     }
 
-    /** Structural equality on parsed values; raw text differs (escaping, key order). */
     private fun similar(a: Any?, b: Any?): Boolean = when {
         a is JSONObject && b is JSONObject ->
             a.length() == b.length() && a.keys().asSequence().all { b.has(it) && similar(a.get(it), b.get(it)) }
@@ -30,24 +31,36 @@ class EventJsonTest {
 
     private fun strings(array: JSONArray) = (0 until array.length()).map { array.getString(it) }
 
+    private fun toKotlin(value: Any?): Any? = when (value) {
+        JSONObject.NULL -> null
+        is JSONObject -> value.keys().asSequence().associateWith { toKotlin(value.get(it)) }
+        is JSONArray -> (0 until value.length()).map { toKotlin(value.get(it)) }
+        else -> value
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun propertiesOf(json: JSONObject) = toKotlin(json) as Map<String, Any?>
+
     private fun entry(
         id: Long = 60,
         name: String = "purchase",
         sentName: String = name,
-        declared: Map<String, String> = emptyMap(),
-        sent: Map<String, String> = declared,
+        declared: Map<String, Any?> = emptyMap(),
+        sent: Map<String, Any?> = declared,
         destinations: List<String> = emptyList(),
         category: String? = null,
     ) = EventEntry(
         declaredName = name,
         sentName = sentName,
-        declaredProperties = declared,
-        sentProperties = sent,
+        declaredProperties = EventValues.properties(declared),
+        sentProperties = EventValues.properties(sent),
         destinations = destinations,
         category = category,
         id = id,
         timestampMillis = 1764900000000,
     )
+
+    private fun properties(json: JSONObject) = json.getJSONObject("properties")
 
     private fun parsedDocument(entries: List<EventEntry>, masked: Boolean) = JSONObject(EventJson.document(entries, masked))
 
@@ -67,68 +80,48 @@ class EventJsonTest {
     }
 
     @Test
-    fun twoEventsDocumentMatchesTheFixtureWhereTheModelCanExpressIt() {
-        // The Android model has string-only properties and always reports source "app", so the
-        // fixture's number `n: 1` becomes "1" and a `source` is added. Everything else must match.
+    fun twoEventsFixtureRoundTripsExceptForTheImpliedSource() {
         val expected = fixture("events.two-events")
-        val doc = parsedDocument(
-            listOf(
-                entry(id = 60, name = "open", declared = mapOf("n" to "1")),
-                entry(id = 61, name = "close").let { it.copy(timestampMillis = 1764900000005) },
-            ),
-            masked = true,
-        )
-        assertEquals(expected.getString("format"), doc.getString("format"))
-        assertEquals(expected.getInt("version"), doc.getInt("version"))
-        val want = expected.getJSONArray("events")
-        val got = doc.getJSONArray("events")
-        assertEquals(want.length(), got.length())
-        for (i in 0 until want.length()) {
-            val w = want.getJSONObject(i)
-            val g = got.getJSONObject(i)
-            assertEquals(w.getString("id"), g.getString("id"))
-            assertEquals(w.getLong("timestamp"), g.getLong("timestamp"))
-            assertEquals(w.getString("name"), g.getString("name"))
-            assertEquals(w.getJSONObject("properties").keyNames(), g.getJSONObject("properties").keyNames())
-            assertEquals("app", g.getString("source"))
-            assertFalse(g.has("deliveries"))
+        val events = expected.getJSONArray("events")
+        val entries = (0 until events.length()).map { index ->
+            val event = events.getJSONObject(index)
+            entry(
+                id = index + 60L,
+                name = event.getString("name"),
+                declared = propertiesOf(properties(event)),
+            ).copy(timestampMillis = event.getLong("timestamp"))
         }
-        assertEquals("1", got.getJSONObject(0).getJSONObject("properties").getString("n"))
+        val doc = parsedDocument(entries, masked = true)
+        val got = doc.getJSONArray("events")
+        for (i in 0 until got.length()) {
+            // An absent source means "app"; the writer states it.
+            assertEquals("app", got.getJSONObject(i).remove("source"))
+        }
+        assertTrue(doc.toString(), similar(expected, doc))
     }
 
     @Test
-    fun appEventWithDeliveriesMatchesTheFixtureWhereTheModelCanExpressIt() {
-        // analytics-b of the fixture: renamed, one property kept, two dropped.
+    fun appEventFixtureDeliveryToTheRenamingDestinationRoundTrips() {
         val want = fixture("event.app-with-deliveries")
+        val renamed = want.getJSONArray("deliveries").getJSONObject(1)
+        val sent = propertiesOf(renamed.getJSONObject("sentProperties"))
         val event = entry(
-            id = 60,
-            name = "purchase",
-            sentName = "Purchase",
-            declared = linkedMapOf("amount" to "19.99", "currency" to "EUR", "items" to "a,b", "gift" to "false", "coupon" to "null", "note" to "Café ☕"),
-            // The fixture lists only items and note as dropped, so the others are kept (its
-            // sentProperties shows just amount, which the mapper cannot also say).
-            sent = mapOf("amount" to "19.99", "currency" to "EUR", "gift" to "false", "coupon" to "null"),
-            destinations = listOf("analytics-b"),
-            category = "commerce",
+            name = want.getString("name"),
+            sentName = renamed.getString("sentName"),
+            declared = propertiesOf(properties(want)),
+            sent = sent,
+            destinations = listOf(renamed.getString("destination")),
+            category = want.getString("category"),
         ).toSpecJson(masked = true)
 
-        assertEquals(want.getString("id"), event.getString("id"))
-        assertEquals(want.getLong("timestamp"), event.getLong("timestamp"))
-        assertEquals(want.getString("name"), event.getString("name"))
+        assertTrue(event.toString(), similar(properties(want), properties(event)))
         assertEquals(want.getString("source"), event.getString("source"))
         assertEquals(want.getString("category"), event.getString("category"))
-        assertEquals(want.getJSONObject("properties").keyNames(), event.getJSONObject("properties").keyNames())
-        assertEquals("Café ☕", event.getJSONObject("properties").getString("note"))
-
-        val wantDelivery = want.getJSONArray("deliveries").getJSONObject(1)
         val delivery = event.getJSONArray("deliveries").getJSONObject(0)
-        assertEquals(wantDelivery.getString("destination"), delivery.getString("destination"))
-        assertEquals(wantDelivery.getString("status"), delivery.getString("status"))
-        assertEquals(wantDelivery.getString("sentName"), delivery.getString("sentName"))
-        assertEquals("19.99", delivery.getJSONObject("sentProperties").getString("amount"))
-        assertEquals(strings(wantDelivery.getJSONArray("droppedKeys")), strings(delivery.getJSONArray("droppedKeys")))
-        // The model has no per-delivery notes.
-        assertFalse(delivery.has("notes"))
+        assertEquals(renamed.getString("status"), delivery.getString("status"))
+        assertEquals(renamed.getString("sentName"), delivery.getString("sentName"))
+        assertTrue(similar(renamed.getJSONObject("sentProperties"), delivery.getJSONObject("sentProperties")))
+        assertEquals(strings(renamed.getJSONArray("droppedKeys")).toSet(), strings(delivery.getJSONArray("droppedKeys")).toSet())
     }
 
     // ---- deliveries ----
@@ -167,10 +160,10 @@ class EventJsonTest {
 
     @Test
     fun changedValueIsSentWithChangesAndListsSentProperties() {
-        val d = entry(declared = mapOf("a" to "1"), sent = mapOf("a" to "2"), destinations = listOf("x")).toSpecJson()
+        val d = entry(declared = mapOf("a" to 1), sent = mapOf("a" to 2), destinations = listOf("x")).toSpecJson()
             .getJSONArray("deliveries").getJSONObject(0)
         assertEquals("sentWithChanges", d.getString("status"))
-        assertEquals("2", d.getJSONObject("sentProperties").getString("a"))
+        assertEquals(2, d.getJSONObject("sentProperties").getInt("a"))
         assertFalse(d.has("droppedKeys"))
         assertFalse(d.has("sentName"))
     }
@@ -184,17 +177,6 @@ class EventJsonTest {
         assertEquals(setOf("a"), d.getJSONObject("sentProperties").keyNames())
     }
 
-    @Test
-    fun theModelNeverProducesNotSentOrNotes() {
-        // Documented limit: Android records only destinations an event went to, so `notSent` and
-        // delivery `notes` (in the spec) are not emitted.
-        val json = entry(name = "a", sentName = "b", declared = mapOf("k" to "v"), sent = emptyMap(), destinations = listOf("x")).toSpecJson()
-        val d = json.getJSONArray("deliveries").getJSONObject(0)
-        assertTrue(d.getString("status") in setOf("sent", "sentWithChanges"))
-        assertFalse(d.has("notes"))
-        assertFalse(json.has("meta"))
-    }
-
     // ---- source and category ----
 
     @Test
@@ -205,13 +187,89 @@ class EventJsonTest {
         assertEquals("commerce", entry(category = "commerce").toSpecJson().getString("category"))
     }
 
+    // ---- types and nesting ----
+
+    @Test
+    fun scalarsKeepTheirJsonType() {
+        val props = properties(entry(declared = mapOf("n" to 1, "d" to 19.99, "b" to true, "z" to null, "s" to "x", "big" to BigInteger("9007199254740993"))).toSpecJson())
+        assertEquals(1, props.get("n"))
+        assertEquals(19.99, props.getDouble("d"), 0.0)
+        assertEquals(true, props.get("b"))
+        assertTrue(props.isNull("z"))
+        assertEquals("x", props.get("s"))
+        assertEquals("9007199254740993", props.get("big").toString())
+    }
+
+    @Test
+    fun aFloatKeepsItsDecimalText() {
+        assertEquals(0.1, properties(entry(declared = mapOf("f" to 0.1f)).toSpecJson()).getDouble("f"), 0.0)
+    }
+
+    @Test
+    fun nonFiniteNumbersBecomeStrings() {
+        val props = properties(entry(declared = mapOf("a" to Double.NaN, "b" to Double.POSITIVE_INFINITY, "c" to Double.NEGATIVE_INFINITY, "d" to Float.NaN)).toSpecJson())
+        assertEquals("NaN", props.get("a"))
+        assertEquals("Infinity", props.get("b"))
+        assertEquals("-Infinity", props.get("c"))
+        assertEquals("NaN", props.get("d"))
+    }
+
+    @Test
+    fun datesAndInstantsAreIsoUtcWithMilliseconds() {
+        val props = properties(entry(declared = mapOf("date" to Date(1764928800123), "instant" to Instant.ofEpochMilli(1764928800000))).toSpecJson())
+        assertEquals("2025-12-05T10:00:00.123Z", props.get("date"))
+        assertEquals("2025-12-05T10:00:00.000Z", props.get("instant"))
+    }
+
+    @Test
+    fun collectionsAndArraysNest() {
+        val props = properties(entry(declared = mapOf("list" to listOf(1, "a", null), "map" to mapOf("k" to arrayOf(true)), "ints" to intArrayOf(1, 2))).toSpecJson())
+        assertEquals("[1,\"a\",null]", props.getJSONArray("list").toString())
+        assertEquals("""{"k":[true]}""", props.getJSONObject("map").toString())
+        assertEquals("[1,2]", props.getJSONArray("ints").toString())
+    }
+
+    @Test
+    fun anyOtherValueIsItsStringDescription() {
+        val props = properties(entry(declared = mapOf("thing" to StringBuilder("sb"), "c" to 'c')).toSpecJson())
+        assertEquals("sb", props.get("thing"))
+        assertEquals("c", props.get("c"))
+    }
+
+    @Test
+    fun nestingStopsAtFourLevelsAndTheRestIsJsonText() {
+        // Level 1 is the property value itself.
+        val level4 = mapOf("a" to mapOf("b" to mapOf("c" to mapOf("d" to 1))))
+        val kept = properties(entry(declared = mapOf("p" to level4)).toSpecJson())
+        assertEquals("""{"a":{"b":{"c":{"d":1}}}}""", kept.getJSONObject("p").toString())
+
+        val level5 = mapOf("a" to mapOf("b" to mapOf("c" to mapOf("d" to mapOf("e" to listOf(1, 2))))))
+        val cut = properties(entry(declared = mapOf("p" to level5)).toSpecJson())
+        val text = cut.getJSONObject("p").getJSONObject("a").getJSONObject("b").getJSONObject("c").get("d")
+        assertEquals("""{"e":[1,2]}""", text)
+    }
+
+    @Test
+    fun aCyclicStructureDoesNotRecurseForever() {
+        val loop = mutableMapOf<String, Any?>()
+        loop["self"] = loop
+        val props = properties(entry(declared = mapOf("loop" to loop)).toSpecJson())
+        assertTrue(props.has("loop"))
+    }
+
+    @Test
+    fun unicodeSurvivesTheDocumentRoundTrip() {
+        val doc = parsedDocument(listOf(entry(declared = mapOf("note" to "Café ☕ • done"))), masked = true)
+        assertEquals("Café ☕ • done", properties(doc.getJSONArray("events").getJSONObject(0)).getString("note"))
+    }
+
     // ---- masking ----
 
     private val secrets = mapOf("token" to "abc123", "password" to "hunter2", "sessionId" to "s-1", "plan" to "free", "screen" to "home")
 
     @Test
     fun maskedOutputReplacesSensitiveNamesOnly() {
-        val props = entry(declared = secrets).toSpecJson(masked = true).getJSONObject("properties")
+        val props = properties(entry(declared = secrets).toSpecJson(masked = true))
         for (key in listOf("token", "password", "sessionId")) {
             assertTrue(key, Redactor.isSensitiveName(key))
             assertEquals(key, Redactor.MASK, props.getString(key))
@@ -222,7 +280,7 @@ class EventJsonTest {
 
     @Test
     fun unmaskedOutputKeepsEverything() {
-        val props = entry(declared = secrets).toSpecJson(masked = false).getJSONObject("properties")
+        val props = properties(entry(declared = secrets).toSpecJson(masked = false))
         secrets.forEach { (k, v) -> assertEquals(k, v, props.getString(k)) }
     }
 
@@ -239,30 +297,64 @@ class EventJsonTest {
     @Test
     fun documentHonoursTheMaskFlag() {
         val entries = listOf(entry(declared = mapOf("token" to "abc123")))
-        val masked = parsedDocument(entries, true).getJSONArray("events").getJSONObject(0).getJSONObject("properties")
-        val raw = parsedDocument(entries, false).getJSONArray("events").getJSONObject(0).getJSONObject("properties")
+        val masked = properties(parsedDocument(entries, true).getJSONArray("events").getJSONObject(0))
+        val raw = properties(parsedDocument(entries, false).getJSONArray("events").getJSONObject(0))
         assertEquals(Redactor.MASK, masked.getString("token"))
         assertEquals("abc123", raw.getString("token"))
     }
 
-    // ---- types and nesting ----
-
     @Test
-    fun propertyValuesAreAlwaysJsonStringsAndNeverNested() {
-        // The Android model is Map<String, String>: numbers, booleans and null arrive as text, and
-        // a value that looks like JSON stays one string (so there is no nested masking to do).
-        val props = EventEntry.plain("e", mapOf("n" to 1, "b" to true, "z" to null, "obj" to """{"token":"t"}""")).toSpecJson(masked = true)
-            .getJSONObject("properties")
-        assertEquals("1", props.get("n"))
-        assertEquals("true", props.get("b"))
-        assertEquals("null", props.get("z"))
-        assertTrue(props.get("obj") is String)
-        assertEquals("""{"token":"t"}""", props.getString("obj"))
+    fun sensitiveKeysAreMaskedAtAnyDepth() {
+        val nested = mapOf("user" to mapOf("name" to "Ann", "credentials" to mapOf("password" to "hunter2")), "items" to listOf(mapOf("api_key" to "k-1", "sku" to "s")))
+        val props = properties(entry(declared = nested).toSpecJson(masked = true))
+        val user = props.getJSONObject("user")
+        assertEquals("Ann", user.getString("name"))
+        // "credentials" is a sensitive name too, so the whole object goes.
+        assertEquals(Redactor.MASK, user.getString("credentials"))
+        val item = props.getJSONArray("items").getJSONObject(0)
+        assertEquals(Redactor.MASK, item.getString("api_key"))
+        assertEquals("s", item.getString("sku"))
     }
 
     @Test
-    fun unicodeSurvivesTheDocumentRoundTrip() {
-        val doc = parsedDocument(listOf(entry(declared = mapOf("note" to "Café ☕ • done"))), masked = true)
-        assertEquals("Café ☕ • done", doc.getJSONArray("events").getJSONObject(0).getJSONObject("properties").getString("note"))
+    fun aContainerUnderASensitiveKeyIsReplacedWhole() {
+        val props = properties(entry(declared = mapOf("token" to mapOf("a" to 1), "authorization" to listOf("x", "y"))).toSpecJson(masked = true))
+        assertEquals(Redactor.MASK, props.get("token"))
+        assertEquals(Redactor.MASK, props.get("authorization"))
+    }
+
+    @Test
+    fun aStringHoldingJsonGoesThroughTheBodyRule() {
+        val props = properties(entry(declared = mapOf("payload" to """{"password":"hunter2","ok":true}""", "list" to listOf("""[{"token":"t"}]"""))).toSpecJson(masked = true))
+        val payload = JSONObject(props.getString("payload"))
+        assertEquals(Redactor.MASK, payload.getString("password"))
+        assertTrue(payload.getBoolean("ok"))
+        val inner = JSONArray(props.getJSONArray("list").getString(0)).getJSONObject(0)
+        assertEquals(Redactor.MASK, inner.getString("token"))
+    }
+
+    @Test
+    fun aDeepCollapsedContainerIsMaskedThroughItsJsonText() {
+        val deep = mapOf("a" to mapOf("b" to mapOf("c" to mapOf("d" to mapOf("password" to "hunter2")))))
+        val props = properties(entry(declared = mapOf("p" to deep)).toSpecJson(masked = true))
+        assertFalse(props.toString().contains("hunter2"))
+    }
+
+    @Test
+    fun aPlainStringThatIsNotJsonIsLeftAlone() {
+        val props = properties(entry(declared = mapOf("note" to "token is {not json")).toSpecJson(masked = true))
+        assertEquals("token is {not json", props.getString("note"))
+    }
+
+    // ---- search ----
+
+    @Test
+    fun searchMatchesStringifiedValuesAndKeys() {
+        val event = entry(declared = mapOf("count" to 42, "tags" to listOf("alpha", "beta"), "ok" to true))
+        assertTrue(event.matches("42"))
+        assertTrue(event.matches("BETA"))
+        assertTrue(event.matches("true"))
+        assertTrue(event.matches("tags"))
+        assertFalse(event.matches("gamma"))
     }
 }

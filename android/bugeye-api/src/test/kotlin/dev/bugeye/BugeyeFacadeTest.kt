@@ -3,7 +3,6 @@ package dev.bugeye
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.crashes.ErrorOutcome
-import dev.bugeye.events.EventEntry
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
@@ -47,7 +46,7 @@ class BugeyeFacadeTest {
             return AutoCloseable { listeners -= listener }
         }
 
-        override fun logEvent(entry: EventEntry) {
+        override fun logEvent(name: String, properties: Map<String, Any?>, destinations: List<String>) {
             events++
         }
 
@@ -57,7 +56,7 @@ class BugeyeFacadeTest {
         override fun recordExchange(exchange: HttpExchange) = Unit
         override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) = Unit
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
-        override fun setGlobalProperties(properties: Map<String, String>) = Unit
+        override fun setGlobalProperties(properties: Map<String, Any?>) = Unit
         override fun logCrash(entry: CrashEntry) {
             crashes += entry
         }

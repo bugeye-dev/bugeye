@@ -7,7 +7,8 @@ import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.crashes.CrashEntry
-import dev.bugeye.events.EventEntry
+import dev.bugeye.runtime.events.EventEntry
+import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.crashes.CrashLog
@@ -96,7 +97,7 @@ internal class BugeyeHub(private val application: Application, private val state
         eventLog.add(entry)
     }
 
-    override fun setGlobalProperties(properties: Map<String, String>) {
+    override fun setGlobalProperties(properties: Map<String, JsonValue>) {
         globalProperties.set(properties)
     }
 

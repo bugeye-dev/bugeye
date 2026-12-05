@@ -31,9 +31,10 @@ plugins {
     // Build-time only: renders KDoc into each javadoc jar.
     alias(libs.plugins.dokka) apply false
     alias(libs.plugins.binary.compatibility.validator)
+    alias(libs.plugins.spotless)
 }
 
-tasks.register<Delete>("clean") {
+tasks.named<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
 
@@ -143,4 +144,29 @@ configure(libraryProjects.map { project(it) }) {
 }
 apiValidation {
     ignoredProjects += listOf("sample")
+}
+
+spotless {
+    val ktlintVersion = libs.versions.ktlint.get()
+    // The repository-wide .editorconfig sits one level above this Gradle build.
+    val editorConfig = layout.projectDirectory.file("../.editorconfig").asFile
+    // Spotless ignores ktlint_code_style in .editorconfig, so it's repeated here.
+    val codeStyle = mapOf("ktlint_code_style" to "android_studio")
+    kotlin {
+        // The consumer build in compat-check is a separate Gradle build, so it is matched by path here.
+        target("**/*.kt")
+        targetExclude("**/build/**")
+        ktlint(ktlintVersion).setEditorConfigPath(editorConfig).editorConfigOverride(codeStyle)
+        // Code still wraps at 120; this only spares string literals and JSON fixtures that cannot be split.
+        suppressLintsFor { shortCode = "standard:max-line-length" }
+        // EntryNotification.kt holds LauncherNotification on purpose; a rename is not formatting.
+        suppressLintsFor { shortCode = "standard:filename" }
+        // MockBook keeps a private _loaded behind the public isLoaded.
+        suppressLintsFor { shortCode = "standard:backing-property-naming" }
+    }
+    kotlinGradle {
+        target("**/*.gradle.kts")
+        targetExclude("**/build/**")
+        ktlint(ktlintVersion).setEditorConfigPath(editorConfig).editorConfigOverride(codeStyle)
+    }
 }

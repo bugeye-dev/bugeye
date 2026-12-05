@@ -4,6 +4,8 @@ kotlin = "2.4.20"
 mavenPublish = "0.37.0"
 binaryCompatibilityValidator = "0.18.2"
 dokka = "2.3.0"
+spotless = "8.12.0"
+ktlint = "1.8.0"
 
 # Runtime dependencies are pinned to versions whose AARs need compileSdk 35 or lower and minSdk 21.
 compose = "1.9.5"
@@ -37,6 +39,7 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 binary-compatibility-validator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "binaryCompatibilityValidator" }
 dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
 
 [libraries]

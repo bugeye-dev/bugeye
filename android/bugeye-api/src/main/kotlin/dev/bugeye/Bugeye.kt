@@ -16,8 +16,11 @@ import java.util.concurrent.CopyOnWriteArrayList
  * Public entry point of the library.
  *
  * Add this artifact with `implementation` and the `bugeye` runtime with `debugImplementation`. In
- * a build without the runtime every call here is a cheap no-op, and [isEnabled] returns each
- * flag's declared default, so host code can call the facade unconditionally.
+ * a build without the runtime the tools-facing calls here (events, crashes, network, WebView
+ * records, [open]) are cheap no-ops, and [isEnabled] returns each flag's declared default, so host
+ * code can call the facade unconditionally. This artifact depends only on `androidx.annotation`
+ * and the Kotlin standard library; the launch-timing and WebView helpers it carries do their small
+ * jobs in every build.
  *
  * The runtime starts itself at process start through an `androidx.startup` initializer, in the
  * app's main process only (the process named after the package) and only in debuggable builds. In
@@ -28,6 +31,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * `androidx.startup.InitializationProvider` entry, and start it yourself from a debug source set.
  *
  * Registrations made before the runtime is attached are kept and handed over when it attaches.
+ * When no runtime is on the classpath (a release build), flag definitions are kept so their
+ * defaults keep working, and everything else (listeners, links, preference sources) is dropped,
+ * so nothing registered here can hold on to an `Activity`.
  */
 public object Bugeye {
 
@@ -36,7 +42,19 @@ public object Bugeye {
     @Volatile
     private var runtime: BugeyeRuntime? = null
 
+    /**
+     * Whether a runtime can ever attach, decided once: its startup initializer is on the classpath.
+     * Without it nothing but flag defaults is kept.
+     */
+    private val runtimePresent: Boolean
+        get() = runtimePresentCache ?: runCatching { Class.forName(RUNTIME_MARKER_CLASS) }.isSuccess
+            .also { runtimePresentCache = it }
+
+    @Volatile
+    private var runtimePresentCache: Boolean? = null
+
     private var pendingConfig: BugeyeConfig? = null
+    private val flagDefaults = HashMap<String, Boolean>()
     private val pendingFlags = LinkedHashMap<String, Flag>()
     private var pendingLinks: List<DevLink>? = null
     private var pendingPrefs: PrefsSource? = null
@@ -63,6 +81,7 @@ public object Bugeye {
     public fun attachRuntime(runtime: BugeyeRuntime) {
         synchronized(lock) {
             this.runtime = runtime
+            runtimePresentCache = true
             pendingConfig?.let(runtime::configure)
             if (pendingFlags.isNotEmpty()) runtime.registerFlags(pendingFlags.values.toList())
             pendingLinks?.let(runtime::setLinks)
@@ -161,7 +180,10 @@ public object Bugeye {
     /** Adds flags to the Flags screen. Registering a key twice replaces the earlier definition. */
     public fun registerFlags(vararg flags: Flag) {
         synchronized(lock) {
-            flags.forEach { pendingFlags[it.key] = it }
+            flags.forEach {
+                flagDefaults[it.key] = it.defaultEnabled
+                if (runtimePresent) pendingFlags[it.key] = it
+            }
             runtime?.registerFlags(flags.toList())
         }
     }
@@ -173,7 +195,7 @@ public object Bugeye {
     public fun isEnabled(key: String): Boolean {
         val current = runtime
         if (current != null) return current.isEnabled(key)
-        return synchronized(lock) { pendingFlags[key]?.defaultEnabled } ?: false
+        return synchronized(lock) { flagDefaults[key] } ?: false
     }
 
     /**
@@ -181,6 +203,7 @@ public object Bugeye {
      * is delivered while no runtime is attached.
      */
     public fun addFlagsListener(listener: FlagsListener): AutoCloseable {
+        if (!runtimePresent) return AutoCloseable { }
         val registration = FlagsRegistration(listener)
         synchronized(lock) {
             flagRegistrations += registration
@@ -193,6 +216,7 @@ public object Bugeye {
 
     /** Supplies the list shown by the link launcher. Each entry is opened as an `ACTION_VIEW` intent. */
     public fun setLinks(links: List<DevLink>) {
+        if (!runtimePresent) return
         synchronized(lock) {
             pendingLinks = links
             runtime?.setLinks(links)
@@ -203,6 +227,7 @@ public object Bugeye {
 
     /** Supplies the key-value store shown by the preferences editor. */
     public fun setPrefsSource(source: PrefsSource) {
+        if (!runtimePresent) return
         synchronized(lock) {
             pendingPrefs = source
             runtime?.setPrefsSource(source)
@@ -236,6 +261,22 @@ public object Bugeye {
     public fun recordLaunchSample(sample: LaunchSample) {
         runtime?.recordLaunchSample(sample)
     }
+
+    /** Back to the state of a fresh process, with [runtimePresent] decided by the test. */
+    internal fun resetForTest(runtimePresent: Boolean) {
+        synchronized(lock) {
+            runtime = null
+            runtimePresentCache = runtimePresent
+            pendingConfig = null
+            flagDefaults.clear()
+            pendingFlags.clear()
+            pendingLinks = null
+            pendingPrefs = null
+            flagRegistrations.clear()
+        }
+    }
+
+    private const val RUNTIME_MARKER_CLASS = "dev.bugeye.runtime.launcher.BugeyeStartup"
 
     private class FlagsRegistration(private val listener: FlagsListener) : AutoCloseable {
         private var handle: AutoCloseable? = null

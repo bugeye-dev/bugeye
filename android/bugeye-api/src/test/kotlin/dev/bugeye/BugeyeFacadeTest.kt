@@ -10,10 +10,12 @@ import dev.bugeye.network.HttpExchange
 import dev.bugeye.startup.LaunchSample
 import dev.bugeye.storage.PrefsSource
 import dev.bugeye.webview.WebVisit
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class BugeyeFacadeTest {
@@ -22,6 +24,7 @@ class BugeyeFacadeTest {
         var receivedConfig: BugeyeConfig? = null
         val receivedFlags = mutableListOf<Flag>()
         var receivedLinks: List<DevLink>? = null
+        var receivedPrefs: PrefsSource? = null
         val listeners = mutableListOf<FlagsListener>()
         var events = 0
 
@@ -54,14 +57,51 @@ class BugeyeFacadeTest {
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun setGlobalProperties(properties: Map<String, String>) = Unit
         override fun logCrash(entry: CrashEntry) = Unit
-        override fun setPrefsSource(source: PrefsSource) = Unit
+        override fun setPrefsSource(source: PrefsSource) {
+            receivedPrefs = source
+        }
         override fun recordWebVisit(visit: WebVisit) = Unit
         override fun recordWebStorage(key: String, value: String) = Unit
         override fun recordWebNavigation(url: String, phase: WebVisit.Phase) = Unit
         override fun recordLaunchSample(sample: LaunchSample) = Unit
     }
 
-    // The facade is a process-wide singleton, so the before and after of attaching live in one test.
+    @Before
+    fun resetFacade() = Bugeye.resetForTest(runtimePresent = true)
+
+    @After
+    fun cleanUp() = Bugeye.resetForTest(runtimePresent = true)
+
+    @Test
+    fun withoutARuntimeOnTheClasspathOnlyFlagDefaultsAreKept() {
+        Bugeye.resetForTest(runtimePresent = false)
+        val on = Flag(key = "on", title = "On", defaultEnabled = true)
+        Bugeye.registerFlags(on, Flag(key = "off", title = "Off"))
+        Bugeye.setLinks(listOf(DevLink("Home", "app://home")))
+        Bugeye.setPrefsSource(object : PrefsSource {
+            override fun snapshot() = emptyMap<String, Any>()
+            override fun addListener(listener: (Map<String, Any>) -> Unit): AutoCloseable = AutoCloseable { }
+            override fun put(key: String, value: Any) = Unit
+            override fun remove(key: String) = Unit
+            override fun clear() = Unit
+        })
+        val registration = Bugeye.addFlagsListener { }
+        registration.close()
+
+        // Defaults still answer.
+        assertTrue(Bugeye.isEnabled(on))
+        assertTrue(Bugeye.isEnabled("on"))
+        assertFalse(Bugeye.isEnabled("off"))
+
+        // Nothing else was retained: a runtime that attaches later hears of none of it.
+        val runtime = FakeRuntime()
+        Bugeye.attachRuntime(runtime)
+        assertTrue(runtime.receivedFlags.isEmpty())
+        assertNull(runtime.receivedLinks)
+        assertNull(runtime.receivedPrefs)
+        assertTrue(runtime.listeners.isEmpty())
+    }
+
     @Test
     fun isInertWithoutARuntimeAndReplaysRegistrationsOnAttach() {
         val on = Flag(key = "on", title = "On", defaultEnabled = true)

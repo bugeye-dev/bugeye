@@ -7,10 +7,10 @@ public final class dev/bugeye/Bugeye {
 	public static final fun isEnabled (Ljava/lang/String;)Z
 	public static final fun isInstalled ()Z
 	public static final fun leaveBreadcrumb (Ljava/lang/String;)V
-	public static final fun logCrash (Ldev/bugeye/crashes/CrashEntry;)V
-	public static final fun logCrash (Ljava/lang/Throwable;)V
-	public static final fun logCrash (Ljava/lang/Throwable;Ldev/bugeye/crashes/CrashEntry$Outcome;)V
-	public static synthetic fun logCrash$default (Ljava/lang/Throwable;Ldev/bugeye/crashes/CrashEntry$Outcome;ILjava/lang/Object;)V
+	public static final fun logError (Ljava/lang/Throwable;)V
+	public static final fun logError (Ljava/lang/Throwable;Ldev/bugeye/crashes/ErrorOutcome;)V
+	public static final fun logError (Ljava/lang/Throwable;Ldev/bugeye/crashes/ErrorOutcome;Ljava/lang/String;)V
+	public static synthetic fun logError$default (Ljava/lang/Throwable;Ldev/bugeye/crashes/ErrorOutcome;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun logEvent (Ldev/bugeye/events/EventEntry;)V
 	public static final fun logEvent (Ljava/lang/String;)V
 	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;)V
@@ -101,6 +101,14 @@ public final class dev/bugeye/crashes/CrashEntry$Outcome : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ldev/bugeye/crashes/CrashEntry$Outcome;
 	public static fun values ()[Ldev/bugeye/crashes/CrashEntry$Outcome;
+}
+
+public final class dev/bugeye/crashes/ErrorOutcome : java/lang/Enum {
+	public static final field REPORTED Ldev/bugeye/crashes/ErrorOutcome;
+	public static final field SUPPRESSED Ldev/bugeye/crashes/ErrorOutcome;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/bugeye/crashes/ErrorOutcome;
+	public static fun values ()[Ldev/bugeye/crashes/ErrorOutcome;
 }
 
 public final class dev/bugeye/events/EventEntry {

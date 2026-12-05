@@ -45,7 +45,7 @@ public class JavaInteropTest {
         Bugeye.logEvent("opened");
         Bugeye.logEvent("opened", properties);
         Bugeye.setGlobalProperties(properties);
-        Bugeye.logCrash(new IllegalStateException("handled"));
+        Bugeye.logError(new IllegalStateException("handled"));
         Bugeye.leaveBreadcrumb("tapped");
         Bugeye.open();
         assertFalse(Bugeye.isInstalled());

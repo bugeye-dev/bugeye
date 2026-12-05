@@ -141,8 +141,8 @@ enum LegacyMigration {
         let navigations: [Step]?
 
         var visit: WebVisit {
-            let phases: [String: NavigationPhase] = ["requested": .requested, "committed": .committed,
-                                                    "finished": .finished, "openedInSafari": .openedInSafari]
+            let phases: [String: NavigationPhase] = ["requested": .started, "committed": .committed,
+                                                    "finished": .finished, "openedInSafari": .openedExternally]
             let writes: [WebVisit.StorageWrite] = (localStorage ?? []).compactMap {
                 guard let op = StorageOperation(rawValue: $0.operation) else { return nil }
                 return WebVisit.StorageWrite(operation: op, key: $0.key, value: $0.value, timestamp: $0.timestamp)

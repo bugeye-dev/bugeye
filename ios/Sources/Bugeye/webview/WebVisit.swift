@@ -4,11 +4,9 @@ import WebKit
 
 enum StorageOperation: String { case set, remove, clear }
 
-enum NavigationPhase: String {
+enum NavigationPhase: String, CaseIterable {
     /// Main-frame navigation the web view allowed (the initial load, a link, a redirect).
-    case requested
-    /// Refused in-app and handed to Safari instead.
-    case openedInSafari
+    case started
     case committed
     case finished
     /// The server redirected the main frame.
@@ -17,27 +15,12 @@ enum NavigationPhase: String {
     case blocked
     /// The page changed its URL without loading (`pushState`, hash change).
     case historyUpdated
+    /// Refused in-app and handed to Safari instead.
+    case openedExternally
 
-    /// The spec v1 `phase` name.
-    var specName: String {
-        switch self {
-        case .requested: return "started"
-        case .openedInSafari: return "openedExternally"
-        case .committed: return "committed"
-        case .finished: return "finished"
-        case .redirected: return "redirected"
-        case .blocked: return "blocked"
-        case .historyUpdated: return "historyUpdated"
-        }
-    }
+    var specName: String { rawValue }
 
-    init?(specName: String) {
-        guard let phase = Self.all.first(where: { $0.specName == specName }) else { return nil }
-        self = phase
-    }
-
-    private static let all: [NavigationPhase] = [.requested, .openedInSafari, .committed, .finished,
-                                                 .redirected, .blocked, .historyUpdated]
+    init?(specName: String) { self.init(rawValue: specName) }
 }
 
 struct WebVisit: Identifiable, Equatable {

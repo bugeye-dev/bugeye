@@ -300,8 +300,8 @@ struct WebVisitDetailView: View {
 
     private static func label(_ phase: NavigationPhase) -> String {
         switch phase {
-        case .requested: return "requested"
-        case .openedInSafari: return "to Safari"
+        case .started: return "started"
+        case .openedExternally: return "to Safari"
         case .committed: return "committed"
         case .finished: return "finished"
         case .redirected: return "redirected"
@@ -312,8 +312,8 @@ struct WebVisitDetailView: View {
 
     private static func color(_ phase: NavigationPhase) -> Color {
         switch phase {
-        case .requested: return BugeyeTheme.textSecondary
-        case .openedInSafari: return BugeyeTheme.error
+        case .started: return BugeyeTheme.textSecondary
+        case .openedExternally: return BugeyeTheme.error
         case .committed: return Color.indigo
         case .finished: return BugeyeTheme.success
         case .redirected: return BugeyeTheme.textSecondary

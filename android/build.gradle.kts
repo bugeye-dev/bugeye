@@ -10,6 +10,8 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import kotlinx.validation.KotlinApiBuildTask
 import kotlinx.validation.KotlinApiCompareTask
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
+import org.jetbrains.dokka.gradle.DokkaExtension
 
 buildscript {
     repositories {
@@ -26,6 +28,8 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.compose) apply false
     alias(libs.plugins.maven.publish) apply false
+    // Build-time only: renders the KDoc into each library's javadoc jar. Not a dependency of any artifact.
+    alias(libs.plugins.dokka) apply false
     alias(libs.plugins.binary.compatibility.validator)
 }
 
@@ -41,6 +45,7 @@ configure(libraryProjects.map { project(it) }) {
     fun versionOf(name: String): String = catalog.findVersion(name).get().requiredVersion
 
     pluginManager.apply("com.vanniktech.maven.publish")
+    pluginManager.apply("org.jetbrains.dokka")
 
     pluginManager.withPlugin("com.android.library") {
         extensions.configure<LibraryExtension> {
@@ -108,10 +113,35 @@ configure(libraryProjects.map { project(it) }) {
             tasks.named("check") { dependsOn(apiCheck) }
         }
 
+        // AGP's built-in Kotlin registers no source set Dokka can see, so point it at the sources.
+        extensions.configure<DokkaExtension> {
+            dokkaSourceSets.register("main") {
+                sourceRoots.from(layout.projectDirectory.dir("src/main/kotlin"))
+                // The release compile classpath: the Kotlin standard library, android.jar and annotations.
+                classpath.from(provider { (tasks.getByName("compileReleaseKotlin") as KotlinCompile).libraries })
+            }
+        }
+
         extensions.configure<MavenPublishBaseExtension> {
-            configure(AndroidSingleVariantLibrary(JavadocJar.Empty(), SourcesJar.Sources(), "release"))
+            configure(
+                AndroidSingleVariantLibrary(JavadocJar.Dokka("dokkaGeneratePublicationHtml"), SourcesJar.Sources(), "release")
+            )
             publishToMavenCentral()
             if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
+        }
+
+        // A release version published to a remote repository without a signing key would only fail
+        // at Maven Central, after the upload. Fail here, before anything is sent.
+        val signingConfigured = providers.gradleProperty("signingInMemoryKey").isPresent
+        val releaseVersion = !project.version.toString().endsWith("-SNAPSHOT")
+        val artifactName = project.name
+        tasks.withType<PublishToMavenRepository>().configureEach {
+            doFirst {
+                check(signingConfigured || !releaseVersion) {
+                    "Refusing to publish $artifactName as a release version without signing. " +
+                        "Set the signingInMemoryKey (and password) Gradle properties, or publish a -SNAPSHOT version."
+                }
+            }
         }
     }
 }

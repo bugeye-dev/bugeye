@@ -18,10 +18,11 @@ import org.json.JSONObject
 /**
  * The crash log (`crashes.jsonl`, spec `bugeye/crash-log`).
  *
- * All state lives on [BugeyeStorage]'s I/O thread; [records] is the published view, newest first.
+ * All state lives on [BugeyeStorage]'s critical lane (its own thread, apart from the bulk stores,
+ * so a backlog of web trail writes cannot delay it); [records] is the published view, newest first.
  * An uncaught exception is recorded microseconds before the process is torn down, so that one
  * write ([record] with `synchronous = true`) waits until the line is on disk. Everything else is
- * queued.
+ * queued on the same lane.
  *
  * Append-only, with an atomic temp-and-rename rewrite once the log outgrows [CAPACITY] or a corrupt
  * line was found. Eviction follows [CrashTrimPolicy].
@@ -57,14 +58,14 @@ internal class CrashLog(
 
     private val file: SpecFile by lazy { newFile(dir.file(FILE_NAME)) }
 
-    /** On the I/O thread only. Newest first, mirrors the file. */
+    /** On the critical lane only. Newest first, mirrors the file. */
     private var persisted: List<Line> = emptyList()
 
-    /** On the I/O thread only. True when the file holds more than [CAPACITY] lines or a corrupt one. */
+    /** On the critical lane only. True when the file holds more than [CAPACITY] lines or a corrupt one. */
     private var needsRewrite = false
 
     init {
-        BugeyeStorage.post { load() }
+        BugeyeStorage.postCritical { load() }
     }
 
     /** Records what the host handed over; see [record]. */
@@ -79,12 +80,12 @@ internal class CrashLog(
         if (synchronous) {
             BugeyeStorage.sync { apply(entry) }
         } else {
-            BugeyeStorage.post { apply(entry) }
+            BugeyeStorage.postCritical { apply(entry) }
         }
     }
 
     fun clear() {
-        BugeyeStorage.post {
+        BugeyeStorage.postCritical {
             persisted = emptyList()
             needsRewrite = false
             file.remove()

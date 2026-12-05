@@ -10,6 +10,7 @@ import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.UnknownContentException
+import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchSample
 import java.io.File
@@ -93,6 +94,7 @@ internal class LaunchStats(
     private val dir: StorageDir,
     private val legacyFile: (() -> File?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
+    coalesceMs: Long = COALESCE_MS,
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
@@ -113,23 +115,32 @@ internal class LaunchStats(
     /** Why changes are not saved, or null. Shown on the Launch screen. */
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
+    private val writer = WriteCoalescer(coalesceMs) {
+        file.writeDocument(documentOf(onDisk))
+        readOnly.update(file)
+    }
+
     init {
         BugeyeStorage.post { load() }
     }
+
+    /** Writes pending changes now (the app is going to the background). Any thread, not blocking. */
+    fun flush() = writer.flush()
 
     fun add(sample: LaunchSample) {
         if (sample.durationMillis < 0) return
         val record = LaunchRecord.of(sample)
         BugeyeStorage.post {
             onDisk = trimmed(onDisk + record)
-            file.writeDocument(documentOf(onDisk))
             _samples.value = viewOf(onDisk)
+            writer.markDirty()
         }
     }
 
     fun clear() {
         _samples.value = viewOf(emptyList())
         BugeyeStorage.post {
+            writer.discard()
             onDisk = emptyList()
             _samples.value = viewOf(emptyList())
             file.remove()
@@ -153,6 +164,9 @@ internal class LaunchStats(
         const val FILE_NAME = "launch-stats.json"
         const val LEGACY_FILE_NAME = "bugeye_launch_stats.json"
         const val MAX_SAMPLES = 11
+
+        /** Changes within this window go out as one write. */
+        const val COALESCE_MS = 1_000L
 
         private val ROOT_KEYS = setOf("format", "version", "samples")
 

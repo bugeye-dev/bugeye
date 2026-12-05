@@ -1,11 +1,14 @@
 package dev.bugeye.runtime.crashes
 
 import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.ReadOnlyReason
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -203,6 +206,25 @@ class CrashLogTest {
         settle()
         assertFalse(file.readText().contains("from a newer build"))
         assertEquals(201, file.readLines().size)
+    }
+
+    @Test
+    fun aCrashWrittenSynchronouslyIsNotDelayedByABacklogOnTheBulkLane() {
+        val release = CountDownLatch(1)
+        BugeyeStorage.post { release.await(20, TimeUnit.SECONDS) }
+        try {
+            val log = log()
+            val started = System.nanoTime()
+            log.add(
+                CrashEntry(CrashEntry.Kind.UNCAUGHT, "Boom", "bang", "trace", "main", CrashEntry.Outcome.FATAL),
+                synchronous = true,
+            )
+            val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+            assertTrue("took $tookMs ms behind a blocked bulk lane", tookMs < 2_000)
+            assertEquals("Boom", JSONObject(file.readLines().last()).getString("type"))
+        } finally {
+            release.countDown()
+        }
     }
 
     @Test

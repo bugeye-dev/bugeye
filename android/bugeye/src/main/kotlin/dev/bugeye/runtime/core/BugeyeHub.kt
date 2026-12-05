@@ -44,8 +44,13 @@ internal class BugeyeHub(private val application: Application, private val state
     val prefsSource: StateFlow<PrefsSource?> get() = state.prefsSource
     val config: BugeyeConfig get() = state.config
 
+    private val entryPoints = EntryPoints(application, onBackground = ::flushStores)
 
-    private val entryPoints = EntryPoints(application)
+    /** The app left the foreground: write what the coalescing stores still hold. */
+    private fun flushStores() {
+        webTrail.flush()
+        launchStats.flush()
+    }
 
     override fun start() {
         instance = this

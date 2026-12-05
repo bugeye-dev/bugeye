@@ -1,13 +1,19 @@
 package dev.bugeye.runtime.startup
 
+import dev.bugeye.runtime.persist.FileOps
+import dev.bugeye.runtime.persist.LiveFileOps
+import dev.bugeye.runtime.persist.ReadOnlyReason
+import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchSample
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -18,7 +24,7 @@ class LaunchStatsTest {
     val folder = TemporaryFolder()
 
     private val file get() = File(folder.root, "launch-stats.json")
-    private fun stats() = LaunchStats(StorageDir { folder.root })
+    private fun stats() = LaunchStats(StorageDir { folder.root }, coalesceMs = 0)
 
     @Test
     fun samplesAreAFlatOldestFirstListUsingTheSpecMetricNames() {
@@ -77,5 +83,46 @@ class LaunchStatsTest {
         assertEquals(listOf(800L, 900L), stats.samples.value.getValue(LaunchMetric.COLD_START).map { it.durationMillis })
         // The flag the screen does not show is kept on disk.
         assertEquals(true, JSONObject(file.readText()).getJSONArray("samples").getJSONObject(0).getBoolean("prewarmed"))
+    }
+
+    // ---- Write load, not understood ----
+
+    private class CountingOps : FileOps {
+        val replaces = AtomicInteger()
+        override fun writeTemp(data: ByteArray, temp: File) = LiveFileOps.writeTemp(data, temp)
+        override fun replace(temp: File, target: File) {
+            replaces.incrementAndGet()
+            LiveFileOps.replace(temp, target)
+        }
+    }
+
+    @Test
+    fun aThousandSamplesAreAHandfulOfWrites() {
+        val ops = CountingOps()
+        val stats = LaunchStats(StorageDir { folder.root }, newFile = { SpecFile(it, LaunchStats.FORMAT, ops) })
+        repeat(1_000) { stats.add(LaunchSample(LaunchMetric.HOT_START, 100L + it, 1_000L + it)) }
+        stats.flush()
+        settle()
+        assertTrue("${ops.replaces.get()} writes", ops.replaces.get() in 1..3)
+        val samples = JSONObject(file.readText()).getJSONArray("samples")
+        assertEquals(LaunchStats.MAX_SAMPLES, samples.length())
+        assertEquals(1_099L, samples.getJSONObject(samples.length() - 1).getLong("durationMs"))
+        // The screen sees every sample at once, not after the write.
+        assertEquals(LaunchStats.MAX_SAMPLES, stats.samples.value.getValue(LaunchMetric.HOT_START).size)
+    }
+
+    @Test
+    fun anUnknownMetricKeepsTheFileAsItIsAndShowsTheNotice() {
+        val text = """{"format":"bugeye/launch-stats","version":1,"samples":[{"metric":"coldStart","durationMs":5,"timestamp":1},{"metric":"gpuWarmup","durationMs":7,"timestamp":2}]}"""
+        file.writeText(text)
+        val stats = stats()
+        settle()
+        assertEquals(1, stats.samples.value.getValue(LaunchMetric.COLD_START).size)
+        assertEquals(ReadOnlyReason.UNKNOWN_CONTENT, stats.readOnlyReason.value)
+        stats.add(LaunchSample(LaunchMetric.WARM_START, 1, 3))
+        stats.flush()
+        settle()
+        assertEquals(text, file.readText())
+        assertEquals(1, stats.samples.value.getValue(LaunchMetric.WARM_START).size)
     }
 }

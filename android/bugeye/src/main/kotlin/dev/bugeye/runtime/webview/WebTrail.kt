@@ -10,6 +10,7 @@ import dev.bugeye.runtime.persist.ReadOnlyState
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
+import dev.bugeye.runtime.persist.WriteCoalescer
 import dev.bugeye.webview.WebVisit
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,8 +25,9 @@ import org.json.JSONObject
  *
  * Persisted, unlike the network and analytics buffers, so a host that relaunches itself does not
  * throw away exactly the session being investigated. The in-memory sessions update at once; the
- * file is rewritten whole on the I/O thread (a session keeps growing after it is first recorded)
- * and only ever holds masked data: no auth token, no payload, URLs, attribute values and storage
+ * file is rewritten whole on the I/O thread (a session keeps growing after it is first recorded),
+ * at most about once a second however many events arrive, and when the app goes to the background
+ * ([flush]). It only ever holds masked data: no auth token, no payload, URLs, attribute values and storage
  * values masked by [dev.bugeye.runtime.privacy.Redactor]. Migrating the legacy file scrubs it the
  * same way, and the legacy file is deleted on every start once the new one exists.
  */
@@ -33,6 +35,7 @@ internal class WebTrail(
     private val dir: StorageDir,
     private val legacyFile: (() -> File?)? = null,
     private val newFile: (File) -> SpecFile = { SpecFile(it, FORMAT) },
+    coalesceMs: Long = COALESCE_MS,
 ) {
     constructor(context: Context) : this(
         dir = StorageDir(context),
@@ -55,9 +58,14 @@ internal class WebTrail(
     /** Why changes are not saved, or null. Shown on the Web screen. */
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
+    private val writer = WriteCoalescer(coalesceMs) { writeNow() }
+
     init {
         BugeyeStorage.post { load() }
     }
+
+    /** Writes pending changes now (the app is going to the background). Any thread, not blocking. */
+    fun flush() = writer.flush()
 
     fun open(incoming: WebVisit) {
         val session = WebSession(
@@ -72,7 +80,7 @@ internal class WebTrail(
             timestampMillis = incoming.timestampMillis,
         )
         synchronized(lock) { _sessions.value = (listOf(session) + _sessions.value).take(MAX_SESSIONS) }
-        persist()
+        writer.markDirty()
     }
 
     /**
@@ -108,6 +116,7 @@ internal class WebTrail(
     fun clear() {
         synchronized(lock) { _sessions.value = emptyList() }
         BugeyeStorage.post {
+            writer.discard()
             onDisk = emptyList()
             file.remove()
             readOnly.update(file)
@@ -125,23 +134,22 @@ internal class WebTrail(
             _sessions.value = listOf(updated) + current.drop(1)
             true
         }
-        if (changed) persist()
+        if (changed) writer.markDirty()
     }
 
     /**
-     * Whole-file rewrite off the calling thread, in order, so a slow write never stalls a page
-     * load. Masking happens here too, so no secret reaches the queue's copy either.
+     * Whole-file rewrite on the I/O thread, from the sessions as they are now (not a snapshot taken
+     * when the change happened), so a burst of changes is one write. Masking happens here too, so
+     * no secret reaches the queue's copy either.
      */
-    private fun persist() {
-        val snapshot = _sessions.value
-        BugeyeStorage.post {
-            val masked = snapshot.map { it.persistable() }
-            // Visits still on disk that this process has not seen (a write racing the first load)
-            // stay, older than everything in the snapshot.
-            val known = masked.mapTo(HashSet()) { it.id }
-            onDisk = (masked + onDisk.filter { it.id !in known }).take(MAX_SESSIONS)
-            file.writeDocument(documentOf(onDisk.asReversed()))
-        }
+    private fun writeNow() {
+        val masked = _sessions.value.map { it.persistable() }
+        // Visits still on disk that this process has not seen (a write racing the first load)
+        // stay, older than everything in memory.
+        val known = masked.mapTo(HashSet()) { it.id }
+        onDisk = (masked + onDisk.filter { it.id !in known }).take(MAX_SESSIONS)
+        file.writeDocument(documentOf(onDisk.asReversed()))
+        readOnly.update(file)
     }
 
     private fun load() {
@@ -170,6 +178,9 @@ internal class WebTrail(
         const val LEGACY_FILE_NAME = "bugeye_web_trail.json"
         const val MAX_SESSIONS = 20
         const val MAX_ENTRIES_PER_SESSION = 200
+
+        /** Changes within this window go out as one write. */
+        const val COALESCE_MS = 1_000L
 
         private val ROOT_KEYS = setOf("format", "version", "visits")
 

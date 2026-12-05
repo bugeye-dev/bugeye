@@ -84,6 +84,8 @@ Bugeye.leaveBreadcrumb("opened cart")
 let observation = Bugeye.addFlagsListener { refresh() }  // keep it while you listen
 ```
 
+A runnable app that uses every feature is in [`ios/Example`](ios/Example).
+
 `Bugeye.install` does nothing in App Store builds unless the config sets `allowsAppStoreBuilds`.
 Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`.
 

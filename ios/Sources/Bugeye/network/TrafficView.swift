@@ -24,11 +24,7 @@ struct TrafficView: View {
     }
 }
 
-// MARK: - Shared detail presentation
-
-/// The detail is presented as a cover rather than pushed with a NavigationLink. Traffic keeps
-/// arriving while the tools are open, so lists rebuild constantly, and a rebuilt row tears down
-/// the active NavigationLink — which pops you back to the list mid-inspection.
+// A cover, not a NavigationLink: live traffic rebuilds rows and would pop a pushed detail.
 struct SelectedExchange: Identifiable {
     let id: UUID
 }

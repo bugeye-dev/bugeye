@@ -5,8 +5,7 @@ enum PayloadState: Equatable {
     case captured(text: String, bytes: Int)
     case tooLarge(bytes: Int)
     case notReadable(reason: String)
-    /// Not text. `base64` holds the bytes when they were kept; the size is always known.
-    /// `reason` is `encoded: <name>` when the bytes are still content-encoded (`zstd`, ...).
+    /// `reason` is `encoded: <name>` when the bytes are still content-encoded.
     case binary(bytes: Int, base64: String?, reason: String? = nil)
 
     var byteCount: Int {
@@ -34,13 +33,11 @@ enum PayloadState: Equatable {
         return nil
     }
 
-    /// The bytes of a binary body that was kept, decoded from its base64.
     var binaryData: Data? {
         if case .binary(_, let base64?, _) = self { return Data(base64Encoded: base64) }
         return nil
     }
 
-    /// Bytes of text or base64 this state keeps in memory; what the traffic log budgets against.
     var heldBytes: Int {
         switch self {
         case .captured(let text, _): return text.utf8.count
@@ -50,20 +47,16 @@ enum PayloadState: Equatable {
     }
 }
 
-/// One header as sent or received: names keep their case, order and repeats are the caller's.
 struct HeaderPair: Equatable {
     var name: String
     var value: String
 
-    /// Pairs from a header dictionary. A dictionary has no order, so the pairs are sorted by name
-    /// (ignoring case) to stay stable from run to run.
+    // Sorted by name: a dictionary has no order.
     static func pairs(from fields: [String: String]) -> [HeaderPair] {
         fields.map { HeaderPair(name: $0.key, value: $0.value) }.sorted(by: nameOrder)
     }
 
-    /// Pairs from `HTTPURLResponse.allHeaderFields`. Foundation folds repeated headers into one
-    /// `, `-joined value; that value is kept, except `Set-Cookie`, which is split back into one
-    /// pair per cookie because its commas are not list separators.
+    // Foundation joins repeated headers with commas; Set-Cookie is split back because its commas aren't separators.
     static func pairs(fromResponseFields fields: [AnyHashable: Any]) -> [HeaderPair] {
         var result: [HeaderPair] = []
         for (key, value) in fields {
@@ -75,7 +68,7 @@ struct HeaderPair: Equatable {
                 result.append(HeaderPair(name: name, value: text))
             }
         }
-        // A stable sort: the cookies of one name keep their order.
+        // Stable sort keeps same-name cookies in order.
         return result.enumerated().sorted { lhs, rhs in
             if nameOrder(lhs.element, rhs.element) { return true }
             if nameOrder(rhs.element, lhs.element) { return false }
@@ -88,8 +81,7 @@ struct HeaderPair: Equatable {
         return left == right ? lhs.name < rhs.name : left < right
     }
 
-    /// Splits a folded `Set-Cookie` value. The comma that starts a new cookie is followed by
-    /// `name=`, unlike the comma inside an `Expires` date.
+    // A new cookie starts at a comma followed by `name=`; the comma in `Expires` doesn't.
     static func splitSetCookies(_ value: String) -> [String] {
         guard let boundary = try? NSRegularExpression(pattern: #",\s*(?=[^;,=\s]+=)"#) else { return [value] }
         var result: [String] = []
@@ -105,12 +97,10 @@ struct HeaderPair: Equatable {
 }
 
 extension Sequence where Element == HeaderPair {
-    /// The first value of the header `name`, ignoring case.
     func firstValue(of name: String) -> String? {
         first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
     }
 
-    /// Every value of the header `name`, ignoring case, in order.
     func values(of name: String) -> [String] {
         filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }.map(\.value)
     }
@@ -128,34 +118,25 @@ struct HttpExchange: Identifiable {
     let url: String
     let host: String
     let path: String
-    /// The request headers as the app set them. Foundation hands them over as a dictionary, so the
-    /// order is by name rather than wire order.
+    // Sorted by name, not wire order, since Foundation hands over a dictionary.
     var requestHeaders: [HeaderPair]
     let requestBody: PayloadState
     let startedAt: Date
 
     var state: State = .inFlight
     var statusCode: Int?
-    /// The response headers, repeats kept (`Set-Cookie` one pair per cookie).
     var responseHeaders: [HeaderPair] = []
-    /// The reason phrase of the status line, when known.
     var reasonPhrase: String?
     var responseBody: PayloadState = .absent
     var responseBytes: Int = 0
-    /// Total time, from the start until the response finished or failed.
     var durationMs: Int?
-    /// Time from the start until the response headers arrived. Nil when no response came.
     var timeToHeadersMs: Int?
     var errorDescription: String?
-    /// Name of the mock rule that served/failed/delayed this call; nil for untouched traffic.
     var mockRuleName: String?
-    /// Id of that rule, so the call can open it for editing (names are not unique).
     var mockRuleId: UUID?
-    /// True when the matching rule only delayed the call (pass-through), so it still hit the network.
     var mockReachedNetwork = false
     var injectedLatencyMs: Int = 0
-    /// A 3xx hop recorded on the way to the final response. It carries the ORIGINAL request, so it
-    /// would otherwise pair with the final row as a false duplicate/burst.
+    // A redirect hop carries the original request and would pair with the final call as a false duplicate.
     var isRedirectHop = false
 
     init(id: UUID = UUID(), request: URLRequest, requestBody: PayloadState, startedAt: Date = Date()) {
@@ -174,14 +155,11 @@ struct HttpExchange: Identifiable {
 
     var isMocked: Bool { mockRuleName != nil }
 
-    /// The first value of the request header `name`, ignoring case.
     func requestHeader(_ name: String) -> String? { requestHeaders.firstValue(of: name) }
 
-    /// The first value of the response header `name`, ignoring case.
     func responseHeader(_ name: String) -> String? { responseHeaders.firstValue(of: name) }
 
-    /// Derived from the Authorization header attached before the session saw
-    /// the request — the tag shows the capture point sits after auth.
+    // The capture point sits after auth, so the Authorization header is already attached.
     var authTag: String {
         guard let value = requestHeader("Authorization"), !value.isEmpty else { return "None" }
         if value.hasPrefix("Bearer ") { return "Bearer" }

@@ -12,10 +12,13 @@ import androidx.annotation.ColorInt
  * @property showNotification When true, a low-priority ongoing notification opens the tools. On
  * Android 13 and later it needs the `POST_NOTIFICATIONS` permission; without it the notification
  * is skipped and the Bugeye home screen offers a row to grant it.
+ * @property addAppShortcut When true, a dynamic launcher shortcut named "Bugeye" opens the tools.
+ * It is never added if the app already uses every dynamic shortcut slot.
  */
 public data class BugeyeConfig(
     @param:ColorInt @get:ColorInt val accent: Int? = null,
     val buildLabel: String? = null,
     val captureUncaughtExceptions: Boolean = true,
     val showNotification: Boolean = true,
+    val addAppShortcut: Boolean = true,
 )

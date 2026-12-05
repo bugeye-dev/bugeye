@@ -8,7 +8,7 @@ import android.os.Looper
 import dev.bugeye.BugeyeConfig
 
 /**
- * Every way into the tools besides calling `Bugeye.open`: the notification. Each follows its
+ * Every way into the tools besides calling `Bugeye.open`: the notification and the launcher shortcut. Each follows its
  * flag in [BugeyeConfig] and can be switched on or off while the app runs. Foreground tracking
  * uses plain activity lifecycle callbacks.
  */
@@ -40,9 +40,12 @@ internal class EntryPoints(private val application: Application) : Application.A
     }
 
     private fun applyNow(updated: BugeyeConfig) {
+        val previous = config
         config = updated
 
         if (updated.showNotification) LauncherNotification.post(application) else LauncherNotification.cancel(application)
+
+        if (updated.addAppShortcut) AppShortcut.add(application) else if (previous.addAppShortcut) AppShortcut.remove(application)
 
     }
 

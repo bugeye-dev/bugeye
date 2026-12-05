@@ -8,7 +8,7 @@ struct RootView: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Debug tools · \(BugeyeConfig.shared.badgeText)")
+                    Text("Debug tools · \(BugeyeHub.config.badgeText)")
                         .font(.footnote)
                         .foregroundColor(BugeyeTheme.textSecondary)
                         .padding(.bottom, 4)

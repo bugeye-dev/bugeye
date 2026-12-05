@@ -2,7 +2,11 @@ import SwiftUI
 
 /// Colour lookups used by every screen. Values come from the active `Palette`.
 enum BugeyeTheme {
-    static var palette: Palette { BugeyeConfig.shared.palette }
+    static var palette: Palette {
+        var palette = Palette.dark
+        palette.accent = BugeyeHub.config.accent
+        return palette
+    }
 
     static var background: Color { palette.background }
     static var surface: Color { palette.surface }

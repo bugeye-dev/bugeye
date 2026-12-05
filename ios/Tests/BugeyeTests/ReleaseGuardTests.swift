@@ -48,6 +48,20 @@ final class ReleaseGuardTests: XCTestCase {
         XCTAssertTrue(allowed(env(receipt: "receipt"), override: true))
     }
 
+    func testTheInstalledConfigDecidesTheAppStoreGuard() {
+        BugeyeHub.environmentProvider = { self.env(receipt: "receipt") }
+        Bugeye.install(BugeyeConfig())
+        XCTAssertFalse(BugeyeHub.isInstalled, "default config refuses an App Store build")
+        XCTAssertFalse(BugeyeHub.isAllowedInThisBuild)
+        BugeyeHub.resetForTesting()
+
+        BugeyeHub.environmentProvider = { self.env(receipt: "receipt") }
+        Bugeye.install { $0.allowsAppStoreBuilds = true; $0.badgeText = "QA" }
+        XCTAssertTrue(BugeyeHub.isInstalled, "the passed config overrides the guard")
+        XCTAssertTrue(BugeyeHub.isAllowedInThisBuild)
+        XCTAssertEqual(BugeyeHub.config.badgeText, "QA")
+    }
+
     func testRefusedInstallDoesNotStart() {
         XCTAssertFalse(BugeyeHub.install(environment: env(receipt: "receipt")))
         XCTAssertFalse(BugeyeHub.isInstalled)

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A link the host app registers with `Bugeye.setLinks(_:)`. `url` is a full URL or a URL
+/// A link the host app sets in `BugeyeConfig.links`. `url` is a full URL or a URL
 /// scheme prefix such as "myapp://home".
 public struct DevLink: Identifiable, Equatable {
     public var title: String

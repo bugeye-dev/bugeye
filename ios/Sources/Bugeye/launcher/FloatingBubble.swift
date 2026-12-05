@@ -121,7 +121,7 @@ final class FloatingBubble {
 
         // The badge text tells builds apart at a glance.
         let label = UILabel()
-        label.text = BugeyeConfig.shared.badgeText
+        label.text = BugeyeHub.config.badgeText
         label.font = .systemFont(ofSize: 9, weight: .semibold)
         label.textColor = .white
 

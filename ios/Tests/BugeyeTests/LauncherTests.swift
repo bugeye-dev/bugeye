@@ -10,15 +10,15 @@ final class LauncherTests: XCTestCase {
         let token = NotificationCenter.default.addObserver(forName: .bugeyeShakeDetected, object: nil, queue: nil) { _ in posted += 1 }
         defer { NotificationCenter.default.removeObserver(token) }
 
-        XCTAssertFalse(ShakeTrigger.notifyIfShake(.motionShake, isActive: false, opensOnShake: true))
+        XCTAssertFalse(ShakeTrigger.notifyIfShake(.motionShake, isActive: false, openOnShake: true))
         XCTAssertEqual(posted, 0)
-        XCTAssertTrue(ShakeTrigger.notifyIfShake(.motionShake, isActive: true, opensOnShake: true))
+        XCTAssertTrue(ShakeTrigger.notifyIfShake(.motionShake, isActive: true, openOnShake: true))
         XCTAssertEqual(posted, 1)
     }
 
     func testShakeRespectsOpensOnShakeAndMotionType() {
-        XCTAssertFalse(ShakeTrigger.notifyIfShake(.motionShake, isActive: true, opensOnShake: false))
-        XCTAssertFalse(ShakeTrigger.notifyIfShake(.none, isActive: true, opensOnShake: true))
+        XCTAssertFalse(ShakeTrigger.notifyIfShake(.motionShake, isActive: true, openOnShake: false))
+        XCTAssertFalse(ShakeTrigger.notifyIfShake(.none, isActive: true, openOnShake: true))
     }
 
     func testWindowOverrideIsInertWhenNotActive() {
@@ -35,8 +35,10 @@ final class LauncherTests: XCTestCase {
         ShakeTrigger.isActive = true
         UIWindow(frame: .zero).motionEnded(.motionShake, with: nil)
         XCTAssertEqual(posted, 1)
-        BugeyeConfig.shared.opensOnShake = false
-        defer { BugeyeConfig.shared.opensOnShake = true }
+        var config = BugeyeConfig()
+        config.openOnShake = false
+        BugeyeHub.config = config
+        defer { BugeyeHub.config = BugeyeConfig() }
         UIWindow(frame: .zero).motionEnded(.motionShake, with: nil)
         XCTAssertEqual(posted, 1)
     }

@@ -27,8 +27,8 @@ enum ShakeTrigger {
     @discardableResult
     static func notifyIfShake(_ motion: UIEvent.EventSubtype,
                               isActive: Bool = ShakeTrigger.isActive,
-                              opensOnShake: Bool = BugeyeConfig.shared.opensOnShake) -> Bool {
-        guard motion == .motionShake, isActive, opensOnShake else { return false }
+                              openOnShake: Bool = BugeyeHub.config.openOnShake) -> Bool {
+        guard motion == .motionShake, isActive, openOnShake else { return false }
         NotificationCenter.default.post(name: .bugeyeShakeDetected, object: nil)
         return true
     }
@@ -36,7 +36,7 @@ enum ShakeTrigger {
 
 extension UIWindow {
     // UIWindow is the last responder, so overriding here catches shakes no matter which view is focused.
-    // Inert unless Bugeye is installed and `BugeyeConfig.opensOnShake` is on.
+    // Inert unless Bugeye is installed and `BugeyeConfig.openOnShake` is on.
     open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         ShakeTrigger.notifyIfShake(motion)
         super.motionEnded(motion, with: event)

@@ -14,6 +14,15 @@ enum BugeyeHub {
 
     private static var installed = false
 
+    private static let configLock = NSLock()
+    private static var currentConfig = BugeyeConfig()
+
+    /// The config `install` was given (the defaults before that). Reads work from any thread.
+    static var config: BugeyeConfig {
+        get { configLock.lock(); defer { configLock.unlock() }; return currentConfig }
+        set { configLock.lock(); currentConfig = newValue; configLock.unlock() }
+    }
+
     /// True once `install()` has actually started Bugeye (not when it was refused).
     static var isInstalled: Bool { installed }
 
@@ -34,10 +43,9 @@ enum BugeyeHub {
     }
 
     /// Whether the release guard lets Bugeye run in this build. Every public `Bugeye` method checks
-    /// this first. The environment is cached; `allowsAppStoreBuilds` is read each time, so setting it
-    /// before the first call still takes effect.
+    /// this first. The environment is cached; `allowsAppStoreBuilds` is read from the current config each time.
     static var isAllowedInThisBuild: Bool {
-        ReleaseGuard.allowsInstall(in: environment, allowsAppStoreBuilds: BugeyeConfig.shared.allowsAppStoreBuilds)
+        ReleaseGuard.allowsInstall(in: environment, allowsAppStoreBuilds: config.allowsAppStoreBuilds)
     }
 
     // MARK: - Flag defaults in a refused build
@@ -62,6 +70,7 @@ enum BugeyeHub {
     static func resetForTesting() {
         installed = false
         refused = false
+        config = BugeyeConfig()
         environmentLock.lock()
         cachedEnvironment = nil
         environmentProvider = { .current }
@@ -73,7 +82,9 @@ enum BugeyeHub {
     }
 
     /// Call as early as possible, before the first network request is made.
-    static func install() {
+    static func install(config: BugeyeConfig) {
+        guard !installed else { return }
+        self.config = config
         install(environment: environment)
     }
 
@@ -83,7 +94,7 @@ enum BugeyeHub {
     static func install(environment: BuildEnvironment) -> Bool {
         guard !installed else { return true }
         guard ReleaseGuard.allowsInstall(in: environment,
-                                         allowsAppStoreBuilds: BugeyeConfig.shared.allowsAppStoreBuilds) else {
+                                         allowsAppStoreBuilds: config.allowsAppStoreBuilds) else {
             refuse()
             return false
         }
@@ -99,7 +110,7 @@ enum BugeyeHub {
         QuickActionTrigger.unregister()
         guard !refused else { return }
         refused = true
-        NSLog("Bugeye: not starting in an App Store build. Set BugeyeConfig.shared.allowsAppStoreBuilds = true to override.")
+        NSLog("Bugeye: not starting in an App Store build. Pass a BugeyeConfig with allowsAppStoreBuilds = true to Bugeye.install to override.")
     }
 
     private static func startEverything() {
@@ -107,12 +118,12 @@ enum BugeyeHub {
         // so their loads go first on the I/O queue, ahead of larger stores and migrations.
         _ = FlagBoard.shared
         _ = MockBook.shared
-        let config = BugeyeConfig.shared
+        let config = Self.config
         MachStats.recordMainThread()
         LaunchTimer.install()
         URLProtocol.registerClass(NetworkCapture.self)
         ShakeTrigger.start()
-        if config.showsFloatingBubble {
+        if config.showBubble {
             OverlayPresenter.shared.showFloatingButtonOnFirstActiveScene()
         }
         // After launch, so a handler installed by a crash reporter is chained to rather than replaced.

@@ -8,7 +8,7 @@ enum QuickActionTrigger {
     /// nothing to add to Info.plist. Appended after the app's own dynamic items, and skipped
     /// when the app already uses all four slots.
     static func register() {
-        let config = BugeyeConfig.shared
+        let config = BugeyeHub.config
         let item = UIApplicationShortcutItem(
             type: config.quickActionType,
             localizedTitle: "Bugeye",
@@ -27,7 +27,7 @@ enum QuickActionTrigger {
     /// Removes a quick action a previous build registered. Dynamic shortcuts persist across
     /// launches, so a build that no longer starts Bugeye must clear it.
     static func unregister() {
-        let types: Set<String> = [BugeyeConfig.shared.quickActionType, "dev.bugeye.open"]
+        let types: Set<String> = [BugeyeHub.config.quickActionType, "dev.bugeye.open"]
         DispatchQueue.main.async {
             let current = UIApplication.shared.shortcutItems ?? []
             let kept = current.filter { !types.contains($0.type) }
@@ -53,7 +53,7 @@ enum QuickActionTrigger {
     /// Returns true when the shortcut was ours and the tools were opened.
     @discardableResult
     static func handle(_ item: UIApplicationShortcutItem) -> Bool {
-        guard BugeyeHub.isInstalled, item.type == BugeyeConfig.shared.quickActionType else { return false }
+        guard BugeyeHub.isInstalled, item.type == BugeyeHub.config.quickActionType else { return false }
         OverlayPresenter.shared.openOnFirstActiveScene(delay: 1)
         return true
     }

@@ -76,7 +76,6 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertFalse(BugeyeHub.isAllowedInThisBuild)
         let crashesBefore = CrashLog.shared.records.count
         let eventsBefore = EventLog.shared.records.count
-        let linksBefore = BugeyeConfig.shared.links
         settle()
 
         let lock = NSLock()
@@ -94,8 +93,6 @@ final class StorageRobustnessTests: XCTestCase {
         Bugeye.logEvent("e")
         Bugeye.logSdkEvent(sdk: "S", name: "n")
         Bugeye.setGlobalProperties(["a": 1])
-        Bugeye.setLinks([DevLink(title: "t", url: "app://x")])
-        Bugeye.setProbeHosts(["example.test"])
         Bugeye.markFullyDrawn()
         Bugeye.close()
         settle()
@@ -105,7 +102,6 @@ final class StorageRobustnessTests: XCTestCase {
         XCTAssertEqual(accessed, [], "no file was read or written")
         XCTAssertEqual(CrashLog.shared.records.count, crashesBefore)
         XCTAssertEqual(EventLog.shared.records.count, eventsBefore)
-        XCTAssertEqual(BugeyeConfig.shared.links, linksBefore)
         XCTAssertFalse(FlagBoard.shared.flags.contains { $0.key == "f" })
     }
 
@@ -115,11 +111,9 @@ final class StorageRobustnessTests: XCTestCase {
             asked += 1
             return BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
         }
-        let previous = BugeyeConfig.shared.allowsAppStoreBuilds
-        defer { BugeyeConfig.shared.allowsAppStoreBuilds = previous }
         for _ in 0..<5 { _ = BugeyeHub.isAllowedInThisBuild }
         XCTAssertEqual(asked, 1)
-        BugeyeConfig.shared.allowsAppStoreBuilds = true
+        BugeyeHub.config.allowsAppStoreBuilds = true
         XCTAssertTrue(BugeyeHub.isAllowedInThisBuild)
         XCTAssertEqual(asked, 1)
     }

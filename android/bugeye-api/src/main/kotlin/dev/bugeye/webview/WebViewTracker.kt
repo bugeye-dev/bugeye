@@ -178,38 +178,6 @@ internal fun opensOutsideTheWebView(url: String, handled: Boolean): Boolean {
     return scheme.isNotEmpty() && scheme !in WEB_SCHEMES
 }
 
-/** Clears `localStorage` and records the clear. Safe to call from any thread. */
-public fun WebView.clearLocalStorageTracked() {
-    val webView = this
-    Bugeye.recordWebStorageCleared(webView)
-    MainThread.android.run {
-        webView.evaluateJavascript("localStorage.clear();") {
-            Log.d("Bugeye", "localStorage cleared: $it")
-        }
-    }
-}
-
-/**
- * Writes [json] under [key] in `localStorage` and records it. Non-JSON text is stored as a string.
- * Posts to the main thread. [onResult] gets `false` on `about:blank` or with DOM storage off.
- */
-@JvmOverloads
-public fun WebView.setLocalStorageTracked(
-    json: String,
-    key: String,
-    onResult: ((success: Boolean, message: String?) -> Unit)? = null,
-) {
-    val webView = this
-    writeLocalStorage(
-        main = MainThread.android,
-        evaluator = { script, callback -> webView.evaluateJavascript(script, callback) },
-        view = webView,
-        key = key,
-        json = json,
-        onResult = onResult,
-    )
-}
-
 // A seam so the main-thread rule is testable without Android.
 internal class MainThread(private val isCurrent: () -> Boolean, private val post: (Runnable) -> Unit) {
 

@@ -12,6 +12,8 @@ import WebKit
 /// Nothing runs until `install()` is called, and `install()` refuses to start in App Store builds
 /// (see ``BugeyeConfig/allowsAppStoreBuilds``). In such a build every method below is a no-op that
 /// touches no store and no file; ``isEnabled(_:)`` answers the registered default.
+///
+/// Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`; every other method is safe from any thread.
 public enum Bugeye {
 
     /// The version of this build of Bugeye. Written into every exported session.
@@ -31,12 +33,14 @@ public enum Bugeye {
     /// TestFlight builds and the simulator are unaffected. Pass a config with
     /// ``BugeyeConfig/allowsAppStoreBuilds`` set to `true` to override. Apps with
     /// or without `UIScene` are both supported.
+    @MainActor
     public static func install(_ config: BugeyeConfig = .init()) {
         BugeyeHub.install(config: config)
     }
 
     /// `install(_:)` with a closure that edits a default config:
     /// `Bugeye.install { $0.badgeText = "QA" }`.
+    @MainActor
     public static func install(_ configure: (inout BugeyeConfig) -> Void) {
         var config = BugeyeConfig()
         configure(&config)
@@ -44,12 +48,14 @@ public enum Bugeye {
     }
 
     /// Shows the tools above the app. Does nothing unless Bugeye is installed.
+    @MainActor
     public static func open() {
         guard BugeyeHub.isInstalled else { return }
         OverlayPresenter.shared.show()
     }
 
     /// Hides the tools.
+    @MainActor
     public static func close() {
         guard BugeyeHub.isAllowedInThisBuild else { return }
         OverlayPresenter.shared.hide()
@@ -58,7 +64,7 @@ public enum Bugeye {
     /// Handles a Home Screen quick action. Call it from `application(_:performActionFor:)`
     /// (or the scene delegate's equivalent). Returns true when the tools were opened; false for
     /// other actions and when Bugeye is not installed.
-    @discardableResult
+    @MainActor @discardableResult
     public static func handleQuickAction(_ item: UIApplicationShortcutItem) -> Bool {
         guard BugeyeHub.isAllowedInThisBuild else { return false }
         return QuickActionTrigger.handle(item)

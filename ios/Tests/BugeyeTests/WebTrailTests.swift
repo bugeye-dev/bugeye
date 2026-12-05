@@ -103,6 +103,52 @@ final class WebTrailTests: XCTestCase {
         XCTAssertEqual(store.sessions.last?.requestedURL, "https://a.test/6")
     }
 
+    private func visit(_ name: String, writes: Int, valueBytes: Int) -> WebVisit {
+        var visit = WebVisit(startedAt: Date(), requestedURL: "https://a.test/\(name)", authToken: nil)
+        let value = String(repeating: "x", count: valueBytes)
+        visit.localStorage = (0..<writes).map { WebVisit.StorageWrite(operation: .set, key: "\(name)\($0)", value: value, timestamp: Date()) }
+        return visit
+    }
+
+    func testPersistedTextIsCappedAndTheOldestVisitsGoFirst() throws {
+        // Newest first: 5 visits of about 3 MiB each cannot all fit in 8 MiB.
+        let visits = (0..<5).map { visit("v\($0)", writes: 100, valueBytes: 32 * 1024 - 100) }
+        let kept = WebTrail.capped(visits, toBytes: WebTrail.maxPersistedBytes)
+        XCTAssertEqual(kept.map(\.requestedURL), visits.prefix(kept.count).map(\.requestedURL), "the newest are kept")
+        XCTAssertLessThan(kept.count, visits.count)
+        XCTAssertGreaterThanOrEqual(kept.count, 1)
+        let encoded = try kept.reduce(0) { $0 + (try SpecJSON.makeEncoder().encode($1).count) }
+        XCTAssertLessThanOrEqual(encoded, WebTrail.maxPersistedBytes)
+    }
+
+    func testASmallTrailIsNotTouchedByTheCap() {
+        let visits = (0..<3).map { visit("s\($0)", writes: 2, valueBytes: 100) }
+        XCTAssertEqual(WebTrail.capped(visits, toBytes: WebTrail.maxPersistedBytes), visits)
+    }
+
+    func testOneVisitOverTheCapShedsItsOldestWritesButIsKept() throws {
+        let big = visit("big", writes: 200, valueBytes: 32 * 1024 - 100)
+        let kept = WebTrail.capped([big, visit("older", writes: 1, valueBytes: 10)], toBytes: 1_000_000)
+        XCTAssertEqual(kept.count, 1)
+        let writes = try XCTUnwrap(kept.first?.localStorage)
+        XCTAssertFalse(writes.isEmpty)
+        XCTAssertEqual(writes.last?.key, "big199", "the newest writes stay")
+        XCTAssertLessThanOrEqual(try SpecJSON.makeEncoder().encode(try XCTUnwrap(kept.first)).count, 1_000_000)
+    }
+
+    func testTheFileOnDiskStaysUnderTheCap() throws {
+        let store = WebTrail(fileURL: fileURL)
+        settle()
+        for index in 0..<8 {
+            let id = store.startSession(requestedURL: URL(string: "https://a.test/\(index)")!, authToken: nil)
+            for write in 0..<100 { store.storage(.set, key: "k\(write)", value: String(repeating: "y", count: 30_000), for: id) }
+        }
+        store.flush()
+        let size = try FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? Int ?? 0
+        XCTAssertGreaterThan(size, 0)
+        XCTAssertLessThanOrEqual(size, WebTrail.maxPersistedBytes + 4096, "the envelope adds a few bytes")
+    }
+
     func testRepeatedNavigationInTheSamePhaseIsDeduplicated() {
         let store = WebTrail(fileURL: fileURL)
         let id = store.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)

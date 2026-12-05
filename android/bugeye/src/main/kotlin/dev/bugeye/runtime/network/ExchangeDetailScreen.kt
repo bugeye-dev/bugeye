@@ -55,7 +55,7 @@ internal fun ExchangeDetailScreen(
     exchangeId: Long,
     onMockThisCall: () -> Unit,
 ) {
-    // Collected: a response body is filled in after the call is first recorded.
+    // Collected: the response body is filled in after the call is first recorded.
     val exchanges by remember { BugeyeHub.instance?.traffic?.exchanges ?: MutableStateFlow(emptyList()) }
         .collectAsState()
     val exchange = exchanges.firstOrNull { it.id == exchangeId }
@@ -129,8 +129,6 @@ internal fun ExchangeDetailScreen(
                 .padding(horizontal = 16.dp),
         ) {
             if (selectedTab == TAB_REQUEST) {
-                // Summary lives here rather than above the tabs: it describes the call as issued,
-                // and keeping it in-tab leaves the header compact on small screens.
                 Section("Summary") {
                     KeyValue("State", exchange.state.label())
                     KeyValue("Status", exchange.responseCode?.toString() ?: "—")
@@ -187,7 +185,6 @@ internal fun Section(
     }
 }
 
-/** Section-title copy button that yields every header, masked, or null when there is nothing to copy. */
 private fun headerCopyAction(
     headers: List<Pair<String, String>>,
     label: String,
@@ -197,7 +194,6 @@ private fun headerCopyAction(
     return { ActionButton("Copy") { copy(label, Redactor.maskHeaders(headers).asHeaderText()) } }
 }
 
-/** Headers as `name: value` lines — the form used for both display and clipboard. */
 private fun List<Pair<String, String>>.asHeaderText(): String =
     joinToString("\n") { "${it.first}: ${it.second}" }
 
@@ -235,13 +231,6 @@ internal fun KeyValue(key: String, value: String) {
     }
 }
 
-/**
- * The call-level actions as a grouped button bar: one rounded background holds the copy/cURL chips
- * so they read as a single toolbar rather than loose links. Each of [primaryActions] (such as
- * "mock this call") sits inside the same card, set off
- * by vertical spacing and pink accent text, since they do something categorically different from
- * the read-only copy actions.
- */
 @Composable
 private fun CallActionBar(
     actions: List<Pair<String, () -> Unit>>,

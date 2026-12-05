@@ -7,13 +7,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import dev.bugeye.runtime.theme.BugeyeTheme
 
-/**
- * Minimal JSON syntax highlighter.
- *
- * Hand-rolled rather than parsed: it runs over already pretty-printed text, must never throw on
- * malformed input, and only needs to colour tokens — so a single pass over the characters is both
- * simpler and more forgiving than re-parsing the document.
- */
+/** Single pass over the text rather than a parse, so malformed input never throws. */
 internal fun highlightJson(json: String): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < json.length) {
@@ -33,7 +27,6 @@ internal fun highlightJson(json: String): AnnotatedString = buildAnnotatedString
                     i++
                 }
                 i = (i + 1).coerceAtMost(json.length)
-                // A string followed by ':' is an object key, which gets its own colour.
                 var lookahead = i
                 while (lookahead < json.length && json[lookahead].isWhitespace()) lookahead++
                 val isKey = lookahead < json.length && json[lookahead] == ':'

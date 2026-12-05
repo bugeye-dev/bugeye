@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 
-/** Calls rendered per page. The buffer holds 500, which is far too many rows to compose at once. */
+/** The buffer holds 500 calls, too many rows to compose at once. */
 private const val LIST_PAGE_SIZE = 40
 
 @Composable
@@ -89,7 +89,6 @@ private fun TrafficContent(
     val filtered = remember(exchanges, query) {
         exchanges.filter { it.matchesQuery(query) }
     }
-    // A new search starts from the top rather than keeping the previous page depth.
     val shown = remember(filtered, visibleCount) { filtered.take(visibleCount) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -104,7 +103,7 @@ private fun TrafficContent(
             placeholder = {
                 CaptionText(text = "Search path, method, host or status", color = OnSurfaceMutedColor)
             },
-            // Pinned explicitly: Material3's defaults resolve to near-black text on this surface.
+            // Material3's defaults resolve to near-black text on this surface.
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = OnSurfaceColor,
                 unfocusedTextColor = OnSurfaceColor,

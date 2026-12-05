@@ -36,7 +36,6 @@ class DefaultRuntimeTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    /** Records what reaches it; the real hub needs an Application. */
     private class FakeHub : RuntimeHub {
         val calls = CopyOnWriteArrayList<String>()
         var started = 0
@@ -128,7 +127,6 @@ class DefaultRuntimeTest {
         runtime.updateExchange(1) { it }
         runtime.start()
 
-        // The record fell off the front; the hub is handed the update and ignores an unknown id.
         assertEquals(256, hub.calls.size)
         assertEquals("update:1", hub.calls.last())
         assertTrue("exchange:1" !in hub.calls)
@@ -190,7 +188,6 @@ class DefaultRuntimeTest {
         val runtime = DefaultRuntime(state()) { hub }
         hub.onStart = { runtime.configure(BugeyeConfig.Builder().badgeText("late").build()) }
         runtime.start()
-        // The entry points had already read the old config when it changed, so it is applied again.
         assertEquals(1, hub.configApplied)
     }
 
@@ -206,7 +203,6 @@ class DefaultRuntimeTest {
         settle()
         val (runtime, _) = runtime(state = state)
 
-        // No start() yet: this is a call fired from Application.onCreate.
         val outcome = runtime.resolveMock("GET", "https://api.example.com/config", emptyList())
         assertNotNull(outcome)
         assertTrue(outcome is MockOutcome.Passthrough)

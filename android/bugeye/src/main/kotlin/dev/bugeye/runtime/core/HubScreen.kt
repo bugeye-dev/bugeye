@@ -60,10 +60,7 @@ import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.webview.WebTrailScreen
 import dev.bugeye.runtime.webview.WebVisitDetailScreen
 
-/**
- * Landing screen plus the minimal routing the tools need. Deliberately a local state machine
- * rather than a nav library: this UI never leaves the Bugeye activity.
- */
+/** A local state machine, not a nav library, since this UI never leaves the activity. */
 @Composable
 internal fun HubScreen() {
     var route by rememberSaveable { mutableStateOf(ROUTE_HOME) }
@@ -86,9 +83,7 @@ internal fun HubScreen() {
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = SurfaceColor) {
-        // Insets are applied once, here, so every destination clears the status and navigation bars
-        // without each screen having to remember. The Surface stays edge-to-edge behind them, which
-        // keeps the bars dark instead of exposing the window background.
+        // Insets are applied once here, and the Surface stays edge-to-edge so the bars stay dark.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -269,10 +264,7 @@ private fun HomeContent(
     }
 }
 
-/**
- * Offers to grant the notification permission, which Android 13+ requires before the entry
- * notification can appear. Shown only when it is wanted and still missing.
- */
+/** Android 13+ needs this grant before the entry notification can appear. */
 @Composable
 private fun NotificationPermissionRow() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -370,14 +362,13 @@ private val CardColor: Color get() = BugeyeTheme.surfaceRaised
 private val OnSurfaceColor: Color get() = BugeyeTheme.textPrimary
 private val OnSurfaceMutedColor: Color get() = BugeyeTheme.textSecondary
 private val PendingColor: Color get() = BugeyeTheme.accent
-/** Events and crashes as two tabs of one screen. */
 @Composable
 private fun ActivityScreen(
     onSelectEvent: (Long) -> Unit,
     onSelectCrash: (String) -> Unit,
     onOpenGlobalProperties: () -> Unit,
 ) {
-    // Saveable so returning from a detail screen lands back on the tab you came from.
+    // Saveable so returning from a detail screen lands on the same tab.
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize()) {

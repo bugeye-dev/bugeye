@@ -8,7 +8,6 @@ class ShakeDetectorTest {
 
     private val g = ShakeDetector.GRAVITY
 
-    /** One spike: a jolt of [strength] g then back to rest, starting at [t]. */
     private fun ShakeDetector.spike(t: Long, strength: Float = 4f): Boolean {
         val shook = onSample(strength * g, 0f, 0f, t)
         onSample(0f, 0f, g, t + 50)

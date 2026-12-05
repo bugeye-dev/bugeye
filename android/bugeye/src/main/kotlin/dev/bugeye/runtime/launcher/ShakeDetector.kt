@@ -2,14 +2,7 @@ package dev.bugeye.runtime.launcher
 
 import kotlin.math.sqrt
 
-/**
- * Turns raw accelerometer samples into "the user shook the device" events.
- *
- * A shake is [requiredSpikes] separate spikes of acceleration above [thresholdG] (gravity
- * included, so a resting device reads about 1 g) inside [windowMs]. After a shake is reported,
- * further samples are ignored for [debounceMs]. Pure arithmetic with an injected clock, so it is
- * unit tested without a device.
- */
+/** [requiredSpikes] spikes above [thresholdG] inside [windowMs]. A resting device reads about 1 g. */
 internal class ShakeDetector(
     private val thresholdG: Float = DEFAULT_THRESHOLD_G,
     private val requiredSpikes: Int = DEFAULT_REQUIRED_SPIKES,
@@ -21,7 +14,7 @@ internal class ShakeDetector(
     private var wasAbove = false
     private var mutedUntil = Long.MIN_VALUE
 
-    /** Feeds one sample in m/s^2. Returns true when this sample completes a shake. */
+    /** Feeds one sample in m/s^2. Returns true when it completes a shake. */
     fun onSample(x: Float, y: Float, z: Float, timeMs: Long): Boolean {
         if (timeMs < mutedUntil) return false
         val gForce = sqrt(x * x + y * y + z * z) / GRAVITY
@@ -30,7 +23,6 @@ internal class ShakeDetector(
         wasAbove = above
         if (!risingEdge) return false
 
-        // Keep only spikes still inside the window, then add this one.
         var kept = 0
         for (i in 0 until spikeCount) {
             if (timeMs - spikeTimes[i] <= windowMs) spikeTimes[kept++] = spikeTimes[i]
@@ -49,7 +41,6 @@ internal class ShakeDetector(
         return true
     }
 
-    /** Forgets everything seen so far, e.g. when the sensor is unregistered. */
     fun reset() {
         spikeCount = 0
         wasAbove = false

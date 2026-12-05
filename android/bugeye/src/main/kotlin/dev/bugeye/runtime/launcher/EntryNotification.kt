@@ -17,11 +17,7 @@ import androidx.core.content.ContextCompat
 import dev.bugeye.runtime.R
 import dev.bugeye.runtime.core.BugeyeHub
 
-/**
- * The ongoing "Bugeye" notification that opens the tools. A plain notification: no foreground
- * service, so adopters need no Play Console declaration. Android 14 lets users swipe ongoing
- * notifications away, so [repostIfMissing] puts it back when the app returns to the foreground.
- */
+/** A plain notification, not a foreground service, so adopters need no Play Console declaration. */
 internal object LauncherNotification {
 
     const val CHANNEL_ID = "bugeye"
@@ -29,13 +25,12 @@ internal object LauncherNotification {
     private const val REQUEST_CODE = 0x0DE7
     private const val TAG = "Bugeye"
 
-    /** True when posting can work: below Android 13 always, from 13 only once the permission is granted. */
+    /** Below Android 13 always, from 13 only once the permission is granted. */
     fun hasPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** Posts the notification, silently doing nothing if the permission or the user's settings forbid it. */
     @SuppressLint("MissingPermission")
     fun post(context: Context) {
         if (!hasPermission(context)) return
@@ -50,7 +45,6 @@ internal object LauncherNotification {
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
-    /** Re-posts the notification if the user dismissed it while the app was in the background. */
     fun repostIfMissing(context: Context) {
         if (!hasPermission(context)) return
         // Active notifications can only be listed from API 23; older releases keep what was posted.

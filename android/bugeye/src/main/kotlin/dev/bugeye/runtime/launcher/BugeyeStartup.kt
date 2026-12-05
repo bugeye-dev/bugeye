@@ -11,17 +11,8 @@ import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.DefaultRuntime
 
 /**
- * Starts the runtime at process start. Declared as an `androidx.startup` initializer in this
- * library's manifest, so a host app needs no wiring.
- *
- * The runtime only starts in the app's main process (the one named after the package), and only in
- * debuggable builds, unless the manifest sets the `dev.bugeye.allowInReleaseBuilds` meta-data to
- * `true`. In order it attaches itself to [Bugeye], installs the uncaught-exception handler, and
- * posts the real start to the main looper so it runs after `Application.onCreate`, once the host
- * has called `Bugeye.configure`. In any other process the facade stays a silent no-op.
- *
- * There is no manual start in this version: removing this initializer's `<meta-data>` with
- * `tools:node="remove"` turns Bugeye off.
+ * Starts the runtime at process start, in the main process of debuggable builds only.
+ * Set the `dev.bugeye.allowInReleaseBuilds` meta-data to `true` to allow other builds.
  */
 internal class BugeyeStartup : Initializer<Bugeye> {
 
@@ -39,6 +30,7 @@ internal class BugeyeStartup : Initializer<Bugeye> {
         val runtime = DefaultRuntime(application)
         Bugeye.attachRuntime(runtime)
         runtime.installCrashHandler()
+        // Posted so start() runs after Application.onCreate, once the host has called configure.
         Handler(Looper.getMainLooper()).post { runtime.start() }
         Log.d(TAG, "attached")
         return Bugeye

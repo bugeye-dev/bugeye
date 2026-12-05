@@ -10,18 +10,13 @@ import dev.bugeye.runtime.storage.AppPrefsSource
 import dev.bugeye.runtime.storage.PrefsSource
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/**
- * What the runtime must have ready before [BugeyeHub] exists: the settings, the flags, the mock
- * rules, and the crash log the uncaught-exception handler writes to when a crash lands during
- * `Application.onCreate`.
- */
+/** What must exist before [BugeyeHub], including the crash log for `Application.onCreate` crashes. */
 internal class RuntimeState(
     val flagBoard: FlagBoard,
     val mockBook: MockBook,
     val crashLog: CrashLog,
 ) {
-    // Created in this order: the stores queue their first load on the one I/O thread, so flags and
-    // mock rules (which the host reads on its first calls) are loaded before anything else.
+    // Order matters: stores queue their first load on one I/O thread, so flags and mock rules go first.
     constructor(application: Application) : this(
         FlagBoard(application),
         MockBook(application),

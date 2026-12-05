@@ -9,7 +9,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import dev.bugeye.runtime.R
 
-/** The long-press launcher shortcut "Bugeye". Dynamic shortcuts exist from Android 7.1 (API 25). */
+/** The long-press launcher shortcut. Dynamic shortcuts need API 25. */
 internal object AppShortcut {
 
     private const val TAG = "Bugeye"
@@ -39,7 +39,6 @@ internal object AppShortcut {
         }.onFailure { Log.d(TAG, "shortcut not published: ${it.message}") }
     }
 
-    /** Removes the shortcut if present, e.g. left behind by an earlier build that allowed Bugeye. */
     fun remove(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
         runCatching {

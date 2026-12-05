@@ -19,12 +19,7 @@ import dev.bugeye.runtime.events.EventValues
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
 
-/**
- * The [BugeyeRuntime] the facade talks to. Attaching it is cheap: settings, flags, mock rules,
- * links and the preferences source live in [state], which exists from the start, and everything
- * else is buffered until [start] builds the hub. The buffer is bounded by call count and by an
- * estimate of its size; the oldest calls are dropped first.
- */
+/** Buffers calls until [start] builds the hub, dropping the oldest past a count and size cap. */
 internal class DefaultRuntime(
     val state: RuntimeState,
     private val hubFactory: (RuntimeState) -> RuntimeHub,
@@ -42,11 +37,7 @@ internal class DefaultRuntime(
     private var pendingWeight = 0L
     private var started = false
 
-    /**
-     * Builds the hub and its entry points, then replays what was buffered, in order. The replay
-     * runs outside the lock so callers on other threads are never held up by it; calls that arrive
-     * meanwhile queue behind the backlog and are replayed in the next round.
-     */
+    /** Replays the buffer outside the lock. Calls arriving meanwhile queue for the next round. */
     fun start() {
         synchronized(lock) {
             if (started) return
@@ -72,7 +63,7 @@ internal class DefaultRuntime(
         }
     }
 
-    /** Records uncaught exceptions on their way to whichever handler was installed first. */
+    /** Chains to the handler that was installed first. */
     fun installCrashHandler() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
@@ -112,8 +103,7 @@ internal class DefaultRuntime(
     }
 
     override fun configure(config: BugeyeConfig) {
-        // Under the lock so a configure racing start() is either seen by the entry points as they
-        // start, or applied right after through the hub.
+        // Under the lock, so a configure racing start() is either seen by the entry points or replayed.
         val current = synchronized(lock) {
             state.config = config
             hub
@@ -226,7 +216,7 @@ internal class DefaultRuntime(
     private companion object {
         const val MAX_PENDING = 256
 
-        /** Characters of captured body held by buffered calls; about 64 MB of memory at two bytes each. */
+        /** Caps buffered body characters, about 64 MB at two bytes each. */
         const val MAX_PENDING_WEIGHT = 32L * 1024 * 1024
 
         fun weightOf(exchange: HttpExchange): Long = bodyChars(exchange.requestBody) + bodyChars(exchange.responseBody)

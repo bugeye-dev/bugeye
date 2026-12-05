@@ -55,5 +55,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mock regex matching is bounded in length and time, and one broken rule never stops the others.
 - Android: secure windows are never captured in screenshots.
 - The web trail is capped at 8 MiB on disk.
+- iOS: after a redirect, the final exchange shows the last request sent, not the original.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

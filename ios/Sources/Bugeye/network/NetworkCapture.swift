@@ -372,7 +372,8 @@ extension NetworkCapture: URLSessionDataDelegate {
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
         // Let the inner session follow the redirect, since short-circuiting can break redirects.
-        recordRedirectHop(response)
+        recordRedirectHop(response, sentRequest: task.currentRequest ?? task.originalRequest)
+        retargetRecord(to: request)
         completionHandler(request)
     }
 
@@ -410,10 +411,18 @@ extension NetworkCapture: URLSessionDataDelegate {
         }
     }
 
-    private func recordRedirectHop(_ response: HTTPURLResponse) {
+    // The spec shows the last request actually sent, so the exchange follows each redirect.
+    private func retargetRecord(to next: URLRequest) {
+        let hasBody = next.httpBody?.isEmpty == false || next.httpBodyStream != nil
+        updateRecord { transaction in
+            transaction.retarget(to: next, requestBody: hasBody ? transaction.requestBody : .absent)
+        }
+    }
+
+    private func recordRedirectHop(_ response: HTTPURLResponse, sentRequest: URLRequest?) {
         guard let current = withLock({ record }) else { return }
         var hop = HttpExchange(
-            request: request,
+            request: sentRequest ?? request,
             requestBody: current.requestBody,
             startedAt: current.startedAt)
         hop.state = .completed

@@ -66,6 +66,8 @@ struct PayloadViewer: View {
             placeholderText("Body not captured: \(reason)")
         case .captured(let text, _):
             capturedView(text: text)
+        case .binary(let bytes, _):
+            placeholderText("Binary body (\(HttpExchange.formatBytes(bytes))), not shown as text.")
         }
     }
 

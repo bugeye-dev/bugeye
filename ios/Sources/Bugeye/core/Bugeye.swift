@@ -13,6 +13,9 @@ import WebKit
 /// (see ``BugeyeConfig/allowsAppStoreBuilds``).
 public enum Bugeye {
 
+    /// The version of this build of Bugeye. Written into every exported session.
+    public static let version = "0.1.0"
+
     // MARK: - Lifecycle
 
     /// Starts every capture source and registers the entry points (floating bubble, shake,

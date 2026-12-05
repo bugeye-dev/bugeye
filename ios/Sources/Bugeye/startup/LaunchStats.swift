@@ -12,16 +12,23 @@ final class LaunchStats: ObservableObject {
     /// Newest first per metric. Main thread only.
     @Published private(set) var samples: [LaunchMetric: [LaunchSample]] = [:]
 
+    /// Why changes are not being saved, if they are not. Published on main after the load.
+    @Published private(set) var readOnlyReason: ReadOnlyReason?
+
     private let file: SpecFile?
     private let legacyFileURL: URL?
     /// On `ioQueue` only: the file's flat list, oldest first.
     private var onDisk: [SpecLaunchSample] = []
+    private var observers: [NSObjectProtocol] = []
 
     init(fileURL: URL?, legacyFileURL: URL? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/launch-stats") }
         self.legacyFileURL = legacyFileURL
         BugeyeStorage.ioQueue.async { [self] in load() }
+        observers.append(BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() })
     }
+
+    deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
 
     /// Waits for pending I/O. Tests only.
     func flush() { BugeyeStorage.flush() }
@@ -57,11 +64,27 @@ final class LaunchStats: ObservableObject {
     private func load() {
         guard let file else { return }
         if let legacyFileURL { LegacyMigration.migrateLaunchStats(from: legacyFileURL, to: file) }
-        guard case .loaded(let document) = file.readDocument(LaunchStatsDocument.self) else { return }
+        merge(file.readDocument(LaunchStatsDocument.self))
+    }
+
+    /// Protected data became available: read again if the first read failed, and write what was added since.
+    private func retryLoad() {
+        guard let file, file.readOnlyReason == .unreadable else { return }
+        merge(file.readDocument(LaunchStatsDocument.self))
+        file.writeDocument(LaunchStatsDocument(samples: onDisk))
+    }
+
+    private func merge(_ read: SpecFile.DocumentRead<LaunchStatsDocument>) {
+        let reason = file?.readOnlyReason
+        guard case .loaded(let document) = read else {
+            DispatchQueue.main.async { self.readOnlyReason = reason }
+            return
+        }
         let trimmed = document.trimmed(perMetric: Self.maxSamples)
         // Samples taken before the load finished are already in `onDisk`, after the loaded ones.
         onDisk = LaunchStatsDocument(samples: trimmed + onDisk).trimmed(perMetric: Self.maxSamples)
         DispatchQueue.main.async { [self] in
+            readOnlyReason = reason
             for metric in LaunchMetric.allCases {
                 let older = trimmed.filter { $0.metric == metric.specName }.reversed().map {
                     LaunchSample(durationMs: $0.durationMs, timestamp: $0.timestamp, prewarmed: $0.prewarmed)

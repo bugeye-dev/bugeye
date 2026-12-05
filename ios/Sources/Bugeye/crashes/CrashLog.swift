@@ -134,20 +134,29 @@ final class CrashLog: ObservableObject {
 
     /// Newest first. Published on main; the file is the source of truth across launches.
     @Published private(set) var records: [CrashEntry] = []
+    /// Why new entries are not being saved, if they are not. Published on main after the load.
+    @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let file: SpecFile?
     private let legacyFileURL: URL?
+    private var observer: NSObjectProtocol?
     /// On `ioQueue` only. Newest first, mirrors the file.
     private var persisted: [CrashEntry] = []
-    /// On `ioQueue` only. True when the file holds more than `capacity` lines or a bad line.
+    /// On `ioQueue` only. True when the file holds more than `capacity` lines or a corrupt
+    /// line, or an entry could not be written: the next write rewrites the whole file.
     private var needsRewrite = false
+    /// On `ioQueue` only. True when an entry is in memory but could not be written.
+    private var hasUnsaved = false
 
     /// Tests pass their own file; the app uses `shared`. Loading starts at once, off the main thread.
     init(fileURL: URL?, legacyFileURL: URL? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/crash-log") }
         self.legacyFileURL = legacyFileURL
         BugeyeStorage.ioQueue.async { [self] in load() }
+        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
     }
+
+    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
 
     /// Waits for pending I/O. Tests only.
     func flush() { BugeyeStorage.flush() }
@@ -173,6 +182,7 @@ final class CrashLog: ObservableObject {
         BugeyeStorage.ioQueue.async { [self] in
             persisted = []
             needsRewrite = false
+            hasUnsaved = false
             file?.remove()
             publish()
         }
@@ -195,20 +205,30 @@ final class CrashLog: ObservableObject {
     private func load() {
         guard let file else { return }
         if let legacyFileURL { LegacyMigration.migrateCrashes(from: legacyFileURL, to: file) }
-        switch file.readLines() {
-        case .loaded(let lines):
+        merge(file.readLines())
+    }
+
+    /// Protected data became available: read again if the first read failed, and write what was
+    /// recorded in the meantime.
+    private func retryLoad() {
+        guard let file, file.readOnlyReason == .unreadable else { return }
+        merge(file.readLines())
+    }
+
+    private func merge(_ read: SpecFile.LinesRead) {
+        if case .loaded(let lines) = read {
             let decoder = SpecJSON.makeDecoder()
             // A torn last line (the process died mid-write) or any bad line is skipped, not fatal.
             let decoded = lines.compactMap { try? decoder.decode(CrashEntry.self, from: $0).capped() }
-            needsRewrite = decoded.count != lines.count || decoded.count > Self.capacity
+            needsRewrite = needsRewrite || decoded.count != lines.count || decoded.count > Self.capacity
             var loaded = Array(decoded.reversed())
             Self.trim(&loaded)
             // Anything recorded before the load finished is already in `persisted`, newest first.
             persisted = persisted + loaded
             Self.trim(&persisted)
-        case .missing, .newerVersion, .unreadable:
-            break
         }
+        // Entries recorded while the file could not be read are in `persisted` only: write them now.
+        if file?.readOnlyReason == nil, hasUnsaved { writeAll() }
         publish()
     }
 
@@ -216,14 +236,26 @@ final class CrashLog: ObservableObject {
         persisted.insert(entry, at: 0)
         let before = persisted.count
         Self.trim(&persisted)
-        guard let file else { publish(); return }
-        if before > persisted.count || needsRewrite {
-            file.rewrite(lines: persisted.reversed().compactMap(Self.line(for:)))
-            needsRewrite = false
-        } else {
-            if let line = Self.line(for: entry) { file.append(line: line) }
+        if let file {
+            if before > persisted.count || needsRewrite {
+                writeAll()
+            } else if let line = Self.line(for: entry) {
+                // Refused or failed: the next successful write rewrites the whole file.
+                if !file.append(line: line) {
+                    needsRewrite = true
+                    hasUnsaved = true
+                }
+            }
         }
         publish()
+    }
+
+    /// Rewrites the file from `persisted`.
+    private func writeAll() {
+        guard let file else { return }
+        let written = file.rewrite(lines: persisted.reversed().compactMap(Self.line(for:)))
+        needsRewrite = !written
+        hasUnsaved = !written
     }
 
     /// Brings `list` (newest first) back to `capacity`.
@@ -255,6 +287,10 @@ final class CrashLog: ObservableObject {
 
     private func publish() {
         let snapshot = persisted
-        DispatchQueue.main.async { self.records = snapshot }
+        let reason = file?.readOnlyReason
+        DispatchQueue.main.async {
+            self.records = snapshot
+            self.readOnlyReason = reason
+        }
     }
 }

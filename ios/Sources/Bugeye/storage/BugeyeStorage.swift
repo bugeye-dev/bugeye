@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// Where Bugeye keeps its files, the one queue all disk I/O runs on, and its UI preferences.
 enum BugeyeStorage {
@@ -34,6 +35,13 @@ enum BugeyeStorage {
         let done = DispatchSemaphore(value: 0)
         ioQueue.async { done.signal() }
         _ = done.wait(timeout: .now() + timeout)
+    }
+
+    /// Calls `reload` on `queue` each time protected data becomes available (first unlock after a
+    /// reboot), for a store whose file could not be read until then.
+    static func reloadWhenProtectedDataAvailable(on queue: DispatchQueue, _ reload: @escaping () -> Void) -> NSObjectProtocol {
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+                                               object: nil, queue: nil) { _ in queue.async(execute: reload) }
     }
 
     /// `Application Support/Bugeye/`. Computing the path touches no disk.
@@ -99,6 +107,8 @@ final class LoadGate {
 /// - After it, an edit is applied at once (readers see it immediately) while the file write is
 ///   queued; the write always takes the latest value when it runs. While queued edits are still
 ///   pending, new edits queue behind them so order is kept.
+/// - While the file could not be read (`retainsEdits`), applied edits are also remembered and
+///   replayed on top of the data once a retry load succeeds.
 ///
 /// Only reads wait, and only for a bounded time.
 final class StoreState<Value> {
@@ -108,6 +118,8 @@ final class StoreState<Value> {
     private var value: Value
     private var isLoaded = false
     private var pending = 0
+    private var retainsEdits = false
+    private var retained: [Edit] = []
     private let gate = LoadGate()
 
     init(_ initial: Value) { value = initial }
@@ -133,6 +145,7 @@ final class StoreState<Value> {
         lock.lock()
         if isLoaded && pending == 0 {
             edit(&value)
+            if retainsEdits { retained.append(edit) }
             lock.unlock()
             done()
             return true
@@ -142,6 +155,7 @@ final class StoreState<Value> {
         BugeyeStorage.ioQueue.async { [self] in
             lock.lock()
             edit(&value)
+            if retainsEdits { retained.append(edit) }
             pending -= 1
             lock.unlock()
             done()
@@ -150,13 +164,32 @@ final class StoreState<Value> {
     }
 
     /// Installs what the first load found, on the I/O queue. `loaded` is nil when nothing was read.
-    func finishLoad(_ loaded: Value?) {
+    /// `keepsEdits` is true when the file could not be read and a retry is coming.
+    func finishLoad(_ loaded: Value?, keepsEdits: Bool) {
         lock.lock()
         if let loaded { value = loaded }
         isLoaded = true
+        retainsEdits = keepsEdits
         lock.unlock()
         gate.open()
     }
+
+    /// Installs data a retry load found, then replays every edit made since. On the I/O queue.
+    /// - Returns: true when edits were replayed, so the caller should write the result.
+    @discardableResult
+    func finishRetry(_ loaded: Value, keepsEdits: Bool) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        value = loaded
+        let replay = retained
+        retained = []
+        retainsEdits = keepsEdits
+        for edit in replay { edit(&value) }
+        return !replay.isEmpty
+    }
+
+    /// True while a retry load is waiting for readable data.
+    var isWaitingForRetry: Bool { withLock { retainsEdits } }
 
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()

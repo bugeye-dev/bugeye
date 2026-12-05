@@ -10,6 +10,7 @@ internal data class WebVisit(
     val attributes: Map<String, String> = emptyMap(),
     val authToken: String = "",
     val payload: String? = null,
+    val owner: Any? = null,
     val localStorage: List<LocalStorageEntry> = emptyList(),
     val navigations: List<Navigation> = emptyList(),
     val id: Long = nextId(),

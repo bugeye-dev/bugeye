@@ -59,7 +59,8 @@ Bugeye.logEvent("purchase", properties);
 ```
 
 For OkHttp add `.addInterceptor(new BugeyeInterceptor())` to the client; for a WebView use
-`webView.webViewClient = WebViewTracker.client()` and `webView.setLocalStorageTracked(json, key)`.
+`webView.webViewClient = WebViewTracker.client()`, `WebViewTracker.trackLoad(title, url, url, webView = webView)`
+before `loadUrl` and `webView.setLocalStorageTracked(json, key)`.
 
 ## iOS setup
 

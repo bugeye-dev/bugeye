@@ -220,6 +220,21 @@ public object Bugeye {
         runtime?.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes)
     }
 
+    /** Opens a WebView visit bound to [owner], the web view that will load it. */
+    @BugeyeInternalApi
+    @JvmStatic
+    public fun recordWebVisit(
+        title: String,
+        requestedUrl: String,
+        loadedUrl: String,
+        authToken: String,
+        payload: String?,
+        attributes: Map<String, String>,
+        owner: Any?,
+    ) {
+        runtime?.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes, owner)
+    }
+
     /** Records a `localStorage` write against the visit of the WebView [owner]. */
     @BugeyeInternalApi
     @JvmStatic

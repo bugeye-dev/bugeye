@@ -276,6 +276,87 @@ class WebTrailTest {
         assertEquals(2, only.navigations.size)
     }
 
+    private fun visitFor(trail: WebTrail, url: String) = trail.sessions.value.first { it.requestedUrl == url }
+
+    @Test
+    fun aBoundVisitBelongsToItsWebViewWhateverTheUrl() {
+        val trail = trail()
+        val view = Any()
+        trail.open(visit("https://x.test/other"))
+        trail.open(visit("https://x.test/bound").copy(owner = view))
+        trail.addNavigation("https://x.test/other", NavigationPhase.STARTED, view)
+        trail.addLocalStorage("k", "v", view)
+
+        assertEquals(listOf("https://x.test/other"), visitFor(trail, "https://x.test/other").navigations.map { it.url })
+        assertTrue(visitFor(trail, "https://x.test/bound").navigations.isEmpty())
+        assertTrue(visitFor(trail, "https://x.test/bound").localStorage.isEmpty())
+    }
+
+    @Test
+    fun aBoundVisitWinsOverUrlMatching() {
+        val trail = trail()
+        val view = Any()
+        trail.open(visit("https://x.test/a").copy(owner = view))
+        trail.addNavigation("https://x.test/b", NavigationPhase.STARTED, view)
+        trail.addLocalStorage("k", "v", view)
+
+        val only = trail.sessions.value.single()
+        assertEquals(listOf("https://x.test/b"), only.navigations.map { it.url })
+        assertEquals(listOf("k"), only.localStorage.map { it.key })
+    }
+
+    @Test
+    fun aBoundVisitIsNeverClaimedByAnotherWebView() {
+        val trail = trail()
+        val a = Any()
+        val b = Any()
+        trail.open(visit("https://x.test/a").copy(owner = a))
+        trail.open(visit("https://x.test/b").copy(owner = b))
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, a)
+        trail.addNavigation("https://x.test/b", NavigationPhase.FINISHED, a)
+        trail.addNavigation("https://x.test/b", NavigationPhase.STARTED, a)
+        trail.addNavigation("https://x.test/b", NavigationPhase.FINISHED, b)
+
+        assertEquals(2, trail.sessions.value.size)
+        assertEquals(
+            listOf("https://x.test/a", "https://x.test/b", "https://x.test/b"),
+            visitFor(trail, "https://x.test/a").navigations.map { it.url },
+        )
+        assertEquals(listOf(WebPhase.FINISHED), visitFor(trail, "https://x.test/b").navigations.map { it.phase })
+    }
+
+    @Test
+    fun aWebViewWithNoVisitDoesNotClaimAVisitBoundToAnother() {
+        val trail = trail()
+        trail.open(visit("https://x.test/a").copy(owner = Any()))
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED, Any())
+
+        assertEquals(2, trail.sessions.value.size)
+        assertTrue(trail.sessions.value.last().navigations.isEmpty())
+    }
+
+    @Test
+    fun urlsMatchAfterNormalising() {
+        val trail = trail()
+        trail.open(visit("https://shop.test"))
+        trail.addNavigation("https://shop.test/", NavigationPhase.STARTED, Any())
+        trail.open(visit("HTTPS://Shop.Test:443/cart#top"))
+        trail.addNavigation("https://shop.test/cart", NavigationPhase.STARTED, Any())
+
+        assertEquals(2, trail.sessions.value.size)
+        assertTrue(trail.sessions.value.all { it.navigations.size == 1 })
+    }
+
+    @Test
+    fun normalisingKeepsWhatMatters() {
+        assertEquals("https://shop.test/", WebTrail.normalizeUrl("https://shop.test"))
+        assertEquals("https://shop.test/?a=B", WebTrail.normalizeUrl("HTTPS://SHOP.test:443?a=B#x"))
+        assertEquals("http://shop.test:8080/P", WebTrail.normalizeUrl("http://shop.test:8080/P"))
+        assertEquals("http://shop.test/", WebTrail.normalizeUrl("http://shop.test:80/"))
+        assertEquals("https://shop.test:80/", WebTrail.normalizeUrl("https://shop.test:80/"))
+        assertEquals("about:blank", WebTrail.normalizeUrl("about:blank"))
+    }
+
     @Test
     fun aWebViewWithNoLoadYetDropsItsWrites() {
         val trail = trail()

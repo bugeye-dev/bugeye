@@ -182,6 +182,9 @@ internal fun MockEditorScreen(
         SectionLabel("URL match")
         ChoiceRow(MockMatchType.entries, draft.urlType.ordinal, { it.label }) { draft = draft.copy(urlType = MockMatchType.entries[it]) }
         Field("URL (compared with the full URL)", draft.pattern) { draft = draft.copy(pattern = it) }
+        if (existing?.isRegexTooSlow == true && draft.urlType == MockMatchType.REGEX && draft.pattern.trim() == existing.match.url.value) {
+            CaptionText(text = "This pattern is too slow and is ignored.", color = MockOnSurfaceMuted)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = draft.caseSensitive, onCheckedChange = { draft = draft.copy(caseSensitive = it) })
             HGap.W8()

@@ -109,20 +109,73 @@ enum MockBodyEncoding: String {
 
 /// Compiles a rule's regular expression once and keeps it, so matching a request costs no
 /// compilation. Copies of a rule share it; a changed pattern or option set compiles again.
+///
+/// A pattern can come from an imported file, so matching is bounded: a pattern over
+/// `maxPatternLength` characters is invalid, and a match that runs past `matchBudget` is "no match"
+/// and marks the pattern too slow, so later requests skip it without trying again.
 final class MockRegexCache: Equatable {
+    static let maxPatternLength = 1_000
+    /// Longest one match may run, per rule per request.
+    static let matchBudget: TimeInterval = 0.05
+
     private let lock = NSLock()
     private var pattern: String?
     private var options: NSRegularExpression.Options = []
     private var compiled: NSRegularExpression?
+    private var tooSlow = false
 
-    /// nil when `pattern` is not a valid regular expression.
+    /// nil when `pattern` is not a valid regular expression (or is longer than `maxPatternLength`).
     func regex(for pattern: String, options: NSRegularExpression.Options) -> NSRegularExpression? {
         lock.lock()
         defer { lock.unlock() }
+        return compile(pattern, options)
+    }
+
+    /// True once a match with this pattern ran out of time. A different pattern or option set starts fresh.
+    func isTooSlow(for pattern: String, options: NSRegularExpression.Options) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        _ = compile(pattern, options)
+        return tooSlow
+    }
+
+    /// Whether `text` contains a match. Invalid, over-long and too-slow patterns never match, and a
+    /// match that runs past the time budget ends as "no match" and marks the pattern too slow.
+    func containsMatch(in text: String, pattern: String, options: NSRegularExpression.Options) -> Bool {
+        lock.lock()
+        let regex = compile(pattern, options)
+        let skip = tooSlow
+        lock.unlock()
+        guard let regex, !skip else { return false }
+
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(Self.matchBudget * 1_000_000_000)
+        var found = false
+        var timedOut = false
+        regex.enumerateMatches(in: text, options: [.reportProgress], range: NSRange(location: 0, length: (text as NSString).length)) { result, _, stop in
+            if result != nil {
+                found = true
+                stop.pointee = true
+            } else if DispatchTime.now().uptimeNanoseconds >= deadline {
+                timedOut = true
+                stop.pointee = true
+            }
+        }
+        if timedOut && !found {
+            lock.lock()
+            if self.pattern == pattern && self.options == options { tooSlow = true }
+            lock.unlock()
+            return false
+        }
+        return found
+    }
+
+    /// Caller holds the lock.
+    private func compile(_ pattern: String, _ options: NSRegularExpression.Options) -> NSRegularExpression? {
         if self.pattern != pattern || self.options != options {
             self.pattern = pattern
             self.options = options
-            compiled = try? NSRegularExpression(pattern: pattern, options: options)
+            tooSlow = false
+            compiled = pattern.count > Self.maxPatternLength ? nil : try? NSRegularExpression(pattern: pattern, options: options)
         }
         return compiled
     }
@@ -214,6 +267,12 @@ struct MockRule: Identifiable, Equatable {
 
     var outcomeSummary: String { action.summary }
 
+    /// True when this rule's regex ran out of time while matching a request: it is ignored for the rest of the run.
+    var isRegexTooSlow: Bool {
+        guard match.url.type == .regex else { return false }
+        return match.url.regexCache.isTooSlow(for: match.url.value, options: match.url.caseSensitive ? [] : [.caseInsensitive])
+    }
+
     // MARK: - Masking
 
     /// The rule as a masked export carries it: a `respond` body goes through ``Redactor/maskBody(_:contentType:)``
@@ -294,8 +353,7 @@ struct MockRule: Identifiable, Equatable {
             return url.range(of: rule.value, options: options.union(.anchored)) != nil
         case .regex:
             let flags: NSRegularExpression.Options = rule.caseSensitive ? [] : [.caseInsensitive]
-            guard let regex = rule.regexCache.regex(for: rule.value, options: flags) else { return false }
-            return regex.firstMatch(in: url, options: [], range: NSRange(url.startIndex..., in: url)) != nil
+            return rule.regexCache.containsMatch(in: url, pattern: rule.value, options: flags)
         }
     }
 

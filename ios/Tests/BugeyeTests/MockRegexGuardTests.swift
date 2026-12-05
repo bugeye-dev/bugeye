@@ -1,0 +1,48 @@
+import XCTest
+@testable import Bugeye
+
+/// Regex rules can come from an imported file, so matching is bounded; and "not understood"
+/// content is classified by the typed `UnknownContentError`, not by message text.
+final class MockRegexGuardTests: XCTestCase {
+
+    private func regexRule(_ pattern: String) -> MockRule {
+        MockRule(name: "r", url: .init(type: .regex, value: pattern), action: .passthrough)
+    }
+
+    func testACatastrophicPatternIsNoMatchAndMarkedSlow() {
+        let rule = regexRule("(a+)+$")
+        let input = String(repeating: "a", count: 30) + "!"
+        XCTAssertFalse(rule.isRegexTooSlow)
+        let start = Date()
+        XCTAssertFalse(rule.matches(method: "GET", url: input))
+        let first = Date().timeIntervalSince(start)
+        print("catastrophic first match: \(first)s")
+        XCTAssertLessThan(first, 1.0)
+        XCTAssertTrue(rule.isRegexTooSlow)
+
+        let again = Date()
+        XCTAssertFalse(rule.matches(method: "GET", url: input))
+        let second = Date().timeIntervalSince(again)
+        print("catastrophic second match: \(second)s")
+        XCTAssertLessThan(second, 0.01, "a slow rule is skipped, not retried")
+
+        var edited = rule
+        edited.match.url.value = "a+!"
+        XCTAssertFalse(edited.isRegexTooSlow, "a changed pattern starts fresh")
+        XCTAssertTrue(edited.matches(method: "GET", url: input))
+    }
+
+    func testNormalPatternsStillMatch() {
+        let rule = regexRule(#"/items/\d+"#)
+        XCTAssertTrue(rule.matches(method: "GET", url: "https://a.test/items/42"))
+        XCTAssertFalse(rule.matches(method: "GET", url: "https://a.test/other"))
+        XCTAssertFalse(rule.isRegexTooSlow)
+    }
+
+    func testAPatternOver1000CharactersNeverMatches() {
+        let long = String(repeating: "a", count: 1_001)
+        XCTAssertFalse(regexRule(long).matches(method: "GET", url: long))
+        let ok = String(repeating: "a", count: 1_000)
+        XCTAssertTrue(regexRule(ok).matches(method: "GET", url: ok))
+    }
+}

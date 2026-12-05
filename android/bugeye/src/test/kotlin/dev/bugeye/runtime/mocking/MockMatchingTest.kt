@@ -43,6 +43,42 @@ class MockMatchingTest {
         matches(method, url, headers.map { it.key to it.value })
 
     @Test
+    fun aCatastrophicRegexIsNoMatchAndMarkedTooSlow() {
+        val slow = rule(MockMatchType.REGEX, "(.*a){12}$") // the JVM already short-circuits (a+)+$
+        val input = "a".repeat(30) + "!"
+        assertFalse(slow.isRegexTooSlow)
+        val start = System.nanoTime()
+        assertFalse(slow.matches("GET", input))
+        val firstMs = (System.nanoTime() - start) / 1_000_000
+        println("catastrophic first match: ${firstMs}ms")
+        assertTrue("took ${firstMs}ms", firstMs < 1_000)
+        assertTrue(slow.isRegexTooSlow)
+
+        val again = System.nanoTime()
+        assertFalse(slow.matches("GET", input))
+        val secondMs = (System.nanoTime() - again) / 1_000_000.0
+        println("catastrophic second match: ${secondMs}ms")
+        assertTrue(secondMs < 10)
+
+        val edited = slow.copy(match = slow.match.copy(url = slow.match.url.copy(value = "a+!")))
+        assertFalse(edited.isRegexTooSlow)
+        assertTrue(edited.matches("GET", input))
+    }
+
+    @Test
+    fun normalRegexesStillMatchAndAPatternOver1000CharactersNeverDoes() {
+        val normal = rule(MockMatchType.REGEX, "/items/\\d+")
+        assertTrue(normal.matches("GET", "https://a.test/items/42"))
+        assertFalse(normal.matches("GET", "https://a.test/other"))
+        assertFalse(normal.isRegexTooSlow)
+
+        val long = "a".repeat(1_001)
+        assertFalse(rule(MockMatchType.REGEX, long).matches("GET", long))
+        val limit = "a".repeat(1_000)
+        assertTrue(rule(MockMatchType.REGEX, limit).matches("GET", limit))
+    }
+
+    @Test
     fun eachMatchType() {
         assertTrue(rule(MockMatchType.CONTAINS, "/v1/items").matches("GET", url))
         assertFalse(rule(MockMatchType.CONTAINS, "/v2/").matches("GET", url))

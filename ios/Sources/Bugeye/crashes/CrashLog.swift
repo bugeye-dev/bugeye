@@ -227,15 +227,26 @@ final class CrashLog: ObservableObject {
     }
 
     /// Brings `list` (newest first) back to `capacity`.
+    /// Everything except the newest `fatalReserve` fatal entries ages out together, oldest first,
+    /// whatever its kind: a long crash history must not stop new breadcrumbs and handled errors
+    /// from being recorded. `list` is newest first.
     static func trim(_ list: inout [CrashEntry]) {
-        while list.count > capacity {
-            if let victim = list.lastIndex(where: { !$0.isFatal }) {
-                list.remove(at: victim)
-            } else {
-                // Only fatal entries remain, and capacity exceeds the reserve: drop the oldest.
-                list.removeLast()
-            }
+        guard list.count > capacity else { return }
+        var protected = Set<Int>()
+        for (index, entry) in list.enumerated() where entry.isFatal && protected.count < fatalReserve {
+            protected.insert(index)
         }
+        var excess = list.count - capacity
+        var evicted = Set<Int>()
+        for index in list.indices.reversed() where excess > 0 && !protected.contains(index) {
+            evicted.insert(index)
+            excess -= 1
+        }
+        for index in list.indices.reversed() where excess > 0 && protected.contains(index) {
+            evicted.insert(index)
+            excess -= 1
+        }
+        list = list.enumerated().filter { !evicted.contains($0.offset) }.map(\.element)
     }
 
     private static func line(for record: CrashEntry) -> Data? {

@@ -174,6 +174,16 @@ final class CrashLogTests: XCTestCase {
         XCTAssertEqual(store.records.last?.message, "fatal 2")
     }
 
+    func testAFullCrashHistoryStillRecordsNewBreadcrumbs() {
+        let store = CrashLog(fileURL: fileURL)
+        for index in 1...CrashLog.capacity { store.record(fatal(index)) }
+        store.record(entry(1))
+        settle()
+        XCTAssertEqual(store.records.count, CrashLog.capacity)
+        XCTAssertEqual(store.records.first?.message, "crumb 1", "the new breadcrumb is kept")
+        XCTAssertEqual(store.records.last?.message, "fatal 2", "the oldest crash made room")
+    }
+
     func testLogCrashRecordsAHandledErrorNotACrash() {
         CrashLog.shared.clear()
         settle()

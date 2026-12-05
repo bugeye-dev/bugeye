@@ -84,7 +84,7 @@ private fun FlagRow(flag: Flag, isEnabled: Boolean, onToggle: (Boolean) -> Unit)
             Column(modifier = Modifier.weight(1f)) {
                 SubtitleText(text = flag.title, color = FfOnSurface)
                 VGap.H4()
-                CaptionText(text = flag.description, color = FfOnSurfaceMuted)
+                CaptionText(text = flag.summary, color = FfOnSurfaceMuted)
             }
             HGap.W12()
             Switch(

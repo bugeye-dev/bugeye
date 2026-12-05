@@ -100,7 +100,7 @@ class LoadCrashTest {
     fun aFlagBoardWhoseLoadDiesDoesNotOverwriteItsFile() {
         val file = fileOf("flags.json", header)
         val board = FlagBoard(StorageDir { folder.root }, legacyPrefs = { throw crash })
-        val flag = Flag(key = "banner", title = "Banner", description = "d", defaultEnabled = false)
+        val flag = Flag(key = "banner", title = "Banner", summary = "d", defaultEnabled = false)
         board.register(listOf(flag))
         board.set(flag, true)
         settle()

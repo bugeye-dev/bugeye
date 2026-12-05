@@ -41,7 +41,6 @@ struct EmptyState: View {
     }
 }
 
-/// A coloured note above a section, e.g. "Served by a mock rule — never reached the network."
 struct Banner: View {
     let text: String
     var color: Color = BugeyeTheme.warning
@@ -104,7 +103,6 @@ struct SectionTitle: View {
     }
 }
 
-/// `key  value` rows in one card; long values wrap, everything is selectable.
 struct KeyValueList: View {
     let pairs: [(key: String, value: String)]
 
@@ -129,8 +127,6 @@ struct KeyValueList: View {
     }
 }
 
-/// `key  value` rows for event properties: each row names the value's type, and objects and
-/// arrays are shown as indented JSON.
 struct TypedValueList: View {
     let pairs: [(key: String, value: EventValue)]
 
@@ -160,9 +156,7 @@ struct TypedValueList: View {
     }
 }
 
-/// Hosts a detail screen inside a full-screen cover with its own navigation bar and a Back
-/// button. Lists that receive live data present details this way rather than pushing them: a
-/// rebuilt row tears down an active NavigationLink and pops the screen mid-inspection.
+/// A cover, not a push: a rebuilt row tears down a NavigationLink and pops the screen mid-inspection.
 struct CoverNavigation<Content: View>: View {
     let onBack: () -> Void
     @ViewBuilder let content: () -> Content
@@ -208,12 +202,10 @@ private struct Toast: ViewModifier {
 }
 
 extension View {
-    /// A short confirmation pill at the bottom ("Copied"). Set the binding to show it; it clears itself.
     func bugeyeToast(_ text: Binding<String?>) -> some View {
         modifier(Toast(text: text))
     }
 
-    /// Background and title for a screen pushed from the Bugeye home.
     func bugeyeScreen(title: String) -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(BugeyeTheme.background.ignoresSafeArea())
@@ -223,8 +215,7 @@ extension View {
 }
 
 extension View {
-    /// iOS 15-compatible placeholder with an explicit colour — placeholders on custom dark
-    /// surfaces otherwise inherit theme colours and can render invisible (see `bugeyeScreen`).
+    /// Explicit colour: placeholders on custom dark surfaces inherit theme colours and can go invisible.
     func placeholder(shown: Bool, text: String) -> some View {
         overlay(alignment: .leading) {
             if shown {

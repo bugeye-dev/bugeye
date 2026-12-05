@@ -4,9 +4,7 @@ enum QuickActionTrigger {
     /// iOS shows at most four Home Screen quick actions.
     static let maxItems = 4
 
-    /// Registers the Home Screen quick action (long-press the app icon) at runtime, so there is
-    /// nothing to add to Info.plist. Appended after the app's own dynamic items, and skipped
-    /// when the app already uses all four slots.
+    /// Registered at runtime so Info.plist needs nothing. Skipped when the app uses all four slots.
     static func register() {
         let config = BugeyeHub.config
         let item = UIApplicationShortcutItem(
@@ -24,8 +22,7 @@ enum QuickActionTrigger {
         }
     }
 
-    /// Removes a quick action a previous build registered. Dynamic shortcuts persist across
-    /// launches, so a build that no longer starts Bugeye must clear it.
+    /// Dynamic shortcuts persist across launches, so a build that no longer starts Bugeye must clear it.
     static func unregister() {
         let types: Set<String> = [BugeyeHub.config.quickActionType, "dev.bugeye.open"]
         DispatchQueue.main.async {
@@ -35,22 +32,18 @@ enum QuickActionTrigger {
         }
     }
 
-    /// `existing` with `item` added: appended only when fewer than `maxItems` items exist, never
-    /// duplicated (an existing entry of the same type is refreshed in place), and the app's own
-    /// items keep their order.
+    /// Appends only under `maxItems`, refreshes a same-type entry in place, keeps the app's own order.
     static func merged(_ existing: [UIApplicationShortcutItem],
                        adding item: UIApplicationShortcutItem) -> [UIApplicationShortcutItem] {
         if let index = existing.firstIndex(where: { $0.type == item.type }) {
             var result = existing
             result[index] = item
-            // Drop any further duplicates of our type.
             return result.enumerated().filter { $0.offset == index || $0.element.type != item.type }.map(\.element)
         }
         guard existing.count < maxItems else { return existing }
         return existing + [item]
     }
 
-    /// Returns true when the shortcut was ours and the tools were opened.
     @discardableResult
     static func handle(_ item: UIApplicationShortcutItem) -> Bool {
         guard BugeyeHub.isInstalled, item.type == BugeyeHub.config.quickActionType else { return false }

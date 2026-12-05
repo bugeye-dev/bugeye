@@ -3,7 +3,6 @@ import UIKit
 @testable import Bugeye
 
 final class LauncherTests: XCTestCase {
-    // MARK: Shake gating
 
     func testShakeIsIgnoredUntilInstalled() {
         var posted = 0
@@ -43,8 +42,6 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(posted, 1)
     }
 
-    // MARK: Quick action merge
-
     private func item(_ type: String, subtitle: String? = nil) -> UIApplicationShortcutItem {
         UIApplicationShortcutItem(type: type, localizedTitle: type, localizedSubtitle: subtitle, icon: nil, userInfo: nil)
     }
@@ -74,8 +71,6 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(result.map(\.type), ["a", "bugeye", "c", "d"])
         XCTAssertEqual(result[1].localizedSubtitle, "new")
     }
-
-    // MARK: Apps without scenes
 
     func testResolverFallsBackToAppWindowWhenThereAreNoScenes() {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 200))

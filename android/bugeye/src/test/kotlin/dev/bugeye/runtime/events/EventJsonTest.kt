@@ -282,6 +282,14 @@ class EventJsonTest {
     }
 
     @Test
+    fun nestedJsonTextKeepsSlashesPlain() {
+        val deep = mapOf("a" to mapOf("b" to mapOf("c" to mapOf("d" to mapOf("html" to "</b>")))))
+        val kept = properties(entry(declared = mapOf("p" to deep)).toSpecJson())
+        val text = kept.getJSONObject("p").getJSONObject("a").getJSONObject("b").getJSONObject("c").getString("d")
+        assertEquals("""{"html":"</b>"}""", text)
+    }
+
+    @Test
     fun aCyclicStructureDoesNotRecurseForever() {
         val loop = mutableMapOf<String, Any?>()
         loop["self"] = loop

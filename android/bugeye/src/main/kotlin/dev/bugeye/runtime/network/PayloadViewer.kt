@@ -21,6 +21,7 @@ import dev.bugeye.runtime.theme.VGap
 internal fun PayloadViewer(
     body: BodyCapture,
     label: String,
+    contentType: String? = null,
     copy: (String, String) -> Unit,
 ) {
     val raw = body.textOrNull()
@@ -86,8 +87,9 @@ internal fun PayloadViewer(
         if (formatted != null) {
             ActionButton(if (prettyPrint) "Raw" else "Format JSON") { prettyPrint = !prettyPrint }
         }
-        // Copy always yields the full body, never just the visible page, with secret keys masked.
-        ActionButton("Copy") { copy(label, Redactor.maskJson(shownText)) }
+        // Copy always yields the full body, never just the visible page, with secrets masked
+        // whatever the capture state or format; unparseable text is masked best-effort.
+        ActionButton("Copy") { copy(label, Redactor.maskBody(shownText, contentType)) }
     }
 
     BodySearchBar(

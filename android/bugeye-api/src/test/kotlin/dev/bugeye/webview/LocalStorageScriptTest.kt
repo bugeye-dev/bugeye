@@ -30,4 +30,60 @@ class LocalStorageScriptTest {
         assertFalse(script.contains("(1);alert(1);(\"\")"))
         assertTrue(script.contains("""var v="1);alert(1);(\"";"""))
     }
+
+    @Test
+    fun scriptReportsOkOrTheReason() {
+        val script = localStorageSetScript("k", "1")
+        assertTrue(script.contains("return\"ok\""))
+        assertTrue(script.contains("return\"error: \"+e"))
+    }
+
+    @Test
+    fun resultsAreParsedFromTheJsonTheWebViewReturns() {
+        assertEquals(true to null, parseStorageResult("\"ok\""))
+        assertEquals(false to "SecurityError: denied", parseStorageResult("\"error: SecurityError: denied\""))
+        assertEquals(false, parseStorageResult("null").first)
+        assertEquals(false, parseStorageResult(null).first)
+    }
+
+    private class FakeMain(var onMain: Boolean) {
+        val posted = mutableListOf<Runnable>()
+        val main = MainThread(isCurrent = { onMain }, post = { posted += it })
+    }
+
+    @Test
+    fun offMainThreadTheWriteIsPostedNotRunInline() {
+        val fake = FakeMain(onMain = false)
+        val scripts = mutableListOf<String>()
+        var result: Pair<Boolean, String?>? = null
+        writeLocalStorage(
+            main = fake.main,
+            evaluator = { script, callback -> scripts += script; callback("\"ok\"") },
+            key = "k",
+            json = "1",
+            onResult = { ok, message -> result = ok to message },
+        )
+        assertTrue(scripts.isEmpty())
+        assertEquals(1, fake.posted.size)
+
+        fake.onMain = true
+        fake.posted.single().run()
+        assertEquals(1, scripts.size)
+        assertEquals(true to null, result)
+    }
+
+    @Test
+    fun onMainThreadTheWriteRunsInlineAndFailureIsReported() {
+        val fake = FakeMain(onMain = true)
+        var result: Pair<Boolean, String?>? = null
+        writeLocalStorage(
+            main = fake.main,
+            evaluator = { _, callback -> callback("\"error: SecurityError\"") },
+            key = "k",
+            json = "1",
+            onResult = { ok, message -> result = ok to message },
+        )
+        assertTrue(fake.posted.isEmpty())
+        assertEquals(false to "SecurityError", result)
+    }
 }

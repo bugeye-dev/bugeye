@@ -13,6 +13,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests.all {
+            // The shared redaction vectors live in the repository's spec directory.
+            it.systemProperty("bugeye.spec.dir", rootProject.projectDir.resolve("../spec").canonicalPath)
+        }
+    }
 }
 
 dependencies {

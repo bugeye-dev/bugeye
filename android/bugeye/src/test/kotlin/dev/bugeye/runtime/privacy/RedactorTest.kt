@@ -3,6 +3,8 @@ package dev.bugeye.runtime.privacy
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.network.toCurlCommand
+import java.io.File
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,90 +13,124 @@ import org.junit.Test
 
 class RedactorTest {
 
+    private fun fixture(name: String): JSONArray {
+        val dir = System.getProperty("bugeye.spec.dir") ?: error("bugeye.spec.dir is not set")
+        return JSONArray(File(dir, "fixtures/redaction/$name.json").readText())
+    }
+
+    private fun <T> JSONArray.each(block: (JSONObject) -> T) = (0 until length()).map { block(getJSONObject(it)) }
+
+    private fun parseOrNull(text: String): Any? = runCatching {
+        if (text.trimStart().startsWith("[")) JSONArray(text) else JSONObject(text)
+    }.getOrNull()
+
+    /** Structural equality; the Android stubs on the test classpath have no `similar`. */
+    private fun similar(a: Any?, b: Any?): Boolean = when {
+        a is JSONObject && b is JSONObject ->
+            a.length() == b.length() && a.keys().asSequence().all { b.has(it) && similar(a.get(it), b.get(it)) }
+        a is JSONArray && b is JSONArray ->
+            a.length() == b.length() && (0 until a.length()).all { similar(a.get(it), b.get(it)) }
+        else -> a.toString() == b.toString()
+    }
+
     @Test
-    fun headersMatchExactlyAndIgnoreCase() {
+    fun nameVectors() {
+        val cases = fixture("names").each { it.getString("name") to it.getBoolean("sensitive") }
+        assertTrue(cases.isNotEmpty())
+        cases.forEach { (name, sensitive) -> assertEquals(name, sensitive, Redactor.isSensitiveName(name)) }
+    }
+
+    @Test
+    fun urlVectors() {
+        val cases = fixture("urls").each { it.getString("input") to it.getString("expected") }
+        assertTrue(cases.isNotEmpty())
+        cases.forEach { (input, expected) -> assertEquals(input, expected, Redactor.maskUrl(input)) }
+    }
+
+    @Test
+    fun bodyVectors() {
+        val cases = fixture("bodies")
+        assertTrue(cases.length() > 0)
+        cases.each { case ->
+            val input = case.getString("input")
+            val expected = case.getString("expected")
+            val contentType = case.optString("contentType").ifEmpty { null }
+            val actual = Redactor.maskBody(input, contentType)
+            val parsedExpected = parseOrNull(expected)
+            val parsedActual = parseOrNull(actual)
+            if (expected != input && parsedExpected != null && parsedActual != null) {
+                // Masked JSON: key order and whitespace are not specified.
+                assertTrue("$input -> $actual", similar(parsedExpected, parsedActual))
+            } else {
+                assertEquals(input, expected, actual)
+            }
+        }
+    }
+
+    @Test
+    fun cleanJsonIsReturnedByteForByte() {
+        val clean = """{ "a" :  1.10, "n":10000000000000000000 }"""
+        assertEquals(clean, Redactor.maskBody(clean, "application/json"))
+    }
+
+    @Test
+    fun headerNamesUseTheSameRule() {
         val masked = Redactor.maskHeaders(
-            mapOf(
+            listOf(
                 "AUTHORIZATION" to "Bearer abc",
-                "Cookie" to "a=b",
-                "set-cookie" to "a=b",
-                "X-Api-Key" to "k",
-                "Proxy-Authorization" to "p",
-                "x-auth-token" to "t",
+                "X-CSRF-Token" to "c",
+                "X-Amz-Security-Token" to "a",
+                "X-Session-Id" to "s",
+                "Set-Cookie" to "a=1",
+                "Set-Cookie" to "b=2",
                 "Accept" to "application/json",
-                "X-Authorization-Hint" to "kept",
+                "X-Authority-Hint" to "kept",
             )
         )
-        assertEquals(Redactor.MASK, masked["AUTHORIZATION"])
-        assertEquals(Redactor.MASK, masked["Cookie"])
-        assertEquals(Redactor.MASK, masked["set-cookie"])
-        assertEquals(Redactor.MASK, masked["X-Api-Key"])
-        assertEquals(Redactor.MASK, masked["Proxy-Authorization"])
-        assertEquals(Redactor.MASK, masked["x-auth-token"])
-        assertEquals("application/json", masked["Accept"])
-        assertEquals("kept", masked["X-Authorization-Hint"])
-    }
-
-    @Test
-    fun keysMatchBySubstring() {
-        listOf("access_token", "Password", "userPasswd", "client_secret", "otp", "apiKey", "API_KEY",
-            "authCode", "sessionId", "cookies", "credentials").forEach {
-            assertTrue(it, Redactor.isSensitiveKey(it))
-        }
-        listOf("name", "page", "email", "id").forEach { assertFalse(it, Redactor.isSensitiveKey(it)) }
-    }
-
-    @Test
-    fun urlQueryValuesAreMaskedAndFragmentKept() {
-        val masked = Redactor.maskUrl("https://x.test/p?page=2&access_token=abc&Q=1#frag")
-        assertEquals("https://x.test/p?page=2&access_token=${Redactor.MASK}&Q=1#frag", masked)
-        assertEquals("https://x.test/p", Redactor.maskUrl("https://x.test/p"))
-        assertEquals("https://x.test/p?flag&b=1", Redactor.maskUrl("https://x.test/p?flag&b=1"))
-    }
-
-    @Test
-    fun percentEncodedKeysAreDecodedBeforeMatching() {
-        assertEquals("a?%74oken=${Redactor.MASK}", Redactor.maskUrl("a?%74oken=1"))
-    }
-
-    @Test
-    fun jsonKeysAreMaskedAtAnyDepth() {
-        val masked = JSONObject(
-            Redactor.maskJson("""{"user":"u","password":"p","nested":{"refreshToken":"r","list":[{"secret":1,"ok":2}]}}""")
+        assertEquals(
+            listOf(
+                "AUTHORIZATION" to Redactor.MASK,
+                "X-CSRF-Token" to Redactor.MASK,
+                "X-Amz-Security-Token" to Redactor.MASK,
+                "X-Session-Id" to Redactor.MASK,
+                "Set-Cookie" to Redactor.MASK,
+                "Set-Cookie" to Redactor.MASK,
+                "Accept" to "application/json",
+                "X-Authority-Hint" to "kept",
+            ),
+            masked,
         )
-        assertEquals("u", masked.getString("user"))
-        assertEquals(Redactor.MASK, masked.getString("password"))
-        val nested = masked.getJSONObject("nested")
-        assertEquals(Redactor.MASK, nested.getString("refreshToken"))
-        val item = nested.getJSONArray("list").getJSONObject(0)
-        assertEquals(Redactor.MASK, item.getString("secret"))
-        assertEquals(2, item.getInt("ok"))
     }
 
     @Test
-    fun nonJsonAndCleanJsonAreReturnedUntouched() {
-        assertEquals("plain password=1", Redactor.maskJson("plain password=1"))
-        val clean = """{ "a" :  1 }"""
-        assertEquals(clean, Redactor.maskJson(clean))
-        assertEquals(null, Redactor.maskJsonOrNull("not json"))
+    fun maskedCaptureCoversTruncatedAndIncompleteBodies() {
+        val cut = """{"user":"u","access_token":"abc"""
+        assertEquals(
+            BodyCapture.Truncated("""{"user":"u","access_token":"••••""", 99),
+            Redactor.maskCapture(BodyCapture.Truncated(cut, 99), "application/json"),
+        )
+        assertEquals(
+            BodyCapture.Incomplete("<a>\"password\": \"p\"</a>".replace("p\"", "••••\""), 5),
+            Redactor.maskCapture(BodyCapture.Incomplete("<a>\"password\": \"p\"</a>", 5), "application/xml"),
+        )
     }
 
-    @Test
-    fun oversizedJsonIsNotParsed() {
-        val big = """{"password":"${"x".repeat(Redactor.MAX_PARSED_BODY_CHARS)}"}"""
-        assertEquals(big, Redactor.maskJson(big))
-    }
+    private fun exchange(
+        method: String = "POST",
+        url: String = "https://x.test/login?token=abc",
+        headers: List<Pair<String, String>>,
+        body: BodyCapture,
+    ) = HttpExchange(
+        id = 1, startedAtMillis = 0, method = method, url = url, host = "x.test", path = "/login",
+        requestHeaders = headers, requestBody = body, responseCode = 200, responseMessage = "OK",
+        responseHeaders = emptyList(), responseBody = BodyCapture.Absent, durationMillis = 1,
+    )
 
     @Test
     fun curlIsMaskedByDefaultAndUnmaskedOnRequest() {
-        val exchange = HttpExchange(
-            id = 1, startedAtMillis = 0, method = "POST",
-            url = "https://x.test/login?token=abc",
-            host = "x.test", path = "/login",
-            requestHeaders = mapOf("Authorization" to "Bearer abc", "Content-Type" to "application/json"),
-            requestBody = BodyCapture.Captured("""{"password":"p"}""", 16),
-            responseCode = 200, responseMessage = "OK", responseHeaders = emptyMap(),
-            responseBody = BodyCapture.Absent, durationMillis = 1,
+        val exchange = exchange(
+            headers = listOf("Authorization" to "Bearer abc", "Content-Type" to "application/json"),
+            body = BodyCapture.Captured("""{"password":"p"}""", 16),
         )
         val masked = exchange.toCurlCommand()
         assertFalse(masked.contains("Bearer abc"))
@@ -108,13 +144,43 @@ class RedactorTest {
     }
 
     @Test
+    fun curlRepeatsDuplicateHeadersAndKeepsContentLength() {
+        val exchange = exchange(
+            url = "https://x.test/p",
+            headers = listOf(
+                "Cookie" to "a=1",
+                "Cookie" to "b=2",
+                "X-Tag" to "one",
+                "X-Tag" to "two",
+                "Content-Length" to "2",
+            ),
+            body = BodyCapture.Captured("{}", 2),
+        )
+        val raw = exchange.toCurlCommand(masked = false)
+        assertEquals(2, Regex("-H 'X-Tag: ").findAll(raw).count())
+        assertTrue(raw.contains("-H 'Cookie: a=1'") && raw.contains("-H 'Cookie: b=2'"))
+        assertTrue(raw.contains("-H 'Content-Length: 2'"))
+        val masked = exchange.toCurlCommand()
+        assertEquals(2, Regex("-H 'Cookie: ••••'").findAll(masked).count())
+        assertTrue(masked.contains("-H 'Content-Length: 2'"))
+    }
+
+    @Test
+    fun maskedCurlDropsContentLengthWhenTheBodyChanged() {
+        val exchange = exchange(
+            url = "https://x.test/p",
+            headers = listOf("Content-Length" to "16"),
+            body = BodyCapture.Captured("""{"password":"p"}""", 16),
+        )
+        assertFalse(exchange.toCurlCommand().contains("Content-Length"))
+        assertTrue(exchange.toCurlCommand(masked = false).contains("Content-Length: 16"))
+    }
+
+    @Test
     fun formBodiesAreMasked() {
-        val exchange = HttpExchange(
-            id = 1, startedAtMillis = 0, method = "POST", url = "https://x.test/", host = "x.test", path = "/",
-            requestHeaders = mapOf("Content-Type" to "application/x-www-form-urlencoded"),
-            requestBody = BodyCapture.Captured("user=u&password=p", 17),
-            responseCode = null, responseMessage = null, responseHeaders = emptyMap(),
-            responseBody = BodyCapture.Absent, durationMillis = 1,
+        val exchange = exchange(
+            headers = listOf("Content-Type" to "application/x-www-form-urlencoded"),
+            body = BodyCapture.Captured("user=u&password=p", 17),
         )
         val body = Redactor.mask(exchange).requestBody as BodyCapture.Captured
         assertEquals("user=u&password=${Redactor.MASK}", body.content)

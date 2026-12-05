@@ -31,4 +31,16 @@ class ShortcutPolicyTest {
     fun skipsWhenTheLimitIsUnknown() {
         assertEquals(ShortcutDecision.SKIP, ShortcutPolicy.decide(emptyList(), maxCount = 0))
     }
+
+    @Test
+    fun manifestShortcutsTakeUpSlotsToo() {
+        // Two static plus three dynamic fills a limit of five: pushing would evict one of the app's own.
+        assertEquals(ShortcutDecision.SKIP, ShortcutPolicy.decide(listOf("a", "b", "c"), maxCount = 5, staticCount = 2))
+        assertEquals(ShortcutDecision.PUSH, ShortcutPolicy.decide(listOf("a", "b"), maxCount = 5, staticCount = 2))
+    }
+
+    @Test
+    fun anExistingOwnSlotStillUpdatesWhenStaticOnesFillTheRest() {
+        assertEquals(ShortcutDecision.PUSH, ShortcutPolicy.decide(listOf("a", own), maxCount = 4, staticCount = 2))
+    }
 }

@@ -19,8 +19,9 @@ internal object AppShortcut {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
         runCatching {
             val existing = ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id }
+            val manifest = ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_MANIFEST).size
             val max = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context)
-            if (ShortcutPolicy.decide(existing, max) == ShortcutDecision.SKIP) {
+            if (ShortcutPolicy.decide(existing, max, staticCount = manifest) == ShortcutDecision.SKIP) {
                 Log.d(TAG, "shortcut skipped: no free slot")
                 return
             }

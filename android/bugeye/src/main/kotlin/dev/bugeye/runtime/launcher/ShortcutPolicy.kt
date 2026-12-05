@@ -13,13 +13,16 @@ internal object ShortcutPolicy {
      * must not do that to the host app, so it only pushes when it already owns a slot (an update
      * in place) or a slot is free.
      *
+     * The platform limit covers manifest (static) and dynamic shortcuts together, so both count.
+     *
      * @param existingIds ids of the app's current dynamic shortcuts
-     * @param maxCount the platform limit for dynamic shortcuts; zero or less means unknown
+     * @param staticCount how many shortcuts the app declares in its manifest
+     * @param maxCount the platform limit per activity; zero or less means unknown
      */
-    fun decide(existingIds: Collection<String>, maxCount: Int): ShortcutDecision = when {
+    fun decide(existingIds: Collection<String>, maxCount: Int, staticCount: Int = 0): ShortcutDecision = when {
         maxCount <= 0 -> ShortcutDecision.SKIP
         SHORTCUT_ID in existingIds -> ShortcutDecision.PUSH
-        existingIds.size >= maxCount -> ShortcutDecision.SKIP
+        existingIds.size + staticCount >= maxCount -> ShortcutDecision.SKIP
         else -> ShortcutDecision.PUSH
     }
 }

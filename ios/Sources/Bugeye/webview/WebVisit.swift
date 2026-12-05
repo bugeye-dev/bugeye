@@ -4,7 +4,7 @@ import WebKit
 
 enum StorageOperation: String { case set, remove, clear }
 
-public enum NavigationPhase: String {
+enum NavigationPhase: String {
     /// Main-frame navigation the web view allowed (the initial load, a link, a redirect).
     case requested
     /// Refused in-app and handed to Safari instead.

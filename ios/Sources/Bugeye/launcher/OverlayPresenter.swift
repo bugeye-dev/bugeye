@@ -108,6 +108,12 @@ final class OverlayPresenter {
         }
     }
 
+    /// Forgets the picture of the app once it has been exported or the tools close: it is unmasked
+    /// and should not stay in memory.
+    func discardScreenshot() {
+        onMain { self.appScreenshot = nil }
+    }
+
     private func presentWindow() {
         guard window == nil else { return }
         guard let host = resolver.resolve() else { return }
@@ -137,6 +143,7 @@ final class OverlayPresenter {
     private func dismissWindow() {
         window?.isHidden = true
         window = nil
+        appScreenshot = nil
         previousKeyWindow?.makeKey()
         FloatingBubble.shared.setHiddenWhileToolsVisible(false)
     }

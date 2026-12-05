@@ -207,7 +207,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun cancelingStopsAMockDelay() {
-        host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "application/json"), "e30=", delayMillis = 30_000)
+        host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "application/json"), "e30=", delayMillis = 30_000, ruleId = "r", ruleName = "n")
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
         host.onResolve = { call.cancel() }
         try {
@@ -220,7 +220,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun mockedResponseIsServedAndRecorded() {
-        host.mock = MockOutcome.Respond(201, listOf("Content-Type" to "application/json"), "eyJtIjoxfQ==", delayMillis = 0)
+        host.mock = MockOutcome.Respond(201, listOf("Content-Type" to "application/json"), "eyJtIjoxfQ==", delayMillis = 0, ruleId = "r", ruleName = "n")
         val text = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.string() }
         assertEquals("""{"m":1}""", text)
         val exchange = host.only()
@@ -236,6 +236,7 @@ class BugeyeInterceptorTest {
             listOf("Set-Cookie" to "a=1", "X-Mock" to "yes", "Set-Cookie" to "b=2"),
             "aGk=",
             delayMillis = 0,
+            ruleId = "r", ruleName = "n",
         )
         client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { response ->
             assertEquals(listOf("a=1", "b=2"), response.headers("Set-Cookie"))
@@ -255,6 +256,7 @@ class BugeyeInterceptorTest {
             listOf("Content-Type" to "application/octet-stream"),
             okio.ByteString.of(*bytes).base64(),
             delayMillis = 0,
+            ruleId = "r", ruleName = "n",
         )
         client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { assertArrayEquals(bytes, it.body.bytes()) }
         assertEquals(BodyCapture.Binary(6, host.only().responseBody.let { (it as BodyCapture.Binary).base64 }), host.only().responseBody)
@@ -262,14 +264,14 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aTextBodyIsLoggedAsTextWithItsByteCount() {
-        host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "text/plain; charset=utf-8"), okio.Buffer().writeUtf8("héllo").readByteString().base64(), 0)
+        host.mock = MockOutcome.Respond(200, listOf("Content-Type" to "text/plain; charset=utf-8"), okio.Buffer().writeUtf8("héllo").readByteString().base64(), 0, ruleId = "r", ruleName = "n")
         client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { assertEquals("héllo", it.body.string()) }
         assertEquals(BodyCapture.Captured("héllo", 6), host.only().responseBody)
     }
 
     @Test
     fun theRequestHeadersAsSentAreOfferedToTheRules() {
-        host.mock = MockOutcome.Passthrough(0)
+        host.mock = MockOutcome.Passthrough(0, ruleId = "r", ruleName = "n")
         server.enqueue(MockResponse.Builder().build())
         val request = Request.Builder().url(server.url("/")).header("X-Test", "1").post("{}".toRequestBody("application/json".toMediaType())).build()
         client.newCall(request).execute().close()
@@ -280,7 +282,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun passthroughWithADelayWaitsThenReachesTheNetwork() {
-        host.mock = MockOutcome.Passthrough(delayMillis = 300)
+        host.mock = MockOutcome.Passthrough(delayMillis = 300, ruleId = "r", ruleName = "n")
         server.enqueue(MockResponse.Builder().body("real").build())
         val started = System.nanoTime()
         val text = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.string() }
@@ -293,7 +295,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun cancelingStopsAPassthroughDelay() {
-        host.mock = MockOutcome.Passthrough(delayMillis = 30_000)
+        host.mock = MockOutcome.Passthrough(delayMillis = 30_000, ruleId = "r", ruleName = "n")
         val call = client.newCall(Request.Builder().url(server.url("/")).build())
         host.onResolve = { call.cancel() }
         try {
@@ -319,7 +321,7 @@ class BugeyeInterceptorTest {
         assertEquals(FailKind.entries.toSet(), table.keys)
         for ((kind, type) in table) {
             host.exchanges.clear()
-            host.mock = MockOutcome.Fail(kind, message = if (kind == FailKind.CUSTOM) "boom" else null, delayMillis = 0)
+            host.mock = MockOutcome.Fail(kind, message = if (kind == FailKind.CUSTOM) "boom" else null, delayMillis = 0, ruleId = "r", ruleName = "n")
             val thrown = try {
                 client.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
                 throw AssertionError("expected $kind to fail")
@@ -346,7 +348,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aFailureAfterADelayIsStillDelayed() {
-        host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 250)
+        host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 250, ruleId = "r", ruleName = "n")
         val started = System.nanoTime()
         try {
             client.newCall(Request.Builder().url(server.url("/")).build()).execute().close()
@@ -527,7 +529,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aMockedCallNeverSendsItsBodyButLogsIt() {
-        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0, ruleId = "r", ruleName = "n")
         val body = """{"order":1}""".toRequestBody("application/json".toMediaType())
         client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
         assertEquals(0, server.requestCount)
@@ -536,7 +538,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aMockedFailureStillLogsTheRequestBody() {
-        host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 0)
+        host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 0, ruleId = "r", ruleName = "n")
         val body = "payload".toRequestBody("text/plain".toMediaType())
         try {
             client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute()
@@ -549,7 +551,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aMockedCallLogsABinaryRequestBodyToo() {
-        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0, ruleId = "r", ruleName = "n")
         val bytes = byteArrayOf(0, 1, 2, -1)
         client.newCall(Request.Builder().url(server.url("/")).post(bytes.toRequestBody("application/octet-stream".toMediaType())).build()).execute().close()
         assertEquals(BodyCapture.Binary(4, base64Of(bytes)), host.only().requestBody)
@@ -557,7 +559,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aMockedCallWithAStreamedBodyStillDoesNotTouchIt() {
-        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0, ruleId = "r", ruleName = "n")
         var writes = 0
         val body = object : RequestBody() {
             override fun contentType() = "text/plain".toMediaType()
@@ -573,7 +575,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aMockedCallReadsNoFurtherThanTheLimit() {
-        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0)
+        host.mock = MockOutcome.Respond(code = 200, headers = emptyList(), bodyBase64 = "", delayMillis = 0, ruleId = "r", ruleName = "n")
         var written = 0L
         val body = object : RequestBody() {
             override fun contentType() = "application/octet-stream".toMediaType()
@@ -798,6 +800,7 @@ class BugeyeInterceptorTest {
     fun aMockedJsonBodyUnderAnUnlistedTypeIsText() {
         host.mock = MockOutcome.Respond(
             200, listOf("Content-Type" to "application/octet-stream"), okio.Buffer().writeUtf8("""{"a":1}""").readByteString().base64(), 0,
+            ruleId = "r", ruleName = "n",
         )
         client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.bytes() }
         assertEquals(BodyCapture.Captured("""{"a":1}""", 7), host.only().responseBody)

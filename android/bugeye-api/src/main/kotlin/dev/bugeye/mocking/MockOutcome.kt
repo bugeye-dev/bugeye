@@ -8,7 +8,7 @@ public sealed interface MockOutcome {
     /** Artificial latency to apply first, whatever the outcome. */
     public val delayMillis: Long
 
-    /** Id of the matched rule, filled in by the rule book. */
+    /** Id of the rule that produced this outcome. */
     public val ruleId: String
 
     /** Name of that rule at the time it matched; may be empty. */
@@ -24,8 +24,8 @@ public sealed interface MockOutcome {
         val headers: List<Pair<String, String>>,
         val bodyBase64: String,
         override val delayMillis: Long,
-        override val ruleId: String = "",
-        override val ruleName: String = "",
+        override val ruleId: String,
+        override val ruleName: String,
     ) : MockOutcome {
         override val action: MockAction get() = MockAction.RESPOND
     }
@@ -36,8 +36,8 @@ public sealed interface MockOutcome {
         val kind: FailKind,
         val message: String?,
         override val delayMillis: Long,
-        override val ruleId: String = "",
-        override val ruleName: String = "",
+        override val ruleId: String,
+        override val ruleName: String,
     ) : MockOutcome {
         override val action: MockAction get() = MockAction.FAIL
     }
@@ -46,8 +46,8 @@ public sealed interface MockOutcome {
     @BugeyeInternalApi
     public data class Passthrough(
         override val delayMillis: Long,
-        override val ruleId: String = "",
-        override val ruleName: String = "",
+        override val ruleId: String,
+        override val ruleName: String,
     ) : MockOutcome {
         override val action: MockAction get() = MockAction.PASSTHROUGH
     }

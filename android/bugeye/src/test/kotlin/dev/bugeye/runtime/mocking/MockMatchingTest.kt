@@ -279,6 +279,8 @@ class MockMatchingTest {
         assertEquals(listOf("Set-Cookie" to "a=1", "Set-Cookie" to "b=2"), outcome.headers)
         assertEquals("héllo", String(Base64Codec.decode(outcome.bodyBase64)!!, Charsets.UTF_8))
         assertEquals(40L, outcome.delayMillis)
+        assertEquals(rule.id, outcome.ruleId)
+        assertEquals(rule.name, outcome.ruleName)
     }
 
     @Test
@@ -293,9 +295,9 @@ class MockMatchingTest {
     @Test
     fun failAndPassthroughKeepTheirDelay() {
         val fail = rule(MockMatchType.CONTAINS, "x", action = MockRule.Action.Fail(FailKind.CUSTOM, "boom")).copy(delayMs = 5)
-        assertEquals(MockOutcome.Fail(FailKind.CUSTOM, "boom", 5), fail.toOutcome())
+        assertEquals(MockOutcome.Fail(FailKind.CUSTOM, "boom", 5, fail.id, fail.name), fail.toOutcome())
         val pass = rule(MockMatchType.CONTAINS, "x").copy(delayMs = 250)
-        assertEquals(MockOutcome.Passthrough(250), pass.toOutcome())
+        assertEquals(MockOutcome.Passthrough(250, pass.id, pass.name), pass.toOutcome())
     }
 
     @Test

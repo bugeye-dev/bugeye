@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Navigation phases use the spec names.
   - iOS sets dev links with `Bugeye.setLinks(_:)` at any time, as on Android, instead of a config field.
 - Android: the preferences screen reads all of the app's SharedPreferences files. Values stay hidden until revealed.
+- Android: a mock outcome always carries the id and name of its rule; the rule book no longer fills them in afterwards.
 
 ### Fixed
 

@@ -50,6 +50,9 @@ internal data class MockImportSummary(
     val message: String
         get() = (if (added == 1) "Imported 1 rule" else "Imported $added rules") + if (skipped > 0) ", skipped $skipped invalid" else ""
 
+    /** Whether the result needs a dialog: a single clean import is a status line, as on iOS. */
+    val needsDialog: Boolean get() = skipped > 0 || renumbered > 0 || added > 1
+
     /** The dialog text: counts, the imported names, the reason for each skip, and a note when ids changed. */
     val detail: String
         get() {

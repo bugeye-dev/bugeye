@@ -19,9 +19,11 @@ import java.util.concurrent.CopyOnWriteArrayList
  * a build without the runtime every call here is a cheap no-op, and [isEnabled] returns each
  * flag's declared default, so host code can call the facade unconditionally.
  *
- * The runtime starts itself at process start through an `androidx.startup` initializer, only in
- * debuggable builds. Set options with [configure] from `Application.onCreate`. To control exactly
- * when the runtime starts, remove its initializer from your manifest with
+ * The runtime starts itself at process start through an `androidx.startup` initializer, in the
+ * app's main process only (the process named after the package) and only in debuggable builds. In
+ * other processes the facade stays a silent no-op. Set options with [configure] from
+ * `Application.onCreate`. To control exactly when the runtime starts, remove its initializer from
+ * your manifest with
  * `<meta-data android:name="dev.bugeye.runtime.launcher.BugeyeStartup" tools:node="remove" />` inside the
  * `androidx.startup.InitializationProvider` entry, and start it yourself from a debug source set.
  *

@@ -79,6 +79,10 @@ internal class WebTrail(
         )
         synchronized(lock) {
             openedThisRun += session.id
+            if (incoming.owner != null) {
+                claimed += session.id
+                ownerVisit[incoming.owner] = session.id
+            }
             _sessions.value = (listOf(session) + _sessions.value).take(MAX_SESSIONS)
             forgetEvicted()
         }
@@ -153,7 +157,7 @@ internal class WebTrail(
             val current = _sessions.value
             val hostOpened = current.filter { it.id in openedThisRun && it.id !in claimed }
             // A reused web view moves to the visit the host opened for this exact URL.
-            val match = hostOpened.firstOrNull { it.loadedUrl == url }
+            val match = hostOpened.firstOrNull { sameUrl(it.loadedUrl, url) }
                 ?: if (current.any { it.id == ownerVisit[owner] }) return else hostOpened.firstOrNull()
             if (match != null) {
                 claimed += match.id
@@ -268,6 +272,32 @@ internal class WebTrail(
         }
 
         const val COALESCE_MS = 1_000L
+
+        private val DEFAULT_PORTS = mapOf("http" to "80", "https" to "443")
+
+        /** Lowercase scheme and host, no default port or fragment, and an empty path reads as `/`. */
+        fun normalizeUrl(url: String): String {
+            val noFragment = url.substringBefore('#')
+            val schemeEnd = noFragment.indexOf("://")
+            if (schemeEnd < 0) return noFragment
+            val scheme = noFragment.substring(0, schemeEnd).lowercase()
+            val rest = noFragment.substring(schemeEnd + 3)
+            val authorityEnd = rest.indexOfAny(charArrayOf('/', '?')).let { if (it < 0) rest.length else it }
+            val authority = rest.substring(0, authorityEnd)
+            val tail = rest.substring(authorityEnd)
+            val userInfo = authority.substringBeforeLast('@', "").let { if (it.isEmpty()) "" else "$it@" }
+            var host = authority.substringAfterLast('@').lowercase()
+            val colon = host.lastIndexOf(':')
+            if (colon > host.lastIndexOf(']') &&
+                host.substring(colon + 1).let { it.isEmpty() || it == DEFAULT_PORTS[scheme] }
+            ) {
+                host = host.substring(0, colon)
+            }
+            val path = if (tail.isEmpty() || tail.startsWith('?')) "/$tail" else tail
+            return "$scheme://$userInfo$host$path"
+        }
+
+        private fun sameUrl(a: String, b: String) = normalizeUrl(a) == normalizeUrl(b)
 
         private val ROOT_KEYS = setOf("format", "version", "visits")
 

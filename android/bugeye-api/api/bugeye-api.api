@@ -135,7 +135,8 @@ public final class dev/bugeye/webview/WebViewTracker {
 	public static final fun trackLoad (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public static final fun trackLoad (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public static final fun trackLoad (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
-	public static synthetic fun trackLoad$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;ILjava/lang/Object;)V
+	public static final fun trackLoad (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Landroid/webkit/WebView;)V
+	public static synthetic fun trackLoad$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Landroid/webkit/WebView;ILjava/lang/Object;)V
 }
 
 public final class dev/bugeye/webview/WebViewTrackerKt {

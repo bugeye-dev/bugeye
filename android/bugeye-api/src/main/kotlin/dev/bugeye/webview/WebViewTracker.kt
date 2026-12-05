@@ -27,7 +27,7 @@ import org.json.JSONObject
  */
 public object WebViewTracker {
 
-    /** Opens a visit. Call it right before `loadUrl()`; later writes and navigations attach to it. */
+    /** Opens a visit. Pass [webView] to bind it to that web view; without it a page start claims it. */
     @JvmStatic
     @JvmOverloads
     public fun trackLoad(
@@ -37,8 +37,9 @@ public object WebViewTracker {
         authToken: String = "",
         payload: String? = null,
         attributes: Map<String, String> = emptyMap(),
+        webView: WebView? = null,
     ) {
-        Bugeye.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes)
+        Bugeye.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes, webView)
     }
 
     internal fun trackNavigation(view: WebView?, url: String, phase: NavigationPhase) {

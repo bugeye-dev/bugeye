@@ -190,8 +190,18 @@ internal class DefaultRuntime(val state: RuntimeState, private val hubFactory: (
         authToken: String,
         payload: String?,
         attributes: Map<String, String>,
+    ) = recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes, null)
+
+    override fun recordWebVisit(
+        title: String,
+        requestedUrl: String,
+        loadedUrl: String,
+        authToken: String,
+        payload: String?,
+        attributes: Map<String, String>,
+        owner: Any?,
     ) {
-        val visit = WebVisit(title, requestedUrl, loadedUrl, attributes.toMap(), authToken, payload)
+        val visit = WebVisit(title, requestedUrl, loadedUrl, attributes.toMap(), authToken, payload, owner = owner)
         dispatch { it.recordWebVisit(visit) }
     }
 

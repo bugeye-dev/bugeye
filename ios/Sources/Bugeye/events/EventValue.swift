@@ -16,9 +16,6 @@ enum EventValue: Equatable {
     /// Guards against self-referencing Foundation containers.
     private static let hardLimit = 64
 
-    // MARK: - Normalising
-
-    /// The map as stored: types kept, nesting limited, strings and the whole map within the field cap.
     static func properties(from raw: [String: Any]) -> [String: EventValue] {
         var map: [String: EventValue] = [:]
         for (key, value) in raw { map[key] = make(value, level: 1, limited: true) }
@@ -45,7 +42,7 @@ enum EventValue: Equatable {
         return .string(String(describing: value))
     }
 
-    /// nil: too deep to look at at all. true: write this container as text. false: keep it.
+    /// Nil: too deep to look at. True: write this container as text. False: keep it.
     private static func depthCheck(_ level: Int, limited: Bool) -> Bool? {
         if level > hardLimit { return nil }
         return limited && level > maxNesting
@@ -82,10 +79,7 @@ enum EventValue: Equatable {
         return formatter
     }()
 
-    // MARK: - Field caps
-
-    /// Keys and values together fit `limit` bytes. Keys go in sorted order; whatever crosses the limit
-    /// is cut and the rest dropped.
+    /// Keys go in sorted order; whatever crosses the limit is cut and the rest dropped.
     static func capped(_ map: [String: EventValue], toBytes limit: Int = FieldCap.propertyMap) -> [String: EventValue] {
         var remaining = limit
         guard case .object(let kept) = EventValue.object(map).capped(&remaining) else { return map }
@@ -119,8 +113,6 @@ enum EventValue: Equatable {
         }
     }
 
-    // MARK: - Masking
-
     /// Sensitive keys at any depth are masked, and so is a string that holds JSON.
     func masked() -> EventValue {
         switch self {
@@ -142,9 +134,6 @@ enum EventValue: Equatable {
         return masked
     }
 
-    // MARK: - Output
-
-    /// What the JSON writer takes.
     var foundation: Any {
         switch self {
         case .null: return NSNull()
@@ -162,10 +151,8 @@ enum EventValue: Equatable {
         map.mapValues(\.foundation)
     }
 
-    /// Compact JSON with sorted keys.
     var jsonText: String { text(options: [.sortedKeys, .withoutEscapingSlashes]) }
 
-    /// Indented JSON for the detail screen.
     var prettyText: String { text(options: [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]) }
 
     private func text(options: JSONSerialization.WritingOptions) -> String {
@@ -174,7 +161,6 @@ enum EventValue: Equatable {
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Scalars as they read; containers as indented JSON.
     var displayText: String {
         switch self {
         case .null: return "null"
@@ -199,7 +185,6 @@ enum EventValue: Equatable {
         }
     }
 
-    /// Whether the value, anywhere inside it, contains `needle` (case-insensitive).
     func contains(_ needle: String) -> Bool {
         switch self {
         case .string(let text): return text.range(of: needle, options: .caseInsensitive) != nil

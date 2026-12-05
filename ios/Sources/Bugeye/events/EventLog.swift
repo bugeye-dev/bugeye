@@ -1,12 +1,11 @@
 import Foundation
 import Combine
 
-/// In-memory ring buffer of events reported by the host app. Session scoped, newest first.
 final class EventLog: ObservableObject {
     static let shared = EventLog()
     static let capacity = 500
 
-    /// Events can be logged from any thread and are funnelled onto main here.
+    /// Safe from any thread; hops to main.
     @Published private(set) var records: [EventEntry] = []
 
     init() {}

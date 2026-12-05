@@ -1,16 +1,14 @@
 import Foundation
 import Combine
 
-/// In-memory events from analytics SDKs (any source but `app`), per source, newest first, so one
-/// chatty SDK cannot push another's out.
+/// Per-source buffers, so one chatty SDK can't push another's events out.
 final class SdkEventLog: ObservableObject {
     static let shared = SdkEventLog()
     static let capacityPerSDK = 300
 
-    /// Events can be logged from any thread and are funnelled onto main here.
+    /// Safe from any thread; hops to main.
     @Published private(set) var eventsBySdk: [String: [EventEntry]] = [:]
 
-    /// Sources in the order they first reported.
     @Published private(set) var sdks: [String] = []
 
     init() {}

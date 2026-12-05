@@ -3,7 +3,7 @@ import ObjectiveC
 import WebKit
 
 final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
-    // WKWebView holds its delegate weakly, so the web view keeps the proxy via an associated object.
+    // WKWebView holds its delegate weakly, so an associated object keeps the proxy alive.
     private static var retainKey: UInt8 = 0
 
     private weak var host: WKNavigationDelegate?
@@ -17,7 +17,7 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
     static func install(on webView: WKWebView, host: WKNavigationDelegate?, store: WebTrail) {
         let proxy = TrackingNavigationDelegate(host: host, store: store)
         objc_setAssociatedObject(webView, &retainKey, proxy, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        // WKWebView caches which delegate methods respond when this is set, so the host is fixed now.
+        // WKWebView caches which delegate methods respond when this is set, so pass the host now.
         webView.navigationDelegate = proxy
     }
 
@@ -55,7 +55,7 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
         host?.webView?(webView, didFinish: navigation)
     }
 
-    // WebKit prefers this overload once it exists, so the host's plain overload is bridged here.
+    // WebKit prefers this overload, so the host's plain overload is bridged here.
     func webView(_ webView: WKWebView,
                  decidePolicyFor navigationAction: WKNavigationAction,
                  preferences: WKWebpagePreferences,

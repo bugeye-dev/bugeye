@@ -17,7 +17,7 @@ public struct BugeyeConfig: Sendable {
     /// Hosts the connectivity probe offers.
     public var probeHosts: [String] = []
 
-    /// Lets Bugeye start in an App Store build; ships the tools to users, so leave it off. iOS only.
+    /// Lets Bugeye start in an App Store build, shipping the tools to users. Leave off. iOS only.
     public var allowsAppStoreBuilds = false
 
     /// Launch argument that opens the tools at startup. iOS only.

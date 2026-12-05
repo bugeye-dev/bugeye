@@ -1,6 +1,5 @@
 import Foundation
 
-/// The links the Links screen shows; `Bugeye.setLinks` replaces them.
 enum LinkBook {
     private static let lock = NSLock()
     private static var current: [DevLink] = []

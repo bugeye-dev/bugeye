@@ -29,7 +29,6 @@ final class ReleaseGuardTests: XCTestCase {
     }
 
     func testAdHocAndEnterpriseBuildsAreAllowed() {
-        // Both carry a profile; neither has an App Store receipt.
         XCTAssertTrue(allowed(env(profile: true, receipt: nil)))
         XCTAssertTrue(allowed(env(profile: true, receipt: "receipt")))
     }

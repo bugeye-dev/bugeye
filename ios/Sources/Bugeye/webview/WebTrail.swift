@@ -3,34 +3,27 @@ import Combine
 import UIKit
 import WebKit
 
-/// The web trail (`web-trail.json`). The in-memory sessions update at once on the main thread;
-/// the file is read and written on the I/O queue, and only ever holds masked data. Changes are
-/// coalesced: a burst of page events becomes one write about a second later (and one when the app
-/// goes to the background).
+// Sessions are main-thread state; disk writes are masked, coalesced and run on the I/O queue.
 final class WebTrail: ObservableObject {
     static let shared = WebTrail(fileURL: BugeyeStorage.fileURL("web-trail.json"),
                                  legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_webviews.json"))
     static let maxSessions = 20
     static let maxEntriesPerSession = 200
-    /// The most text the trail keeps on disk: 8 MiB of encoded visits. The oldest visits go first.
     static let maxPersistedBytes = 8 * 1024 * 1024
-    /// One injected value (e.g. the whole currentUser JSON) is kept up to this many bytes.
     static let maxValueLength = FieldCap.storageValue
 
-    /// Newest first. Main thread only: WebKit delivers delegate and script-message callbacks there.
+    /// Newest first. Main thread only: WebKit delivers delegate callbacks there.
     @Published private(set) var sessions: [WebVisit] = []
 
-    /// Why changes are not being saved, if they are not. Published on main after the load.
     @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let file: SpecFile?
     private let legacyFileURL: URL?
-    /// On `ioQueue` only: the visits as last seen on disk, newest first (masked copies).
+    /// On `ioQueue` only: the visits as last seen on disk, newest first.
     private var onDisk: [WebVisit] = []
     private var coalescer: WriteCoalescer!
     private var observers: [NSObjectProtocol] = []
 
-    /// `writeDelay` is how long a change waits for others before it is written.
     init(fileURL: URL?, legacyFileURL: URL? = nil, writeDelay: TimeInterval = 1) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/web-trail") }
         self.legacyFileURL = legacyFileURL
@@ -65,7 +58,6 @@ final class WebTrail: ObservableObject {
 
     func navigation(_ url: String, phase: NavigationPhase, for id: UUID) {
         mutate(id) { session in
-            // Dedupe: the same URL in the same phase twice in a row adds nothing.
             if let last = session.navigations.last, last.url == url, last.phase == phase { return }
             session.navigations.append(.init(url: url, phase: phase, timestamp: Date()))
             if session.navigations.count > Self.maxEntriesPerSession {
@@ -93,26 +85,22 @@ final class WebTrail: ObservableObject {
         }
     }
 
-    /// Drops writes for a session that already aged out of the last 20.
     private func mutate(_ id: UUID, _ change: (inout WebVisit) -> Void) {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         change(&sessions[index])
         persist()
     }
 
-    /// A change was made: one write follows shortly, whatever else changes meanwhile.
     private func persist() {
         coalescer.markDirty()
     }
 
-    /// On main (the sessions are main-thread state): hands a snapshot to the I/O queue, which masks
-    /// it and rewrites the file. Masking happens there too, so no secret reaches the queue's copy either.
+    // Snapshots are masked on the I/O queue, so no secret sits in its copy either.
     private func writeSnapshot() {
         let snapshot = sessions
         BugeyeStorage.ioQueue.async { [self] in
             let masked = snapshot.map(\.persistable)
-            // Visits still on disk that this process has not seen (a write racing the first load)
-            // stay, older than everything in the snapshot.
+            // Visits on disk this process has not seen (a write racing the first load) stay, older.
             let known = Set(masked.map(\.id))
             let merged = masked + onDisk.filter { !known.contains($0.id) }
             onDisk = Self.capped(Array(merged.prefix(Self.maxSessions)), toBytes: Self.maxPersistedBytes)
@@ -120,9 +108,7 @@ final class WebTrail: ObservableObject {
         }
     }
 
-    /// `visits` (newest first) within `limit` encoded bytes: the oldest visits are dropped first. If
-    /// the newest visit alone is over the limit, its oldest storage writes and then its oldest
-    /// navigations go until it fits.
+    // Sheds the oldest visits first; a lone oversize visit loses its oldest entries instead.
     static func capped(_ visits: [WebVisit], toBytes limit: Int) -> [WebVisit] {
         let encoder = SpecJSON.makeEncoder()
         func size(_ visit: WebVisit) -> Int { (try? encoder.encode(visit).count) ?? 0 }
@@ -135,7 +121,6 @@ final class WebTrail: ObservableObject {
             total += bytes
         }
         guard var newest = kept.first, total > limit else { return kept }
-        // One visit over the limit: shed its oldest entries, a block at a time.
         while size(newest) > limit, !(newest.localStorage.isEmpty && newest.navigations.isEmpty) {
             if newest.localStorage.count >= newest.navigations.count {
                 newest.localStorage.removeFirst(max(1, newest.localStorage.count / 10))
@@ -147,7 +132,6 @@ final class WebTrail: ObservableObject {
         return kept
     }
 
-    /// Writes any change not yet written, and waits for it. Tests only; call from the main thread.
     func flush() {
         coalescer.runNow()
         BugeyeStorage.flush()
@@ -159,14 +143,12 @@ final class WebTrail: ObservableObject {
         merge(file.readDocument(WebTrailDocument.self))
     }
 
-    /// Protected data became available: read again if the first read failed, and write what happened since.
     private func retryLoad() {
         guard let file, file.readOnlyReason == .unreadable else { return }
         merge(file.readDocument(WebTrailDocument.self))
         coalescer.markDirty()
     }
 
-    /// A write failed or recovered.
     private func publishNotice() {
         let reason = file?.noticeReason
         DispatchQueue.main.async { [self] in readOnlyReason = reason }

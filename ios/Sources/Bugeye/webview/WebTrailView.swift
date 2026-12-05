@@ -322,8 +322,7 @@ struct WebVisitDetailView: View {
         }
     }
 
-    /// Copy JSON shape: later writes to the same key overwrite earlier ones. Masked by default:
-    /// the auth token and sensitive storage values show `Redactor.mask`.
+    /// Later writes to the same key overwrite earlier ones; values are masked by default.
     static func json(_ session: WebVisit, masked: Bool = true) -> String {
         var storage: [String: String] = [:]
         for write in session.localStorage {

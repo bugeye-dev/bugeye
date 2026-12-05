@@ -82,6 +82,7 @@ final class ReleaseGuardTests: XCTestCase {
         XCTAssertFalse(BugeyeHub.isInstalled)
     }
 
+    @MainActor
     func testRefusedBuildAddsNoWebScriptOrHandlerAndStartsNoVisit() {
         BugeyeHub.environmentProvider = { self.env(receipt: "receipt") }
         let fileURL = FileManager.default.temporaryDirectory

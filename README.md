@@ -89,6 +89,6 @@ let observation = Bugeye.addFlagsListener { enabled in refresh(enabled) }  // ma
 A runnable app that uses every feature is in [`ios/Example`](ios/Example).
 
 `Bugeye.install` does nothing in App Store builds unless the config sets `allowsAppStoreBuilds`.
-Only `install`, `open`, `close` and `handleQuickAction` are `@MainActor`.
+Only `install`, `open`, `close`, `handleQuickAction` and `WebViewTracker` are `@MainActor`.
 
 Licensed under Apache 2.0.

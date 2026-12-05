@@ -87,6 +87,7 @@ private final class ChallengeSender: NSObject, URLAuthenticationChallengeSender 
     func cancel(_ challenge: URLAuthenticationChallenge) {}
 }
 
+@MainActor
 final class WebViewTrackingTests: XCTestCase {
 
     private var fileURL: URL!

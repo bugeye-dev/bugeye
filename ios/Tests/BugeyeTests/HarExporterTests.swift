@@ -175,9 +175,9 @@ final class HarExporterTests: XCTestCase {
 
     func testDuplicateHeadersKeepTheirOrderAndRepeats() throws {
         var call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/"))
-        call.orderedRequestHeaders = [HeaderPair(name: "Accept", value: "a"), HeaderPair(name: "X-Tag", value: "1"),
+        call.requestHeaders = [HeaderPair(name: "Accept", value: "a"), HeaderPair(name: "X-Tag", value: "1"),
                                       HeaderPair(name: "X-Tag", value: "2")]
-        call.orderedResponseHeaders = [HeaderPair(name: "Set-Cookie", value: "a=1; Path=/"),
+        call.responseHeaders = [HeaderPair(name: "Set-Cookie", value: "a=1; Path=/"),
                                        HeaderPair(name: "Content-Type", value: "text/plain"),
                                        HeaderPair(name: "Set-Cookie", value: "b=2; Domain=a.test; Secure")]
         let entry = try XCTUnwrap(try entries([call], masked: false).first)
@@ -194,7 +194,9 @@ final class HarExporterTests: XCTestCase {
 
     func testFoldedSetCookieHeadersAreSplitWithoutBreakingExpires() throws {
         var call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/"))
-        call.responseHeaders = ["Set-Cookie": "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly, b=2; Path=/x"]
+        call.responseHeaders = HeaderPair.pairs(fromResponseFields:
+            ["Set-Cookie": "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; HttpOnly, b=2; Path=/x"])
+        XCTAssertEqual(call.responseHeaders.count, 2)
         let cookies = try XCTUnwrap(dict(try XCTUnwrap(try entries([call], masked: false).first), "response")["cookies"] as? [[String: Any]])
         XCTAssertEqual(cookies.map { $0["name"] as? String }, ["a", "b"])
         XCTAssertEqual(cookies[0]["httpOnly"] as? Bool, true)

@@ -136,10 +136,47 @@ final class NetworkCapture: URLProtocol {
     }
 
     /// Must be called with `lock` held.
-    private func lockedResponseBodyState() -> PayloadState {
+    private func lockedResponseBodyState(contentType: String?) -> PayloadState {
+        Self.payloadState(of: accumulated, totalBytes: totalBytes, contentType: contentType)
+    }
+
+    // MARK: - Body classification
+
+    enum BodyKind: Equatable {
+        case text, binary, unknown
+    }
+
+    /// Text when the `Content-Type` is text, JSON, XML, a form or JavaScript (the same set the
+    /// Android capture keeps as text); binary for any other type; unknown when there is none.
+    static func bodyKind(contentType: String?) -> BodyKind {
+        guard let essence = contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased(),
+              !essence.isEmpty else { return .unknown }
+        let parts = essence.split(separator: "/", maxSplits: 1).map(String.init)
+        let type = parts.first ?? ""
+        let subtype = parts.count > 1 ? parts[1] : ""
+        let textSubtypes: Set<String> = ["json", "xml", "x-www-form-urlencoded", "javascript", "x-javascript",
+                                         "graphql", "ndjson", "x-ndjson", "jsonl", "event-stream"]
+        if type == "text" || subtype.hasSuffix("+json") || subtype.hasSuffix("+xml") || textSubtypes.contains(subtype) {
+            return .text
+        }
+        return .binary
+    }
+
+    /// What to keep of a body. `data` holds at most the first `bodyCap` bytes; `totalBytes` is the
+    /// full size. Text is kept up to the cap. A binary body up to the cap is kept as base64, so a
+    /// HAR can carry it; over the cap only its size is recorded.
+    static func payloadState(of data: Data, totalBytes: Int, contentType: String?) -> PayloadState {
         if totalBytes == 0 { return .absent }
-        if totalBytes > Self.bodyCap { return .tooLarge(bytes: totalBytes) }
-        return .captured(text: String(decoding: accumulated, as: UTF8.self), bytes: totalBytes)
+        var kind = bodyKind(contentType: contentType)
+        // Without a Content-Type, a NUL byte or bytes that are not UTF-8 mean this is not text.
+        if kind == .unknown, data.contains(0) || (totalBytes <= bodyCap && String(data: data, encoding: .utf8) == nil) {
+            kind = .binary
+        }
+        if kind == .binary {
+            return .binary(bytes: totalBytes, base64: totalBytes <= bodyCap ? data.base64EncodedString() : nil)
+        }
+        if totalBytes > bodyCap { return .tooLarge(bytes: totalBytes) }
+        return .captured(text: String(decoding: data, as: UTF8.self), bytes: totalBytes)
     }
 
     private static func elapsedMs(since start: Date) -> Int {
@@ -197,21 +234,17 @@ final class NetworkCapture: URLProtocol {
         } else {
             bodyData = Data(body.utf8)
         }
-        let bodyState: PayloadState
-        if bodyData.isEmpty {
-            bodyState = .absent
-        } else if let text = String(data: bodyData, encoding: .utf8) {
-            bodyState = .captured(text: text, bytes: bodyData.count)
-        } else {
-            bodyState = .notReadable(reason: "binary mock body")
-        }
+        let bodyState = Self.payloadState(of: bodyData.prefix(Self.bodyCap), totalBytes: bodyData.count,
+                                          contentType: fields.first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?.value)
         let finished = completeRecord { transaction in
             transaction.state = .completed
             transaction.statusCode = statusCode
-            transaction.responseHeaders = fields
+            transaction.responseHeaders = headers.map { HeaderPair(name: $0.name, value: $0.value) }
             transaction.responseBody = bodyState
             transaction.responseBytes = bodyData.count
-            transaction.durationMs = Self.elapsedMs(since: transaction.startedAt)
+            let elapsed = Self.elapsedMs(since: transaction.startedAt)
+            transaction.timeToHeadersMs = elapsed
+            transaction.durationMs = elapsed
         }
         guard finished != nil else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -252,8 +285,9 @@ final class NetworkCapture: URLProtocol {
     /// byte-identically. Calls with an in-memory JSON/form body are captured in full; large streamed uploads
     /// are recorded by size only.
     private static func extractBody(from request: URLRequest, substitutingInto inner: NSMutableURLRequest) -> PayloadState {
+        let contentType = request.value(forHTTPHeaderField: "Content-Type")
         if let body = request.httpBody, !body.isEmpty {
-            return bodyState(from: body)
+            return bodyState(from: body, contentType: contentType)
         }
         guard let stream = request.httpBodyStream else { return .absent }
         var data = Data()
@@ -269,13 +303,11 @@ final class NetworkCapture: URLProtocol {
         guard !data.isEmpty else { return .absent }
         inner.httpBodyStream = nil
         inner.httpBody = data
-        return bodyState(from: data)
+        return bodyState(from: data, contentType: contentType)
     }
 
-    private static func bodyState(from data: Data) -> PayloadState {
-        guard data.count <= bodyCap else { return .tooLarge(bytes: data.count) }
-        let text = String(decoding: data, as: UTF8.self)
-        return .captured(text: text, bytes: data.count)
+    private static func bodyState(from data: Data, contentType: String?) -> PayloadState {
+        payloadState(of: data.prefix(bodyCap), totalBytes: data.count, contentType: contentType)
     }
 }
 
@@ -287,13 +319,11 @@ extension NetworkCapture: URLSessionDataDelegate {
                     didReceive response: URLResponse,
                     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
         if let http = response as? HTTPURLResponse {
-            var headers: [String: String] = [:]
-            for (key, value) in http.allHeaderFields {
-                headers["\(key)"] = "\(value)"
-            }
+            let headers = HeaderPair.pairs(fromResponseFields: http.allHeaderFields)
             updateRecord { transaction in
                 transaction.statusCode = http.statusCode
                 transaction.responseHeaders = headers
+                transaction.timeToHeadersMs = Self.elapsedMs(since: transaction.startedAt)
             }
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -335,7 +365,8 @@ extension NetworkCapture: URLSessionDataDelegate {
         let updated = completeRecord { transaction in
             transaction.durationMs = Self.elapsedMs(since: transaction.startedAt)
             transaction.responseBytes = self.totalBytes                 // lock held
-            transaction.responseBody = self.lockedResponseBodyState()   // lock held
+            transaction.responseBody = self.lockedResponseBodyState(      // lock held
+                contentType: transaction.responseHeader("Content-Type"))
             if stoppedByLoader {
                 transaction.state = .failed
                 transaction.errorDescription = "Cancelled"
@@ -366,12 +397,10 @@ extension NetworkCapture: URLSessionDataDelegate {
         hop.state = .completed
         hop.isRedirectHop = true
         hop.statusCode = response.statusCode
-        var headers: [String: String] = [:]
-        for (key, value) in response.allHeaderFields {
-            headers["\(key)"] = "\(value)"
-        }
-        hop.responseHeaders = headers
-        hop.durationMs = Self.elapsedMs(since: current.startedAt)
+        hop.responseHeaders = HeaderPair.pairs(fromResponseFields: response.allHeaderFields)
+        let elapsed = Self.elapsedMs(since: current.startedAt)
+        hop.timeToHeadersMs = elapsed
+        hop.durationMs = elapsed
         hop.mockRuleName = current.mockRuleName
         hop.mockRuleId = current.mockRuleId
         hop.mockReachedNetwork = current.mockReachedNetwork

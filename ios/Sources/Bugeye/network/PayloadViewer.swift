@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PayloadViewer: View {
     let title: String
@@ -67,7 +68,41 @@ struct PayloadViewer: View {
         case .captured(let text, _):
             capturedView(text: text)
         case .binary(let bytes, _):
-            placeholderText("Binary body (\(HttpExchange.formatBytes(bytes))), not shown as text.")
+            binaryView(bytes: bytes)
+        }
+    }
+
+    /// "Binary, N bytes" and, when the bytes were kept, a share action for the raw data.
+    private func binaryView(bytes: Int) -> some View {
+        HStack {
+            Text("Binary, \(bytes) bytes")
+                .font(.footnote)
+                .foregroundColor(BugeyeTheme.textSecondary)
+            Spacer()
+            if let data = state.binaryData {
+                Button(action: { shareRaw(data) }) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(BugeyeTheme.accent)
+                }
+                .accessibilityIdentifier("bugeye.payload.shareBinary")
+            }
+        }
+        .padding(10)
+        .background(BugeyeTheme.surface)
+        .cornerRadius(8)
+    }
+
+    /// Writes the bytes to a temporary file, named for the content type, and opens the share sheet.
+    private func shareRaw(_ data: Data) {
+        let ext = contentType?.split(separator: ";").first
+            .flatMap { UTType(mimeType: $0.trimmingCharacters(in: .whitespaces))?.preferredFilenameExtension } ?? "bin"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("body.\(ext)")
+        do {
+            try data.write(to: url, options: .atomic)
+            OverlayPresenter.shared.share(fileURL: url)
+        } catch {
+            return
         }
     }
 

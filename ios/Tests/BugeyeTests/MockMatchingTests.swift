@@ -78,7 +78,7 @@ final class MockMatchingTests: XCTestCase {
     }
 
     func testHeaderConditionsAreCaseInsensitiveOnNameAndExactOnValue() {
-        let headers = ["x-test": "1", "Accept": "application/json"]
+        let headers = [HeaderPair(name: "x-test", value: "1"), HeaderPair(name: "Accept", value: "application/json")]
         func matches(_ conditions: [MockCondition]) -> Bool {
             rule(.contains, "items", headers: conditions).matches(method: "GET", url: url, headers: headers)
         }

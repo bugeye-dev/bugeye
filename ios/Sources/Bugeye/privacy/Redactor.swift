@@ -52,10 +52,8 @@ enum Redactor {
     }
 
     /// Same headers, with the value of every sensitive one replaced by the mask.
-    static func maskHeaders(_ headers: [String: String]) -> [String: String] {
-        headers.reduce(into: [:]) { result, pair in
-            result[pair.key] = isSensitiveName(pair.key) ? mask : pair.value
-        }
+    static func maskHeaders(_ headers: [HeaderPair]) -> [HeaderPair] {
+        headers.map { isSensitiveName($0.name) ? HeaderPair(name: $0.name, value: mask) : $0 }
     }
 
     // MARK: - URLs

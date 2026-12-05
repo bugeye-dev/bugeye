@@ -12,7 +12,7 @@ final class MockEditingTests: XCTestCase {
         request.httpMethod = "GET"
         var call = HttpExchange(request: request, requestBody: .absent)
         call.statusCode = 404
-        call.responseHeaders = ["content-type": "application/problem+json"]
+        call.responseHeaders = [HeaderPair(name: "content-type", value: "application/problem+json")]
         call.responseBody = .captured(text: #"{"error":"none"}"#, bytes: 16)
 
         let rule = MockRule.prefilled(from: call)

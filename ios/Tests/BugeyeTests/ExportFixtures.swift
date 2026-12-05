@@ -18,7 +18,7 @@ enum ExportFixtures {
         var call = call
         call.state = .completed
         call.statusCode = status
-        call.responseHeaders = headers
+        call.responseHeaders = HeaderPair.pairs(from: headers)
         call.responseBody = body
         call.durationMs = ms
         return call

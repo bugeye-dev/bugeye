@@ -20,12 +20,6 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.LabelText
 import dev.bugeye.runtime.theme.SearchBarShape
 
-/**
- * Find-in-body search bar: query field plus the match counter and step controls.
- *
- * Shared by the captured-call viewer and the mock editor, which navigate hits very differently —
- * one pages static text, the other moves the caret in an editable field — but present them the same.
- */
 @Composable
 internal fun BodySearchBar(
     query: String,
@@ -53,7 +47,7 @@ internal fun BodySearchBar(
                 )
             }
         },
-        // Pinned explicitly: Material3's defaults resolve to near-black text on this surface.
+        // Material3's defaults resolve to near-black text on this surface.
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = SearchOnSurface,
             unfocusedTextColor = SearchOnSurface,
@@ -87,14 +81,7 @@ private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Overlays search hits on body text.
- *
- * Only the hits falling inside the rendered window are painted — [pageStart] is the offset of that
- * window within the full body, so callers that render everything at once pass 0. An [activeIndex]
- * of -1 means no hit is singled out, which is what the mock editor wants: there the caret selection
- * already marks the current one.
- */
+/** An [activeIndex] of -1 singles out no hit; the mock editor's caret selection already marks it. */
 internal fun AnnotatedString.withMatchesHighlighted(
     matches: List<Int>,
     activeIndex: Int,
@@ -107,7 +94,7 @@ internal fun AnnotatedString.withMatchesHighlighted(
         append(this@withMatchesHighlighted)
         matches.forEachIndexed { index, offset ->
             if (offset >= pageEnd || offset + needleLength <= pageStart) return@forEachIndexed
-            // A hit straddling a window boundary is clipped to the part actually rendered here.
+            // Clip a hit that straddles the window boundary.
             val start = (offset - pageStart).coerceAtLeast(0)
             val end = (offset + needleLength - pageStart).coerceAtMost(length)
             val style = if (index == activeIndex) {

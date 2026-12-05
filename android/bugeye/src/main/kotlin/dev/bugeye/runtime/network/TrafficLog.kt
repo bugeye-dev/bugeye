@@ -5,15 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import dev.bugeye.network.HttpExchange
 
-/**
- * Bounded in-memory buffer of captured calls, newest first, held to a memory budget: at most
- * [capacity] calls and [byteBudget] characters of captured body text and base64 in total. When either is
- * exceeded the oldest calls go first (the newest call is always kept).
- *
- * Deliberately not persisted: traffic history is only useful within a session, and keeping it in
- * memory avoids a Room schema, KSP, and migrations in a debugging tool. Exceptions are the
- * exception to this rule — a crash kills the process, so those are written to disk instead.
- */
+/** Memory only on purpose; exceptions are the one thing written to disk, since a crash kills the process. */
 internal class TrafficLog(
     private val capacity: Int = DEFAULT_CAPACITY,
     private val byteBudget: Long = DEFAULT_BYTE_BUDGET,
@@ -34,7 +26,6 @@ internal class TrafficLog(
         }
     }
 
-    /** Replaces the call with [id] by [transform] of it; does nothing if it has aged out. */
     internal fun update(id: Long, transform: (HttpExchange) -> HttpExchange) {
         synchronized(lock) {
             val index = entries.indexOfFirst { it.id == id }
@@ -45,7 +36,7 @@ internal class TrafficLog(
         }
     }
 
-    /** Drops the oldest calls until both limits hold. Called with [lock] held. */
+    /** Call with [lock] held. */
     private fun evict() {
         var held = entries.sumOf { it.heldBodyChars() }
         while (entries.size > 1 && (entries.size > capacity || held > byteBudget)) {
@@ -69,7 +60,6 @@ internal class TrafficLog(
     }
 }
 
-/** Characters of body text and base64 this call keeps in memory; truncated bodies count what is kept. */
 private fun HttpExchange.heldBodyChars(): Long = requestBody.heldChars() + responseBody.heldChars()
 
 private fun HttpExchange.BodyCapture.heldChars(): Long = when (this) {

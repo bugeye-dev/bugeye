@@ -317,4 +317,50 @@ final class WebViewTrackingTests: XCTestCase {
         XCTAssertEqual(relaunched.sessions.first { $0.id == earlier }?.navigations.count, 0)
         XCTAssertEqual(relaunched.sessions.first?.requestedURL, server.url("/new").absoluteString)
     }
+
+    private func waitForFinish(of url: URL) {
+        let done = expectation(
+            for: NSPredicate { _, _ in
+                let last = self.store.sessions.first?.navigations.last
+                return last?.url == url.absoluteString && last?.phase == .finished
+            }, evaluatedWith: nil)
+        wait(for: [done], timeout: 60)
+    }
+
+    func testAReusedWebViewMovesToTheVisitStartedForItsNextURL() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        _ = track(webView)
+        let a = store.startSession(requestedURL: server.url("/a"), authToken: nil)
+        webView.load(URLRequest(url: server.url("/a")))
+        waitForFinish(of: server.url("/a"))
+
+        let b = store.startSession(requestedURL: server.url("/b"), authToken: nil)
+        webView.load(URLRequest(url: server.url("/b")))
+        waitForFinish(of: server.url("/b"))
+
+        XCTAssertEqual(store.sessions.map(\.id), [b, a])
+        XCTAssertEqual(Set(store.sessions[0].navigations.map(\.url)), [server.url("/b").absoluteString])
+        XCTAssertEqual(Set(store.sessions[1].navigations.map(\.url)), [server.url("/a").absoluteString])
+        XCTAssertEqual(store.sessions[0].navigations.map(\.phase), [.started, .committed, .finished])
+    }
+
+    func testALaterLoadWithoutStartedKeepsTheCurrentVisit() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        _ = track(webView)
+        let a = store.startSession(requestedURL: server.url("/a"), authToken: nil)
+        webView.load(URLRequest(url: server.url("/a")))
+        waitForFinish(of: server.url("/a"))
+
+        webView.load(URLRequest(url: server.url("/c")))
+        waitForFinish(of: server.url("/c"))
+
+        XCTAssertEqual(store.sessions.map(\.id), [a])
+        XCTAssertEqual(
+            Set(store.sessions[0].navigations.map(\.url)),
+            [server.url("/a").absoluteString, server.url("/c").absoluteString])
+    }
 }

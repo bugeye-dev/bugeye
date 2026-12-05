@@ -169,4 +169,55 @@ final class SpecFileTests: XCTestCase {
             XCTAssertEqual(BugeyeStorage.fileURL(name)?.lastPathComponent, name)
         }
     }
+
+    // MARK: - No main-thread I/O
+
+    func testConstructingAndUsingTheStoresNeverTouchesTheDiskOnTheMainThread() {
+        let directory = makeTempDirectory()
+        let lock = NSLock()
+        var offMain = 0
+        var onMain: [URL] = []
+        SpecFile.accessObserver = { url in
+            lock.lock(); defer { lock.unlock() }
+            if Thread.isMainThread { onMain.append(url) } else { offMain += 1 }
+        }
+        defer { SpecFile.accessObserver = nil }
+        XCTAssertTrue(Thread.isMainThread)
+
+        let crashes = CrashLog(fileURL: directory.appendingPathComponent("crashes.jsonl"))
+        let mocks = MockBook(fileURL: directory.appendingPathComponent("mock-rules.json"), legacyDefaults: makeDefaults())
+        let trail = WebTrail(fileURL: directory.appendingPathComponent("web-trail.json"))
+        let launches = LaunchStats(fileURL: directory.appendingPathComponent("launch-stats.json"))
+        let flags = FlagBoard(fileURL: directory.appendingPathComponent("flags.json"), legacyDefaults: makeDefaults())
+        settle()   // loads done
+
+        crashes.record(CrashEntry(kind: .handledError, type: "T", message: nil, stackTrace: nil, threadName: nil, timestamp: Date()))
+        mocks.upsert(MockRule(name: "r", url: .init(value: "/a"), action: .passthrough))
+        let visit = trail.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)
+        trail.setTitle("t", for: visit)
+        launches.add(.coldStart, durationMs: 5)
+        flags.set("f", enabled: true)
+        _ = flags.isEnabled("f")
+        _ = mocks.firstMatch(method: "GET", url: "https://a.test/a")
+        settle()
+
+        lock.lock(); defer { lock.unlock() }
+        XCTAssertEqual(onMain, [], "disk access happened on the main thread")
+        XCTAssertGreaterThan(offMain, 0, "the observer saw the background I/O")
+    }
+
+    func testInstallDoesNoDiskAccessOnTheMainThread() {
+        let lock = NSLock()
+        var onMain: [URL] = []
+        SpecFile.accessObserver = { url in
+            lock.lock(); defer { lock.unlock() }
+            if Thread.isMainThread { onMain.append(url) }
+        }
+        defer { SpecFile.accessObserver = nil }
+        let environment = BuildEnvironment(isSimulator: true, hasEmbeddedProvisioningProfile: true, receiptFileName: nil)
+        XCTAssertTrue(BugeyeHub.install(environment: environment))
+        settle()
+        lock.lock(); defer { lock.unlock() }
+        XCTAssertEqual(onMain, [])
+    }
 }

@@ -48,6 +48,18 @@ class RedactorTest {
     }
 
     @Test
+    fun headerVectors() {
+        val cases = fixture("headers")
+        assertTrue(cases.length() > 0)
+        cases.each {
+            val name = it.getString("name")
+            val value = it.getString("value")
+            assertEquals(name, it.getString("expected"), Redactor.maskHeaderValue(name, value))
+            assertEquals(name, it.getString("expected"), Redactor.maskHeaders(listOf(name to value)).single().second)
+        }
+    }
+
+    @Test
     fun bodyVectors() {
         val cases = fixture("bodies")
         assertTrue(cases.length() > 0)
@@ -65,6 +77,33 @@ class RedactorTest {
                 assertEquals(input, expected, actual)
             }
         }
+    }
+
+    // M2-07: masking must stay linear and never throw or fail open on long text.
+    @Test(timeout = 5_000)
+    fun longValueBeforeSensitiveKeyIsStillMasked() {
+        val text = "{\"blob\":\"" + "a".repeat(200_000) + "\",\"access_token\":\"zzz\","
+        val out = Redactor.maskBody(text)
+        assertFalse(out.contains("zzz"))
+        assertTrue(out.contains("\"access_token\":\"${Redactor.MASK}\""))
+    }
+
+    @Test(timeout = 5_000)
+    fun longUnterminatedSensitiveValueIsMaskedToTheEnd() {
+        val out = Redactor.maskBody("{\"access_token\":\"" + "z".repeat(700_000))
+        assertEquals("{\"access_token\":\"${Redactor.MASK}", out)
+    }
+
+    @Test(timeout = 5_000)
+    fun deeplyNestedJsonDoesNotThrow() {
+        val text = "[".repeat(200_000) + "{\"password\":\"p\"}"
+        assertFalse(Redactor.maskBody(text).contains("\"p\""))
+    }
+
+    @Test(timeout = 5_000)
+    fun manyEscapedQuotesStayLinear() {
+        val text = "\"" + "\\\"".repeat(300_000)
+        Redactor.maskBody(text)
     }
 
     @Test

@@ -121,6 +121,25 @@ final class RedactorTests: XCTestCase {
         XCTAssertTrue(raw.contains("hunter2"))
     }
 
+    // M2-07: ICU returned no matches for strings of 64 KiB or more, so everything came back unmasked.
+    func testLongValueBeforeASensitiveKeyIsStillMasked() {
+        let text = "{\"blob\":\"" + String(repeating: "a", count: 200_000) + "\",\"access_token\":\"zzz\","
+        let out = Redactor.maskBody(text)
+        XCTAssertFalse(out.contains("zzz"))
+        XCTAssertTrue(out.contains("\"access_token\":\"\(Redactor.mask)\""))
+    }
+
+    func testLongUnterminatedSensitiveValueIsMaskedToTheEnd() {
+        let out = Redactor.maskBody("{\"access_token\":\"" + String(repeating: "z", count: 700_000))
+        XCTAssertEqual(out, "{\"access_token\":\"\(Redactor.mask)")
+    }
+
+    func testDeeplyNestedAndEscapeHeavyTextStaysLinear() {
+        let nested = String(repeating: "[", count: 200_000) + "{\"password\":\"p\"}"
+        XCTAssertFalse(Redactor.maskBody(nested).contains("\"p\""))
+        _ = Redactor.maskBody("\"" + String(repeating: "\\\"", count: 300_000))
+    }
+
     func testCurlMasksFormBodies() {
         var request = URLRequest(url: URL(string: "https://a.test/oauth/token")!)
         request.httpMethod = "POST"

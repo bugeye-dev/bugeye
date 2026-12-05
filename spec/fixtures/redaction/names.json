@@ -262,5 +262,29 @@
  {
   "name": "tokenizer",
   "sensitive": true
+ },
+ {
+  "name": "OTPCode",
+  "sensitive": true
+ },
+ {
+  "name": "PINCode",
+  "sensitive": true
+ },
+ {
+  "name": "IDToken",
+  "sensitive": true
+ },
+ {
+  "name": "PINNED",
+  "sensitive": false
+ },
+ {
+  "name": "SIDEBAR",
+  "sensitive": false
+ },
+ {
+  "name": "XMLHttpRequest",
+  "sensitive": false
  }
 ]

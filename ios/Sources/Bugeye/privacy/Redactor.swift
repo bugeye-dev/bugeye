@@ -26,16 +26,23 @@ enum Redactor {
         var result: [String] = []
         var current = ""
         var previous: Character?
-        for character in name {
+        let characters = Array(name)
+        for (offset, character) in characters.enumerated() {
             guard character.isLetter || character.isNumber else {
                 if !current.isEmpty { result.append(current) }
                 current = ""
                 previous = nil
                 continue
             }
-            if let previous, previous.isLowercase, character.isUppercase {
-                result.append(current)
-                current = ""
+            if let previous, !current.isEmpty {
+                let camel = previous.isLowercase && character.isUppercase
+                // Last capital of an acronym followed by a lowercase letter: `OTPCode` -> `OTP`, `Code`.
+                let acronym = previous.isUppercase && character.isUppercase
+                    && offset + 1 < characters.count && characters[offset + 1].isLowercase
+                if camel || acronym {
+                    result.append(current)
+                    current = ""
+                }
             }
             current.append(character)
             previous = character
@@ -53,7 +60,15 @@ enum Redactor {
 
     /// Same headers, with the value of every sensitive one replaced by the mask.
     static func maskHeaders(_ headers: [HeaderPair]) -> [HeaderPair] {
-        headers.map { isSensitiveName($0.name) ? HeaderPair(name: $0.name, value: mask) : $0 }
+        headers.map { HeaderPair(name: $0.name, value: maskHeaderValue(name: $0.name, value: $0.value)) }
+    }
+
+    /// The mask for a sensitive header name; otherwise the value, run through the URL rule when it
+    /// is an absolute `http(s)` URL (`Location`, `Referer`, `Content-Location`).
+    static func maskHeaderValue(name: String, value: String) -> String {
+        if isSensitiveName(name) { return mask }
+        let lower = value.lowercased()
+        return lower.hasPrefix("http://") || lower.hasPrefix("https://") ? maskURL(value) : value
     }
 
     // MARK: - URLs
@@ -109,8 +124,34 @@ enum Redactor {
         if let contentType, contentType.lowercased().contains("application/x-www-form-urlencoded") {
             return maskPairs(text[...])
         }
-        if text.utf8.count <= NetworkCapture.bodyCap, let masked = maskParsedJSON(text) { return masked }
+        if text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth),
+           let masked = maskParsedJSON(text) { return masked }
         return maskStringPairs(text)
+    }
+
+    /// Deeper nesting than this is not handed to the system JSON parser (same limit as Android).
+    private static let maxParseDepth = 256
+
+    /// Whether brackets outside strings nest deeper than `limit`; one iterative pass.
+    private static func nestsDeeperThan(_ text: String, limit: Int) -> Bool {
+        let bytes = Array(text.utf8)
+        var depth = 0
+        var i = 0
+        while i < bytes.count {
+            switch bytes[i] {
+            case UInt8(ascii: "\""):
+                guard let end = quotedEnd(bytes, from: i + 1) else { return false }
+                i = end
+            case UInt8(ascii: "{"), UInt8(ascii: "["):
+                depth += 1
+                if depth > limit { return true }
+            case UInt8(ascii: "}"), UInt8(ascii: "]"):
+                depth -= 1
+            default: break
+            }
+            i += 1
+        }
+        return false
     }
 
     /// nil when `text` is not a JSON object or array.
@@ -121,27 +162,72 @@ enum Redactor {
         return String(bytes: JSONKeyScanner.mask(Array(data), with: mask), encoding: .utf8)
     }
 
-    private static let stringPair = try? NSRegularExpression(
-        pattern: #""((?:[^"\\]|\\.)*)"(\s*:\s*)"(?:[^"\\]|\\.)*("|$)"#)
+    /// Whether `text` is a JSON object or array within the cap and the nesting limit.
+    fileprivate static func isJSONContainer(_ text: String) -> Bool {
+        guard text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth),
+              let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { return false }
+        return parsed is [String: Any] || parsed is [Any]
+    }
 
-    /// Replaces the value in every `"<name>" : "<value>"` whose name is sensitive. An unterminated
-    /// value (a body cut at the cap) is masked to its end.
+    /// Best-effort `"name" : "value"` masking in one linear pass (no regex, no recursion). At each
+    /// quote: a name string (a backslash escapes the next byte), optional whitespace, `:`, optional
+    /// whitespace, then a quoted value. A match is consumed whole, sensitive or not. When the name
+    /// is sensitive the value's contents become the mask; a value cut off at the end of the text
+    /// is masked to the end. An attempt that does not match moves on one byte. A name with no
+    /// closing quote ends the scan, since nothing after it can be told apart from its content.
     private static func maskStringPairs(_ text: String) -> String {
-        guard let stringPair else { return text }
-        let whole = NSRange(text.startIndex..., in: text)
-        var output = ""
-        var cursor = text.startIndex
-        for match in stringPair.matches(in: text, range: whole) {
-            guard let all = Range(match.range, in: text),
-                  let name = Range(match.range(at: 1), in: text),
-                  let colon = Range(match.range(at: 2), in: text),
-                  isSensitiveName(jsonUnescaped(String(text[name]))) else { continue }
-            // A value cut off at the end of the text has no closing quote to keep.
-            let closed = match.range(at: 3).length > 0
-            output += text[cursor..<colon.upperBound] + "\"\(mask)" + (closed ? "\"" : "")
-            cursor = all.upperBound
+        let bytes = Array(text.utf8)
+        let quote = UInt8(ascii: "\""), colon = UInt8(ascii: ":")
+        let replacement = Array("\"\(mask)".utf8)
+        var output: [UInt8] = []
+        var changed = false
+        var cursor = 0
+        var index = nextQuote(bytes, from: 0)
+        while index < bytes.count {
+            guard let nameEnd = quotedEnd(bytes, from: index + 1) else { break }
+            var at = skipPairSpace(bytes, from: nameEnd + 1)
+            guard at < bytes.count, bytes[at] == colon else { index = nextQuote(bytes, from: index + 1); continue }
+            at = skipPairSpace(bytes, from: at + 1)
+            guard at < bytes.count, bytes[at] == quote else { index = nextQuote(bytes, from: index + 1); continue }
+            let valueEnd = quotedEnd(bytes, from: at + 1)
+            let next = valueEnd.map { $0 + 1 } ?? bytes.count
+            if let name = String(bytes: bytes[(index + 1)..<nameEnd], encoding: .utf8),
+               isSensitiveName(jsonUnescaped(name)) {
+                if !changed { output.reserveCapacity(bytes.count) }
+                changed = true
+                output.append(contentsOf: bytes[cursor..<at])
+                output.append(contentsOf: replacement)
+                if valueEnd != nil { output.append(quote) }
+                cursor = next
+            }
+            index = nextQuote(bytes, from: next)
         }
-        return output + text[cursor...]
+        guard changed else { return text }
+        output.append(contentsOf: bytes[cursor...])
+        return String(decoding: output, as: UTF8.self)
+    }
+
+    private static func nextQuote(_ bytes: [UInt8], from start: Int) -> Int {
+        var i = start
+        while i < bytes.count, bytes[i] != UInt8(ascii: "\"") { i += 1 }
+        return i
+    }
+
+    /// Index of the closing quote of a string whose contents start at `start`; nil when there is none.
+    private static func quotedEnd(_ bytes: [UInt8], from start: Int) -> Int? {
+        var i = start
+        while i < bytes.count {
+            let byte = bytes[i]
+            if byte == UInt8(ascii: "\\") { i += 2 } else if byte == UInt8(ascii: "\"") { return i } else { i += 1 }
+        }
+        return nil
+    }
+
+    /// Space, tab, LF, CR, VT, FF: the whitespace both platforms agree on.
+    private static func skipPairSpace(_ bytes: [UInt8], from start: Int) -> Int {
+        var i = start
+        while i < bytes.count, bytes[i] == 0x20 || (0x09...0x0D).contains(bytes[i]) { i += 1 }
+        return i
     }
 
     fileprivate static func jsonUnescaped(_ raw: String) -> String {
@@ -168,7 +254,10 @@ private enum JSONKeyScanner {
     private static let opening: Set<UInt8> = [UInt8(ascii: "{"), UInt8(ascii: "[")]
     private static let closing: Set<UInt8> = [UInt8(ascii: "}"), UInt8(ascii: "]")]
 
-    static func mask(_ bytes: [UInt8], with mask: String) -> [UInt8] {
+    /// A string value that is itself JSON is masked inside this many levels at most.
+    private static let maxEmbeddedLevels = 3
+
+    static func mask(_ bytes: [UInt8], with mask: String, level: Int = 0) -> [UInt8] {
         let replacement = Array("\"\(mask)\"".utf8)
         var output: [UInt8] = []
         output.reserveCapacity(bytes.count)
@@ -181,11 +270,16 @@ private enum JSONKeyScanner {
             }
             let start = index
             let end = stringEnd(bytes, from: start)
-            output.append(contentsOf: bytes[start..<end])
             index = end
             // A string followed by a colon is a key.
             let colonIndex = skipSpace(bytes, from: end)
-            guard colonIndex < bytes.count, bytes[colonIndex] == colon,
+            let isKey = colonIndex < bytes.count && bytes[colonIndex] == colon
+            if !isKey, level < maxEmbeddedLevels, let embedded = maskedEmbedded(bytes[start..<end], level: level) {
+                output.append(contentsOf: embedded)
+                continue
+            }
+            output.append(contentsOf: bytes[start..<end])
+            guard isKey,
                   let key = String(bytes: bytes[(start + 1)..<(end - 1)], encoding: .utf8),
                   Redactor.isSensitiveName(Redactor.jsonUnescaped(key)) else { continue }
             let valueStart = skipSpace(bytes, from: colonIndex + 1)
@@ -194,6 +288,49 @@ private enum JSONKeyScanner {
             index = valueEnd(bytes, from: valueStart)
         }
         return output
+    }
+
+    /// A string value holding a JSON object or array: the quoted compact masked JSON when something
+    /// inside was masked, nil when it is not JSON or nothing was masked.
+    private static func maskedEmbedded(_ literal: ArraySlice<UInt8>, level: Int) -> [UInt8]? {
+        guard literal.count > 2, literal.last == quote,
+              let raw = String(bytes: literal.dropFirst().dropLast(), encoding: .utf8) else { return nil }
+        let text = Redactor.jsonUnescaped(raw)
+        let inner = Array(text.utf8)
+        guard let first = inner.first(where: { !space.contains($0) }), opening.contains(first),
+              let last = inner.last(where: { !space.contains($0) }), closing.contains(last),
+              Redactor.isJSONContainer(text) else { return nil }
+        let masked = mask(inner, with: Redactor.mask, level: level + 1)
+        guard masked != inner else { return nil }
+        var output: [UInt8] = [quote]
+        var inString = false
+        var index = 0
+        while index < masked.count {
+            let byte = masked[index]
+            if inString {
+                if byte == backslash, index + 1 < masked.count { output.append(contentsOf: escaped(byte)); index += 1
+                    output.append(contentsOf: escaped(masked[index])); index += 1; continue }
+                if byte == quote { inString = false }
+            } else if byte == quote { inString = true }
+            else if space.contains(byte) { index += 1; continue }
+            output.append(contentsOf: escaped(byte))
+            index += 1
+        }
+        output.append(quote)
+        return output
+    }
+
+    /// One byte as it is written inside a JSON string literal.
+    private static func escaped(_ byte: UInt8) -> [UInt8] {
+        switch byte {
+        case quote: return [backslash, quote]
+        case backslash: return [backslash, backslash]
+        case 0x0A: return Array("\\n".utf8)
+        case 0x0D: return Array("\\r".utf8)
+        case 0x09: return Array("\\t".utf8)
+        case 0..<0x20: return Array(String(format: "\\u%04x", byte).utf8)
+        default: return [byte]
+        }
     }
 
     /// One past the closing quote of the string starting at `start`.

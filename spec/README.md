@@ -61,19 +61,19 @@ Writers write the full content to a temp file in the same directory, then atomic
 
 Exports and persisted documents never contain web auth tokens or web payloads. Sensitive values are replaced by the mask `••••` (U+2022 x4). One rule decides whether a **name** is sensitive. It applies to header names, query and fragment parameter names, JSON keys, form keys and localStorage keys:
 
-1. Split the name into words: break on every non-alphanumeric character and on lower-to-upper camelCase boundaries, then lowercase every word.
+1. Split the name into words: break on every non-alphanumeric character, on lower-to-upper camelCase boundaries (`otpCode` → `otp`, `Code`), and before the last capital of an acronym followed by a lowercase letter (`OTPCode` → `OTP`, `Code`; `IDToken` → `ID`, `Token`), then lowercase every word. A name in capitals only (`PHPSESSID`, `PINNED`) stays one word.
 2. Ignore any word in the exception list `author, authors, authored, authority`.
 3. The name is sensitive if any remaining word **equals** one of `otp, pin, cvv, pwd, ssn, sid, jwt`, **or** the concatenation of the remaining words **contains** one of `token, password, passwd, secret, apikey, auth, session, cookie, credential, signature, privatekey, sessid`.
 
-Examples: `PHPSESSID`, `JSESSIONID`, `X-Amz-Security-Token`, `accessToken`, `otpCode`, `cardPin`, `X-Session-Id`, `Api-Key` are sensitive; `footprint`, `hotpath`, `pinned`, `sidebar`, `authorName`, `userId`, `content-type` are not.
+Examples: `PHPSESSID`, `JSESSIONID`, `X-Amz-Security-Token`, `accessToken`, `otpCode`, `OTPCode`, `PINCode`, `cardPin`, `X-Session-Id`, `Api-Key` are sensitive; `footprint`, `hotpath`, `pinned`, `sidebar`, `authorName`, `userId`, `content-type` are not.
 
-**URLs.** Mask the value of every sensitive parameter in the query and in a `#fragment` written as `a=b&c=d` (OAuth implicit flow); parameter names are percent-decoded before the check. Also mask the password in userinfo: `https://user:pass@host` becomes `https://user:••••@host`. Everything else stays byte-identical (a parameter without `=`, a fragment without `=`, the path, the port, the original percent-encoding of names).
+**URLs.** Mask the value of every sensitive parameter in the query and in a `#fragment` written as `a=b&c=d` (OAuth implicit flow); parameter names are percent-decoded before the check. Also mask the password in userinfo: `https://user:pass@host` becomes `https://user:••••@host`. Everything else stays byte-identical (a parameter without `=`, a fragment without `=`, the path, the port, the original percent-encoding of names). A **header value** that is an absolute `http(s)` URL (`Location`, `Referer`, `Content-Location`, ...) is masked with this URL rule even when the header name is not sensitive.
 
 **Bodies** (the capture and masking cap is **1 MiB = 1,048,576 bytes on both platforms**; bodies over it are `tooLarge` and are never stored as text):
 
-- If the text parses as a JSON object or array: mask every sensitive key at any depth, replacing its whole value (string, number, object or array) with the string `"••••"`. If nothing was masked, return the **original text unchanged**; never re-serialise unless something was masked. When masked, compare output as parsed JSON (key order and whitespace are not specified).
+- If the text parses as a JSON object or array: mask every sensitive key at any depth, replacing its whole value (string, number, object or array) with the string `"••••"`. A string value that itself parses as a JSON object or array (stringified JSON) is masked the same way inside, and replaced by its compact masked JSON only if something inside was masked. If nothing was masked, return the **original text unchanged**; never re-serialise unless something was masked. When masked, compare output as parsed JSON (key order and whitespace are not specified).
 - If the content type is `application/x-www-form-urlencoded`: replace the value of every `name=value` pair whose (percent-decoded, `+` as space) name is sensitive.
-- Otherwise best-effort text masking: every `"<name>"\s*:\s*"<value>"` whose name is sensitive gets its value replaced. A value cut off at the end of the text (`"token":"abc` with no closing quote) is masked to the end: `"<name>"\s*:\s*"[^"]*$`. This is exact-text output.
+- Otherwise best-effort text masking: every `"<name>"\s*:\s*"<value>"` whose name is sensitive gets its value replaced. Implementations must scan in linear time without recursion (no backtracking regex): masking must never fail open or crash on long text. A value cut off at the end of the text (`"token":"abc` with no closing quote) is masked to the end: `"<name>"\s*:\s*"[^"]*$`. This is exact-text output.
 
 Test vectors in `fixtures/redaction/`: `names.json` (`{name, sensitive}`), `urls.json` and `bodies.json` (`{input, contentType?, expected}`). Both platforms load them in unit tests.
 

@@ -634,4 +634,51 @@ class BugeyeInterceptorTest {
         get().execute().use { it.body.string() }
         assertEquals(null, host.only().mock)
     }
+
+    // ---- Redirects ----
+
+    @Test
+    fun aRedirectChainIsARowPerHopAndTheFinalCall() {
+        server.enqueue(MockResponse.Builder().code(301).addHeader("Location", "/final").addHeader("Set-Cookie", "a=1").build())
+        server.enqueue(MockResponse.Builder().body("done").build())
+        host.mock = MockOutcome.Passthrough(0, ruleId = "r-9", ruleName = "Watch")
+        val text = get("/start").execute().use { it.body.string() }
+        assertEquals("done", text)
+
+        assertEquals(2, host.exchanges.size)
+        val (hop, final) = host.exchanges
+        assertTrue(hop.redirectHop)
+        assertFalse(final.redirectHop)
+        assertEquals(301, hop.responseCode)
+        assertEquals(server.url("/start").toString(), hop.url)
+        assertEquals("/final", hop.responseHeader("Location"))
+        // What OkHttp keeps of a prior response: no body.
+        assertEquals(BodyCapture.Absent, hop.responseBody)
+        assertEquals("r-9", hop.mock?.ruleId)
+
+        assertEquals(200, final.responseCode)
+        assertEquals(server.url("/final").toString(), final.url)
+        assertEquals(BodyCapture.Captured("done", 4), final.responseBody)
+        assertTrue(hop.id < final.id)
+        assertTrue(hop.startedAtMillis <= final.startedAtMillis)
+        assertTrue(hop.durationMillis <= final.startedAtMillis - hop.startedAtMillis + 1)
+    }
+
+    @Test
+    fun aTwoStepRedirectChainIsRecordedOldestFirst() {
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/b").build())
+        server.enqueue(MockResponse.Builder().code(307).addHeader("Location", "/c").build())
+        server.enqueue(MockResponse.Builder().body("c").build())
+        get("/a").execute().use { it.body.string() }
+        assertEquals(listOf("/a", "/b", "/c"), host.exchanges.map { it.path })
+        assertEquals(listOf(true, true, false), host.exchanges.map { it.redirectHop })
+        assertEquals(host.exchanges.map { it.id }, host.exchanges.map { it.id }.sorted())
+    }
+
+    @Test
+    fun aCallWithoutRedirectsHasNoHops() {
+        server.enqueue(MockResponse.Builder().body("x").build())
+        get().execute().use { it.body.string() }
+        assertFalse(host.only().redirectHop)
+    }
 }

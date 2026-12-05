@@ -287,12 +287,16 @@ class HarExporterTest {
     }
 
     @Test
-    fun aPassthroughRuleIsWrittenToBugeye() {
-        val call = exchange(1, mock = HttpExchange.MockRecord("rule-1", "Slow login", MockAction.PASSTHROUGH, 400))
+    fun aPassthroughRuleAndARedirectHopAreWrittenToBugeye() {
+        val call = exchange(
+            1, mock = HttpExchange.MockRecord("rule-1", "Slow login", MockAction.PASSTHROUGH, 400), redirectHop = true,
+        )
         val custom = one(call).getJSONObject("_bugeye")
         assertEquals("passthrough", custom.getJSONObject("mock").getString("action"))
         assertEquals("rule-1", custom.getJSONObject("mock").getString("ruleId"))
         assertEquals(400, custom.getJSONObject("mock").getInt("delayMs"))
+        assertTrue(custom.getBoolean("redirectHop"))
+        assertFalse(one(exchange(2)).getJSONObject("_bugeye").has("redirectHop"))
     }
 
     @Test

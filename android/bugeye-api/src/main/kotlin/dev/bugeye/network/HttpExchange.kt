@@ -31,6 +31,8 @@ public data class HttpExchange(
     val timeToHeadersMillis: Long = durationMillis,
     /** Set when a mock rule applied to this call, whatever the rule did (a passthrough included). */
     val mock: MockRecord? = null,
+    /** True for an intermediate redirect response, recorded as a row of its own. */
+    val redirectHop: Boolean = false,
 ) {
     /** The mock rule that applied to a call, as the spec's exchange `mock`. */
     @BugeyeInternalApi

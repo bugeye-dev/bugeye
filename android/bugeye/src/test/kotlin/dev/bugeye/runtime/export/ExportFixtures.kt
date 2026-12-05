@@ -42,13 +42,14 @@ internal object ExportFixtures {
         timeToHeadersMillis: Long = durationMillis,
         error: String? = null,
         mock: HttpExchange.MockRecord? = null,
+        redirectHop: Boolean = false,
     ) = HttpExchange(
         id = id, startedAtMillis = at, method = method, url = url,
         host = "api.example.test", path = "/v1/items",
         requestHeaders = requestHeaders, requestBody = requestBody,
         responseCode = code, responseMessage = message, responseHeaders = responseHeaders, responseBody = responseBody,
         durationMillis = durationMillis, error = error, timeToHeadersMillis = timeToHeadersMillis,
-        mock = mock,
+        mock = mock, redirectHop = redirectHop,
     )
 
     /** Newest first, like the log; eight different shapes of call. */
@@ -61,7 +62,7 @@ internal object ExportFixtures {
             7, "POST", "https://api.example.test/v1/start", BASE + 6_000, code = 301, message = "Moved Permanently",
             requestHeaders = listOf("Content-Type" to "application/octet-stream"), requestBody = BodyCapture.Binary(3, "AQID"),
             responseHeaders = listOf("Location" to "https://api.example.test/v1/final"), responseBody = BodyCapture.Absent,
-            mock = HttpExchange.MockRecord("22222222-3333-4444-8555-666666666666", "Watch", MockAction.PASSTHROUGH, 0),
+            redirectHop = true, mock = HttpExchange.MockRecord("22222222-3333-4444-8555-666666666666", "Watch", MockAction.PASSTHROUGH, 0),
         ),
         exchange(
             6, "GET", "https://cdn.example.test/logo.png", BASE + 5_000,

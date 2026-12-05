@@ -40,16 +40,26 @@ internal class EntryPoints(private val application: Application) : Application.A
 
     /** Puts the notification up if it is wanted, e.g. right after the user grants the permission. */
     fun refreshNotification() = onMain {
-        if (config.showNotification) LauncherNotification.post(application)
+        if (config.showNotification) postNotification()
+    }
+
+    // Notification and shortcut calls are binder calls, kept off the main thread.
+    private fun postNotification() = EntryIo.run {
+        LauncherNotification.createChannel(application)
+        LauncherNotification.post(application)
     }
 
     private fun applyNow(updated: BugeyeConfig) {
         val previous = config
         config = updated
 
-        if (updated.showNotification) LauncherNotification.post(application) else LauncherNotification.cancel(application)
+        if (updated.showNotification) postNotification() else EntryIo.run { LauncherNotification.cancel(application) }
 
-        if (updated.addAppShortcut) AppShortcut.add(application) else if (previous.addAppShortcut) AppShortcut.remove(application)
+        if (updated.addAppShortcut) {
+            EntryIo.run { AppShortcut.add(application) }
+        } else if (previous.addAppShortcut) {
+            EntryIo.run { AppShortcut.remove(application) }
+        }
 
         if (updated.openOnShake && startedCount > 0) shake.start() else shake.stop()
 
@@ -77,7 +87,7 @@ internal class EntryPoints(private val application: Application) : Application.A
         if (startedCount == 1) {
             if (config.openOnShake) shake.start()
             // Android 14 lets users dismiss ongoing notifications; restore it on return.
-            if (config.showNotification) LauncherNotification.repostIfMissing(application)
+            if (config.showNotification) EntryIo.run { LauncherNotification.repostIfMissing(application) }
         }
     }
 

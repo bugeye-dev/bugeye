@@ -106,6 +106,60 @@ class RedactorTest {
         Redactor.maskBody(text)
     }
 
+    // ---- Strict JSON: bodies that only a lenient parser accepts take the text scanner ----
+
+    @Test
+    fun onlyStrictRfc8259JsonCountsAsJson() {
+        for (valid in listOf("""{}""", "[]", """ {"a" : [1, -2.5e+3, true, false, null, "x\u00e9\n"]} """, "[[],{}]", "[0]")) {
+            assertTrue(valid, Redactor.isJsonContainer(valid))
+        }
+        val lenient = listOf(
+            "{'a':'b'}", """{"a":1,}""", "[1,2,]", "{a:1}", """{"a":1} trailing""", "{\"a\":1}{\"b\":2}",
+            "{\"a\":1 // note\n}", "{\"a\":1 /* note */}", "{\"a\":01}", "{\"a\":+1}", "{\"a\":.5}", "{\"a\":NaN}",
+            "{\"a\":0x10}", "{\"a\":\"line\nbreak\"}", """{"a":"bad \x escape"}""", """{"a":"\u12"}""",
+            "{\"a\"=1}", "{\"a\":1;\"b\":2}", "[1 2]", "{\"a\":1,,\"b\":2}", "\u00A0{}", "\uFEFF{}", "{", "[1,", "",
+            "\"just a string\"", "42",
+        )
+        for (text in lenient) assertFalse(text, Redactor.isJsonContainer(text))
+    }
+
+    @Test
+    fun jsonNestedBeyondTheDepthLimitIsNotJson() {
+        assertTrue(Redactor.isJsonContainer("[".repeat(StrictJson.MAX_DEPTH) + "]".repeat(StrictJson.MAX_DEPTH)))
+        assertFalse(Redactor.isJsonContainer("[".repeat(StrictJson.MAX_DEPTH + 1) + "]".repeat(StrictJson.MAX_DEPTH + 1)))
+    }
+
+    @Test
+    fun singleQuotedKeysAndValuesAreMaskedByTheTextScanner() {
+        assertEquals("{'access_token':'${Redactor.MASK}','keep':'me'}", Redactor.maskBody("{'access_token':'abc','keep':'me'}"))
+        assertEquals("{'password': \"${Redactor.MASK}\"}", Redactor.maskBody("{'password': \"p\"}"))
+    }
+
+    @Test
+    fun aTrailingCommaStillMasksThroughTheTextScanner() {
+        assertEquals("""{"access_token":"${Redactor.MASK}",}""", Redactor.maskBody("""{"access_token":"abc",}"""))
+        assertEquals("""[{"password":"${Redactor.MASK}"},]""", Redactor.maskBody("""[{"password":"p"},]"""))
+    }
+
+    @Test
+    fun commentsAndTrailingTextStillMaskThroughTheTextScanner() {
+        assertEquals("{\"a\":1, // note\n\"token\":\"${Redactor.MASK}\"}", Redactor.maskBody("{\"a\":1, // note\n\"token\":\"x\"}"))
+        assertEquals("""{"password":"${Redactor.MASK}"} trailing""", Redactor.maskBody("""{"password":"p"} trailing"""))
+    }
+
+    @Test
+    fun aLoneApostropheNeverEndsTheScan() {
+        assertEquals("""it's cut {"access_token":"${Redactor.MASK}""", Redactor.maskBody("""it's cut {"access_token":"abc"""))
+        assertEquals("""don't {"password":"${Redactor.MASK}"}""", Redactor.maskBody("""don't {"password":"p"}"""))
+    }
+
+    @Test
+    fun aStringifiedBodyThatIsNotStrictJsonIsLeftAlone() {
+        // Inside a string value, lenient text is not treated as embedded JSON.
+        val text = """{"payload":"{'a':1,}"}"""
+        assertEquals(text, Redactor.maskBody(text))
+    }
+
     @Test
     fun cleanJsonIsReturnedByteForByte() {
         val clean = """{ "a" :  1.10, "n":10000000000000000000 }"""

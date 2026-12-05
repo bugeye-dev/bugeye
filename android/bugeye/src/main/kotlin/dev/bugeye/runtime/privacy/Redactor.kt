@@ -7,9 +7,6 @@ import java.net.URLDecoder
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
 
 /**
  * The single place that decides what counts as a secret, and how it is hidden.
@@ -195,42 +192,9 @@ internal object Redactor {
     fun maskJsonOrNull(body: String): String? =
         if (body.length <= MAX_PARSED_BODY_CHARS && isJsonContainer(body)) JsonKeyScanner.mask(body) else null
 
-    /** Deeper nesting than this is not handed to the recursive `org.json` parser. */
-    private const val MAX_PARSE_DEPTH = 256
-
-    /** Whether brackets outside strings nest deeper than [limit]; one iterative pass. */
-    private fun nestsDeeperThan(text: String, limit: Int): Boolean {
-        var depth = 0
-        var i = 0
-        while (i < text.length) {
-            when (text[i]) {
-                '"' -> {
-                    val end = quotedEnd(text, i + 1)
-                    if (end < 0) return false
-                    i = end
-                }
-                '{', '[' -> if (++depth > limit) return true
-                '}', ']' -> depth--
-            }
-            i++
-        }
-        return false
-    }
-
-    internal fun isJsonContainer(text: String): Boolean {
-        if (text.length > MAX_PARSED_BODY_CHARS || nestsDeeperThan(text, MAX_PARSE_DEPTH)) return false
-        val trimmed = text.trim()
-        return try {
-            when (trimmed.firstOrNull()) {
-                '{' -> JSONObject(trimmed)
-                '[' -> JSONArray(trimmed)
-                else -> return false
-            }
-            true
-        } catch (_: JSONException) {
-            false
-        }
-    }
+    /** Whether [text] is one JSON object or array under strict RFC 8259 (see [StrictJson]). */
+    internal fun isJsonContainer(text: String): Boolean =
+        text.length <= MAX_PARSED_BODY_CHARS && StrictJson.isContainer(text)
 
     /**
      * Best-effort `"name" : "value"` masking in one linear pass (no regex, no recursion). At each
@@ -239,39 +203,58 @@ internal object Redactor {
      * the name is sensitive the value's contents become the mask; a value cut off at the end of the
      * text is masked to the end. An attempt that does not match moves on one character. A name with
      * no closing quote ends the scan, since nothing after it can be told apart from its content.
+     *
+     * Single quotes work like double quotes, so text that only a lenient parser calls JSON
+     * (`{'token': 'abc'}`) is masked too. A lone apostrophe is just text: it never ends the scan.
      */
     private fun maskStringPairs(text: String): String {
         val output = StringBuilder()
         var cursor = 0
-        var index = text.indexOf('"')
+        var index = nextQuote(text, 0)
         while (index in 0 until text.length) {
-            val nameEnd = quotedEnd(text, index + 1)
-            if (nameEnd < 0) break
-            var at = skipWhitespace(text, nameEnd + 1)
-            if (at < text.length && text[at] == ':') at = skipWhitespace(text, at + 1) else at = -1
-            if (at < 0 || at >= text.length || text[at] != '"') {
-                index = text.indexOf('"', index + 1)
+            val quote = text[index]
+            val nameEnd = quotedEnd(text, index + 1, quote)
+            if (nameEnd < 0) {
+                if (quote == '"') break
+                index = nextQuote(text, index + 1)
                 continue
             }
-            val valueEnd = quotedEnd(text, at + 1)
+            var at = skipWhitespace(text, nameEnd + 1)
+            if (at < text.length && text[at] == ':') at = skipWhitespace(text, at + 1) else at = -1
+            if (at < 0 || at >= text.length || (text[at] != '"' && text[at] != '\'')) {
+                index = nextQuote(text, index + 1)
+                continue
+            }
+            val valueQuote = text[at]
+            val valueEnd = quotedEnd(text, at + 1, valueQuote)
             val closed = valueEnd >= 0
             val next = if (closed) valueEnd + 1 else text.length
             if (isSensitiveName(jsonUnescaped(text.substring(index + 1, nameEnd)))) {
-                output.append(text, cursor, at).append('"').append(MASK)
-                if (closed) output.append('"')
+                output.append(text, cursor, at).append(valueQuote).append(MASK)
+                if (closed) output.append(valueQuote)
                 cursor = next
             }
-            index = text.indexOf('"', next)
+            index = nextQuote(text, next)
         }
         return output.append(text, cursor, text.length).toString()
     }
 
-    /** Index of the closing quote of a string whose contents start at [from]; -1 when there is none. */
-    private fun quotedEnd(text: String, from: Int): Int {
+    /** Index of the next `"` or `'` at or after [from]; -1 when there is none. */
+    private fun nextQuote(text: String, from: Int): Int {
+        var i = from
+        while (i < text.length) {
+            if (text[i] == '"' || text[i] == '\'') return i
+            i++
+        }
+        return -1
+    }
+
+    /** Index of the [quote] that closes a string whose contents start at [from]; -1 when there is none. */
+    private fun quotedEnd(text: String, from: Int, quote: Char = '"'): Int {
         var i = from
         while (i < text.length) {
             val c = text[i]
-            if (c == '\\') i += 2 else if (c == '"') return i else i++
+            if (c == '\\') i += 2 else if (c == quote) return i else i++
         }
         return -1
     }
@@ -282,14 +265,7 @@ internal object Redactor {
         return i
     }
 
-    internal fun jsonUnescaped(raw: String): String {
-        if ('\\' !in raw) return raw
-        return try {
-            JSONArray("[\"$raw\"]").getString(0)
-        } catch (_: JSONException) {
-            raw
-        }
-    }
+    internal fun jsonUnescaped(raw: String): String = StrictJson.unescape(raw)
 
     /**
      * A localStorage value as it is written to disk: wholly masked for a sensitive key, otherwise

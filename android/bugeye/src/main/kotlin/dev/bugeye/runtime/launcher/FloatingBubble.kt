@@ -7,7 +7,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -17,17 +19,20 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.widget.Button
 import android.widget.FrameLayout
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeTheme
 
 /**
- * Owns the floating bubble: one [BubbleView] at a time, attached to the decor view of whichever
- * host activity is resumed. It is never attached to [BugeyeHostActivity], which is what hides it
+ * Owns the floating bubbles: one [BubbleView] on the decor view of each resumed host activity (more
+ * than one in multi-window). It is never attached to [BugeyeHostActivity], which is what hides it
  * while the tools are open.
  */
 internal class FloatingBubble(
@@ -36,8 +41,7 @@ internal class FloatingBubble(
 ) {
     private val preferences = BugeyeStorage.uiPreferences(context)
 
-    private var attached: BubbleView? = null
-    private var attachedTo: Activity? = null
+    private val attached = LinkedHashMap<Activity, BubbleView>()
     private var hiddenUntilRestart = false
 
     init {
@@ -48,32 +52,28 @@ internal class FloatingBubble(
     /** Shows the bubble on [activity] if it is allowed to appear there. Main thread only. */
     fun show(activity: Activity) {
         if (hiddenUntilRestart || activity is BugeyeHostActivity) return
-        if (attachedTo === activity && attached?.isAttachedToWindow == true) return
-        detach()
+        if (attached[activity]?.isAttachedToWindow == true) return
+        detach(activity)
         val decor = activity.window?.decorView as? ViewGroup ?: return
         val bubble = BubbleView(activity, loadPosition(), ::savePosition) {
             hiddenUntilRestart = true
-            detach()
+            hide()
         }
         bubble.setOnClickListener { onOpen(activity) }
         decor.addView(
             bubble,
             FrameLayout.LayoutParams(bubble.sizePx, bubble.sizePx, Gravity.TOP or Gravity.START),
         )
-        attached = bubble
-        attachedTo = activity
+        attached[activity] = bubble
     }
 
-    /** Removes the bubble if it is on [activity] (or anywhere, when [activity] is null). */
+    /** Removes the bubble from [activity], or from every activity when [activity] is null. */
     fun hide(activity: Activity? = null) {
-        if (activity != null && attachedTo !== activity) return
-        detach()
+        if (activity != null) detach(activity) else attached.keys.toList().forEach(::detach)
     }
 
-    private fun detach() {
-        attached?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        attached = null
-        attachedTo = null
+    private fun detach(activity: Activity) {
+        attached.remove(activity)?.let { (it.parent as? ViewGroup)?.removeView(it) }
     }
 
     private fun loadPosition(): BubblePosition = BubblePosition(
@@ -123,6 +123,9 @@ internal class BubbleView(
         textAlign = Paint.Align.CENTER
     }
 
+    private val exclusionRect = Rect()
+    private val exclusionRects = listOf(exclusionRect)
+
     private var downRawX = 0f
     private var downRawY = 0f
     private var downLeft = 0f
@@ -148,6 +151,13 @@ internal class BubbleView(
                 outline.setOval(0, 0, view.width, view.height)
             }
         }
+        // TalkBack announces the role; a plain View has none.
+        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+            }
+        })
         ViewCompat.addAccessibilityAction(this, "Hide Bugeye bubble until restart") { _, _ ->
             onLongPressed()
             true
@@ -166,6 +176,15 @@ internal class BubbleView(
         (parent as? View)?.addOnLayoutChangeListener(relayout)
         placeAtRest()
         ViewCompat.requestApplyInsets(this)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        // The bubble rests inside the back-gesture zone; keep the system from stealing its touches.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            exclusionRect.set(0, 0, right - left, bottom - top)
+            systemGestureExclusionRects = exclusionRects
+        }
     }
 
     override fun onDetachedFromWindow() {

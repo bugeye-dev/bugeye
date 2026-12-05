@@ -153,15 +153,15 @@ struct MockRule: Identifiable, Equatable {
     /// its query (so paging and cache-busting params still match), the real status, content type
     /// and response body, ready to tweak.
     static func prefilled(from transaction: HttpExchange) -> MockRule {
-        let contentType = transaction.responseHeaders
-            .first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?.value
+        let contentType = transaction.responseHeader("Content-Type")
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
         return MockRule(name: "Mock \(path.prefix(40))",
                         method: transaction.method,
                         url: URLMatch(type: .contains, value: path),
                         action: .respond(status: transaction.statusCode ?? 200,
                                          headers: [MockHeader(name: "Content-Type", value: contentType ?? "application/json")],
-                                         body: transaction.responseBody.capturedText ?? ""))
+                                         body: transaction.responseBody.capturedText ?? transaction.responseBody.binaryData?.base64EncodedString() ?? "",
+                                         bodyEncoding: transaction.responseBody.binaryData == nil ? .utf8 : .base64))
     }
 
     var outcomeSummary: String { action.summary }
@@ -170,7 +170,7 @@ struct MockRule: Identifiable, Equatable {
 
     /// Whether this rule applies to the request. Disabled rules never match. `headers` are the
     /// request's header fields.
-    func matches(method requestMethod: String, url: String, headers requestHeaders: [String: String] = [:]) -> Bool {
+    func matches(method requestMethod: String, url: String, headers requestHeaders: [HeaderPair] = []) -> Bool {
         guard enabled else { return false }
         if let method = match.method, !method.isEmpty, method.uppercased() != requestMethod.uppercased() { return false }
         guard urlMatches(url) else { return false }
@@ -181,7 +181,7 @@ struct MockRule: Identifiable, Equatable {
             }) { return false }
         }
         for condition in match.headers {
-            let found = requestHeaders.contains { $0.key.caseInsensitiveCompare(condition.name) == .orderedSame
+            let found = requestHeaders.contains { $0.name.caseInsensitiveCompare(condition.name) == .orderedSame
                 && (condition.value == nil || $0.value == condition.value) }
             if !found { return false }
         }

@@ -90,7 +90,10 @@ struct ExchangeDetailView: View {
                 infoRow("Error", error)
             }
             if let duration = transaction.durationMs {
-                infoRow("Duration", "\(duration) ms" + (transaction.injectedLatencyMs > 0 ? " (injected \(transaction.injectedLatencyMs) ms)" : ""))
+                infoRow("Total time", "\(duration) ms" + (transaction.injectedLatencyMs > 0 ? " (injected \(transaction.injectedLatencyMs) ms)" : ""))
+            }
+            if let toHeaders = transaction.timeToHeadersMs {
+                infoRow("Time to headers", "\(toHeaders) ms")
             }
             infoRow("Auth", transaction.authTag)
             infoRow("Request body", transaction.requestBody.summary)
@@ -218,22 +221,22 @@ struct ExchangeDetailView: View {
 
 struct HeaderSection: View {
     let title: String
-    let headers: [String: String]
+    let headers: [HeaderPair]
     let onCopy: (String, String) -> Void
-    /// Sensitive headers the user has tapped open. Cleared when the screen goes away.
-    @State private var revealed: Set<String> = []
+    /// Sensitive headers the user has tapped open, by position. Cleared when the screen goes away.
+    @State private var revealed: Set<Int> = []
 
-    private func isHidden(_ key: String) -> Bool {
-        Redactor.isSensitiveName(key) && !revealed.contains(key)
+    private func isHidden(_ index: Int) -> Bool {
+        Redactor.isSensitiveName(headers[index].name) && !revealed.contains(index)
     }
 
-    private func shownValue(_ key: String, _ value: String) -> String {
-        isHidden(key) ? Redactor.mask : value
+    private func shownValue(_ index: Int) -> String {
+        isHidden(index) ? Redactor.mask : headers[index].value
     }
 
     /// What "Copy all" puts on the pasteboard: hidden values stay hidden.
     private var allHeaders: String {
-        headers.sorted(by: { $0.key < $1.key }).map { "\($0.key): \(shownValue($0.key, $0.value))" }.joined(separator: "\n")
+        headers.indices.map { "\(headers[$0].name): \(shownValue($0))" }.joined(separator: "\n")
     }
 
     var body: some View {
@@ -258,23 +261,24 @@ struct HeaderSection: View {
                     .font(.footnote)
                     .foregroundColor(BugeyeTheme.textSecondary)
             } else {
-                ForEach(headers.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
+                ForEach(headers.indices, id: \.self) { index in
                     Button(action: {
-                        if isHidden(key) {
-                            revealed.insert(key)
+                        if isHidden(index) {
+                            revealed.insert(index)
                         } else {
-                            onCopy("\(key): \(Redactor.isSensitiveName(key) ? Redactor.mask : value)", "Header copied")
+                            let header = headers[index]
+                            onCopy("\(header.name): \(Redactor.isSensitiveName(header.name) ? Redactor.mask : header.value)", "Header copied")
                         }
                     }) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(key)
+                            Text(headers[index].name)
                                 .font(.caption.weight(.semibold).monospaced())
                                 .foregroundColor(BugeyeTheme.accent)
-                            Text(shownValue(key, value))
+                            Text(shownValue(index))
                                 .font(.caption.monospaced())
                                 .foregroundColor(BugeyeTheme.textPrimary)
                                 .multilineTextAlignment(.leading)
-                            if isHidden(key) {
+                            if isHidden(index) {
                                 Text("Tap to reveal")
                                     .font(.caption2)
                                     .foregroundColor(BugeyeTheme.textSecondary)

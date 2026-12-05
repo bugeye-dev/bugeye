@@ -39,7 +39,7 @@ final class MockBook: ObservableObject {
 
     /// Thread-safe; called by NetworkCapture off the main thread. The first enabled rule in list
     /// order that matches wins.
-    func firstMatch(method: String, url: String, headers: [String: String] = [:]) -> MockRule? {
+    func firstMatch(method: String, url: String, headers: [HeaderPair] = []) -> MockRule? {
         gate.wait()
         lock.lock()
         defer { lock.unlock() }

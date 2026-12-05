@@ -11,12 +11,13 @@ final class RedactorTests: XCTestCase {
     func testHeaderNamesUseTheSharedWordRule() {
         let headers = ["AUTHORIZATION": "Bearer abc", "Cookie": "a=b", "X-CSRF-Token": "c", "X-Amz-Security-Token": "s",
                        "Api-Key": "k", "X-Session-Id": "i", "Accept": "json", "X-Authority": "keep"]
-        let masked = Redactor.maskHeaders(headers)
+        let masked = Redactor.maskHeaders(HeaderPair.pairs(from: headers))
+        func value(_ name: String) -> String? { masked.firstValue(of: name) }
         for name in ["AUTHORIZATION", "Cookie", "X-CSRF-Token", "X-Amz-Security-Token", "Api-Key", "X-Session-Id"] {
-            XCTAssertEqual(masked[name], mask, name)
+            XCTAssertEqual(value(name), mask, name)
         }
-        XCTAssertEqual(masked["Accept"], "json")
-        XCTAssertEqual(masked["X-Authority"], "keep")
+        XCTAssertEqual(value("Accept"), "json")
+        XCTAssertEqual(value("X-Authority"), "keep")
     }
 
     func testNameRule() {

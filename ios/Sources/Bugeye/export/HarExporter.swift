@@ -30,6 +30,9 @@ struct HarExporter {
 
     private func entry(for exchange: HttpExchange) -> [String: Any] {
         let duration = exchange.state == .inFlight ? 0 : max(0, exchange.durationMs ?? 0)
+        // The time until the headers arrived is the wait; the rest of the call is the receive.
+        // Without it (or while in flight) the whole time is the wait, as `spec/har.md` has it.
+        let wait = exchange.state == .inFlight ? 0 : min(duration, max(0, exchange.timeToHeadersMs ?? duration))
         return [
             "startedDateTime": Self.timestamp(exchange.startedAt),
             "time": duration,
@@ -37,7 +40,7 @@ struct HarExporter {
             "response": response(of: exchange),
             "cache": [String: Any](),
             "timings": ["blocked": -1, "dns": -1, "connect": -1, "ssl": -1,
-                        "send": 0, "wait": duration, "receive": 0],
+                        "send": 0, "wait": wait, "receive": duration - wait],
             "_bugeye": custom(for: exchange)
         ]
     }
@@ -46,14 +49,14 @@ struct HarExporter {
 
     private func request(of exchange: HttpExchange) -> [String: Any] {
         let url = masked ? Redactor.maskURL(exchange.url) : exchange.url
-        let headers = pairs(exchange.orderedRequestHeaders, or: exchange.requestHeaders)
+        let headers = pairs(exchange.requestHeaders)
         let contentType = Self.value("Content-Type", in: headers)
         var request: [String: Any] = [
             "method": exchange.method,
             "url": url,
             "httpVersion": "unknown",
             "headers": headers.map(Self.json(_:)),
-            "cookies": requestCookies(headers: exchange.orderedRequestHeaders ?? sorted(exchange.requestHeaders)),
+            "cookies": requestCookies(headers: exchange.requestHeaders),
             "queryString": Self.queryString(of: url),
             "headersSize": -1,
             "bodySize": Self.bodySize(exchange.requestBody)
@@ -91,7 +94,7 @@ struct HarExporter {
         guard exchange.state == .completed, let status = exchange.statusCode else {
             return failedResponse(of: exchange)
         }
-        let headers = pairs(exchange.orderedResponseHeaders, or: exchange.responseHeaders)
+        let headers = pairs(exchange.responseHeaders)
         let contentType = Self.value("Content-Type", in: headers)
         var content: [String: Any] = ["size": Self.contentSize(exchange.responseBody),
                                       "mimeType": contentType ?? "x-unknown"]
@@ -110,7 +113,7 @@ struct HarExporter {
             "statusText": exchange.reasonPhrase ?? "",
             "httpVersion": "unknown",
             "headers": headers.map(Self.json(_:)),
-            "cookies": responseCookies(headers: exchange.orderedResponseHeaders ?? sorted(exchange.responseHeaders)),
+            "cookies": responseCookies(headers: exchange.responseHeaders),
             "content": content,
             "redirectURL": masked ? Redactor.maskURL(location) : location,
             "headersSize": -1,
@@ -133,9 +136,8 @@ struct HarExporter {
     }
 
     private func responseCookies(headers: [HeaderPair]) -> [[String: Any]] {
-        headers.filter { $0.name.caseInsensitiveCompare("Set-Cookie") == .orderedSame }.flatMap { header in
-            Self.splitSetCookies(header.value).compactMap(cookie(fromSetCookie:))
-        }
+        headers.filter { $0.name.caseInsensitiveCompare("Set-Cookie") == .orderedSame }
+            .compactMap { cookie(fromSetCookie: $0.value) }
     }
 
     private func cookie(fromSetCookie text: String) -> [String: Any]? {
@@ -211,16 +213,8 @@ struct HarExporter {
     }
 
     /// Headers in order, sensitive values masked when exporting masked.
-    private func pairs(_ ordered: [HeaderPair]?, or dictionary: [String: String]) -> [HeaderPair] {
-        let list = ordered ?? sorted(dictionary)
-        guard masked else { return list }
-        return list.map { Redactor.isSensitiveName($0.name) ? HeaderPair(name: $0.name, value: Redactor.mask) : $0 }
-    }
-
-    /// A dictionary has no order; sort by name so the output is stable.
-    private func sorted(_ headers: [String: String]) -> [HeaderPair] {
-        headers.sorted { $0.key.lowercased() < $1.key.lowercased() || ($0.key.lowercased() == $1.key.lowercased() && $0.key < $1.key) }
-            .map { HeaderPair(name: $0.key, value: $0.value) }
+    private func pairs(_ list: [HeaderPair]) -> [HeaderPair] {
+        masked ? Redactor.maskHeaders(list) : list
     }
 
     private static func json(_ pair: HeaderPair) -> [String: Any] {
@@ -228,7 +222,7 @@ struct HarExporter {
     }
 
     private static func value(_ name: String, in headers: [HeaderPair]) -> String? {
-        headers.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
+        headers.firstValue(of: name)
     }
 
     /// `bodySize`: the known byte count, else the text length, else -1 (0 for no body).
@@ -262,21 +256,6 @@ struct HarExporter {
     private static func split(_ text: String) -> (String, String) {
         guard let equals = text.firstIndex(of: "=") else { return (text, "") }
         return (String(text[..<equals]), String(text[text.index(after: equals)...]))
-    }
-
-    /// Foundation folds repeated `Set-Cookie` headers into one comma-joined value; the comma that
-    /// starts a new cookie is followed by `name=`, unlike the comma inside an `Expires` date.
-    private static func splitSetCookies(_ value: String) -> [String] {
-        guard let boundary = try? NSRegularExpression(pattern: #",\s*(?=[^;,=\s]+=)"#) else { return [value] }
-        var result: [String] = []
-        var cursor = value.startIndex
-        for match in boundary.matches(in: value, range: NSRange(value.startIndex..., in: value)) {
-            guard let range = Range(match.range, in: value) else { continue }
-            result.append(String(value[cursor..<range.lowerBound]))
-            cursor = range.upperBound
-        }
-        result.append(String(value[cursor...]))
-        return result
     }
 
     /// ISO 8601 UTC with milliseconds, e.g. `2026-12-05T10:40:00.000Z`.

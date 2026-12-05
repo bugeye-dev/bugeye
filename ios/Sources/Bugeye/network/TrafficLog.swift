@@ -56,9 +56,9 @@ final class TrafficLog: ObservableObject {
         }
     }
 
-    /// UTF-8 bytes of the body text this exchange keeps in memory (request and response).
+    /// Bytes of body text and base64 this exchange keeps in memory (request and response).
     static func bodyBytes(of transaction: HttpExchange) -> Int {
-        (transaction.requestBody.capturedText?.utf8.count ?? 0) + (transaction.responseBody.capturedText?.utf8.count ?? 0)
+        transaction.requestBody.heldBytes + transaction.responseBody.heldBytes
     }
 
     private func onMain(_ work: @escaping () -> Void) {

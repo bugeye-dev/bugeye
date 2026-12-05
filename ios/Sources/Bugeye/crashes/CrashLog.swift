@@ -7,7 +7,7 @@ struct CrashEntry: Identifiable, Equatable {
         case uncaught = "UNCAUGHT"
         /// Crash reported by MetricKit on a later launch.
         case crash = "CRASH"
-        /// An error the app caught and chose to log (`Bugeye.logCrash`). The app kept running.
+        /// An error the app caught and chose to log (`Bugeye.logError`). The app kept running.
         case handledError = "HANDLED"
         /// Hang, CPU or disk-write exception reported by MetricKit.
         case diagnostic = "DIAGNOSTIC"

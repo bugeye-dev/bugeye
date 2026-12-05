@@ -28,7 +28,7 @@ enum LegacyMigration {
         let details: [String: String]?
 
         var entry: CrashEntry {
-            // Old files couldn't tell logCrash from uncaught entries, so unknown falls back to handledError.
+            // Old files couldn't tell logError from uncaught entries, so unknown falls back to handledError.
             CrashEntry(id: id ?? UUID(),
                        kind: CrashEntry.Kind(rawValue: kind) ?? .handledError,
                        type: type, message: message, stackTrace: stackTrace, threadName: threadName,

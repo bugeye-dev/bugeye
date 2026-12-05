@@ -121,6 +121,15 @@ internal data class MockRule(
     var isRegexTooSlow: Boolean = false
         private set
 
+    /**
+     * Set when matching this rule's regex failed in any other way (a `StackOverflowError` on a long URL,
+     * say). Like a too-slow pattern, the rule is skipped for the rest of the run, so one bad rule never
+     * stops the others from being tried.
+     */
+    @Volatile
+    var isRegexBroken: Boolean = false
+        private set
+
     // ---- Matching ----
 
     /**
@@ -160,14 +169,21 @@ internal data class MockRule(
         }
     }
 
-    /** Bounded by time: a match that runs out of it is "no match" and marks the rule too slow. */
+    /**
+     * Bounded by time: a match that runs out of it is "no match" and marks the rule too slow. Anything
+     * else that goes wrong while matching, errors such as a stack overflow included, is "no match" too
+     * and marks the rule broken.
+     */
     private fun regexMatches(url: String): Boolean {
         val regex = compiledRegex ?: return false
-        if (isRegexTooSlow) return false
+        if (isRegexTooSlow || isRegexBroken) return false
         return try {
             regex.containsMatchIn(DeadlineCharSequence(url, System.nanoTime() + REGEX_BUDGET_MS * 1_000_000))
         } catch (_: RegexTimeout) {
             isRegexTooSlow = true
+            false
+        } catch (_: Throwable) {
+            isRegexBroken = true
             false
         }
     }
@@ -259,6 +275,14 @@ internal data class MockRule(
 
         /** Longest regex pattern; a longer one is invalid and never matches. */
         const val MAX_PATTERN_LENGTH = 1_000
+
+        /** Whether [pattern] compiles as a regular expression. */
+        fun isValidRegex(pattern: String): Boolean = try {
+            Regex(pattern)
+            true
+        } catch (_: Exception) {
+            false
+        }
 
         /** Longest one regex match may run, per rule per request. */
         const val REGEX_BUDGET_MS = 50L

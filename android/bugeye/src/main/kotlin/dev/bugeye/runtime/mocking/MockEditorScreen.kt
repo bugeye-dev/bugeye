@@ -185,6 +185,9 @@ internal fun MockEditorScreen(
         if (existing?.isRegexTooSlow == true && draft.urlType == MockMatchType.REGEX && draft.pattern.trim() == existing.match.url.value) {
             CaptionText(text = "This pattern is too slow and is ignored.", color = MockOnSurfaceMuted)
         }
+        if (existing?.isRegexBroken == true && draft.urlType == MockMatchType.REGEX && draft.pattern.trim() == existing.match.url.value) {
+            CaptionText(text = "This pattern failed while matching and is ignored.", color = MockOnSurfaceMuted)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Switch(checked = draft.caseSensitive, onCheckedChange = { draft = draft.copy(caseSensitive = it) })
             HGap.W8()

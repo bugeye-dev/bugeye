@@ -65,6 +65,38 @@ class MockMatchingTest {
         assertTrue(edited.matches("GET", input))
     }
 
+    /** Runs [block] on a thread with a small stack, where a backtracking regex overflows it quickly. */
+    private fun <T> onSmallStack(block: () -> T): T {
+        var result: Result<T>? = null
+        val thread = Thread(null, { result = runCatching(block) }, "small-stack", 256 * 1024)
+        thread.start()
+        thread.join()
+        return result!!.getOrThrow()
+    }
+
+    @Test
+    fun aRegexThatOverflowsTheStackIsNoMatchAndMarkedBroken() {
+        val overflowing = rule(MockMatchType.REGEX, "(?:a|b)*c")
+        val long = "https://a.test/" + "ab".repeat(100_000)
+        assertFalse(onSmallStack { overflowing.matches("GET", long) })
+        assertTrue(overflowing.isRegexBroken)
+        assertFalse(overflowing.isRegexTooSlow)
+        // Skipped from then on, without trying again.
+        assertFalse(overflowing.matches("GET", "https://a.test/abc"))
+    }
+
+    @Test
+    fun aBrokenRuleNeverStopsTheRulesAfterIt() {
+        val book = MockBook(StorageDir { folder.root })
+        val overflowing = rule(MockMatchType.REGEX, "(?:a|b)*c")
+        val good = rule(MockMatchType.CONTAINS, "/ok", action = MockRule.Action.Fail(FailKind.TIMEOUT))
+        book.append(listOf(overflowing, good))
+        val long = "https://a.test/ok" + "ab".repeat(100_000)
+        val matched = onSmallStack { book.firstMatch("GET", long) }
+        assertEquals(good.id, matched?.id)
+        assertTrue(book.firstMatch("GET", "https://a.test/ok")?.id == good.id)
+    }
+
     @Test
     fun normalRegexesStillMatchAndAPatternOver1000CharactersNeverDoes() {
         val normal = rule(MockMatchType.REGEX, "/items/\\d+")

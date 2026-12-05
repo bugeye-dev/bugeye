@@ -39,6 +39,18 @@ class MockEditorDraftTest {
     }
 
     @Test
+    fun anInvalidOrTooLongRegexCannotBeSavedAndSaysWhy() {
+        val regex = blank.copy(urlType = MockMatchType.REGEX)
+        assertEquals("This pattern is not a valid regular expression", regex.copy(pattern = "([a-z").problem)
+        assertEquals("This pattern is not a valid regular expression", regex.copy(pattern = "*abc").problem)
+        assertNull(regex.copy(pattern = "/items/\\d+").problem)
+        assertEquals("A pattern can be at most 1000 characters", regex.copy(pattern = "a".repeat(1_001)).problem)
+        assertNull(regex.copy(pattern = "a".repeat(1_000)).problem)
+        // Other match types take any text.
+        assertNull(blank.copy(urlType = MockMatchType.CONTAINS, pattern = "([a-z").problem)
+    }
+
+    @Test
     fun aCustomFailureNeedsAMessage() {
         val fail = blank.copy(pattern = "/x", action = ActionKind.FAIL, failure = FailKind.CUSTOM)
         assertFalse(fail.isValid)

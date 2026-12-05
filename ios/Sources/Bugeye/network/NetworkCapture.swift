@@ -136,45 +136,87 @@ final class NetworkCapture: URLProtocol {
     }
 
     /// Must be called with `lock` held.
-    private func lockedResponseBodyState(contentType: String?) -> PayloadState {
-        Self.payloadState(of: accumulated, totalBytes: totalBytes, contentType: contentType)
+    private func lockedResponseBodyState(contentType: String?, contentEncoding: String?) -> PayloadState {
+        Self.payloadState(of: accumulated, totalBytes: totalBytes, contentType: contentType,
+                          contentEncoding: contentEncoding)
     }
 
     // MARK: - Body classification
 
     enum BodyKind: Equatable {
-        case text, binary, unknown
+        /// The type names text: kept as text.
+        case text
+        /// Any other type, or none: the bytes decide (see ``looksLikeText(_:)``).
+        case sniff
     }
 
-    /// Text when the `Content-Type` is text, JSON, XML, a form or JavaScript (the same set the
-    /// Android capture keeps as text); binary for any other type; unknown when there is none.
+    /// Text when the `Content-Type` is `text/*`, or its subtype contains `json`, `xml`,
+    /// `javascript`, `graphql`, `ndjson`, `event-stream` or `jwt` (so `+json` suffixes and
+    /// `x-amz-json-1.1` count), or it is a form. Anything else, or no type, is `sniff`: the type
+    /// name alone never makes a body binary.
     static func bodyKind(contentType: String?) -> BodyKind {
         guard let essence = contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased(),
-              !essence.isEmpty else { return .unknown }
+              !essence.isEmpty else { return .sniff }
         let parts = essence.split(separator: "/", maxSplits: 1).map(String.init)
         let type = parts.first ?? ""
         let subtype = parts.count > 1 ? parts[1] : ""
-        let textSubtypes: Set<String> = ["json", "xml", "x-www-form-urlencoded", "javascript", "x-javascript",
-                                         "graphql", "ndjson", "x-ndjson", "jsonl", "event-stream"]
-        if type == "text" || subtype.hasSuffix("+json") || subtype.hasSuffix("+xml") || textSubtypes.contains(subtype) {
-            return .text
+        if type == "text" || subtype == "x-www-form-urlencoded" { return .text }
+        let textMarkers = ["json", "xml", "javascript", "graphql", "ndjson", "event-stream", "jwt"]
+        return textMarkers.contains { subtype.contains($0) } ? .text : .sniff
+    }
+
+    /// How much of a body the text check looks at.
+    static let sniffLength = 8_192
+
+    /// True when the first 8 KiB is valid UTF-8 with no NUL byte. A multi-byte character cut by
+    /// the 8 KiB boundary does not count against it.
+    static func looksLikeText(_ data: Data) -> Bool {
+        let head = data.prefix(sniffLength)
+        if head.contains(0) { return false }
+        if String(data: head, encoding: .utf8) != nil { return true }
+        guard data.count > sniffLength else { return false }
+        for cut in 1...3 where head.count > cut {
+            if String(data: head.dropLast(cut), encoding: .utf8) != nil { return true }
         }
-        return .binary
+        return false
+    }
+
+    /// The content encoding still on the bytes we captured, or nil. URLSession removes `gzip`,
+    /// `deflate` and `br` before the data reaches us (the header stays), so those are plain bytes.
+    /// Any other encoding (`zstd`, `compress`, ...) is still applied. A `gzip` or `zstd` body that
+    /// still starts with its magic number was not decoded either.
+    static func remainingEncoding(header: String?, data: Data) -> String? {
+        guard let header else { return nil }
+        let names = header.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            .filter { !$0.isEmpty && $0 != "identity" }
+        for name in names {
+            switch name {
+            case "gzip", "x-gzip":
+                if data.starts(with: [0x1f, 0x8b]) { return name }
+            case "deflate", "br":
+                continue
+            case "zstd":
+                if data.starts(with: [0x28, 0xb5, 0x2f, 0xfd]) { return name }
+            default:
+                return name
+            }
+        }
+        return nil
     }
 
     /// What to keep of a body. `data` holds at most the first `bodyCap` bytes; `totalBytes` is the
     /// full size. Text is kept up to the cap. A binary body up to the cap is kept as base64, so a
-    /// HAR can carry it; over the cap only its size is recorded.
-    static func payloadState(of data: Data, totalBytes: Int, contentType: String?) -> PayloadState {
+    /// HAR can carry it; over the cap only its size is recorded. A body still content-encoded
+    /// (`contentEncoding` is the response header) is binary with reason `encoded: <name>`.
+    static func payloadState(of data: Data, totalBytes: Int, contentType: String?,
+                             contentEncoding: String? = nil) -> PayloadState {
         if totalBytes == 0 { return .absent }
-        var kind = bodyKind(contentType: contentType)
-        // Without a Content-Type, a NUL byte or bytes that are not UTF-8 mean this is not text.
-        if kind == .unknown, data.contains(0) || (totalBytes <= bodyCap && String(data: data, encoding: .utf8) == nil) {
-            kind = .binary
+        let base64 = totalBytes <= bodyCap ? data.base64EncodedString() : nil
+        if let name = remainingEncoding(header: contentEncoding, data: data) {
+            return .binary(bytes: totalBytes, base64: base64, reason: "encoded: \(name)")
         }
-        if kind == .binary {
-            return .binary(bytes: totalBytes, base64: totalBytes <= bodyCap ? data.base64EncodedString() : nil)
-        }
+        let isText = bodyKind(contentType: contentType) == .text || looksLikeText(data)
+        if !isText { return .binary(bytes: totalBytes, base64: base64) }
         if totalBytes > bodyCap { return .tooLarge(bytes: totalBytes) }
         return .captured(text: String(decoding: data, as: UTF8.self), bytes: totalBytes)
     }
@@ -366,7 +408,8 @@ extension NetworkCapture: URLSessionDataDelegate {
             transaction.durationMs = Self.elapsedMs(since: transaction.startedAt)
             transaction.responseBytes = self.totalBytes                 // lock held
             transaction.responseBody = self.lockedResponseBodyState(      // lock held
-                contentType: transaction.responseHeader("Content-Type"))
+                contentType: transaction.responseHeader("Content-Type"),
+                contentEncoding: transaction.responseHeader("Content-Encoding"))
             if stoppedByLoader {
                 transaction.state = .failed
                 transaction.errorDescription = "Cancelled"

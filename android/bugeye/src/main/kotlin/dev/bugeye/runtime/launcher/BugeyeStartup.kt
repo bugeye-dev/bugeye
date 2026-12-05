@@ -2,7 +2,6 @@ package dev.bugeye.runtime.launcher
 
 import android.app.Application
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -32,7 +31,7 @@ internal class BugeyeStartup : Initializer<Bugeye> {
             return Bugeye
         }
         if (!isAllowed(application)) {
-            Log.i(TAG, "Not started: the app is not debuggable and ${ALLOW_IN_RELEASE_KEY} is not set.")
+            Log.i(TAG, "Not started: the app is not debuggable and ${ReleaseGuard.ALLOW_IN_RELEASE_KEY} is not set.")
             // A QA build that once allowed Bugeye may have left its launcher shortcut behind.
             EntryIo.run { AppShortcut.remove(application) }
             return Bugeye
@@ -47,19 +46,17 @@ internal class BugeyeStartup : Initializer<Bugeye> {
 
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()
 
-    private fun isAllowed(application: Application): Boolean {
-        val debuggable = application.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        return debuggable || allowsRelease(application)
-    }
+    private fun isAllowed(application: Application): Boolean =
+        ReleaseGuard.isAllowed(application.applicationInfo.flags, allowsRelease(application))
 
-    private fun allowsRelease(application: Application): Boolean = runCatching {
+    private fun allowsRelease(application: Application): Boolean? = runCatching {
         val info = application.packageManager
             .getApplicationInfo(application.packageName, PackageManager.GET_META_DATA)
-        info.metaData?.getBoolean(ALLOW_IN_RELEASE_KEY, false) ?: false
-    }.getOrDefault(false)
+        info.metaData?.takeIf { it.containsKey(ReleaseGuard.ALLOW_IN_RELEASE_KEY) }
+            ?.getBoolean(ReleaseGuard.ALLOW_IN_RELEASE_KEY, false)
+    }.getOrNull()
 
     private companion object {
         const val TAG = "Bugeye"
-        const val ALLOW_IN_RELEASE_KEY = "dev.bugeye.allowInReleaseBuilds"
     }
 }

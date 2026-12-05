@@ -7,6 +7,8 @@ struct SpecFileSystem {
     var writeTemp: (Data, URL) throws -> Void
     /// Atomically replaces the second URL with the first.
     var replace: (URL, URL) throws -> Void
+    /// Reads the whole file. Tests throw from here to simulate a file that exists but cannot be read.
+    var read: (URL) throws -> Data = { try Data(contentsOf: $0) }
 
     static let live = SpecFileSystem(
         writeTemp: { data, url in
@@ -19,9 +21,18 @@ struct SpecFileSystem {
         })
 }
 
+/// Why a store may not write its file for the rest of this run (spec reader rules 1, 5 and 6).
+enum ReadOnlyReason: Equatable {
+    /// The file's `version` is newer than this build supports.
+    case newerVersion
+    /// The file exists but could not be read (protected data not available yet, permissions, I/O error).
+    case unreadable
+}
+
 /// One spec data file: reads and writes by the rules in `spec/README.md`.
 ///
 /// - A `version` newer than supported is read-only: nothing loads and the file is never overwritten.
+/// - A read that fails for any reason except "no such file" is read-only for the run too (`readOnlyReason`).
 /// - A file that does not parse is renamed to `<name>.unreadable-<epochMs>` and the store starts empty.
 /// - Writes go to a temp file in the same directory, then an atomic rename.
 /// - JSON Lines files may be appended to; any rewrite uses the temp-and-rename path.
@@ -54,8 +65,10 @@ final class SpecFile {
     let format: String
     private let fileSystem: SpecFileSystem
     private let clock: () -> Date
-    /// True once the file's version is known to be newer than supported; every write is refused.
-    private(set) var isReadOnly = false
+    /// Set once the file turns out to be newer than supported or unreadable; every write, rewrite
+    /// and removal is refused from then on.
+    private(set) var readOnlyReason: ReadOnlyReason?
+    var isReadOnly: Bool { readOnlyReason != nil }
     private var versionChecked = false
 
     init(url: URL, format: String, fileSystem: SpecFileSystem = .live, clock: @escaping () -> Date = Date.init) {
@@ -71,16 +84,14 @@ final class SpecFile {
 
     /// Reads `{format, version, ...body}`. A body that fails to decode as a whole makes the file unreadable.
     func readDocument<Body: Decodable>(_ type: Body.Type) -> DocumentRead<Body> {
-        Self.accessObserver?(url)
-        guard let data = try? Data(contentsOf: url) else { return .missing }
-        versionChecked = true
+        guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               object["format"] as? String == format,
               let version = Self.integer(object["version"]), version >= 1 else {
             return setAside()
         }
         if version > Self.supportedVersion {
-            isReadOnly = true
+            readOnlyReason = .newerVersion
             return .newerVersion
         }
         guard let body = try? SpecJSON.makeDecoder().decode(Body.self, from: data) else { return setAside() }
@@ -111,9 +122,7 @@ final class SpecFile {
     /// Reads the header and the record lines. An unparseable header makes the whole file unreadable;
     /// a bad record line is the caller's to skip.
     func readLines() -> LinesRead {
-        Self.accessObserver?(url)
-        guard let data = try? Data(contentsOf: url) else { return .missing }
-        versionChecked = true
+        guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         var lines = data.split(separator: 0x0A, omittingEmptySubsequences: true).map { Data($0) }
         guard !lines.isEmpty,
               let header = (try? JSONSerialization.jsonObject(with: lines.removeFirst())) as? [String: Any],
@@ -122,7 +131,7 @@ final class SpecFile {
             return setAside()
         }
         if version > Self.supportedVersion {
-            isReadOnly = true
+            readOnlyReason = .newerVersion
             return .newerVersion
         }
         return .loaded(lines: lines)
@@ -208,21 +217,63 @@ final class SpecFile {
     }
 
     /// Creates the directory (excluded from backup, protected) and refuses when the file on disk
-    /// is a newer version than this build understands.
+    /// is a newer version than this build understands, or could not be read.
     private func prepareToWrite() -> Bool {
         if !versionChecked { checkVersionOnDisk() }
-        guard !isReadOnly else { return false }
+        guard readOnlyReason == nil else { return false }
         ensureDirectory()
         return true
     }
 
     private func checkVersionOnDisk() {
         versionChecked = true
-        guard let data = try? Data(contentsOf: url) else { return }
+        let data: Data
+        do {
+            data = try fileSystem.read(url)
+        } catch {
+            if !Self.isNoSuchFile(error) { readOnlyReason = .unreadable }
+            return
+        }
         let head = data.prefix(while: { $0 != 0x0A })
         let first = (try? JSONSerialization.jsonObject(with: head)) as? [String: Any]
         let whole = first ?? (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        if let version = Self.integer(whole?["version"]), version > Self.supportedVersion { isReadOnly = true }
+        if let version = Self.integer(whole?["version"]), version > Self.supportedVersion { readOnlyReason = .newerVersion }
+    }
+
+    // MARK: - Reading
+
+    private var lastReadFailed = false
+
+    /// Starts a read: the access is reported, and an earlier "unreadable" verdict is
+    /// forgotten so a retry can succeed. Returns nil when there is nothing to read (see `readFailed`).
+    private func beginRead() -> Data? {
+        Self.accessObserver?(url)
+        if readOnlyReason == .unreadable { readOnlyReason = nil }
+        lastReadFailed = false
+        do {
+            let data = try fileSystem.read(url)
+            versionChecked = true
+            return data
+        } catch {
+            if !Self.isNoSuchFile(error) {
+                lastReadFailed = true
+                readOnlyReason = .unreadable
+            }
+            return nil
+        }
+    }
+
+    private func readFailed() -> Bool { lastReadFailed }
+
+    /// "No such file" is the only read error that means an empty store; every other error means
+    /// "we do not know what is there".
+    static func isNoSuchFile(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain, nsError.code == CocoaError.fileReadNoSuchFile.rawValue
+            || nsError.code == CocoaError.fileNoSuchFile.rawValue { return true }
+        if nsError.domain == NSPOSIXErrorDomain, nsError.code == Int(ENOENT) || nsError.code == Int(ENOTDIR) { return true }
+        if let underlying = nsError.userInfo[NSUnderlyingErrorKey] as? Error { return isNoSuchFile(underlying) }
+        return false
     }
 
     private func ensureDirectory() {

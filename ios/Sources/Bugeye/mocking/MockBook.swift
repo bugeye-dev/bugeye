@@ -20,16 +20,22 @@ final class MockBook: ObservableObject {
     }
 
     @Published private(set) var rules: [MockRule] = []
+    /// Why changes are not being saved, if they are not. Published on main after the load.
+    @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let state = StoreState<[MockRule]>([])
     private let file: SpecFile?
+    private var observer: NSObjectProtocol?
 
     /// Tests pass their own file and defaults; loading starts at once, off the main thread.
     /// `legacyDefaults` is searched for the pre-spec `bugeye.mockRules` key to migrate.
     init(fileURL: URL?, legacyDefaults: UserDefaults? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
         BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults) }
+        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
     }
+
+    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
 
     /// Waits for pending I/O. Tests only.
     func flush() { BugeyeStorage.flush() }
@@ -101,12 +107,29 @@ final class MockBook: ObservableObject {
     }
 
     private func load(legacyDefaults: UserDefaults?) {
-        guard let file else { return state.finishLoad(nil) }
+        guard let file else { return state.finishLoad(nil, keepsEdits: false) }
         if let legacyDefaults { LegacyMigration.migrateMockRules(from: legacyDefaults, to: file) }
         var loaded: [MockRule]?
         if case .loaded(let document) = file.readDocument(MockRulesDocument.self) { loaded = document.rules }
-        state.finishLoad(loaded)
+        state.finishLoad(loaded, keepsEdits: file.readOnlyReason == .unreadable)
         publish()
+        publishReadOnly()
+    }
+
+    /// Protected data became available: read again if the first read failed.
+    private func retryLoad() {
+        guard let file, state.isWaitingForRetry else { return }
+        var base: [MockRule] = []
+        if case .loaded(let document) = file.readDocument(MockRulesDocument.self) { base = document.rules }
+        guard file.readOnlyReason != .unreadable else { return }
+        if state.finishRetry(base, keepsEdits: false) { persist() }
+        publish()
+        publishReadOnly()
+    }
+
+    private func publishReadOnly() {
+        let reason = file?.readOnlyReason
+        DispatchQueue.main.async { self.readOnlyReason = reason }
     }
 
     /// Reads the latest state when it runs, so a stale load never overwrites a newer edit.

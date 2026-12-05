@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import Bugeye
 
 /// Storage robustness: edits that outlive a slow load, files that cannot be read, content this build
@@ -172,6 +173,97 @@ final class StorageRobustnessTests: XCTestCase {
         settle()
         XCTAssertEqual(book.rules.map(\.name), ["a", "first", "second"])
         XCTAssertEqual(try names(inMockFile: url), ["a", "first", "second"])
+    }
+
+    // MARK: - M2-04 a failed read is not "no such file"
+
+    private func fileSystem(reading: @escaping (URL) throws -> Data) -> SpecFileSystem {
+        SpecFileSystem(writeTemp: SpecFileSystem.live.writeTemp, replace: SpecFileSystem.live.replace, read: reading)
+    }
+
+    func testAReadThatFailsMakesTheFileReadOnlyAndUntouched() throws {
+        let directory = makeTempDirectory()
+        let url = directory.appendingPathComponent("x.json")
+        let original = #"{"format":"bugeye/test","version":1,"items":["keep"]}"#
+        try write(original, to: url)
+        let file = SpecFile(url: url, format: "bugeye/test",
+                            fileSystem: fileSystem { _ in throw CocoaError(.fileReadNoPermission) })
+
+        guard case .unreadable = file.readDocument(StubBody.self) else { return XCTFail() }
+        XCTAssertEqual(file.readOnlyReason, .unreadable)
+        XCTAssertFalse(file.writeDocument(StubBody(items: ["mine"])))
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["x.json"], "not renamed aside either")
+    }
+
+    func testAWriterThatNeverReadRefusesWhenTheReadFails() throws {
+        let url = makeTempDirectory().appendingPathComponent("x.json")
+        try write(#"{"format":"bugeye/test","version":1,"items":["keep"]}"#, to: url)
+        let file = SpecFile(url: url, format: "bugeye/test",
+                            fileSystem: fileSystem { _ in throw POSIXError(.EIO) })
+        XCTAssertFalse(file.writeDocument(StubBody(items: ["mine"])))
+        XCTAssertEqual(file.readOnlyReason, .unreadable)
+    }
+
+    func testNoSuchFileIsAnEmptyStoreNotAnError() {
+        for error in [CocoaError(.fileReadNoSuchFile) as Error, POSIXError(.ENOENT),
+                      NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadNoSuchFile.rawValue,
+                              userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))])] {
+            let url = makeTempDirectory().appendingPathComponent("x.json")
+            let file = SpecFile(url: url, format: "bugeye/test", fileSystem: fileSystem { _ in throw error })
+            guard case .missing = file.readDocument(StubBody.self) else { return XCTFail("\(error)") }
+            XCTAssertNil(file.readOnlyReason)
+        }
+    }
+
+    private struct StubBody: Codable, Equatable { var items: [String] }
+
+    func testAnUnreadableCrashLogIsRetriedWhenProtectedDataBecomesAvailable() throws {
+        let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
+        let header = #"{"format":"bugeye/crash-log","version":1}"#
+        let one = #"{"id":"00000001-0000-4000-8000-000000000001","timestamp":1764900000001,"kind":"uncaught","type":"One"}"#
+        let original = "\(header)\n\(one)\n"
+        try write(original, to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+
+        let log = CrashLog(fileURL: url)
+        log.record(CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "while locked", stackTrace: nil,
+                              threadName: nil, timestamp: Date()))
+        settle()
+        XCTAssertEqual(log.readOnlyReason, .unreadable)
+        XCTAssertEqual(log.records.map(\.type), ["Breadcrumb"], "kept in memory")
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), original, "nothing was written meanwhile")
+
+        NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+        settle()
+        XCTAssertNil(log.readOnlyReason)
+        XCTAssertEqual(log.records.map(\.type), ["Breadcrumb", "One"])
+        let text = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertTrue(text.contains(#""type":"One""#) && text.contains("while locked"), "old and new are both on disk")
+    }
+
+    func testAnUnreadableFlagFileKeepsEditsAndReplaysThemAfterTheRetry() throws {
+        let url = makeTempDirectory().appendingPathComponent("flags.json")
+        try write(#"{"format":"bugeye/flags","version":1,"overrides":{"old":true}}"#, to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+
+        let board = FlagBoard(fileURL: url)
+        settle()
+        XCTAssertEqual(board.readOnlyReason, .unreadable)
+        board.set("new", enabled: true)
+        settle()
+        XCTAssertTrue(board.isEnabled("new"), "the edit works in memory")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        NotificationCenter.default.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+        settle()
+        XCTAssertNil(board.readOnlyReason)
+        XCTAssertEqual(board.currentOverrides, ["old": true, "new": true])
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        XCTAssertEqual(object["overrides"] as? [String: Bool], ["old": true, "new": true])
     }
 
     // MARK: - Matching works on a snapshot

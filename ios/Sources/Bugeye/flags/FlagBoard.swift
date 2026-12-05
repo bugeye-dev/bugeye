@@ -11,16 +11,22 @@ final class FlagBoard: ObservableObject {
     static let shared = FlagBoard(fileURL: BugeyeStorage.fileURL("flags.json"), legacyDefaults: .standard)
 
     @Published private(set) var flags: [Flag] = []
+    /// Why changes are not being saved, if they are not. Published on main after the load.
+    @Published private(set) var readOnlyReason: ReadOnlyReason?
 
     private let overrides = StoreState<[String: Bool]>([:])
     private let file: SpecFile?
+    private var observer: NSObjectProtocol?
 
     /// Tests pass their own file and defaults. Loading starts at once, off the main thread;
     /// `legacyDefaults` is searched for pre-spec `bugeye.flag.<key>` values to migrate.
     init(fileURL: URL?, legacyDefaults: UserDefaults? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/flags") }
         BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults) }
+        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
     }
+
+    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
 
     /// Waits for pending I/O. Tests only.
     func flush() { BugeyeStorage.flush() }
@@ -76,11 +82,29 @@ final class FlagBoard: ObservableObject {
     }
 
     private func load(legacyDefaults: UserDefaults?) {
-        guard let file else { return overrides.finishLoad(nil) }
+        guard let file else { return overrides.finishLoad(nil, keepsEdits: false) }
         if let legacyDefaults { LegacyMigration.migrateFlags(from: legacyDefaults, to: file) }
         var loaded: [String: Bool]?
         if case .loaded(let document) = file.readDocument(FlagsDocument.self) { loaded = document.overrides }
-        overrides.finishLoad(loaded)
-        DispatchQueue.main.async { self.objectWillChange.send() }
+        overrides.finishLoad(loaded, keepsEdits: file.readOnlyReason == .unreadable)
+        publishLoaded()
+    }
+
+    /// Protected data became available: read again if the first read failed.
+    private func retryLoad() {
+        guard let file, overrides.isWaitingForRetry else { return }
+        var base: [String: Bool] = [:]
+        if case .loaded(let document) = file.readDocument(FlagsDocument.self) { base = document.overrides }
+        guard file.readOnlyReason != .unreadable else { return }
+        if overrides.finishRetry(base, keepsEdits: false) { persist() }
+        publishLoaded()
+    }
+
+    private func publishLoaded() {
+        let reason = file?.readOnlyReason
+        DispatchQueue.main.async { [self] in
+            readOnlyReason = reason
+            objectWillChange.send()
+        }
     }
 }

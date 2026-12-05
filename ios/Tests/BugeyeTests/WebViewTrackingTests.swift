@@ -318,10 +318,12 @@ final class WebViewTrackingTests: XCTestCase {
         XCTAssertEqual(relaunched.sessions.first?.requestedURL, server.url("/new").absoluteString)
     }
 
-    private func waitForFinish(of url: URL) {
+    private func waitForFinish(of url: URL, visit id: UUID? = nil) {
         let done = expectation(
             for: NSPredicate { _, _ in
-                let last = self.store.sessions.first?.navigations.last
+                let last =
+                    (id.flatMap { id in self.store.sessions.first { $0.id == id } } ?? self.store.sessions.first)?
+                    .navigations.last
                 return last?.url == url.absoluteString && last?.phase == .finished
             }, evaluatedWith: nil)
         wait(for: [done], timeout: 60)
@@ -404,5 +406,86 @@ final class WebViewTrackingTests: XCTestCase {
         let claimed = try XCTUnwrap(visit(requestedPath: "/h3", server: server))
         XCTAssertEqual(claimed.navigations.map(\.phase), [.started, .committed, .finished])
         XCTAssertEqual(store.sessions.count, WebTrail.maxSessions)
+    }
+
+    func testABoundVisitBeatsAnUnboundOneForTheSameURL() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        _ = track(webView)
+        let tracker = WebViewTracker.attach(to: WKUserContentController(), store: store)
+        tracker.started(url: server.url("/x"), webView: webView)
+        let bound = try XCTUnwrap(store.sessions.first?.id)
+        let unbound = store.startSession(requestedURL: server.url("/x"), authToken: nil)
+
+        webView.load(URLRequest(url: server.url("/x")))
+        let done = expectation(
+            for: NSPredicate { _, _ in
+                self.store.sessions.first { $0.id == bound }?.navigations.last?.phase == .finished
+            }, evaluatedWith: nil)
+        wait(for: [done], timeout: 60)
+
+        XCTAssertEqual(store.sessions.first { $0.id == unbound }?.navigations.count, 0)
+        XCTAssertEqual(store.sessions.count, 2)
+    }
+
+    func testABoundVisitIsNeverClaimedByAnotherWebView() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let a = makeWebView()
+        let b = makeWebView()
+        _ = track(a)
+        _ = track(b)
+        let tracker = WebViewTracker.attach(to: WKUserContentController(), store: store)
+        tracker.started(url: server.url("/a"), webView: a)
+        let aVisit = try XCTUnwrap(store.sessions.first?.id)
+        tracker.started(url: server.url("/b"), webView: b)
+        let bVisit = try XCTUnwrap(store.sessions.first?.id)
+
+        a.load(URLRequest(url: server.url("/a")))
+        waitForFinish(of: server.url("/a"), visit: aVisit)
+        a.load(URLRequest(url: server.url("/b")))
+        waitForFinish(of: server.url("/b"), visit: aVisit)
+
+        XCTAssertEqual(store.sessions.count, 2)
+        XCTAssertEqual(store.sessions.first { $0.id == bVisit }?.navigations.count, 0)
+        XCTAssertEqual(
+            Set(store.sessions.first { $0.id == aVisit }?.navigations.map(\.url) ?? []),
+            [server.url("/a").absoluteString, server.url("/b").absoluteString])
+    }
+
+    func testAnotherWebViewOpensItsOwnVisitForABoundURL() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let a = makeWebView()
+        let b = makeWebView()
+        let hostA = track(a)
+        _ = track(b)
+        let tracker = WebViewTracker.attach(to: WKUserContentController(), store: store)
+        tracker.started(url: server.url("/x"), webView: b)
+        let bVisit = try XCTUnwrap(store.sessions.first?.id)
+
+        a.load(URLRequest(url: server.url("/x")))
+        wait(for: [hostA.finished], timeout: 60)
+
+        XCTAssertEqual(store.sessions.count, 2)
+        XCTAssertEqual(store.sessions.first { $0.id == bVisit }?.navigations.count, 0)
+    }
+
+    func testURLsMatchAfterNormalising() {
+        let pairs = [
+            ("https://shop.test", "https://shop.test/"),
+            ("https://shop.test/", "https://shop.test"),
+            ("HTTPS://Shop.TEST:443/a#top", "https://shop.test/a"),
+            ("http://shop.test:80", "http://shop.test/")
+        ]
+        for (requested, loaded) in pairs {
+            let store = WebTrail(fileURL: nil)
+            let id = store.startSession(requestedURL: URL(string: requested)!, authToken: nil)
+            XCTAssertEqual(store.claimOrOpen(requestedURL: URL(string: loaded)!), id, "\(requested) vs \(loaded)")
+        }
+        let store = WebTrail(fileURL: nil)
+        let id = store.startSession(requestedURL: URL(string: "https://shop.test")!, authToken: nil)
+        XCTAssertNotEqual(store.claimOrOpen(requestedURL: URL(string: "https://shop.test:8443/")!, current: UUID()), id)
     }
 }

@@ -61,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: web view tracking stays off in App Store builds: `attach` adds no script and `started` records nothing.
 - iOS: `WebViewTracker.attach(to:)` no longer crashes when it runs twice on one content controller; it returns the same tracker.
 - iOS: a web view records again after Clear or the 20-visit trim removed its visit.
+- iOS: `WebViewTracker.started(url:authToken:attributes:webView:)` binds the visit to a web view, and visits match by normalised URL.
 - Android: the tools activity is no longer exported.
 - Android: `lintDebug` passes.
 - iOS: secrets are masked in exports, and web tokens are kept off disk.

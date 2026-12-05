@@ -78,6 +78,7 @@ import Bugeye
 
 Bugeye.setLinks([DevLink(title: "Home", url: "myapp://home")])  // again whenever they change
 WebViewTracker.track(webView, navigationDelegate: appDelegate)  // records navigations, forwards every call
+tracker.started(url: url, webView: webView)              // opens the visit for that web view
 Bugeye.attach(to: configuration)                         // each custom URLSessionConfiguration
 Bugeye.logEvent("purchase", properties: ["amount": 19.99, "items": ["a", "b"]], category: "commerce")
 Bugeye.logError(error, outcome: .suppressed)

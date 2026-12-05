@@ -39,10 +39,19 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         return tracker
     }
 
-    /// Opens a history entry. `authToken` stays in memory and is never exported.
-    public func started(url: URL, authToken: String? = nil, attributes: [String: String]? = nil) {
+    /// Opens a history entry; pass `webView` to bind it to that web view. The token is never exported.
+    public func started(
+        url: URL, authToken: String? = nil, attributes: [String: String]? = nil, webView: WKWebView? = nil
+    ) {
         guard BugeyeHub.isAllowedInThisBuild else { return }
-        sessionId = store.startSession(requestedURL: url, authToken: authToken, attributes: attributes)
+        let id = store.startSession(
+            requestedURL: url, authToken: authToken, attributes: attributes, bound: webView != nil)
+        sessionId = id
+        if let webView {
+            let slot = WebViewSlot.of(webView)
+            slot.visitId = id
+            slot.isFresh = true
+        }
     }
 
     /// Records the web view's navigations on its own visit and forwards every delegate call.
@@ -69,7 +78,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
     public func userContentController(
         _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
     ) {
-        let sessionId = TrackingNavigationDelegate.visitId(of: message.webView) ?? sessionId
+        let sessionId = TrackingNavigationDelegate.visitId(of: message.webView, in: store) ?? sessionId
         guard let sessionId, let body = message.body as? [String: Any],
             let operation = (body["op"] as? String).flatMap(StorageOperation.init(rawValue:))
         else {

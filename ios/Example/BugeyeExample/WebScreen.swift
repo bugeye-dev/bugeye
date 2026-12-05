@@ -4,9 +4,13 @@ import WebKit
 
 struct WebScreen: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
-        let webView = WKWebView()
+        let configuration = WKWebViewConfiguration()
+        let tracker = WebViewTracker.attach(to: configuration.userContentController)
+        let webView = WKWebView(frame: .zero, configuration: configuration)
         WebViewTracker.track(webView, navigationDelegate: context.coordinator)
-        webView.load(URLRequest(url: URL(string: "https://httpbin.org/forms/post")!))
+        let url = URL(string: "https://httpbin.org/forms/post")!
+        tracker.started(url: url, webView: webView)
+        webView.load(URLRequest(url: url))
         return webView
     }
 

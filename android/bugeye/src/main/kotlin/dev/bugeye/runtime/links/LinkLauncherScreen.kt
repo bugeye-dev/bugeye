@@ -71,7 +71,7 @@ internal fun LinkLauncherScreen() {
 
     val url = remember(selected, query) {
         val trimmed = query.trim().trimStart('?', '&')
-        selected.uri + if (trimmed.isBlank()) "" else (if ('?' in selected.uri) "&" else "?") + trimmed
+        selected.url + if (trimmed.isBlank()) "" else (if ('?' in selected.url) "&" else "?") + trimmed
     }
 
     Column(
@@ -91,7 +91,7 @@ internal fun LinkLauncherScreen() {
         CaptionText(text = "Link", color = DlOnSurfaceMuted)
         VGap.H4()
         LinkDropdown(
-            options = links.map { it.label },
+            options = links.map { it.title },
             selectedIndex = selectedIndex,
             onSelect = { selectedIndex = it },
         )
@@ -143,7 +143,7 @@ internal fun LinkLauncherScreen() {
             }.isSuccess
             Toast.makeText(
                 context,
-                if (fired) "Link fired: ${selected.label}" else "No handler for this link",
+                if (fired) "Link fired: ${selected.title}" else "No handler for this link",
                 Toast.LENGTH_SHORT,
             ).show()
         }

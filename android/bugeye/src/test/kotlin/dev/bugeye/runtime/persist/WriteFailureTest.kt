@@ -106,7 +106,7 @@ class WriteFailureTest {
     @Test
     fun aFlagBoardShowsTheNoticeAfterAFailedWrite() {
         val board = FlagBoard(dir, newFile = { SpecFile(it, FlagBoard.FORMAT, disk) })
-        val flag = Flag(key = "a", title = "A", description = "d", defaultEnabled = false)
+        val flag = Flag(key = "a", title = "A", summary = "d", defaultEnabled = false)
         board.register(listOf(flag))
         board.set(flag, true)
         settle()

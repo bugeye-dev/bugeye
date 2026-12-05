@@ -26,7 +26,7 @@ class MainActivity : Activity() {
             badgeText("Compat")
         }
         Bugeye.registerFlags(newLayout)
-        Bugeye.setLinks(listOf(DevLink(label = "Home", uri = "compat://home")))
+        Bugeye.setLinks(listOf(DevLink(title = "Home", url = "compat://home")))
         Bugeye.logEvent("compat_opened", mapOf("flag" to Bugeye.isEnabled(newLayout.key)))
         Bugeye.addFlagsListener { enabled -> Bugeye.leaveBreadcrumb("flags: $enabled") }
 

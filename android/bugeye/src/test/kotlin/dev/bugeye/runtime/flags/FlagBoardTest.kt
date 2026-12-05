@@ -27,8 +27,8 @@ class FlagBoardTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val checkout = Flag(key = "checkout", title = "Checkout", description = "d", defaultEnabled = false)
-    private val banner = Flag(key = "banner", title = "Banner", description = "d", defaultEnabled = true)
+    private val checkout = Flag(key = "checkout", title = "Checkout", summary = "d", defaultEnabled = false)
+    private val banner = Flag(key = "banner", title = "Banner", summary = "d", defaultEnabled = true)
 
     private val blockers = mutableListOf<CountDownLatch>()
 
@@ -203,7 +203,7 @@ class FlagBoardTest {
 
     @Test
     fun togglingRegisteringAndReadingFromManyThreadsIsConsistent() {
-        val flags = (1..20).map { Flag(key = "f$it", title = "t", description = "d", defaultEnabled = it % 2 == 0) }
+        val flags = (1..20).map { Flag(key = "f$it", title = "t", summary = "d", defaultEnabled = it % 2 == 0) }
         val board = board()
         settle()
         val failures = AtomicInteger()

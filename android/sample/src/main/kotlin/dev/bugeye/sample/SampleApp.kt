@@ -20,14 +20,14 @@ class SampleApp : Application() {
         }
 
         Bugeye.registerFlags(
-            Flag(key = "new_layout", title = "New layout", description = "Switches the sample to its experimental layout."),
-            Flag(key = "verbose_logging", title = "Verbose logging", description = "Logs extra detail while testing."),
+            Flag(key = "new_layout", title = "New layout", summary = "Switches the sample to its experimental layout."),
+            Flag(key = "verbose_logging", title = "Verbose logging", summary = "Logs extra detail while testing."),
         )
         Bugeye.addFlagsListener { enabled -> Log.d("Sample", "flags on: $enabled") }
         Bugeye.setLinks(
             listOf(
-                DevLink(label = "Sample home", uri = "bugeyesample://demo/home"),
-                DevLink(label = "Sample details", uri = "bugeyesample://demo/details"),
+                DevLink(title = "Sample home", url = "bugeyesample://demo/home"),
+                DevLink(title = "Sample details", url = "bugeyesample://demo/details"),
             )
         )
         Bugeye.setGlobalProperties(mapOf("app_version" to "0.1.0", "environment" to "sample"))

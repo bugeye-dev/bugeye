@@ -43,6 +43,18 @@ final class ReleaseGuardTests: XCTestCase {
         XCTAssertFalse(allowed(env(receipt: nil)))
     }
 
+    func testTheWholeMatrixOnADevice() {
+        let receipts: [String?] = [nil, "receipt", "sandboxReceipt"]
+        for profile in [false, true] {
+            for receipt in receipts {
+                let isAppStore = !profile && receipt != "sandboxReceipt"
+                let environment = env(profile: profile, receipt: receipt)
+                XCTAssertEqual(allowed(environment), !isAppStore, "profile \(profile), receipt \(receipt ?? "nil")")
+                XCTAssertTrue(allowed(environment, override: true))
+            }
+        }
+    }
+
     func testOverrideAllowsAppStoreBuild() {
         XCTAssertTrue(allowed(env(receipt: "receipt"), override: true))
     }

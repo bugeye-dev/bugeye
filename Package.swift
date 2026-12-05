@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "Bugeye", targets: ["Bugeye"])
     ],
     targets: [
-        .target(name: "Bugeye", path: "Sources/Bugeye"),
-        .testTarget(name: "BugeyeTests", dependencies: ["Bugeye"], path: "Tests/BugeyeTests")
+        .target(name: "Bugeye", path: "ios/Sources/Bugeye"),
+        .testTarget(name: "BugeyeTests", dependencies: ["Bugeye"], path: "ios/Tests/BugeyeTests")
     ]
 )

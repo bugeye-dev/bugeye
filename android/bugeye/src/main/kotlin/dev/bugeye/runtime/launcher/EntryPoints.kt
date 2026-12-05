@@ -21,7 +21,7 @@ internal class EntryPoints(private val application: Application) : Application.A
 
     private var config = BugeyeConfig()
     private var startedCount = 0
-    private var resumed: Activity? = null
+    private val resumed = LinkedHashSet<Activity>()
     private var registered = false
 
     /** Begins tracking activities and applies [initial]. */
@@ -63,12 +63,11 @@ internal class EntryPoints(private val application: Application) : Application.A
 
         if (updated.openOnShake && startedCount > 0) shake.start() else shake.stop()
 
-        val front = resumed
-        if (updated.showBubble && front != null) bubble.show(front) else bubble.hide()
+        if (updated.showBubble) resumed.forEach(bubble::show) else bubble.hide()
     }
 
     private fun onShake() {
-        val front = resumed
+        val front = resumed.lastOrNull()
         // Bugeye already in front, or nothing visible to open from: ignore.
         if (front == null || front is BugeyeHostActivity) return
         open(front)
@@ -97,12 +96,13 @@ internal class EntryPoints(private val application: Application) : Application.A
     }
 
     override fun onActivityResumed(activity: Activity) {
-        resumed = activity
+        resumed.remove(activity)
+        resumed.add(activity)
         if (config.showBubble) bubble.show(activity)
     }
 
     override fun onActivityPaused(activity: Activity) {
-        if (resumed === activity) resumed = null
+        resumed.remove(activity)
         bubble.hide(activity)
     }
 

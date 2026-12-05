@@ -28,6 +28,10 @@ struct WebTrailView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 6)
 
+            ReadOnlyNotice(reason: store.readOnlyReason)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
+
             if filtered.isEmpty {
                 EmptyState(systemImage: "safari",
                                    title: query.isEmpty ? "No WebViews opened yet" : "No matches",

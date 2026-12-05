@@ -57,6 +57,10 @@ struct CrashListView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 6)
 
+            ReadOnlyNotice(reason: store.readOnlyReason)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
+
             if showingScope || store.records.isEmpty {
                 Banner(text: Self.scopeNote, color: BugeyeTheme.textSecondary)
                     .padding(.horizontal, 16)

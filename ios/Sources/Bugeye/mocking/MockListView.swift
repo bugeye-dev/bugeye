@@ -9,6 +9,7 @@ struct MockListView: View {
 
     var body: some View {
         List {
+            ReadOnlyNotice(reason: store.readOnlyReason).listRowBackground(BugeyeTheme.background)
             Button(action: { editorDraft = MockRule(name: "", url: .init(value: ""), action: .respond(status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}")) }) {
                 Label("Add rule", systemImage: "plus.circle.fill")
                     .font(.footnote.weight(.semibold))

@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.core
 
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.graphics.Color
@@ -28,9 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Owns the tools' lifetime inside the host app: holds every store, posts the entry notification
  * and launches the UI. Built once, after `Application.onCreate`, by [DefaultRuntime].
  */
-internal class BugeyeHub(private val state: RuntimeState) {
-
-    private val application = state.application
+internal class BugeyeHub(private val application: Application, private val state: RuntimeState) : RuntimeHub {
 
     val traffic = TrafficLog()
     val eventLog = EventLog()
@@ -48,14 +47,14 @@ internal class BugeyeHub(private val state: RuntimeState) {
 
     private val entryPoints = EntryPoints(application)
 
-    fun start() {
+    override fun start() {
         instance = this
         config.accent?.let { BugeyeTheme.accent = Color(it) }
         entryPoints.start(config)
     }
 
     /** Applies the settings that can change while running: the accent and every entry point. */
-    fun applyConfig() {
+    override fun applyConfig() {
         val current = config
         current.accent?.let { BugeyeTheme.accent = Color(it) }
         entryPoints.apply(current)
@@ -64,46 +63,46 @@ internal class BugeyeHub(private val state: RuntimeState) {
     /** Posts the entry notification now, for after the user grants the notification permission. */
     fun refreshNotification() = entryPoints.refreshNotification()
 
-    fun open(context: Context?) {
+    override fun open(context: Context?) {
         val host = context ?: application
         host.startActivity(
             Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
 
-    fun recordExchange(exchange: HttpExchange) {
+    override fun recordExchange(exchange: HttpExchange) {
         traffic.add(exchange)
     }
 
-    fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
+    override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
         traffic.update(id, transform)
     }
 
-    fun logEvent(entry: EventEntry) {
+    override fun logEvent(entry: EventEntry) {
         eventLog.add(entry)
     }
 
-    fun setGlobalProperties(properties: Map<String, String>) {
+    override fun setGlobalProperties(properties: Map<String, String>) {
         globalProperties.set(properties)
     }
 
-    fun logCrash(entry: CrashEntry) {
+    override fun logCrash(entry: CrashEntry) {
         crashLog.add(entry)
     }
 
-    fun recordLaunchSample(sample: LaunchSample) {
+    override fun recordLaunchSample(sample: LaunchSample) {
         launchStats.add(sample)
     }
 
-    fun recordWebVisit(visit: WebVisit) {
+    override fun recordWebVisit(visit: WebVisit) {
         webTrail.open(visit)
     }
 
-    fun recordWebStorage(key: String, value: String) {
+    override fun recordWebStorage(key: String, value: String) {
         webTrail.addLocalStorage(key, value)
     }
 
-    fun recordWebNavigation(url: String, phase: WebVisit.Phase) {
+    override fun recordWebNavigation(url: String, phase: WebVisit.Phase) {
         webTrail.addNavigation(url, phase)
     }
 

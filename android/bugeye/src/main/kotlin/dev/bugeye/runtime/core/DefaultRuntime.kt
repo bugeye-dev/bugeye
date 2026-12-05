@@ -21,14 +21,17 @@ import dev.bugeye.webview.WebVisit
  * else is buffered until [start] builds the hub. The buffer is bounded by call count and by an
  * estimate of its size; the oldest calls are dropped first.
  */
-internal class DefaultRuntime(application: Application) : BugeyeRuntime {
+internal class DefaultRuntime(
+    val state: RuntimeState,
+    private val hubFactory: (RuntimeState) -> RuntimeHub,
+) : BugeyeRuntime {
 
-    val state = RuntimeState(application)
+    constructor(application: Application) : this(RuntimeState(application), { BugeyeHub(application, it) })
 
-    private class Pending(val weight: Long, val call: (BugeyeHub) -> Unit)
+    private class Pending(val weight: Long, val call: (RuntimeHub) -> Unit)
 
     @Volatile
-    private var hub: BugeyeHub? = null
+    private var hub: RuntimeHub? = null
 
     private val lock = Any()
     private val pending = ArrayDeque<Pending>()
@@ -45,7 +48,7 @@ internal class DefaultRuntime(application: Application) : BugeyeRuntime {
             if (started) return
             started = true
         }
-        val created = BugeyeHub(state)
+        val created = hubFactory(state)
         val configAtStart = state.config
         created.start()
         while (true) {
@@ -88,7 +91,7 @@ internal class DefaultRuntime(application: Application) : BugeyeRuntime {
         }
     }
 
-    private fun dispatch(weight: Long = 0L, call: (BugeyeHub) -> Unit) {
+    private fun dispatch(weight: Long = 0L, call: (RuntimeHub) -> Unit) {
         hub?.let { return call(it) }
         val ready = synchronized(lock) {
             hub ?: run {

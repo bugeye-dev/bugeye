@@ -11,18 +11,34 @@ import dev.bugeye.runtime.core.BugeyeHub
 /**
  * Every way into the tools besides calling `Bugeye.open`: the notification, the launcher shortcut,
  * shake and the floating bubble. Each follows its flag in [BugeyeConfig] and can be switched on or
- * off while the app runs. Foreground tracking uses plain activity lifecycle callbacks.
+ * off while the app runs. Foreground tracking uses plain activity lifecycle callbacks. The
+ * decisions live in [EntryController]; this class connects them to Android.
  */
 internal class EntryPoints(private val application: Application) : Application.ActivityLifecycleCallbacks {
 
     private val main = Handler(Looper.getMainLooper())
     private val shake = ShakeTrigger(application, ::onShake)
     private val bubble = FloatingBubble(application, onOpen = { open(it) })
-
-    private var config = BugeyeConfig()
-    private var startedCount = 0
-    private val resumed = LinkedHashSet<Activity>()
     private var registered = false
+
+    private val controller = EntryController(
+        actions = object : EntryActions<Activity> {
+            // Notification and shortcut calls are binder calls, kept off the main thread.
+            override fun postNotification() = EntryIo.run {
+                LauncherNotification.createChannel(application)
+                LauncherNotification.post(application)
+            }
+
+            override fun cancelNotification() = EntryIo.run { LauncherNotification.cancel(application) }
+            override fun repostNotificationIfMissing() = EntryIo.run { LauncherNotification.repostIfMissing(application) }
+            override fun addShortcut() = EntryIo.run { AppShortcut.add(application) }
+            override fun removeShortcut() = EntryIo.run { AppShortcut.remove(application) }
+            override fun startShake() = shake.start()
+            override fun stopShake() = shake.stop()
+            override fun showBubble(activity: Activity) = bubble.show(activity)
+            override fun hideBubble(activity: Activity?) = bubble.hide(activity)
+        },
+    )
 
     /** Begins tracking activities and applies [initial]. */
     fun start(initial: BugeyeConfig) {
@@ -31,43 +47,18 @@ internal class EntryPoints(private val application: Application) : Application.A
                 registered = true
                 application.registerActivityLifecycleCallbacks(this)
             }
-            applyNow(initial)
+            controller.apply(initial)
         }
     }
 
     /** Applies a changed configuration: adds or removes each entry point as needed. */
-    fun apply(updated: BugeyeConfig) = onMain { applyNow(updated) }
+    fun apply(updated: BugeyeConfig) = onMain { controller.apply(updated) }
 
     /** Puts the notification up if it is wanted, e.g. right after the user grants the permission. */
-    fun refreshNotification() = onMain {
-        if (config.showNotification) postNotification()
-    }
-
-    // Notification and shortcut calls are binder calls, kept off the main thread.
-    private fun postNotification() = EntryIo.run {
-        LauncherNotification.createChannel(application)
-        LauncherNotification.post(application)
-    }
-
-    private fun applyNow(updated: BugeyeConfig) {
-        val previous = config
-        config = updated
-
-        if (updated.showNotification) postNotification() else EntryIo.run { LauncherNotification.cancel(application) }
-
-        if (updated.addAppShortcut) {
-            EntryIo.run { AppShortcut.add(application) }
-        } else if (previous.addAppShortcut) {
-            EntryIo.run { AppShortcut.remove(application) }
-        }
-
-        if (updated.openOnShake && startedCount > 0) shake.start() else shake.stop()
-
-        if (updated.showBubble) resumed.forEach(bubble::show) else bubble.hide()
-    }
+    fun refreshNotification() = onMain { controller.refreshNotification() }
 
     private fun onShake() {
-        val front = resumed.lastOrNull()
+        val front = controller.front
         // Bugeye already in front, or nothing visible to open from: ignore.
         if (front == null || front is BugeyeHostActivity) return
         open(front)
@@ -81,30 +72,10 @@ internal class EntryPoints(private val application: Application) : Application.A
         if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)
     }
 
-    override fun onActivityStarted(activity: Activity) {
-        startedCount++
-        if (startedCount == 1) {
-            if (config.openOnShake) shake.start()
-            // Android 14 lets users dismiss ongoing notifications; restore it on return.
-            if (config.showNotification) EntryIo.run { LauncherNotification.repostIfMissing(application) }
-        }
-    }
-
-    override fun onActivityStopped(activity: Activity) {
-        startedCount = (startedCount - 1).coerceAtLeast(0)
-        if (startedCount == 0) shake.stop()
-    }
-
-    override fun onActivityResumed(activity: Activity) {
-        resumed.remove(activity)
-        resumed.add(activity)
-        if (config.showBubble) bubble.show(activity)
-    }
-
-    override fun onActivityPaused(activity: Activity) {
-        resumed.remove(activity)
-        bubble.hide(activity)
-    }
+    override fun onActivityStarted(activity: Activity) = controller.onStarted()
+    override fun onActivityStopped(activity: Activity) = controller.onStopped()
+    override fun onActivityResumed(activity: Activity) = controller.onResumed(activity)
+    override fun onActivityPaused(activity: Activity) = controller.onPaused(activity)
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit

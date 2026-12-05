@@ -14,16 +14,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * rules, and the crash log the uncaught-exception handler writes to when a crash lands during
  * `Application.onCreate`.
  */
-internal class RuntimeState(val application: Application) {
+internal class RuntimeState(
+    val flagBoard: FlagBoard,
+    val mockBook: MockBook,
+    val crashLog: CrashLog,
+) {
+    // Created in this order: the stores queue their first load on the one I/O thread, so flags and
+    // mock rules (which the host reads on its first calls) are loaded before anything else.
+    constructor(application: Application) : this(
+        FlagBoard(application),
+        MockBook(application),
+        CrashLog(application),
+    )
 
     @Volatile
     var config: BugeyeConfig = BugeyeConfig()
-
-    // Created in this order: the stores queue their first load on the one I/O thread, so flags and
-    // mock rules (which the host reads on its first calls) are loaded before anything else.
-    val flagBoard = FlagBoard(application)
-    val mockBook = MockBook(application)
-    val crashLog = CrashLog(application)
 
     val links = MutableStateFlow<List<DevLink>>(emptyList())
     val prefsSource = MutableStateFlow<PrefsSource?>(null)

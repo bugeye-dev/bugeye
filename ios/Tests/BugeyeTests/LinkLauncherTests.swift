@@ -21,12 +21,40 @@ final class LinkLauncherTests: XCTestCase {
     }
 
     @MainActor
-    func testLinksFromTheInstalledConfigAreKept() {
+    func testProbeHostsStayInTheInstalledConfig() {
         defer { BugeyeHub.resetForTesting() }
         let refused = BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
         BugeyeHub.environmentProvider = { refused }
-        Bugeye.install { $0.links = [DevLink(title: "Home", url: "myapp://home")]; $0.probeHosts = ["example.test"] }
-        XCTAssertEqual(BugeyeHub.config.links, [DevLink(title: "Home", url: "myapp://home")])
+        Bugeye.install { $0.probeHosts = ["example.test"] }
         XCTAssertEqual(BugeyeHub.config.probeHosts, ["example.test"])
+    }
+
+    func testSetLinksReplacesTheList() {
+        defer { BugeyeHub.resetForTesting() }
+        let home = DevLink(title: "Home", url: "myapp://home")
+        let cart = DevLink(title: "Cart", url: "myapp://cart")
+        Bugeye.setLinks([home])
+        XCTAssertEqual(LinkBook.links, [home])
+        Bugeye.setLinks([cart, home])
+        XCTAssertEqual(LinkBook.links, [cart, home])
+        Bugeye.setLinks([])
+        XCTAssertEqual(LinkBook.links, [])
+    }
+
+    func testSetLinksFromManyThreads() {
+        defer { BugeyeHub.resetForTesting() }
+        DispatchQueue.concurrentPerform(iterations: 200) { i in
+            Bugeye.setLinks([DevLink(title: "L\(i)", url: "myapp://\(i)")])
+            _ = LinkBook.links
+        }
+        XCTAssertEqual(LinkBook.links.count, 1)
+    }
+
+    func testSetLinksIsIgnoredInARefusedBuild() {
+        defer { BugeyeHub.resetForTesting() }
+        let refused = BuildEnvironment(isSimulator: false, hasEmbeddedProvisioningProfile: false, receiptFileName: "receipt")
+        BugeyeHub.environmentProvider = { refused }
+        Bugeye.setLinks([DevLink(title: "Home", url: "myapp://home")])
+        XCTAssertEqual(LinkBook.links, [])
     }
 }

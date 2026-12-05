@@ -14,9 +14,6 @@ public struct BugeyeConfig: Sendable {
     /// Opens the tools on shake.
     public var openOnShake = true
 
-    /// Links shown on the Links screen.
-    public var links: [DevLink] = []
-
     /// Hosts the connectivity probe offers.
     public var probeHosts: [String] = []
 

@@ -75,6 +75,7 @@ enum BugeyeHub {
         installed = false
         refused = false
         config = BugeyeConfig()
+        LinkBook.links = []
         environmentLock.lock()
         cachedEnvironment = nil
         environmentProvider = { .current }

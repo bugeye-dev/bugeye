@@ -208,6 +208,15 @@ final class WebTrailTests: XCTestCase {
     /// Deterministic on a cold simulator: the first WebContent process launch can take far longer than
     /// any fixed delay, so the test waits for the page to finish loading (the navigation delegate),
     /// only then runs its script, and then waits for the actual storage callbacks.
+    func testStartedOpensAVisitWithAttributes() {
+        let store = WebTrail(fileURL: fileURL)
+        let tracker = WebViewTracker.attach(to: WKUserContentController(), store: store)
+        tracker.started(url: URL(string: "https://bugeye.test/")!, authToken: "secret", attributes: ["flow": "bat"])
+        drainMain()
+        XCTAssertEqual(store.sessions.first?.attributes, ["flow": "bat"])
+        XCTAssertEqual(store.sessions.first?.authToken, "secret")
+    }
+
     func testInjectedScriptReportsLocalStorageWritesFromARealPage() {
         let store = WebTrail(fileURL: fileURL)
         settle()

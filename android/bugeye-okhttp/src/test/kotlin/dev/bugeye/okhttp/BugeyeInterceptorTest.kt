@@ -1,6 +1,7 @@
 package dev.bugeye.okhttp
 
 import dev.bugeye.mocking.FailKind
+import dev.bugeye.mocking.MockAction
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
@@ -224,7 +225,7 @@ class BugeyeInterceptorTest {
         val text = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.string() }
         assertEquals("""{"m":1}""", text)
         val exchange = host.only()
-        assertTrue(exchange.mocked)
+        assertEquals(MockAction.RESPOND, exchange.mock?.action)
         assertEquals(BodyCapture.Captured("""{"m":1}""", 7), exchange.responseBody)
         assertEquals(0, server.requestCount)
     }
@@ -290,7 +291,7 @@ class BugeyeInterceptorTest {
         assertTrue("took $tookMs ms", tookMs >= 290)
         assertEquals(1, server.requestCount)
         // A real call, recorded as one.
-        assertFalse(host.only().mocked)
+        assertEquals(MockAction.PASSTHROUGH, host.only().mock?.action)
     }
 
     @Test
@@ -331,7 +332,7 @@ class BugeyeInterceptorTest {
                 e
             }
             assertEquals("$kind", type, thrown.javaClass)
-            assertTrue(host.only().mocked)
+            assertEquals(MockAction.FAIL, host.only().mock?.action)
             assertTrue(host.only().error!!.startsWith(type.simpleName))
         }
         assertEquals(0, server.requestCount)
@@ -604,5 +605,33 @@ class BugeyeInterceptorTest {
         client.newCall(Request.Builder().url(server.url("/b")).post(over.toRequestBody(type)).build()).execute().close()
         assertEquals(BodyCapture.Binary(over.size.toLong(), null), host.exchanges[1].requestBody)
         assertEquals(over.size, server.takeRequest().body!!.size.toInt())
+    }
+
+    // ---- Mock identity ----
+
+    private fun get(path: String = "/") = client.newCall(Request.Builder().url(server.url(path)).build())
+
+    @Test
+    fun mockRecordsCarryRuleIdNameActionAndDelay() {
+        host.mock = MockOutcome.Respond(200, emptyList(), "", delayMillis = 20, ruleId = "r-1", ruleName = "Respond rule")
+        get().execute().close()
+        assertEquals(HttpExchange.MockRecord("r-1", "Respond rule", MockAction.RESPOND, 20), host.exchanges[0].mock)
+
+        host.mock = MockOutcome.Fail(FailKind.TIMEOUT, null, delayMillis = 0, ruleId = "r-2", ruleName = "Fail rule")
+        try { get().execute().close() } catch (_: IOException) { }
+        assertEquals(HttpExchange.MockRecord("r-2", "Fail rule", MockAction.FAIL, 0), host.exchanges[1].mock)
+
+        server.enqueue(MockResponse.Builder().body("real").build())
+        host.mock = MockOutcome.Passthrough(delayMillis = 5, ruleId = "r-3", ruleName = "Pass rule")
+        get().execute().use { it.body.string() }
+        assertEquals(HttpExchange.MockRecord("r-3", "Pass rule", MockAction.PASSTHROUGH, 5), host.exchanges[2].mock)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun anUnmockedCallHasNoMockRecord() {
+        server.enqueue(MockResponse.Builder().body("real").build())
+        get().execute().use { it.body.string() }
+        assertEquals(null, host.only().mock)
     }
 }

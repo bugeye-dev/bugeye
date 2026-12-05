@@ -33,6 +33,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import dev.bugeye.mocking.MockAction
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportSharing
 import dev.bugeye.runtime.privacy.Redactor
@@ -98,9 +99,14 @@ internal fun ExchangeDetailScreen(
                 primaryActions = listOf("Mock this call" to onMockThisCall),
             )
 
-            if (exchange.mocked) {
+            exchange.mock?.let { mock ->
+                val rule = mock.ruleName.ifBlank { "unnamed" }
                 CaptionText(
-                    text = "Served by a mock rule — never reached the network.",
+                    text = when (mock.action) {
+                        MockAction.RESPOND -> "Served by mock rule \"$rule\" — never reached the network."
+                        MockAction.FAIL -> "Failed by mock rule \"$rule\" — never reached the network."
+                        MockAction.PASSTHROUGH -> "Matched mock rule \"$rule\", which let it through to the network."
+                    },
                     color = WarningColor,
                 )
             }

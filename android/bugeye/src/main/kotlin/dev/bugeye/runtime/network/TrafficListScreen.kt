@@ -43,6 +43,7 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.VGap
 import java.util.Date
 import kotlinx.coroutines.launch
+import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 
 /** Calls rendered per page. The buffer holds 500, which is far too many rows to compose at once. */
@@ -239,7 +240,7 @@ private fun ExchangeRow(
             text = buildString {
                 append(timeFormat.format(Date(exchange.startedAtMillis)))
                 append("  ·  ${exchange.durationMillis} ms")
-                if (exchange.mocked) append("  ·  MOCKED")
+                exchange.mock?.let { append(if (it.action == MockAction.PASSTHROUGH) "  ·  MOCK (PASSTHROUGH)" else "  ·  MOCKED") }
             },
             color = OnSurfaceMutedColor,
         )

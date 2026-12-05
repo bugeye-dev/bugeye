@@ -1,6 +1,7 @@
 package dev.bugeye.network
 
 import dev.bugeye.BugeyeInternalApi
+import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange.BodyCapture
 
 /**
@@ -26,11 +27,23 @@ public data class HttpExchange(
     val durationMillis: Long,
     /** Set when the call threw instead of returning a response. */
     val error: String? = null,
-    /** True when this response was served by a mock rule rather than the network. */
-    val mocked: Boolean = false,
     /** Time until the response headers arrived. */
     val timeToHeadersMillis: Long = durationMillis,
+    /** Set when a mock rule applied to this call, whatever the rule did (a passthrough included). */
+    val mock: MockRecord? = null,
 ) {
+    /** The mock rule that applied to a call, as the spec's exchange `mock`. */
+    @BugeyeInternalApi
+    public data class MockRecord(
+        val ruleId: String,
+        val ruleName: String,
+        val action: MockAction,
+        val delayMillis: Long,
+    )
+
+    /** True when a mock rule applied to this call. */
+    public val isMocked: Boolean get() = mock != null
+
     /** First value of the request header [name], ignoring case. */
     public fun requestHeader(name: String): String? =
         requestHeaders.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second

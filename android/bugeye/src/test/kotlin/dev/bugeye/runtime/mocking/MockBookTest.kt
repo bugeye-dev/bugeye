@@ -225,4 +225,30 @@ class MockBookTest {
         assertEquals(0, failures.get())
         assertEquals(12_000, hits.get())
     }
+
+    @Test
+    fun resolveStampsTheRuleIdAndNameOnEveryKindOfOutcome() {
+        val respond = newRule(1).copy(action = MockRule.Action.Respond(200, emptyList(), "hi"), delayMs = 7)
+        val fail = newRule(2).copy(action = MockRule.Action.Fail(dev.bugeye.mocking.FailKind.TIMEOUT, null))
+        writeRules(ruleJson(3))
+        val book = book()
+        settle()
+        book.upsert(respond)
+        book.upsert(fail)
+
+        val first = book.resolve("GET", "https://x.test/r1")!!
+        assertEquals(id(1), first.ruleId)
+        assertEquals("r1", first.ruleName)
+        assertEquals(dev.bugeye.mocking.MockAction.RESPOND, first.action)
+        assertEquals(7L, first.delayMillis)
+
+        val second = book.resolve("GET", "https://x.test/r2")!!
+        assertEquals(id(2), second.ruleId)
+        assertEquals(dev.bugeye.mocking.MockAction.FAIL, second.action)
+
+        val third = book.resolve("GET", "https://x.test/r3")!!
+        assertEquals(id(3), third.ruleId)
+        assertEquals("r3", third.ruleName)
+        assertEquals(dev.bugeye.mocking.MockAction.PASSTHROUGH, third.action)
+    }
 }

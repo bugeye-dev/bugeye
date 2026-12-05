@@ -7,13 +7,13 @@ import org.junit.Test
 
 class EventLogTest {
 
-    private fun event(name: String) = EventEntry.plain(name, emptyMap(), emptyList())
+    private fun event(name: String) = EventEntry.from(name, emptyMap())
 
     @Test
     fun keepsTheNewestFirstUpToTheCapacity() {
         val log = EventLog(capacity = 3)
         (1..5).forEach { log.add(event("e$it")) }
-        assertEquals(listOf("e5", "e4", "e3"), log.events.value.map { it.declaredName })
+        assertEquals(listOf("e5", "e4", "e3"), log.events.value.map { it.name })
     }
 
     @Test

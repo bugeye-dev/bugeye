@@ -83,10 +83,9 @@ class FieldCapTest {
         assertTrue(capped.values.any { it.searchText().endsWith(" …[truncated]") })
 
         val log = EventLog()
-        log.add(EventEntry.plain("big", properties))
+        log.add(EventEntry.from("big", properties))
         val logged = log.events.value.first()
-        assertTrue(size(logged.declaredProperties) <= 64 * 1024)
-        assertTrue(size(logged.sentProperties) <= 64 * 1024)
+        assertTrue(size(logged.properties) <= 64 * 1024)
     }
 
     @Test

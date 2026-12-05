@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.events
 
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.runtime.persist.SpecFile
 import java.util.Locale
 import org.json.JSONArray
@@ -9,7 +10,6 @@ import org.json.JSONObject
 internal object EventJson {
 
     const val FORMAT = "bugeye/events"
-    private const val SOURCE_APP = "app"
 
     /**
      * Android ids are counters; the spec wants UUID strings. The counter goes into the first and
@@ -27,31 +27,33 @@ internal object EventJson {
         val json = JSONObject()
             .put("id", id(entry.id))
             .put("timestamp", entry.timestampMillis)
-            .put("name", entry.declaredName)
-            .put("properties", properties(entry.declaredProperties))
-            .put("source", SOURCE_APP)
+            .put("name", entry.name)
+            .put("properties", properties(entry.properties))
+            .put("source", entry.source)
         entry.category?.let { json.put("category", it) }
-
-        val destinations = entry.destinations.filter { it.isNotEmpty() }
-        if (destinations.isNotEmpty()) {
-            val dropped = entry.droppedProperties
-            val propertiesChanged = entry.sentProperties != entry.declaredProperties
-            val changed = entry.wasRenamed || dropped.isNotEmpty() || propertiesChanged
+        if (entry.meta.isNotEmpty()) json.put("meta", properties(entry.meta))
+        if (entry.deliveries.isNotEmpty()) {
             json.put(
                 "deliveries",
                 JSONArray().also { array ->
-                    for (destination in destinations) {
-                        val delivery = JSONObject().put("destination", destination)
-                        delivery.put("status", if (changed) "sentWithChanges" else "sent")
-                        if (entry.wasRenamed) delivery.put("sentName", entry.sentName)
-                        if (propertiesChanged) delivery.put("sentProperties", properties(entry.sentProperties))
-                        if (dropped.isNotEmpty()) delivery.put("droppedKeys", JSONArray(dropped))
+                    for (d in entry.deliveries) {
+                        val delivery = JSONObject().put("destination", d.destination).put("status", statusName(d.status))
+                        d.sentName?.let { delivery.put("sentName", it) }
+                        d.sentProperties?.let { delivery.put("sentProperties", properties(it)) }
+                        if (d.droppedKeys.isNotEmpty()) delivery.put("droppedKeys", JSONArray(d.droppedKeys))
+                        if (d.notes.isNotEmpty()) delivery.put("notes", JSONArray(d.notes))
                         array.put(delivery)
                     }
                 },
             )
         }
         return json
+    }
+
+    private fun statusName(status: EventDelivery.Status): String = when (status) {
+        EventDelivery.Status.SENT -> "sent"
+        EventDelivery.Status.SENT_WITH_CHANGES -> "sentWithChanges"
+        EventDelivery.Status.NOT_SENT -> "notSent"
     }
 
     /** The text of an `events.json` document for [entries] (oldest first is the caller's choice). */

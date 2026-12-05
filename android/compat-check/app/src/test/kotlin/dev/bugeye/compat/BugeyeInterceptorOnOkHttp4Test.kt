@@ -9,6 +9,7 @@ import dev.bugeye.BugeyeInternalApi
 import dev.bugeye.BugeyeRuntime
 import dev.bugeye.FlagsListener
 import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
@@ -47,7 +48,14 @@ class BugeyeInterceptorOnOkHttp4Test {
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun configure(config: BugeyeConfig) = Unit
         override fun open(context: Context?) = Unit
-        override fun logEvent(name: String, properties: Map<String, Any?>, destinations: List<String>) = Unit
+        override fun logEvent(
+            name: String,
+            properties: Map<String, Any?>,
+            category: String?,
+            source: String,
+            meta: Map<String, Any?>,
+            deliveries: List<EventDelivery>,
+        ) = Unit
         override fun setGlobalProperties(properties: Map<String, Any?>) = Unit
         override fun logCrash(entry: CrashEntry) = Unit
         override fun registerFlags(flags: List<Flag>) = Unit

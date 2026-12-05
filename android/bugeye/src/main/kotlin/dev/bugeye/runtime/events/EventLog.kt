@@ -19,8 +19,9 @@ internal class EventLog(private val capacity: Int = DEFAULT_CAPACITY) {
     fun add(incoming: EventEntry) {
         // One runaway property must not grow an entry without bound: each map is held to 64 KiB.
         val event = incoming.copy(
-            declaredProperties = EventProperties.cap(incoming.declaredProperties),
-            sentProperties = EventProperties.cap(incoming.sentProperties),
+            properties = EventProperties.cap(incoming.properties),
+            meta = EventProperties.cap(incoming.meta),
+            deliveries = incoming.deliveries.map { it.copy(sentProperties = it.sentProperties?.let(EventProperties::cap)) },
         )
         // Published inside the lock: a snapshot taken earlier must never overwrite a newer one.
         synchronized(lock) {

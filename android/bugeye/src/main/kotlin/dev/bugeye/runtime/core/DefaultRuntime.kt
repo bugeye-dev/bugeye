@@ -6,6 +6,7 @@ import dev.bugeye.BugeyeConfig
 import dev.bugeye.BugeyeRuntime
 import dev.bugeye.FlagsListener
 import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
@@ -131,9 +132,16 @@ internal class DefaultRuntime(
     override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? =
         state.mockBook.resolve(method, url, headers)
 
-    // Converted before dispatch: the caller may mutate its map once this returns.
-    override fun logEvent(name: String, properties: Map<String, Any?>, destinations: List<String>) {
-        val entry = EventEntry.plain(name, properties, destinations)
+    // Converted before dispatch: the caller may mutate its maps once this returns.
+    override fun logEvent(
+        name: String,
+        properties: Map<String, Any?>,
+        category: String?,
+        source: String,
+        meta: Map<String, Any?>,
+        deliveries: List<EventDelivery>,
+    ) {
+        val entry = EventEntry.from(name, properties, category, source, meta, deliveries)
         dispatch { it.logEvent(entry) }
     }
 

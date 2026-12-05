@@ -3,6 +3,7 @@ package dev.bugeye
 import android.content.Context
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.crashes.ErrorOutcome
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
@@ -135,18 +136,28 @@ public object Bugeye {
     // ---- Events ----
 
     /**
-     * Records an event. Property values keep their type: strings, numbers, booleans, null, maps,
-     * lists and arrays, `Date` and `Instant`. Anything else is recorded as its `toString()`.
-     * Containers nest to 4 levels; deeper ones are recorded as JSON text.
+     * Records an event.
+     *
+     * Values in [properties] and [meta] keep their type: strings, numbers, booleans, null, maps,
+     * lists, arrays, `Date` and `Instant`; anything else is recorded as its `toString()`.
+     * Containers nest to 4 levels, deeper ones become JSON text.
+     *
+     * @param category Optional grouping label, such as the event's class.
+     * @param source `"app"`, or the name of the analytics SDK adapter that reported it.
+     * @param meta SDK data that is not an event property, such as a distinct id.
+     * @param deliveries What each destination received, when it differs from the event.
      */
     @JvmStatic
     @JvmOverloads
     public fun logEvent(
         name: String,
         properties: Map<String, Any?> = emptyMap(),
-        destinations: List<String> = emptyList(),
+        category: String? = null,
+        source: String = "app",
+        meta: Map<String, Any?> = emptyMap(),
+        deliveries: List<EventDelivery> = emptyList(),
     ) {
-        runtime?.logEvent(name, properties, destinations)
+        runtime?.logEvent(name, properties, category, source, meta, deliveries)
     }
 
     /**

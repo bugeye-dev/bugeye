@@ -3,6 +3,7 @@ package dev.bugeye;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
+import dev.bugeye.events.EventDelivery;
 import dev.bugeye.flags.Flag;
 import dev.bugeye.links.DevLink;
 import java.util.Collections;
@@ -44,6 +45,7 @@ public class JavaInteropTest {
         properties.put("plan", "pro");
         Bugeye.logEvent("opened");
         Bugeye.logEvent("opened", properties);
+        Bugeye.logEvent("opened", properties, "ui", "app", properties, Collections.singletonList(new EventDelivery("analytics")));
         Bugeye.setGlobalProperties(properties);
         Bugeye.logError(new IllegalStateException("handled"));
         Bugeye.leaveBreadcrumb("tapped");

@@ -13,8 +13,11 @@ public final class dev/bugeye/Bugeye {
 	public static synthetic fun logError$default (Ljava/lang/Throwable;Ldev/bugeye/crashes/ErrorOutcome;Ljava/lang/String;ILjava/lang/Object;)V
 	public static final fun logEvent (Ljava/lang/String;)V
 	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;)V
-	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)V
-	public static synthetic fun logEvent$default (Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)V
+	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;)V
+	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)V
+	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+	public static final fun logEvent (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)V
+	public static synthetic fun logEvent$default (Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;ILjava/lang/Object;)V
 	public static final fun open ()V
 	public static final fun open (Landroid/content/Context;)V
 	public static synthetic fun open$default (Landroid/content/Context;ILjava/lang/Object;)V
@@ -108,6 +111,34 @@ public final class dev/bugeye/crashes/ErrorOutcome : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Ldev/bugeye/crashes/ErrorOutcome;
 	public static fun values ()[Ldev/bugeye/crashes/ErrorOutcome;
+}
+
+public final class dev/bugeye/events/EventDelivery {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ldev/bugeye/events/EventDelivery$Status;)V
+	public fun <init> (Ljava/lang/String;Ldev/bugeye/events/EventDelivery$Status;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ldev/bugeye/events/EventDelivery$Status;Ljava/lang/String;Ljava/util/Map;)V
+	public fun <init> (Ljava/lang/String;Ldev/bugeye/events/EventDelivery$Status;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;)V
+	public fun <init> (Ljava/lang/String;Ldev/bugeye/events/EventDelivery$Status;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/bugeye/events/EventDelivery$Status;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDestination ()Ljava/lang/String;
+	public final fun getDroppedKeys ()Ljava/util/List;
+	public final fun getNotes ()Ljava/util/List;
+	public final fun getSentName ()Ljava/lang/String;
+	public final fun getSentProperties ()Ljava/util/Map;
+	public final fun getStatus ()Ldev/bugeye/events/EventDelivery$Status;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/bugeye/events/EventDelivery$Status : java/lang/Enum {
+	public static final field NOT_SENT Ldev/bugeye/events/EventDelivery$Status;
+	public static final field SENT Ldev/bugeye/events/EventDelivery$Status;
+	public static final field SENT_WITH_CHANGES Ldev/bugeye/events/EventDelivery$Status;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/bugeye/events/EventDelivery$Status;
+	public static fun values ()[Ldev/bugeye/events/EventDelivery$Status;
 }
 
 public final class dev/bugeye/flags/Flag {

@@ -53,10 +53,12 @@ final class NetworkCapture: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        // Challenges are relayed to the client on this thread (see `deliverChallenge`).
-        let thread = Thread.current
-        let modes = [RunLoop.current.currentMode?.rawValue ?? RunLoop.Mode.default.rawValue]
-        withLock { clientThread = thread; clientModes = modes }
+        // Challenges are relayed to the client on this thread (see `deliverChallenge`). Only a
+        // thread that is inside a run loop right now (`currentMode` set) can be trusted to run
+        // the hop later; a bare GCD worker is not remembered, so the relay uses the main thread.
+        let mode = RunLoop.current.currentMode?.rawValue
+        let thread: Thread? = mode == nil ? nil : Thread.current
+        withLock { clientThread = thread; clientModes = [mode ?? RunLoop.Mode.default.rawValue] }
         guard let mutableRequest = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
             client?.urlProtocol(self, didFailWithError: URLError(.unknown))
             return
@@ -371,10 +373,10 @@ extension NetworkCapture: URLAuthenticationChallengeSender {
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         var superseded: ((URLSession.AuthChallengeDisposition, URLCredential?) -> Void)?
         let target: (thread: Thread, modes: [String])? = withLock {
-            guard !isStopped, let clientThread else { return nil }
+            guard !isStopped else { return nil }
             superseded = pendingChallenge
             pendingChallenge = completionHandler
-            return (clientThread, clientModes)
+            return Self.relayTarget(clientThread: clientThread, clientModes: clientModes)
         }
         guard let target else {
             completionHandler(.cancelAuthenticationChallenge, nil)
@@ -395,7 +397,18 @@ extension NetworkCapture: URLAuthenticationChallengeSender {
         perform(#selector(deliverChallenge(_:)), on: target.thread, with: forwarded, waitUntilDone: false, modes: target.modes)
     }
 
-    /// Runs on the client thread, the one `startLoading` ran on: that is where the loading system
+    /// Where to deliver a challenge: the thread `startLoading` ran on, as in Apple's
+    /// CustomHTTPProtocol sample. If that thread is gone, or never had a live run loop, the hop
+    /// would never fire and the load would hang until its timeout, so use the main thread, which
+    /// always runs one.
+    static func relayTarget(clientThread: Thread?, clientModes: [String]) -> (thread: Thread, modes: [String]) {
+        if let clientThread, clientThread.isExecuting, !clientThread.isFinished {
+            return (clientThread, clientModes)
+        }
+        return (Thread.main, [RunLoop.Mode.default.rawValue, RunLoop.Mode.tracking.rawValue])
+    }
+
+    /// Runs on the relay thread (see `relayTarget`): that is where the loading system
     /// expects to be messaged about a challenge, and where it reports the answer back.
     @objc private func deliverChallenge(_ challenge: URLAuthenticationChallenge) {
         // Stopped between the hop and now: `stopLoading` already answered the inner handler.

@@ -1,0 +1,55 @@
+import XCTest
+@testable import Bugeye
+
+/// Runs the cross-platform redaction vectors in `spec/fixtures/redaction`, the same files the
+/// Android suite loads, so "both platforms mask alike" is enforced rather than claimed.
+final class RedactorVectorTests: XCTestCase {
+    private struct NameCase: Decodable { let name: String; let sensitive: Bool }
+    private struct TextCase: Decodable { let input: String; let contentType: String?; let expected: String }
+
+    private static let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+
+    private func load<T: Decodable>(_ file: String, as type: [T].Type) throws -> [T] {
+        let url = Self.root.appendingPathComponent("spec/fixtures/redaction/\(file)")
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw XCTSkip("spec/fixtures/redaction/\(file) does not exist yet")
+        }
+        return try JSONDecoder().decode(type, from: Data(contentsOf: url))
+    }
+
+    private static func parsed(_ text: String) -> Any? {
+        try? JSONSerialization.jsonObject(with: Data(text.utf8))
+    }
+
+    func testNameVectors() throws {
+        let cases = try load("names.json", as: [NameCase].self)
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            XCTAssertEqual(Redactor.isSensitiveName(item.name), item.sensitive, item.name)
+        }
+    }
+
+    func testURLVectors() throws {
+        let cases = try load("urls.json", as: [TextCase].self)
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            XCTAssertEqual(Redactor.maskURL(item.input), item.expected, item.input)
+        }
+    }
+
+    func testBodyVectors() throws {
+        let cases = try load("bodies.json", as: [TextCase].self)
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            let actual = Redactor.maskBody(item.input, contentType: item.contentType)
+            // Key order and whitespace of masked JSON are unspecified: compare parsed values.
+            if let a = Self.parsed(actual), let e = Self.parsed(item.expected) {
+                XCTAssertTrue((a as AnyObject).isEqual(e), "\(item.input) -> \(actual)")
+            } else {
+                XCTAssertEqual(actual, item.expected, item.input)
+            }
+        }
+    }
+}

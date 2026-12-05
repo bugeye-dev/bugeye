@@ -38,29 +38,43 @@ struct SessionExporter {
     /// Writes the bundle and returns its URL, `<app-name>-<yyyyMMdd-HHmmss>.bugeye`.
     func export(_ snapshot: SessionSnapshot, options: SessionExportOptions) throws -> URL {
         let now = clock()
-        var files: [String: Data] = try documents(for: snapshot, masked: !options.includeSecrets)
+        let masked = !options.includeSecrets
+        var files: [String: Data] = try documents(for: snapshot, masked: masked)
         if let screenshot = options.screenshot { files["screenshot.png"] = screenshot }
-        let manifest = SessionManifest(createdAt: now, app: app, device: device, files: files.keys.sorted(),
-                                       masked: !options.includeSecrets, notes: options.notes)
+        let manifest = SessionManifest(createdAt: now, app: app, device: device,
+                                       files: (Array(files.keys) + [Self.harName]).sorted(),
+                                       masked: masked, notes: options.notes)
         guard let manifestData = SpecFile.encodeDocument(format: "bugeye/session", body: manifest) else {
             throw SessionExportError.manifestFailed
         }
-        files["manifest.json"] = manifestData
 
-        // The manifest first, so a reader that stops early still finds it.
-        let entries = (["manifest.json"] + files.keys.filter { $0 != "manifest.json" }.sorted())
-            .map { ZipArchive.Entry(name: $0, data: files[$0] ?? Data()) }
-        let data = try ZipArchive.data(for: entries, modified: now)
-        return try ExportFiles.write(data, named: ExportFiles.name(app: app, at: now, extension: "bugeye"),
-                                     in: outputDirectory)
+        // The manifest first, so a reader that stops early still finds it. The HAR is the one large
+        // document: it is written into the zip entry by entry rather than built first.
+        return try ExportFiles.write(named: ExportFiles.name(app: app, at: now, extension: "bugeye"),
+                                     in: outputDirectory) { handle in
+            let writer = ZipArchive.Writer(handle: handle, modified: now)
+            try writer.addEntry(name: "manifest.json", data: manifestData)
+            for name in (Array(files.keys) + [Self.harName]).sorted() {
+                if name == Self.harName {
+                    try writer.addEntry(name: name) { sink in
+                        try HarExporter(masked: masked).write(snapshot.exchanges, to: sink)
+                    }
+                } else {
+                    try writer.addEntry(name: name, data: files[name] ?? Data())
+                }
+            }
+            try writer.finish()
+        }
     }
+
+    private static let harName = "network.har"
 
     // MARK: - Documents
 
-    /// The bundle's spec documents by file name (everything except the manifest and screenshot).
+    /// The bundle's spec documents by file name, except the manifest, the screenshot and the HAR
+    /// (``export(_:options:)`` streams that one).
     func documents(for snapshot: SessionSnapshot, masked: Bool) throws -> [String: Data] {
         var files: [String: Data] = [:]
-        files["network.har"] = try HarExporter(masked: masked).data(for: snapshot.exchanges)
         files["events.json"] = try EventsExporter(masked: masked).data(events: snapshot.events, sdkEvents: snapshot.sdkEvents)
         let encoder = SpecJSON.makeEncoder()
         files["crashes.jsonl"] = SpecFile.encodeLines(format: "bugeye/crash-log",

@@ -27,6 +27,32 @@ enum ExportFiles {
         return url
     }
 
+    /// Like ``write(_:named:in:)``, but `body` writes the file through the handle it is given, so a
+    /// large export never has to exist in memory whole. The file is closed afterwards. When `body`
+    /// or the disk fails, the folder is removed and the error is thrown.
+    static func write(named name: String, in directory: URL = ExportFiles.directory,
+                      _ body: (FileHandle) throws -> Void) throws -> URL {
+        let url = try makeSlot(named: name, in: directory)
+        do {
+            guard FileManager.default.createFile(atPath: url.path, contents: nil,
+                                                 attributes: [.protectionKey: FileProtectionType.complete]) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            let handle = try FileHandle(forWritingTo: url)
+            do {
+                try body(handle)
+                try handle.close()
+            } catch {
+                try? handle.close()
+                throw error
+            }
+        } catch {
+            discard(url, in: directory)
+            throw error
+        }
+        return url
+    }
+
     /// Creates the folder for one export and returns where its file goes (the file itself is not created).
     static func makeSlot(named name: String, in directory: URL = ExportFiles.directory) throws -> URL {
         let folder = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)

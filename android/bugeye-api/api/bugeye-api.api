@@ -126,6 +126,13 @@ public final class dev/bugeye/startup/LaunchTimer {
 	public static final fun install (Landroid/app/Application;Ljava/lang/Class;)V
 }
 
+public final class dev/bugeye/webview/WebViewStorage {
+	public static final fun clearLocalStorageTracked (Landroid/webkit/WebView;)V
+	public static final fun setLocalStorageTracked (Landroid/webkit/WebView;Ljava/lang/String;Ljava/lang/String;)V
+	public static final fun setLocalStorageTracked (Landroid/webkit/WebView;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun setLocalStorageTracked$default (Landroid/webkit/WebView;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+}
+
 public final class dev/bugeye/webview/WebViewTracker {
 	public static final field INSTANCE Ldev/bugeye/webview/WebViewTracker;
 	public static final fun client ()Landroid/webkit/WebViewClient;
@@ -137,12 +144,5 @@ public final class dev/bugeye/webview/WebViewTracker {
 	public static final fun trackLoad (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
 	public static final fun trackLoad (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Landroid/webkit/WebView;)V
 	public static synthetic fun trackLoad$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Landroid/webkit/WebView;ILjava/lang/Object;)V
-}
-
-public final class dev/bugeye/webview/WebViewTrackerKt {
-	public static final fun clearLocalStorageTracked (Landroid/webkit/WebView;)V
-	public static final fun setLocalStorageTracked (Landroid/webkit/WebView;Ljava/lang/String;Ljava/lang/String;)V
-	public static final fun setLocalStorageTracked (Landroid/webkit/WebView;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
-	public static synthetic fun setLocalStorageTracked$default (Landroid/webkit/WebView;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 }
 

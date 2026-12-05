@@ -40,6 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - iOS sets dev links with `Bugeye.setLinks(_:)` at any time, as on Android, instead of a config field.
 - **Breaking:** the flags listener has one contract on both platforms: it runs on the main thread after the change, with the set of enabled flag keys. Android listeners were called on the toggling thread, and the iOS closure now takes `Set<String>`.
 - **Breaking:** iOS `EventDelivery.init` takes its parameters in Android's order (`destination`, `status`, `sentName`, `sentProperties`, `droppedKeys`, `notes`), and `EventDelivery` and its `Status` are `Sendable`.
+- iOS `install` ignores a second call once Bugeye has started, so a new config is not applied. Android `configure` replaces the config on every call. The behaviour is unchanged on both platforms.
 - Android: the preferences screen reads all of the app's SharedPreferences files. Values stay hidden until revealed.
 - Android: a mock outcome always carries the id and name of its rule; the rule book no longer fills them in afterwards.
 

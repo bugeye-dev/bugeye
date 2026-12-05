@@ -1,5 +1,6 @@
 package dev.bugeye
 
+import android.app.Activity
 import android.content.Context
 import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
@@ -8,6 +9,7 @@ import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.startup.LaunchTimer
 import dev.bugeye.webview.NavigationPhase
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -91,10 +93,17 @@ class BugeyeFacadeTest {
     }
 
     @Before
-    fun resetFacade() = Bugeye.resetForTest(runtimePresent = true)
+    fun resetFacade() {
+        Bugeye.resetForTest(runtimePresent = true)
+        LaunchTimer.resetForTest()
+        LaunchTimer.firstFrameWaiter = { _, onFrame -> onFrame() }
+    }
 
     @After
-    fun cleanUp() = Bugeye.resetForTest(runtimePresent = true)
+    fun cleanUp() {
+        Bugeye.resetForTest(runtimePresent = true)
+        LaunchTimer.resetForTest()
+    }
 
     @Test
     fun withoutARuntimeOnTheClasspathOnlyFlagDefaultsAreKept() {
@@ -199,5 +208,31 @@ class BugeyeFacadeTest {
         assertEquals(1, runtime.closed)
         assertTrue(Bugeye.version.isNotEmpty())
         assertFalse(Bugeye.version.endsWith("-SNAPSHOT"))
+    }
+
+    private class CountingActivity : Activity() {
+        var reported = 0
+
+        override fun reportFullyDrawn() {
+            reported++
+        }
+    }
+
+    @Test
+    fun markFullyDrawnDoesNotTouchTheActivityWithoutARuntime() {
+        Bugeye.resetForTest(runtimePresent = false)
+        val activity = CountingActivity()
+        Bugeye.markFullyDrawn(activity)
+
+        assertEquals(0, activity.reported)
+    }
+
+    @Test
+    fun markFullyDrawnReportsToPlayOnceWithTheRuntime() {
+        val activity = CountingActivity()
+        Bugeye.markFullyDrawn(activity)
+        Bugeye.markFullyDrawn(activity)
+
+        assertEquals(1, activity.reported)
     }
 }

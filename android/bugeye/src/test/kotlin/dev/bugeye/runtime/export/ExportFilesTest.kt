@@ -84,4 +84,15 @@ class ExportFilesTest {
             ExportLifecycle.clock = before
         }
     }
+
+    @Test
+    fun theChooserIsStartedOnlyWhileTheToolsAreVisible() {
+        var launched = 0
+        assertEquals(FinishResult.WaitingForScreen, finishSharing(visible = false) { launched++; null })
+        assertEquals(0, launched)
+        assertEquals(FinishResult.Launched, finishSharing(visible = true) { launched++; null })
+        assertEquals(1, launched)
+        assertEquals(FinishResult.Failed("No app can receive the file."), finishSharing(true) { "No app can receive the file." })
+        assertEquals("Open the tools to finish sharing", OPEN_TO_FINISH_TEXT)
+    }
 }

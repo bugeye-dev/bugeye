@@ -26,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.BugeyeTheme
@@ -36,6 +39,7 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.theme.searchFieldColors
+import java.io.File
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
@@ -70,8 +74,46 @@ internal fun ShareSessionScreen() {
     // The export in progress. Cancel marks it, so its result is dropped instead of opening a late chooser.
     var job by remember { mutableStateOf<ExportJob?>(null) }
     DisposableEffect(Unit) { onDispose { job?.cancel() } }
+    // A finished export that could not be handed to the chooser because the tools were not visible.
+    var waiting by remember { mutableStateOf<File?>(null) }
+    val owner = context as? LifecycleOwner
+    DisposableEffect(owner) {
+        // Back on screen with a file waiting: the notice no longer applies, and Share sends it.
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START && waiting != null && errorText == OPEN_TO_FINISH_TEXT) errorText = null
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
+    fun visible() = owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) ?: true
+
+    // Hands [file] to the chooser if the tools are visible; otherwise keeps it and says so. The
+    // screenshot is dropped only once the chooser has really started.
+    fun finish(file: File) {
+        when (val result = finishSharing(visible()) { ExportSharing.start(context, file, "application/octet-stream") }) {
+            FinishResult.Launched -> {
+                waiting = null
+                AppSnapshot.discard()
+            }
+            FinishResult.WaitingForScreen -> {
+                waiting = file
+                errorText = OPEN_TO_FINISH_TEXT
+            }
+            is FinishResult.Failed -> {
+                waiting = null
+                errorText = result.text
+            }
+        }
+    }
 
     fun share() {
+        // Share again after waiting: the file is still there unless a sweep took it.
+        waiting?.takeIf { it.exists() }?.let {
+            errorText = null
+            finish(it)
+            return
+        }
+        waiting = null
         working = true
         errorText = null
         val current = ExportJob().also { job = it }
@@ -103,10 +145,7 @@ internal fun ShareSessionScreen() {
             when {
                 failure is CancellationException -> Unit
                 failure != null -> errorText = failure.exportFailureText()
-                file != null -> {
-                    AppSnapshot.discard()
-                    errorText = ExportSharing.start(context, file, "application/octet-stream")
-                }
+                file != null -> finish(file)
             }
         }
     }
@@ -192,7 +231,7 @@ internal fun ShareSessionScreen() {
                 colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.accent, contentColor = BugeyeTheme.onAccent),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                SubtitleText(text = "Share", color = BugeyeTheme.onAccent)
+                SubtitleText(text = if (waiting != null) "Share now" else "Share", color = BugeyeTheme.onAccent)
             }
         }
     }

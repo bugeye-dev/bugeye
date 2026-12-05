@@ -65,6 +65,7 @@ If a feature changes stored or exported data, **change `spec/` first** (schema, 
 
 - **Kotlin:** formatted with ktlint (Android Studio style) through Spotless. Fix with `./gradlew spotlessApply` in `android/`. CI runs `spotlessCheck`. Rules are in `.editorconfig`.
 - **Swift:** formatted with `swift-format`, which ships with Xcode. Fix with `swift format --in-place --recursive ios Package.swift`. CI runs `swift format lint --strict --recursive ios Package.swift`. Config is in `.swift-format`.
+- Reformat-only commits go in `.git-blame-ignore-revs` so blame keeps pointing at real changes.
 
 Comments: write one only when the code can't say why. A platform quirk, a spec rule, an ordering that matters. Keep it to a line and write it like you'd explain it to a teammate. Don't describe what the code does; name things well instead. Public API gets a one-line doc, plus a second line if there's a real gotcha like threading.
 

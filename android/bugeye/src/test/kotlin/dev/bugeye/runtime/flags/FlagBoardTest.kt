@@ -109,4 +109,42 @@ class FlagBoardTest {
         assertTrue(file.readText().contains("\"version\":2"))
         assertTrue(file.readText().contains("true"))
     }
+
+    // ---- Edits after load, read-only, threading ----
+
+    @Test
+    fun anEditMadeWhileTheExecutorIsBlockedKeepsOldAndNewOverrides() {
+        SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT)
+            .writeDocument(FlagBoard.documentOf(mapOf("checkout" to true, "old" to false)))
+        val release = CountDownLatch(1)
+        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val board = board()
+        board.register(listOf(checkout, banner))
+
+        board.set(banner, false)
+        Thread.sleep(1_300)
+        // Older than the 1 s read gate; the file must still hold exactly what it did.
+        assertEquals(setOf("checkout", "old"), JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").keys().asSequence().toSet())
+
+        release.countDown()
+        settle()
+        val saved = JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides")
+        assertEquals(setOf("checkout", "old", "banner"), saved.keys().asSequence().toSet())
+        assertTrue(saved.getBoolean("checkout"))
+        assertFalse(saved.getBoolean("banner"))
+        assertEquals(mapOf("checkout" to true, "old" to false, "banner" to false), board.overrides.value)
+    }
+
+    @Test
+    fun anEditBeatsTheSameKeyOnDisk() {
+        SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT).writeDocument(FlagBoard.documentOf(mapOf("checkout" to true)))
+        val release = CountDownLatch(1)
+        BugeyeStorage.post { release.await(10, TimeUnit.SECONDS) }
+        val board = board()
+        board.set(checkout, false)
+        release.countDown()
+        settle()
+        assertEquals(mapOf("checkout" to false), board.overrides.value)
+        assertFalse(JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").getBoolean("checkout"))
+    }
 }

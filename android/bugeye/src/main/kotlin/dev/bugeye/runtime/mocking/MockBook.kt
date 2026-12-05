@@ -22,9 +22,14 @@ import org.json.JSONObject
  *
  * Rules must survive process death (that is the whole point of sitting in a mocked state while
  * using the app), but they are also read on every single request, so the authoritative copy is
- * kept in memory ([rules]) and only written through to disk, on the I/O thread, on mutation. The
- * first load runs ahead of everything else; [resolve] waits on a bounded gate for it instead of
- * answering from an empty list.
+ * kept in memory ([rules]) and written through to disk, on the I/O thread, after a change.
+ *
+ * Edits never depend on the load having finished. An edit changes memory at once and, until the
+ * first load completes, is also remembered as an operation; the load then replays those
+ * operations over what it read, so old and new rules are both there. The file is written from the
+ * memory state *after* the load (the write is queued behind it), never from a snapshot taken
+ * earlier, so no timeout can make a partial list replace the file. Only [firstMatch] waits (bounded)
+ * on the load gate; it holds no lock while it matches.
  */
 internal class MockBook(
     private val dir: StorageDir,
@@ -43,12 +48,16 @@ internal class MockBook(
     private val _rules = MutableStateFlow<List<MockRule>>(emptyList())
     val rules: StateFlow<List<MockRule>> = _rules.asStateFlow()
 
+    /** Guarded by [lock]: edits made before the first load finished, in order. */
+    private val beforeLoad = ArrayList<(List<MockRule>) -> List<MockRule>>()
+    private var loaded = false
+
     init {
         BugeyeStorage.post { load() }
     }
 
     /**
-     * Hot path: called from OkHttp threads for every request. Reads the in-memory list only —
+     * Hot path: called from OkHttp threads for every request. Reads the in-memory list only,
      * never touches disk. The first enabled rule in list order that matches wins.
      */
     fun resolve(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockOutcome? =
@@ -73,21 +82,25 @@ internal class MockBook(
     fun findById(id: String): MockRule? = _rules.value.firstOrNull { it.id == id }
 
     private fun change(edit: (List<MockRule>) -> List<MockRule>) {
-        gate.await()
-        val snapshot = synchronized(lock) {
-            edit(_rules.value).also { _rules.value = it }
+        synchronized(lock) {
+            if (!loaded) beforeLoad += edit
+            _rules.value = edit(_rules.value)
         }
-        BugeyeStorage.post { file.writeDocument(documentOf(snapshot)) }
+        BugeyeStorage.post { file.writeDocument(documentOf(_rules.value)) }
     }
 
     private fun load() {
+        var onDisk: List<MockRule> = emptyList()
         try {
             legacyPrefs?.invoke()?.let { LegacyMigration.migrateMockRules(it, file) }
             val read = file.readDocument { parse(it) }
-            if (read is SpecFile.DocumentRead.Loaded) {
-                synchronized(lock) { _rules.value = read.value }
-            }
+            if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
         } finally {
+            synchronized(lock) {
+                _rules.value = beforeLoad.fold(onDisk) { list, edit -> edit(list) }
+                beforeLoad.clear()
+                loaded = true
+            }
             gate.open()
         }
     }

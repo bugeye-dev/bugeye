@@ -27,9 +27,9 @@ import okio.buffer
  *
  * The response body is never read by the interceptor. The app receives it untouched, as it
  * arrives, while a copy of up to 1 MiB, as text or as base64 when it is binary, is kept on the side;
- * the recorded call is updated when the app finishes reading or closes the body. A text request body is copied while OkHttp
- * writes it, so it is written exactly once; binary bodies up to 1 MiB are copied the same way and
- * kept as base64; one-shot, duplex and multipart bodies are only described.
+ * the recorded call is updated when the app finishes reading or closes the body. A request body is copied while OkHttp
+ * writes it, so it is written exactly once (a mocked call writes it to nowhere, only to log it);
+ * one-shot, duplex and multipart bodies are only described.
  *
  * Without the Bugeye runtime attached every request takes a single-branch fast path with no buffering.
  */
@@ -62,6 +62,8 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 throw interrupted
             }
             if (outcome !is MockOutcome.Passthrough) {
+                // Nothing goes to the network, but the log still shows what the app tried to send.
+                plan.tee?.captureWithoutSending()
                 return serveMock(startedAt, startNanos, sent, outcome, mock)
             }
         }

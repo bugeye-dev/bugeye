@@ -13,6 +13,11 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    testOptions {
+        // LaunchTimer reads the clock when it loads.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {

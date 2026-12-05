@@ -256,9 +256,10 @@ public object Bugeye {
         runtime?.recordWebNavigation(url, phase, owner)
     }
 
-    /** Marks the screen the user waited for as fully drawn. Needs `LaunchTimer.install` first. */
+    /** Marks the screen the user waited for as fully drawn, and tells Play Console on the first call. */
     @JvmStatic
     public fun markFullyDrawn(activity: Activity?) {
+        if (!runtimePresent) return
         LaunchTimer.markFullyDrawn(activity)
     }
 

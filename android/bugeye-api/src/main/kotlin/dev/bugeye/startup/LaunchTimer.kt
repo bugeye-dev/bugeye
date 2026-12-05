@@ -45,7 +45,7 @@ public object LaunchTimer {
             if (shouldTime) report(metric, SystemClock.elapsedRealtime() - processStartMark)
             return
         }
-        awaitFirstFrame(activity) {
+        firstFrameWaiter(activity) {
             if (shouldReport) activity.reportFullyDrawn()
             if (shouldTime) report(metric, SystemClock.elapsedRealtime() - processStartMark)
         }
@@ -54,6 +54,15 @@ public object LaunchTimer {
     private fun report(metric: LaunchMetric, durationMillis: Long) {
         if (durationMillis < 0 || !Bugeye.isInstalled) return
         Bugeye.recordLaunchSample(metric, durationMillis)
+    }
+
+    @Volatile
+    internal var firstFrameWaiter: (Activity, () -> Unit) -> Unit = ::awaitFirstFrame
+
+    internal fun resetForTest() {
+        reportedFullyDrawn = false
+        firedMilestones.clear()
+        firstFrameWaiter = ::awaitFirstFrame
     }
 
     private fun awaitFirstFrame(activity: Activity, onFrame: () -> Unit) {

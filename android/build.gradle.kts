@@ -28,7 +28,7 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.compose) apply false
     alias(libs.plugins.maven.publish) apply false
-    // Build-time only: renders the KDoc into each library's javadoc jar. Not a dependency of any artifact.
+    // Build-time only: renders KDoc into each javadoc jar.
     alias(libs.plugins.dokka) apply false
     alias(libs.plugins.binary.compatibility.validator)
 }
@@ -39,7 +39,6 @@ tasks.register<Delete>("clean") {
 
 val libraryProjects = listOf(":bugeye-api", ":bugeye", ":bugeye-okhttp")
 
-// Shared setup for every published Bugeye library.
 configure(libraryProjects.map { project(it) }) {
     val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
     fun versionOf(name: String): String = catalog.findVersion(name).get().requiredVersion
@@ -65,7 +64,7 @@ configure(libraryProjects.map { project(it) }) {
             lint {
                 warningsAsErrors = true
                 abortOnError = true
-                // Version-bump advice is not a build failure; dependency versions are chosen on purpose.
+                // Dependency versions are chosen on purpose, so version-bump advice is not a failure.
                 disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
             }
         }
@@ -82,9 +81,7 @@ configure(libraryProjects.map { project(it) }) {
             }
         }
 
-        // The Kotlin plugin ids the validator keys on are absent under AGP's built-in Kotlin, and the
-        // Kotlin Gradle plugin's own ABI validation does not see Android classes, so the validator's
-        // tasks are wired to the release compilation by hand.
+        // AGP's built-in Kotlin hides the plugin ids the ABI validator keys on, so wire its tasks by hand.
         if (project.path != ":bugeye") afterEvaluate {
             val abiTool = configurations.create("abiTool") {
                 isCanBeConsumed = false
@@ -130,8 +127,7 @@ configure(libraryProjects.map { project(it) }) {
             if (providers.gradleProperty("signingInMemoryKey").isPresent) signAllPublications()
         }
 
-        // A release version published to a remote repository without a signing key would only fail
-        // at Maven Central, after the upload. Fail here, before anything is sent.
+        // Fail here: a release without a signing key would only fail at Maven Central, after upload.
         val signingConfigured = providers.gradleProperty("signingInMemoryKey").isPresent
         val releaseVersion = !project.version.toString().endsWith("-SNAPSHOT")
         val artifactName = project.name

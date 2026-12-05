@@ -20,10 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.persist.ReadOnlyReason
 
-/** Rounded corner shared by every search bar. */
 internal val SearchBarShape = RoundedCornerShape(16.dp)
 
-/** Outlined text-field colours pinned to the palette; Material defaults resolve to near-black here. */
+/** Pinned to the palette, as Material defaults resolve to near-black here. */
 @Composable
 internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedTextColor = BugeyeTheme.textPrimary,
@@ -33,7 +32,6 @@ internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.co
     unfocusedBorderColor = BugeyeTheme.accent,
 )
 
-/** Outlined pill per option, the selected one filled with the accent. */
 @Composable
 internal fun PillTabRow(
     tabs: List<String>,
@@ -72,7 +70,6 @@ private fun Pill(title: String, isSelected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Centered title and detail shown when a list or detail has nothing to display. */
 @Composable
 internal fun EmptyPane(title: String, detail: String) {
     Column(
@@ -86,7 +83,6 @@ internal fun EmptyPane(title: String, detail: String) {
     }
 }
 
-/** Raised rounded card. */
 @Composable
 internal fun RaisedCard(
     modifier: Modifier = Modifier,
@@ -101,7 +97,6 @@ internal fun RaisedCard(
     )
 }
 
-/** Key on the left, value on the right, in a single row. */
 @Composable
 internal fun KeyValueRow(key: String, value: String, keyWeight: Float = 0.4f) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -110,7 +105,6 @@ internal fun KeyValueRow(key: String, value: String, keyWeight: Float = 0.4f) {
     }
 }
 
-/** Small tinted label, e.g. for status flags next to a title. */
 @Composable
 internal fun StatusPill(text: String, color: Color) {
     RaisedCard(cornerRadius = 6) {
@@ -118,10 +112,7 @@ internal fun StatusPill(text: String, color: Color) {
     }
 }
 
-/**
- * One line shown above a store's data when the store refuses to save ([reason] is its
- * `readOnlyReason`); nothing at all while changes are saved. The wording is the spec's.
- */
+/** Nothing shows while changes are saved. The wording is the spec's. */
 @Composable
 internal fun ReadOnlyNotice(reason: ReadOnlyReason?, modifier: Modifier = Modifier) {
     if (reason == null) return

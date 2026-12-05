@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Fixed-height gaps, e.g. `VGap.H8()`. */
 internal object VGap {
     @Composable fun H2() = Spacer(Modifier.height(2.dp))
     @Composable fun H4() = Spacer(Modifier.height(4.dp))
@@ -39,7 +38,6 @@ internal object VGap {
     @Composable fun Custom(dp: Dp) = Spacer(Modifier.height(dp))
 }
 
-/** Fixed-width gaps, e.g. `HGap.W8()`. */
 internal object HGap {
     @Composable fun W2() = Spacer(Modifier.width(2.dp))
     @Composable fun W4() = Spacer(Modifier.width(4.dp))

@@ -1,15 +1,9 @@
 package dev.bugeye.runtime.core
 
-import android.annotation.SuppressLint
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.SystemClock
-import android.util.Log
 import androidx.compose.ui.graphics.Color
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.events.EventEntry
@@ -21,8 +15,8 @@ import dev.bugeye.runtime.events.EventLog
 import dev.bugeye.runtime.events.GlobalProperties
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
+import dev.bugeye.runtime.launcher.EntryPoints
 import dev.bugeye.runtime.launcher.LauncherNotification
-import dev.bugeye.runtime.launcher.LauncherNotificationService
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
 import dev.bugeye.runtime.startup.LaunchStats
@@ -57,23 +51,20 @@ internal class BugeyeHub(private val state: RuntimeState) {
     @Volatile
     private var lastVisibilityCheckAt = 0L
 
-    private var notificationOn = false
+    private val entryPoints = EntryPoints(application)
 
     fun start() {
         instance = this
         LauncherNotification.createChannel(application)
-        applyConfig()
+        config.accent?.let { BugeyeTheme.accent = Color(it) }
+        entryPoints.start(config)
     }
 
-    /** Applies the settings that can change while running: the accent and the notification. */
+    /** Applies the settings that can change while running: the accent and every entry point. */
     fun applyConfig() {
         val current = config
         current.accent?.let { BugeyeTheme.accent = Color(it) }
-        synchronized(this) {
-            if (current.showNotification == notificationOn) return
-            notificationOn = current.showNotification
-        }
-        if (current.showNotification) startEntryNotification() else stopEntryNotification()
+        entryPoints.apply(current)
     }
 
     fun open(context: Context?) {
@@ -123,50 +114,12 @@ internal class BugeyeHub(private val state: RuntimeState) {
         webTrail.addNavigation(url, phase)
     }
 
-    @SuppressLint("MissingPermission")
-    private fun startEntryNotification() {
-        val started = runCatching {
-            ContextCompat.startForegroundService(
-                application,
-                Intent(application, LauncherNotificationService::class.java),
-            )
-        }.isSuccess
-        if (started) return
-
-        runCatching {
-            NotificationManagerCompat.from(application)
-                .notify(LauncherNotification.NOTIFICATION_ID, LauncherNotification.build(application))
-        }.onFailure {
-            Log.d(TAG, "notification not posted: ${it.message}")
-        }
-    }
-
-    private fun stopEntryNotification() {
-        runCatching { application.stopService(Intent(application, LauncherNotificationService::class.java)) }
-        NotificationManagerCompat.from(application).cancel(LauncherNotification.NOTIFICATION_ID)
-    }
-
-    @SuppressLint("MissingPermission")
     private fun ensureEntryNotificationVisible() {
         if (!config.showNotification) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastVisibilityCheckAt < VISIBILITY_CHECK_INTERVAL_MS) return
         lastVisibilityCheckAt = now
-
-        // Active notifications can only be listed from API 23; older releases keep what was posted.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        val manager = ContextCompat.getSystemService(application, NotificationManager::class.java) ?: return
-        val alreadyShown = runCatching {
-            manager.activeNotifications.any { it.id == LauncherNotification.NOTIFICATION_ID }
-        }.getOrDefault(false)
-        if (alreadyShown) return
-
-        runCatching {
-            NotificationManagerCompat.from(application)
-                .notify(LauncherNotification.NOTIFICATION_ID, LauncherNotification.build(application))
-        }.onFailure {
-            Log.d(TAG, "notification re-post failed: ${it.message}")
-        }
+        LauncherNotification.repostIfMissing(application)
     }
 
     companion object {
@@ -174,7 +127,6 @@ internal class BugeyeHub(private val state: RuntimeState) {
         var instance: BugeyeHub? = null
             private set
 
-        private const val TAG = "Bugeye"
         private const val VISIBILITY_CHECK_INTERVAL_MS = 2_000L
     }
 }

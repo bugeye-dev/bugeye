@@ -287,6 +287,17 @@ class HarExporterTest {
     }
 
     @Test
+    fun anEncodedBinaryBodyCarriesItsReason() {
+        val entry = one(
+            exchange(1, responseHeaders = listOf("Content-Type" to "application/json"), responseBody = BodyCapture.Binary(3, "AQID", "encoded: br")),
+            masked = false,
+        )
+        val state = entry.getJSONObject("_bugeye").getJSONObject("responseBodyState")
+        assertEquals("binary", state.getString("state"))
+        assertEquals("encoded: br", state.getString("reason"))
+    }
+
+    @Test
     fun aPassthroughRuleAndARedirectHopAreWrittenToBugeye() {
         val call = exchange(
             1, mock = HttpExchange.MockRecord("rule-1", "Slow login", MockAction.PASSTHROUGH, 400), redirectHop = true,

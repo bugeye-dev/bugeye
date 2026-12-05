@@ -585,7 +585,7 @@ class BugeyeInterceptorTest {
 
     @Test
     fun aBinaryResponseOverTheLimitKeepsOnlyItsSize() {
-        val bytes = ByteArray(MAX_CAPTURED_BODY_BYTES.toInt() + 1) { 7 }
+        val bytes = ByteArray(MAX_CAPTURED_BODY_BYTES.toInt() + 1) { if (it % 100 == 0) 0 else 7 }
         server.enqueue(MockResponse.Builder().body(okio.Buffer().write(bytes)).addHeader("Content-Type", "application/octet-stream").build())
         val received = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.bytes() }
         assertEquals(bytes.size, received.size)
@@ -597,15 +597,169 @@ class BugeyeInterceptorTest {
         server.enqueue(MockResponse.Builder().build())
         server.enqueue(MockResponse.Builder().build())
         val type = "application/octet-stream".toMediaType()
-        val atLimit = ByteArray(MAX_CAPTURED_BODY_BYTES.toInt()) { 9 }
+        val atLimit = ByteArray(MAX_CAPTURED_BODY_BYTES.toInt()) { if (it % 100 == 0) 0 else 9 }
         client.newCall(Request.Builder().url(server.url("/a")).post(atLimit.toRequestBody(type)).build()).execute().close()
         assertEquals(BodyCapture.Binary(atLimit.size.toLong(), base64Of(atLimit)), host.exchanges[0].requestBody)
         assertArrayEquals(atLimit, server.takeRequest().body!!.toByteArray())
 
-        val over = ByteArray(atLimit.size + 1) { 9 }
+        val over = ByteArray(atLimit.size + 1) { if (it % 100 == 0) 0 else 9 }
         client.newCall(Request.Builder().url(server.url("/b")).post(over.toRequestBody(type)).build()).execute().close()
         assertEquals(BodyCapture.Binary(over.size.toLong(), null), host.exchanges[1].requestBody)
         assertEquals(over.size, server.takeRequest().body!!.size.toInt())
+    }
+
+    // ---- Text or binary by the spec rule ----
+
+    private fun serve(contentType: String?, body: ByteArray, vararg headers: Pair<String, String>) {
+        val builder = MockResponse.Builder().body(okio.Buffer().write(body))
+        if (contentType != null) builder.addHeader("Content-Type", contentType)
+        headers.forEach { (name, value) -> builder.addHeader(name, value) }
+        server.enqueue(builder.build())
+    }
+
+    private fun readResponse() {
+        client.newCall(Request.Builder().url(server.url("/")).header("Accept-Encoding", "gzip, deflate, br").build())
+            .execute().use { it.body.bytes() }
+    }
+
+    private fun gzipped(text: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(out).use { it.write(text.toByteArray()) }
+        return out.toByteArray()
+    }
+
+    @Test
+    fun jsonUnderAnUnlistedTypeNameIsText() {
+        val json = """{"AuthenticationResult":{"AccessToken":"abc"}}"""
+        serve("application/x-amz-json-1.1", json.toByteArray())
+        readResponse()
+        assertEquals(BodyCapture.Captured(json, json.length.toLong()), host.only().responseBody)
+    }
+
+    @Test
+    fun jsonServedAsOctetStreamIsTextByItsBytes() {
+        val json = """{"token":"abc"}"""
+        serve("application/octet-stream", json.toByteArray())
+        readResponse()
+        assertEquals(BodyCapture.Captured(json, json.length.toLong()), host.only().responseBody)
+    }
+
+    @Test
+    fun aBodyWithNoTypeIsTextByItsBytes() {
+        serve(null, "plain words".toByteArray())
+        readResponse()
+        assertEquals(BodyCapture.Captured("plain words", 11), host.only().responseBody)
+    }
+
+    @Test
+    fun aJwtTypeIsText() {
+        val jwt = "eyJhbGciOiJIUzI1NiJ9.e30.sig"
+        serve("application/jwt", jwt.toByteArray())
+        readResponse()
+        assertEquals(BodyCapture.Captured(jwt, jwt.length.toLong()), host.only().responseBody)
+    }
+
+    @Test
+    fun pngBytesAreBinary() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13)
+        serve("application/octet-stream", png)
+        readResponse()
+        assertEquals(BodyCapture.Binary(png.size.toLong(), base64Of(png)), host.only().responseBody)
+    }
+
+    @Test
+    fun aNulByteMakesTextBinary() {
+        val bytes = "ok\u0000ok".toByteArray()
+        serve("application/octet-stream", bytes)
+        readResponse()
+        assertEquals(BodyCapture.Binary(bytes.size.toLong(), base64Of(bytes)), host.only().responseBody)
+    }
+
+    @Test
+    fun aMultiByteCharacterCutByTheSniffWindowStillCountsAsText() {
+        // 'é' is two bytes; put its first byte as the last byte of the 8 KiB window.
+        val text = "a".repeat(SNIFF_BYTES - 1) + "é" + "b".repeat(100)
+        serve("application/octet-stream", text.toByteArray())
+        readResponse()
+        assertEquals(BodyCapture.Captured(text, text.toByteArray().size.toLong()), host.only().responseBody)
+    }
+
+    @Test
+    fun aGzippedBodyIsDecodedBeforeItIsCaptured() {
+        val json = """{"access_token":"abc"}"""
+        serve("application/json", gzipped(json), "Content-Encoding" to "gzip")
+        readResponse()
+        assertEquals(BodyCapture.Captured(json, json.length.toLong()), host.only().responseBody)
+    }
+
+    @Test
+    fun aGzippedBodyOfAnUnlistedTypeIsDecodedAndSniffed() {
+        val json = """{"access_token":"abc"}"""
+        serve("application/octet-stream", gzipped(json), "Content-Encoding" to "gzip")
+        readResponse()
+        assertEquals(BodyCapture.Captured(json, json.length.toLong()), host.only().responseBody)
+    }
+
+    @Test
+    fun aDeflatedBodyIsDecoded() {
+        val json = """{"a":1}"""
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.DeflaterOutputStream(out).use { it.write(json.toByteArray()) }
+        serve("application/json", out.toByteArray(), "Content-Encoding" to "deflate")
+        readResponse()
+        assertEquals(BodyCapture.Captured(json, json.length.toLong()), host.only().responseBody)
+    }
+
+    @Test
+    fun aBodyInAnotherEncodingIsBinaryWithTheReason() {
+        val bytes = byteArrayOf(0x1b, 0x2a, 0x00, 0x7f)
+        serve("application/json", bytes, "Content-Encoding" to "br")
+        readResponse()
+        assertEquals(BodyCapture.Binary(bytes.size.toLong(), base64Of(bytes), "encoded: br"), host.only().responseBody)
+    }
+
+    @Test
+    fun aBodyThatClaimsGzipButIsNotIsBinaryWithTheReason() {
+        serve("application/json", "not gzip".toByteArray(), "Content-Encoding" to "gzip")
+        readResponse()
+        val body = host.only().responseBody as BodyCapture.Binary
+        assertEquals("encoded: gzip", body.reason)
+    }
+
+    @Test
+    fun aGzippedBodyThatInflatesPastTheLimitIsTruncatedText() {
+        val text = "x".repeat(MAX_CAPTURED_BODY_BYTES.toInt() + 5_000)
+        serve("text/plain", gzipped(text), "Content-Encoding" to "gzip")
+        readResponse()
+        val body = host.only().responseBody as BodyCapture.Truncated
+        assertEquals(MAX_CAPTURED_BODY_BYTES.toInt(), body.content.length)
+        assertTrue(body.byteCount > MAX_CAPTURED_BODY_BYTES)
+    }
+
+    @Test
+    fun aGzippedRequestBodyIsDecodedToo() {
+        server.enqueue(MockResponse.Builder().build())
+        val json = """{"password":"p"}"""
+        val body = gzipped(json).toRequestBody("application/octet-stream".toMediaType())
+        client.newCall(Request.Builder().url(server.url("/")).header("Content-Encoding", "gzip").post(body).build()).execute().close()
+        assertEquals(BodyCapture.Captured(json, json.length.toLong()), host.only().requestBody)
+    }
+
+    @Test
+    fun jsonRequestUnderAnUnlistedTypeIsText() {
+        server.enqueue(MockResponse.Builder().build())
+        val body = """{"a":1}""".toRequestBody("application/x-amz-json-1.1".toMediaType())
+        client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
+        assertEquals(BodyCapture.Captured("""{"a":1}""", 7), host.only().requestBody)
+    }
+
+    @Test
+    fun aMockedJsonBodyUnderAnUnlistedTypeIsText() {
+        host.mock = MockOutcome.Respond(
+            200, listOf("Content-Type" to "application/octet-stream"), okio.Buffer().writeUtf8("""{"a":1}""").readByteString().base64(), 0,
+        )
+        client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.bytes() }
+        assertEquals(BodyCapture.Captured("""{"a":1}""", 7), host.only().responseBody)
     }
 
     // ---- Mock identity ----

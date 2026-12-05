@@ -21,41 +21,23 @@ import okio.buffer
  */
 internal const val MAX_CAPTURED_BODY_BYTES = 1L * 1024 * 1024 // 1 MiB
 
-/** The capture of a non-text body of [totalBytes] bytes of which [copied] holds the first part. */
-private fun binaryCapture(copied: Buffer, totalBytes: Long): BodyCapture.Binary =
-    // okio's encoder works on every API level; java.util.Base64 would need API 26.
-    BodyCapture.Binary(totalBytes, if (totalBytes <= MAX_CAPTURED_BODY_BYTES) copied.snapshot().base64() else null)
-
-/** Whether a body should be kept as text. */
-internal enum class BodyKind { TEXT, BINARY, UNKNOWN }
-
-/** Classifies a body by its `Content-Type`; a missing type is [BodyKind.UNKNOWN]. */
-internal fun MediaType?.bodyKind(): BodyKind {
-    if (this == null) return BodyKind.UNKNOWN
+/** Whether the `Content-Type` names text. Any other type, or none, is decided by looking at the bytes. */
+internal fun MediaType?.isTextType(): Boolean {
+    if (this == null) return false
     val subtype = subtype.lowercase()
-    val textual = type.equals("text", ignoreCase = true) ||
-        subtype == "json" || subtype.endsWith("+json") ||
-        subtype == "xml" || subtype.endsWith("+xml") ||
-        subtype in TEXT_SUBTYPES
-    return if (textual) BodyKind.TEXT else BodyKind.BINARY
+    return type.equals("text", ignoreCase = true) ||
+        subtype == "x-www-form-urlencoded" ||
+        TEXT_SUBTYPE_WORDS.any { it in subtype }
 }
 
-private val TEXT_SUBTYPES = setOf(
-    "x-www-form-urlencoded",
-    "javascript",
-    "x-javascript",
-    "graphql",
-    "ndjson",
-    "x-ndjson",
-    "jsonl",
-    "event-stream",
-)
+private val TEXT_SUBTYPE_WORDS = listOf("json", "xml", "javascript", "graphql", "ndjson", "event-stream", "jwt")
 
 internal fun MediaType?.charsetOrUtf8(): Charset = this?.charset() ?: Charsets.UTF_8
 
 /**
  * A [ResponseBody] that hands every byte to the app exactly as it arrives and, on the side, keeps
- * a copy of the first [MAX_CAPTURED_BODY_BYTES] (text, or binary kept as base64 when it fits). Nothing is read ahead, so streams such as
+ * a copy of the first [MAX_CAPTURED_BODY_BYTES], which [captureBody] turns into text or binary once the
+ * body ends. Nothing is read ahead, so streams such as
  * server-sent events are delivered with no added latency.
  *
  * [onFinished] is called once: at end of stream with the full capture, when the app closes the
@@ -64,7 +46,7 @@ internal fun MediaType?.charsetOrUtf8(): Charset = this?.charset() ?: Charsets.U
  */
 internal class TeeResponseBody(
     private val delegate: ResponseBody,
-    private val kind: BodyKind,
+    private val contentEncoding: String?,
     private val onFinished: (BodyCapture, IOException?) -> Unit,
 ) : ResponseBody() {
 
@@ -147,19 +129,8 @@ internal class TeeResponseBody(
         runCatching { onFinished(capture, failure) }
     }
 
-    private fun toCapture(complete: Boolean): BodyCapture {
-        val binary = kind == BodyKind.BINARY ||
-            (kind == BodyKind.UNKNOWN && copied.indexOf(0) >= 0)
-        if (binary) {
-            return if (complete) binaryCapture(copied, totalBytes) else BodyCapture.Incomplete("", totalBytes)
-        }
-        val content = copied.snapshot().string(delegate.contentType().charsetOrUtf8())
-        return when {
-            !complete -> BodyCapture.Incomplete(content, totalBytes)
-            totalBytes > MAX_CAPTURED_BODY_BYTES -> BodyCapture.Truncated(content, totalBytes)
-            else -> BodyCapture.Captured(content, totalBytes)
-        }
-    }
+    private fun toCapture(complete: Boolean): BodyCapture =
+        captureBody(copied.snapshot().toByteArray(), totalBytes, complete, delegate.contentType(), contentEncoding)
 }
 
 private const val CLOSE_PROBE_MILLIS = 100L
@@ -167,13 +138,13 @@ private const val CLOSE_PROBE_MILLIS = 100L
 /**
  * A [RequestBody] that writes the real body once, straight to OkHttp's sink, and keeps a copy of
  * the first [MAX_CAPTURED_BODY_BYTES] on the side. Everything else about the body (type, length,
- * one-shot and duplex flags) is the delegate's. The capture can be read after the call. A [kind] of
- * [BodyKind.BINARY] is kept as base64 when it fits; [unsent] is what [capture] reports while the body
- * has not been written.
+ * one-shot and duplex flags) is the delegate's. The capture can be read after the call. [unsent] is
+ * what [capture] reports while the body has not been written; [contentEncoding] is the request's
+ * own `Content-Encoding`, if the app set one.
  */
 internal class TeeRequestBody(
     private val delegate: RequestBody,
-    private val kind: BodyKind = BodyKind.TEXT,
+    private val contentEncoding: String? = null,
     private val unsent: BodyCapture = BodyCapture.NotReadable("not sent"),
 ) : RequestBody() {
 
@@ -226,15 +197,7 @@ internal class TeeRequestBody(
     fun capture(): BodyCapture = synchronized(lock) {
         if (phase == Phase.NOT_STARTED) return unsent
         runCatching {
-            if (kind == BodyKind.BINARY) {
-                return if (phase == Phase.DONE) binaryCapture(copied, totalBytes) else BodyCapture.Incomplete("", totalBytes)
-            }
-            val content = copied.snapshot().string(delegate.contentType().charsetOrUtf8())
-            when {
-                phase != Phase.DONE -> BodyCapture.Incomplete(content, totalBytes)
-                totalBytes > MAX_CAPTURED_BODY_BYTES -> BodyCapture.Truncated(content, totalBytes)
-                else -> BodyCapture.Captured(content, totalBytes)
-            }
+            captureBody(copied.snapshot().toByteArray(), totalBytes, phase == Phase.DONE, delegate.contentType(), contentEncoding)
         }.getOrElse { BodyCapture.NotReadable(it::class.java.simpleName) }
     }
 }

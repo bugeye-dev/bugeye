@@ -7,7 +7,7 @@ import dev.bugeye.network.HttpExchange
 
 /**
  * Bounded in-memory buffer of captured calls, newest first, held to a memory budget: at most
- * [capacity] calls and [byteBudget] characters of captured body text in total. When either is
+ * [capacity] calls and [byteBudget] characters of captured body text and base64 in total. When either is
  * exceeded the oldest calls go first (the newest call is always kept).
  *
  * Deliberately not persisted: traffic history is only useful within a session, and keeping it in
@@ -69,12 +69,13 @@ internal class TrafficLog(
     }
 }
 
-/** Characters of body text this call keeps in memory; truncated bodies count what is kept. */
+/** Characters of body text and base64 this call keeps in memory; truncated bodies count what is kept. */
 private fun HttpExchange.heldBodyChars(): Long = requestBody.heldChars() + responseBody.heldChars()
 
 private fun HttpExchange.BodyCapture.heldChars(): Long = when (this) {
     is HttpExchange.BodyCapture.Captured -> content.length.toLong()
     is HttpExchange.BodyCapture.Truncated -> content.length.toLong()
     is HttpExchange.BodyCapture.Incomplete -> content.length.toLong()
+    is HttpExchange.BodyCapture.Binary -> base64?.length?.toLong() ?: 0L
     else -> 0L
 }

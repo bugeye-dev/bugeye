@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.export.ExportSharing
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.CaptionText
@@ -44,6 +46,7 @@ import dev.bugeye.runtime.theme.VGap
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ExchangeDetailScreen(
@@ -62,6 +65,15 @@ internal fun ExchangeDetailScreen(
 
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val shareBinary: (String, ByteArray) -> Unit = { label, bytes ->
+        scope.launch {
+            val name = label.lowercase(Locale.ROOT).replace(' ', '-') + ".bin"
+            ExportSharing.share(context, name, bytes, "application/octet-stream")?.let {
+                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val copy: (String, String) -> Unit = { label, value ->
         clipboard.setText(AnnotatedString(value))
         Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
@@ -124,7 +136,7 @@ internal fun ExchangeDetailScreen(
                     action = headerCopyAction(exchange.requestHeaders, "Request headers", copy),
                 ) { HeaderList(exchange.requestHeaders) }
                 Section("Request body") {
-                    PayloadViewer(exchange.requestBody, "Request body", exchange.requestHeader("content-type"), copy)
+                    PayloadViewer(exchange.requestBody, "Request body", exchange.requestHeader("content-type"), copy, shareBinary)
                 }
             } else {
                 Section(
@@ -132,7 +144,7 @@ internal fun ExchangeDetailScreen(
                     action = headerCopyAction(exchange.responseHeaders, "Response headers", copy),
                 ) { HeaderList(exchange.responseHeaders) }
                 Section("Response body") {
-                    PayloadViewer(exchange.responseBody, "Response body", exchange.responseHeader("content-type"), copy)
+                    PayloadViewer(exchange.responseBody, "Response body", exchange.responseHeader("content-type"), copy, shareBinary)
                 }
             }
             VGap.H24()

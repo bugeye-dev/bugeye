@@ -121,7 +121,7 @@ class HarExporterTest {
 
     @Test
     fun aBinaryBodyKeepsItsSizeButNoText() {
-        // A binary body keeps its size, not its bytes.
+        // This one is over the capture limit: its size is kept, not its bytes.
         val entry = one(ExportFixtures.exchanges().first { it.id == 6L })
         val content = entry.getJSONObject("response").getJSONObject("content")
         assertEquals(2_048, content.getInt("size"))
@@ -227,6 +227,53 @@ class HarExporterTest {
     @Test
     fun theTextIsValidJson() {
         JSONObject(HarExporter(true, "1").text(ExportFixtures.exchanges()))
+    }
+
+    @Test
+    fun aKeptBinaryResponseIsBase64InContent() {
+        val entry = one(
+            exchange(
+                1, responseHeaders = listOf("Content-Type" to "image/png"),
+                responseBody = BodyCapture.Binary(3, "AQID"),
+            ),
+        )
+        val content = entry.getJSONObject("response").getJSONObject("content")
+        assertEquals("AQID", content.getString("text"))
+        assertEquals("base64", content.getString("encoding"))
+        assertEquals(3, content.getInt("size"))
+        val state = entry.getJSONObject("_bugeye").getJSONObject("responseBodyState")
+        assertEquals("binary", state.getString("state"))
+        assertFalse(state.has("reason"))
+    }
+
+    @Test
+    fun aKeptBinaryRequestIsBase64InPostData() {
+        val entry = one(
+            exchange(
+                1, method = "POST", requestHeaders = listOf("Content-Type" to "application/octet-stream"),
+                requestBody = BodyCapture.Binary(3, "AQID"),
+            ),
+        )
+        val post = entry.getJSONObject("request").getJSONObject("postData")
+        assertEquals("AQID", post.getString("text"))
+        assertEquals("base64", post.getString("_encoding"))
+        assertEquals("application/octet-stream", post.getString("mimeType"))
+    }
+
+    @Test
+    fun aBinaryBodyOverTheLimitHasNoTextAndSaysWhy() {
+        val entry = one(
+            exchange(
+                1, method = "POST", requestBody = BodyCapture.Binary(2_000_000),
+                responseBody = BodyCapture.Binary(2_000_000),
+            ),
+        )
+        assertFalse(entry.getJSONObject("request").has("postData"))
+        val content = entry.getJSONObject("response").getJSONObject("content")
+        assertFalse(content.has("text"))
+        assertFalse(content.has("encoding"))
+        assertEquals(2_000_000, content.getInt("size"))
+        assertTrue(entry.getJSONObject("_bugeye").getJSONObject("responseBodyState").has("reason"))
     }
 
     @Test

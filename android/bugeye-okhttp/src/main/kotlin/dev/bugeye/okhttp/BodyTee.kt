@@ -15,8 +15,16 @@ import okio.ForwardingSink
 import okio.ForwardingSource
 import okio.buffer
 
-/** Bodies above this are cut off in the capture; the app always receives them whole. */
-internal const val MAX_CAPTURED_BODY_BYTES = 1L * 1024 * 1024 // 1 MB
+/**
+ * Bodies above this are cut off in the capture; the app always receives them whole. A binary body
+ * is kept, as base64, only when it is no larger than this.
+ */
+internal const val MAX_CAPTURED_BODY_BYTES = 1L * 1024 * 1024 // 1 MiB
+
+/** The capture of a non-text body of [totalBytes] bytes of which [copied] holds the first part. */
+private fun binaryCapture(copied: Buffer, totalBytes: Long): BodyCapture.Binary =
+    // okio's encoder works on every API level; java.util.Base64 would need API 26.
+    BodyCapture.Binary(totalBytes, if (totalBytes <= MAX_CAPTURED_BODY_BYTES) copied.snapshot().base64() else null)
 
 /** Whether a body should be kept as text. */
 internal enum class BodyKind { TEXT, BINARY, UNKNOWN }
@@ -47,7 +55,7 @@ internal fun MediaType?.charsetOrUtf8(): Charset = this?.charset() ?: Charsets.U
 
 /**
  * A [ResponseBody] that hands every byte to the app exactly as it arrives and, on the side, keeps
- * a copy of the first [MAX_CAPTURED_BODY_BYTES] of text. Nothing is read ahead, so streams such as
+ * a copy of the first [MAX_CAPTURED_BODY_BYTES] (text, or binary kept as base64 when it fits). Nothing is read ahead, so streams such as
  * server-sent events are delivered with no added latency.
  *
  * [onFinished] is called once: at end of stream with the full capture, when the app closes the
@@ -121,7 +129,7 @@ internal class TeeResponseBody(
         synchronized(lock) {
             totalBytes += read
             val room = MAX_CAPTURED_BODY_BYTES - copied.size
-            if (kind != BodyKind.BINARY && room > 0) {
+            if (room > 0) {
                 sink.copyTo(copied, sink.size - read, minOf(read, room))
             }
         }
@@ -143,7 +151,7 @@ internal class TeeResponseBody(
         val binary = kind == BodyKind.BINARY ||
             (kind == BodyKind.UNKNOWN && copied.indexOf(0) >= 0)
         if (binary) {
-            return if (complete) BodyCapture.Binary(totalBytes) else BodyCapture.Incomplete("", totalBytes)
+            return if (complete) binaryCapture(copied, totalBytes) else BodyCapture.Incomplete("", totalBytes)
         }
         val content = copied.snapshot().string(delegate.contentType().charsetOrUtf8())
         return when {
@@ -159,9 +167,15 @@ private const val CLOSE_PROBE_MILLIS = 100L
 /**
  * A [RequestBody] that writes the real body once, straight to OkHttp's sink, and keeps a copy of
  * the first [MAX_CAPTURED_BODY_BYTES] on the side. Everything else about the body (type, length,
- * one-shot and duplex flags) is the delegate's. The capture can be read after the call.
+ * one-shot and duplex flags) is the delegate's. The capture can be read after the call. A [kind] of
+ * [BodyKind.BINARY] is kept as base64 when it fits; [unsent] is what [capture] reports while the body
+ * has not been written.
  */
-internal class TeeRequestBody(private val delegate: RequestBody) : RequestBody() {
+internal class TeeRequestBody(
+    private val delegate: RequestBody,
+    private val kind: BodyKind = BodyKind.TEXT,
+    private val unsent: BodyCapture = BodyCapture.NotReadable("not sent"),
+) : RequestBody() {
 
     private enum class Phase { NOT_STARTED, WRITING, DONE, FAILED }
 
@@ -208,10 +222,13 @@ internal class TeeRequestBody(private val delegate: RequestBody) : RequestBody()
         synchronized(lock) { phase = Phase.DONE }
     }
 
-    /** What was captured so far; `NotReadable("not sent")` if the body was never written. */
+    /** What was captured so far; [unsent] if the body was never written. */
     fun capture(): BodyCapture = synchronized(lock) {
-        if (phase == Phase.NOT_STARTED) return BodyCapture.NotReadable("not sent")
+        if (phase == Phase.NOT_STARTED) return unsent
         runCatching {
+            if (kind == BodyKind.BINARY) {
+                return if (phase == Phase.DONE) binaryCapture(copied, totalBytes) else BodyCapture.Incomplete("", totalBytes)
+            }
             val content = copied.snapshot().string(delegate.contentType().charsetOrUtf8())
             when {
                 phase != Phase.DONE -> BodyCapture.Incomplete(content, totalBytes)

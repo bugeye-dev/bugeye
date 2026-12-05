@@ -2,9 +2,16 @@ import XCTest
 @testable import Bugeye
 
 extension XCTestCase {
-    /// Waits until everything queued on Bugeye's I/O queue has run and its results reached the main queue.
+    /// Waits until everything queued on Bugeye's I/O queue has run, including the writes it queued
+    /// while running, and its results reached the main queue.
     func settle() {
         BugeyeStorage.flush()
+        BugeyeStorage.flush()
+        drainMain()
+    }
+
+    /// Waits until the main queue has run everything queued on it so far.
+    func drainMain() {
         let drained = expectation(description: "main queue drained")
         DispatchQueue.main.async { drained.fulfill() }
         wait(for: [drained], timeout: 5)

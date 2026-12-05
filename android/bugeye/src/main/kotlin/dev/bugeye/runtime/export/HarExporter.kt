@@ -91,7 +91,7 @@ internal class HarExporter(
             .put("headersSize", -1)
             .put("bodySize", bodySize(exchange.requestBody))
         val text = bodyText(exchange.requestBody, contentType)
-        val binary = (exchange.requestBody as? BodyCapture.Binary)?.base64
+        val binary = (maskedBinary(exchange.requestBody, contentType) as? BodyCapture.Binary)?.base64
         if (text != null) {
             request.put("postData", JSONObject().put("mimeType", contentType.orEmpty()).put("text", text))
         } else if (binary != null) {
@@ -125,7 +125,7 @@ internal class HarExporter(
             .put("size", maxOf(0L, bodySize(exchange.responseBody)))
             .put("mimeType", contentType ?: "x-unknown")
         bodyText(exchange.responseBody, contentType)?.let { content.put("text", it) }
-        (exchange.responseBody as? BodyCapture.Binary)?.base64?.let { content.put("text", it).put("encoding", "base64") }
+        (maskedBinary(exchange.responseBody, contentType) as? BodyCapture.Binary)?.base64?.let { content.put("text", it).put("encoding", "base64") }
         val location = headerValue(headers, "Location").orEmpty()
         return JSONObject()
             .put("status", exchange.responseCode ?: 0)
@@ -210,6 +210,10 @@ internal class HarExporter(
         }
         return if (masked) Redactor.maskBody(text, contentType) else text
     }
+
+    /** A binary body as it is exported: when masked, text inside it is masked and an encoded one loses its bytes. */
+    private fun maskedBinary(body: BodyCapture, contentType: String?): BodyCapture =
+        if (masked) Redactor.maskCapture(body, contentType) else body
 
     /** Headers in order, sensitive values masked when exporting masked. */
     private fun pairs(list: List<Pair<String, String>>): List<Pair<String, String>> =

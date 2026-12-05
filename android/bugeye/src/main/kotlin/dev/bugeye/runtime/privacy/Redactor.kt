@@ -2,7 +2,11 @@ package dev.bugeye.runtime.privacy
 
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.persist.Base64Codec
 import java.net.URLDecoder
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -165,12 +169,26 @@ internal object Redactor {
         return maskStringPairs(text)
     }
 
-    /** A capture with its text masked; captures without text come back as they are. */
+    /**
+     * A capture with its text masked; captures without text come back as they are. A binary body
+     * whose bytes are valid UTF-8 is masked as text and kept as base64. One still in a content
+     * encoding can not be read, so only its size is kept.
+     */
     fun maskCapture(body: BodyCapture, contentType: String?): BodyCapture = when (body) {
         is BodyCapture.Captured -> body.copy(content = maskBody(body.content, contentType))
         is BodyCapture.Truncated -> body.copy(content = maskBody(body.content, contentType))
         is BodyCapture.Incomplete -> body.copy(content = maskBody(body.content, contentType))
+        is BodyCapture.Binary -> maskBinary(body, contentType)
         else -> body
+    }
+
+    private fun maskBinary(body: BodyCapture.Binary, contentType: String?): BodyCapture.Binary {
+        val base64 = body.base64 ?: return body
+        if (body.reason != null) return body.copy(base64 = null)
+        val original = Base64Codec.decode(base64) ?: return body
+        val text = strictUtf8(original) ?: return body
+        val masked = maskBody(text, contentType)
+        return if (masked == text) body else body.copy(base64 = Base64Codec.encode(masked.toByteArray(Charsets.UTF_8)))
     }
 
     /** [maskBody] for the JSON documents only; null when [body] is not a parseable JSON object or array. */
@@ -297,6 +315,17 @@ internal object Redactor {
         } catch (_: IllegalArgumentException) {
             value
         }
+}
+
+/** [bytes] as text, or null when they are not valid UTF-8. */
+internal fun strictUtf8(bytes: ByteArray): String? = try {
+    Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes))
+        .toString()
+} catch (_: CharacterCodingException) {
+    null
 }
 
 /** Replaces the value of every sensitive key in valid JSON, leaving every other character alone. */

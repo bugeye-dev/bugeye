@@ -6,6 +6,8 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
     // WKWebView holds its delegate weakly, so an associated object keeps the proxy alive.
     private static var retainKey: UInt8 = 0
 
+    /// The visit this web view owns; set on its first main-frame load.
+    private(set) var visitId: UUID?
     private weak var host: WKNavigationDelegate?
     private let store: WebTrail
 
@@ -30,9 +32,17 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
         return super.forwardingTarget(for: selector)
     }
 
-    private func record(_ url: URL?, _ phase: NavigationPhase) {
-        guard let url, let id = store.sessions.first?.id else { return }
-        store.navigation(url.absoluteString, phase: phase, for: id)
+    static func visitId(of webView: WKWebView?) -> UUID? {
+        guard let webView else { return nil }
+        return (objc_getAssociatedObject(webView, &retainKey) as? TrackingNavigationDelegate)?.visitId
+    }
+
+    // Only main-frame callers pass opens: true, so a frame's own load never starts a visit.
+    private func record(_ url: URL?, _ phase: NavigationPhase, opens: Bool = true) {
+        guard let url else { return }
+        if visitId == nil, opens { visitId = store.claimOrOpen(requestedURL: url) }
+        guard let visitId else { return }
+        store.navigation(url.absoluteString, phase: phase, for: visitId)
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -66,7 +76,11 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
         let answer: (WKNavigationActionPolicy, WKWebpagePreferences) -> Void = { [weak self] policy, preferences in
             guard !answered else { return }
             answered = true
-            if policy == .cancel { self?.record(navigationAction.request.url, .blocked) }
+            if policy == .cancel {
+                self?.record(
+                    navigationAction.request.url, .blocked,
+                    opens: navigationAction.targetFrame?.isMainFrame == true)
+            }
             decisionHandler(policy, preferences)
         }
         guard let host else { return answer(.allow, preferences) }

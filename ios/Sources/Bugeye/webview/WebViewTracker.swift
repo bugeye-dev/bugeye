@@ -37,7 +37,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         sessionId = store.startSession(requestedURL: url, authToken: authToken, attributes: attributes)
     }
 
-    /// Records the web view's navigations on the latest visit and forwards every delegate call.
+    /// Records the web view's navigations on its own visit and forwards every delegate call.
     /// Pass the app's delegate here, not to `webView.navigationDelegate`, which this replaces.
     public static func track(_ webView: WKWebView, navigationDelegate: WKNavigationDelegate? = nil) {
         track(webView, navigationDelegate: navigationDelegate, store: .shared)
@@ -61,6 +61,7 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
     public func userContentController(
         _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
     ) {
+        let sessionId = TrackingNavigationDelegate.visitId(of: message.webView) ?? sessionId
         guard let sessionId, let body = message.body as? [String: Any],
             let operation = (body["op"] as? String).flatMap(StorageOperation.init(rawValue:))
         else {

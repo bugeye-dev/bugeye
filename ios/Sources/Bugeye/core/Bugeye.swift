@@ -19,6 +19,9 @@ public enum Bugeye {
     /// The version of this build of Bugeye. Written into every exported session.
     public static let version = "0.1.0"
 
+    /// True once `install` has started Bugeye; false before it and in a build that refused to run.
+    public static var isInstalled: Bool { BugeyeHub.isInstalled }
+
     // MARK: - Lifecycle
 
     /// Starts every capture source and registers the entry points (floating bubble, shake,
@@ -155,6 +158,12 @@ public enum Bugeye {
     public static func isEnabled(_ key: String) -> Bool {
         guard BugeyeHub.isAllowedInThisBuild else { return BugeyeHub.refusedDefault(for: key) }
         return FlagBoard.shared.isEnabled(key)
+    }
+
+    /// Calls `listener` on the main queue each time a flag is toggled or reset. Cancel the result to stop.
+    public static func addFlagsListener(_ listener: @escaping () -> Void) -> FlagsObservation {
+        guard BugeyeHub.isAllowedInThisBuild else { return FlagsObservation { } }
+        return FlagBoard.shared.addListener(listener)
     }
 
     /// Sets a flag from code.

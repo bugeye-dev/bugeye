@@ -1,0 +1,102 @@
+import UIKit
+import Combine
+
+final class PerfOverlay {
+    static let shared = PerfOverlay()
+    private static let enabledKey = "bugeye.performanceHUD"
+    /// Queried by UI tests.
+    static let accessibilityIdentifier = "PerfOverlay"
+
+    private var window: BubbleWindow?
+    private var label: UILabel?
+    private var subscription: AnyCancellable?
+
+    private init() {}
+
+    var isEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.enabledKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.enabledKey)
+            if newValue {
+                show()
+            } else {
+                hide()
+            }
+        }
+    }
+
+    /// At launch: brings the HUD back if it was left on.
+    func restoreOnFirstActiveScene() {
+        guard isEnabled else { return }
+        OverlayPresenter.shared.onFirstActiveScene { [weak self] _ in self?.show() }
+    }
+
+    private func show() {
+        guard window == nil,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive }) else { return }
+
+        let label = UILabel()
+        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        label.textColor = .white
+        label.textAlignment = .center
+        label.backgroundColor = UIColor(white: 0.05, alpha: 0.82)
+        label.layer.cornerRadius = 9
+        label.layer.masksToBounds = true
+        label.isUserInteractionEnabled = true
+        label.isAccessibilityElement = true
+        label.accessibilityIdentifier = Self.accessibilityIdentifier
+        label.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openTools)))
+
+        let container = UIViewController()
+        container.view.backgroundColor = .clear
+        container.view.addSubview(label)
+
+        let overlay = BubbleWindow(windowScene: scene)
+        overlay.windowLevel = .statusBar
+        overlay.backgroundColor = .clear
+        overlay.rootViewController = container
+        overlay.isHidden = false
+
+        self.window = overlay
+        self.label = label
+        render(nil)
+
+        let monitor = PerfMonitor.shared
+        monitor.acquire()
+        subscription = monitor.$history
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] history in self?.render(history.last) }
+    }
+
+    private func hide() {
+        guard window != nil else { return }
+        subscription = nil
+        PerfMonitor.shared.release()
+        window?.isHidden = true
+        window = nil
+        label = nil
+    }
+
+    private func render(_ sample: PerfMonitor.Sample?) {
+        guard let label, let window, let scene = window.windowScene else { return }
+        if let sample {
+            let fps = sample.fps.map { " · \($0) fps" } ?? ""
+            label.text = String(format: "CPU %.0f%% · %.0f MB", sample.cpu, sample.footprintMB) + fps
+            let struggling = sample.cpu > 90 || (sample.fps ?? 60) < 45
+            label.textColor = struggling ? UIColor.orange : .white
+        } else {
+            label.text = "CPU –  · – MB"
+        }
+        // Top center, just under the status bar; resized to the text each second.
+        let size = CGSize(width: label.intrinsicContentSize.width + 16, height: 18)
+        let top = scene.statusBarManager?.statusBarFrame.height ?? 44
+        let bounds = scene.coordinateSpace.bounds
+        window.frame = CGRect(x: (bounds.width - size.width) / 2, y: top, width: size.width, height: size.height)
+        label.frame = CGRect(origin: .zero, size: size)
+    }
+
+    @objc private func openTools() {
+        OverlayPresenter.shared.show()
+    }
+}

@@ -1,0 +1,215 @@
+import SwiftUI
+import UIKit
+
+struct MethodBadge: View {
+    let method: String
+
+    var body: some View {
+        Text(method)
+            .font(.caption2.weight(.bold))
+            .foregroundColor(BugeyeTheme.textPrimary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(BugeyeTheme.surfaceRaised)
+            .cornerRadius(4)
+            .frame(width: 52)
+    }
+}
+
+struct EmptyState: View {
+    let systemImage: String
+    let title: String
+    let message: String
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Spacer()
+            Image(systemName: systemImage)
+                .font(.largeTitle)
+                .foregroundColor(BugeyeTheme.textSecondary)
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(BugeyeTheme.textPrimary)
+            Text(message)
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .foregroundColor(BugeyeTheme.textSecondary)
+            Spacer()
+        }
+        .padding(.horizontal, 32)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// A coloured note above a section, e.g. "Served by a mock rule — never reached the network."
+struct Banner: View {
+    let text: String
+    var color: Color = BugeyeTheme.warning
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundColor(color)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(color.opacity(0.12))
+            .cornerRadius(8)
+    }
+}
+
+struct SearchField: View {
+    @Binding var text: String
+    let placeholder: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundColor(BugeyeTheme.textSecondary)
+            TextField("", text: $text)
+                .placeholder(shown: text.isEmpty, text: placeholder)
+                .foregroundColor(BugeyeTheme.textPrimary)
+                .tint(BugeyeTheme.accent)
+                .autocapitalization(.none)
+                .disableAutocorrection(true)
+                .accessibilityIdentifier("bugeye.search")
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                }
+            }
+        }
+        .padding(10)
+        .background(BugeyeTheme.surface)
+        .cornerRadius(10)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+}
+
+struct SectionTitle: View {
+    let title: String
+
+    init(_ title: String) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title.uppercased())
+            .font(.caption2.weight(.semibold))
+            .foregroundColor(BugeyeTheme.textSecondary)
+            .padding(.top, 4)
+    }
+}
+
+/// `key  value` rows in one card; long values wrap, everything is selectable.
+struct KeyValueList: View {
+    let pairs: [(key: String, value: String)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(pairs.enumerated()), id: \.offset) { _, pair in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(pair.key)
+                        .font(.caption.weight(.semibold).monospaced())
+                        .foregroundColor(BugeyeTheme.accent)
+                    Text(pair.value.isEmpty ? "\"\"" : pair.value)
+                        .font(.caption.monospaced())
+                        .foregroundColor(BugeyeTheme.textPrimary)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(BugeyeTheme.surface)
+        .cornerRadius(8)
+    }
+}
+
+/// Hosts a detail screen inside a full-screen cover with its own navigation bar and a Back
+/// button. Lists that receive live data present details this way rather than pushing them: a
+/// rebuilt row tears down an active NavigationLink and pops the screen mid-inspection.
+struct CoverNavigation<Content: View>: View {
+    let onBack: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        NavigationView {
+            content()
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button("Back", action: onBack)
+                            .foregroundColor(BugeyeTheme.accent)
+                    }
+                }
+        }
+        .navigationViewStyle(.stack)
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct Toast: ViewModifier {
+    @Binding var text: String?
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            if let text {
+                Text(text)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(BugeyeTheme.accent)
+                    .cornerRadius(18)
+                    .padding(.bottom, 24)
+                    .id(text)
+                    .onAppear {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                            withAnimation { self.text = nil }
+                        }
+                    }
+            }
+        }
+    }
+}
+
+extension View {
+    /// A short confirmation pill at the bottom ("Copied"). Set the binding to show it; it clears itself.
+    func bugeyeToast(_ text: Binding<String?>) -> some View {
+        modifier(Toast(text: text))
+    }
+
+    /// Background and title for a screen pushed from the Bugeye home.
+    func bugeyeScreen(title: String) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(BugeyeTheme.background.ignoresSafeArea())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+extension View {
+    /// iOS 15-compatible placeholder with an explicit colour — placeholders on custom dark
+    /// surfaces otherwise inherit theme colours and can render invisible (see `bugeyeScreen`).
+    func placeholder(shown: Bool, text: String) -> some View {
+        overlay(alignment: .leading) {
+            if shown {
+                Text(text)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+extension View {
+    func bugeyeCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(BugeyeTheme.surface)
+            .cornerRadius(12)
+    }
+}

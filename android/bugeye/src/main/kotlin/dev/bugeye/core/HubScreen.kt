@@ -1,0 +1,317 @@
+package dev.bugeye.core
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import dev.bugeye.crashes.CrashDetailScreen
+import dev.bugeye.crashes.CrashesList
+import dev.bugeye.events.EventDetailScreen
+import dev.bugeye.events.EventsList
+import dev.bugeye.events.GlobalPropertiesScreen
+import dev.bugeye.flags.FlagsScreen
+import dev.bugeye.links.LinkLauncherScreen
+import dev.bugeye.mocking.MockEditorScreen
+import dev.bugeye.mocking.MockListScreen
+import dev.bugeye.network.ExchangeDetailScreen
+import dev.bugeye.network.TrafficListScreen
+import dev.bugeye.startup.LaunchStatsScreen
+import dev.bugeye.storage.PrefsEditorScreen
+import dev.bugeye.theme.BodyText
+import dev.bugeye.theme.CaptionText
+import dev.bugeye.theme.BugeyeTheme
+import dev.bugeye.theme.HeadlineText
+import dev.bugeye.theme.PillTabRow
+import dev.bugeye.theme.TitleText
+import dev.bugeye.theme.VGap
+import dev.bugeye.webview.WebTrailScreen
+import dev.bugeye.webview.WebVisitDetailScreen
+
+/**
+ * Landing screen plus the minimal routing the tools need. Deliberately a local state machine
+ * rather than a nav library: this UI never leaves the Bugeye activity.
+ */
+@Composable
+fun HubScreen() {
+    var route by rememberSaveable { mutableStateOf(ROUTE_HOME) }
+    var selectedExchangeId by rememberSaveable { mutableStateOf(-1L) }
+    var editingRuleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var prefillExchangeId by rememberSaveable { mutableStateOf(-1L) }
+
+    var selectedLogId by rememberSaveable { mutableStateOf(-1L) }
+    var selectedWebVisitId by rememberSaveable { mutableStateOf(-1L) }
+
+    BackHandler(enabled = route != ROUTE_HOME) {
+        route = when (route) {
+            ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
+            ROUTE_MOCK_EDIT -> ROUTE_MOCKS
+            ROUTE_EVENT_DETAIL, ROUTE_CRASH_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
+            ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
+            else -> ROUTE_HOME
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = SurfaceColor) {
+        // Insets are applied once, here, so every destination clears the status and navigation bars
+        // without each screen having to remember. The Surface stays edge-to-edge behind them, which
+        // keeps the bars dark instead of exposing the window background.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .imePadding()
+        ) {
+            when (route) {
+                ROUTE_NETWORK -> TrafficListScreen(
+                    onSelect = { id ->
+                        selectedExchangeId = id
+                        route = ROUTE_NETWORK_DETAIL
+                    }
+                )
+
+                ROUTE_NETWORK_DETAIL -> ExchangeDetailScreen(
+                    exchangeId = selectedExchangeId,
+                    onMockThisCall = {
+                        editingRuleId = null
+                        prefillExchangeId = selectedExchangeId
+                        route = ROUTE_MOCK_EDIT
+                    },
+                )
+
+                ROUTE_MOCKS -> MockListScreen(
+                    onEdit = { id ->
+                        editingRuleId = id
+                        prefillExchangeId = -1L
+                        route = ROUTE_MOCK_EDIT
+                    }
+                )
+
+                ROUTE_MOCK_EDIT -> MockEditorScreen(
+                    ruleId = editingRuleId,
+                    prefillFromExchangeId = prefillExchangeId,
+                    onDone = { route = ROUTE_MOCKS },
+                )
+
+                ROUTE_ACTIVITY -> ActivityScreen(
+                    onSelectEvent = { id ->
+                        selectedLogId = id
+                        route = ROUTE_EVENT_DETAIL
+                    },
+                    onSelectCrash = { id ->
+                        selectedLogId = id
+                        route = ROUTE_CRASH_DETAIL
+                    },
+                    onOpenGlobalProperties = { route = ROUTE_GLOBAL_PROPERTIES },
+                )
+
+                ROUTE_GLOBAL_PROPERTIES -> GlobalPropertiesScreen()
+
+                ROUTE_EVENT_DETAIL -> EventDetailScreen(selectedLogId)
+
+                ROUTE_CRASH_DETAIL -> CrashDetailScreen(selectedLogId)
+
+                ROUTE_WEB_TRAIL -> WebTrailScreen(
+                    onSelect = { id ->
+                        selectedWebVisitId = id
+                        route = ROUTE_WEB_DETAIL
+                    }
+                )
+
+                ROUTE_WEB_DETAIL -> WebVisitDetailScreen(selectedWebVisitId)
+
+                ROUTE_LINKS -> LinkLauncherScreen()
+
+                ROUTE_LAUNCH_STATS -> LaunchStatsScreen()
+
+                ROUTE_FLAGS -> FlagsScreen()
+
+                ROUTE_PREFS -> PrefsEditorScreen()
+
+                else -> HomeContent(
+                    onOpenNetwork = { route = ROUTE_NETWORK },
+                    onOpenMocks = { route = ROUTE_MOCKS },
+                    onOpenActivity = { route = ROUTE_ACTIVITY },
+                    onOpenWebTrail = { route = ROUTE_WEB_TRAIL },
+                    onOpenLinks = { route = ROUTE_LINKS },
+                    onOpenLaunchStats = { route = ROUTE_LAUNCH_STATS },
+                    onOpenFlags = { route = ROUTE_FLAGS },
+                    onOpenPrefs = { route = ROUTE_PREFS },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeContent(
+    onOpenNetwork: () -> Unit,
+    onOpenMocks: () -> Unit,
+    onOpenActivity: () -> Unit,
+    onOpenWebTrail: () -> Unit,
+    onOpenLinks: () -> Unit,
+    onOpenLaunchStats: () -> Unit,
+    onOpenFlags: () -> Unit,
+    onOpenPrefs: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 24.dp)
+    ) {
+        HeadlineText(text = "Bugeye", color = OnSurfaceColor)
+        VGap.H4()
+        BodyText(text = "Internal builds only", color = OnSurfaceMutedColor)
+        VGap.H24()
+
+        ToolEntry(
+            title = "Network",
+            subtitle = "Inspect API calls, mock and tweak responses",
+            status = null,
+            onClick = onOpenNetwork,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Mock rules",
+            subtitle = "Serve canned responses, errors and latency without a backend",
+            status = null,
+            onClick = onOpenMocks,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Activity",
+            subtitle = "Events and crashes recorded by the host app",
+            status = null,
+            onClick = onOpenActivity,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "WebView trail",
+            subtitle = "Every WebView the app opened — final URL, local storage and token",
+            status = null,
+            onClick = onOpenWebTrail,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Links",
+            subtitle = "Fire any registered link straight into the app",
+            status = null,
+            onClick = onOpenLinks,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Launch stats",
+            subtitle = "Launch timing — cold/warm/hot start and time to fully drawn",
+            status = null,
+            onClick = onOpenLaunchStats,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Flags",
+            subtitle = "Switch in-progress features on for this device",
+            status = null,
+            onClick = onOpenFlags,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Preferences",
+            subtitle = "View, edit or delete any stored preference",
+            status = null,
+            onClick = onOpenPrefs,
+        )
+    }
+}
+
+@Composable
+private fun ToolEntry(
+    title: String,
+    subtitle: String,
+    status: String?,
+    onClick: (() -> Unit)? = null,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = RoundedCornerShape(12.dp),
+        color = CardColor,
+    ) {
+        Column(
+            modifier = Modifier
+                .background(CardColor)
+                .padding(16.dp)
+        ) {
+            TitleText(text = title, color = OnSurfaceColor)
+            VGap.H4()
+            CaptionText(text = subtitle, color = OnSurfaceMutedColor)
+            if (status != null) {
+                VGap.H8()
+                CaptionText(text = status, color = PendingColor)
+            }
+        }
+    }
+}
+
+private const val ROUTE_HOME = "home"
+private const val ROUTE_NETWORK = "network"
+private const val ROUTE_NETWORK_DETAIL = "network_detail"
+private const val ROUTE_MOCKS = "mocks"
+private const val ROUTE_MOCK_EDIT = "mock_edit"
+private const val ROUTE_ACTIVITY = "activity"
+private const val ROUTE_EVENT_DETAIL = "event_detail"
+private const val ROUTE_GLOBAL_PROPERTIES = "global_properties"
+private const val ROUTE_CRASH_DETAIL = "crash_detail"
+private const val ROUTE_WEB_TRAIL = "web_trail"
+private const val ROUTE_WEB_DETAIL = "web_detail"
+private const val ROUTE_LINKS = "links"
+private const val ROUTE_LAUNCH_STATS = "launch_stats"
+private const val ROUTE_FLAGS = "flags"
+private const val ROUTE_PREFS = "prefs"
+
+private val SurfaceColor: Color get() = BugeyeTheme.background
+private val CardColor: Color get() = BugeyeTheme.surfaceRaised
+private val OnSurfaceColor: Color get() = BugeyeTheme.textPrimary
+private val OnSurfaceMutedColor: Color get() = BugeyeTheme.textSecondary
+private val PendingColor: Color get() = BugeyeTheme.accent
+/** Events and crashes as two tabs of one screen. */
+@Composable
+private fun ActivityScreen(
+    onSelectEvent: (Long) -> Unit,
+    onSelectCrash: (Long) -> Unit,
+    onOpenGlobalProperties: () -> Unit,
+) {
+    // Saveable so returning from a detail screen lands back on the tab you came from.
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        PillTabRow(
+            tabs = listOf("Events", "Crashes"),
+            selectedIndex = tab,
+            onSelect = { tab = it },
+        )
+        if (tab == 0) {
+            EventsList(onSelect = onSelectEvent, onOpenGlobalProperties = onOpenGlobalProperties)
+        } else {
+            CrashesList(onSelectCrash)
+        }
+    }
+}

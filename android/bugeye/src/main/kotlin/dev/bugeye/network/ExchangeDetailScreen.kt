@@ -1,0 +1,281 @@
+package dev.bugeye.network
+
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import dev.bugeye.core.BugeyeHub
+import dev.bugeye.theme.BodyText
+import dev.bugeye.theme.CaptionText
+import dev.bugeye.theme.BugeyeTheme
+import dev.bugeye.theme.PillTabRow
+import dev.bugeye.theme.SubtitleText
+import dev.bugeye.theme.TitleText
+import dev.bugeye.theme.VGap
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+@Composable
+fun ExchangeDetailScreen(
+    exchangeId: Long,
+    onMockThisCall: () -> Unit,
+) {
+    val exchange = remember(exchangeId) {
+        BugeyeHub.instance?.traffic?.findById(exchangeId)
+    }
+
+    if (exchange == null) {
+        EmptyState(title = "Call no longer available", detail = "It aged out of the buffer.")
+        return
+    }
+
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val copy: (String, String) -> Unit = { label, value ->
+        clipboard.setText(AnnotatedString(value))
+        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+    }
+
+    var selectedTab by remember { mutableIntStateOf(TAB_REQUEST) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            TitleText(text = "${exchange.method} ${exchange.path}", color = OnSurfaceColor)
+            VGap.H4()
+            CaptionText(text = exchange.url, color = OnSurfaceMutedColor)
+            VGap.H8()
+
+            CallActionBar(
+                actions = listOf(
+                    "Copy URL" to { copy("URL", exchange.url) },
+                    "Copy cURL" to { copy("cURL", exchange.toCurlCommand()) },
+                    "Send cURL" to { shareText(context, exchange.toCurlCommand()) },
+                ),
+                primaryActions = listOf("Mock this call" to onMockThisCall),
+            )
+
+            if (exchange.mocked) {
+                CaptionText(
+                    text = "Served by a mock rule — never reached the network.",
+                    color = WarningColor,
+                )
+            }
+        }
+
+        PillTabRow(
+            tabs = listOf("Request", "Response"),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            if (selectedTab == TAB_REQUEST) {
+                // Summary lives here rather than above the tabs: it describes the call as issued,
+                // and keeping it in-tab leaves the header compact on small screens.
+                Section("Summary") {
+                    KeyValue("Status", exchange.responseCode?.toString() ?: "—")
+                    KeyValue("Message", exchange.responseMessage ?: "—")
+                    KeyValue("Duration", "${exchange.durationMillis} ms")
+                    KeyValue("Host", exchange.host)
+                    exchange.error?.let { KeyValue("Error", it) }
+                }
+                Section(
+                    "Request headers",
+                    action = headerCopyAction(exchange.requestHeaders, "Request headers", copy),
+                ) { HeaderList(exchange.requestHeaders) }
+                Section("Request body") {
+                    PayloadViewer(exchange.requestBody, "Request body", copy)
+                }
+            } else {
+                Section(
+                    "Response headers",
+                    action = headerCopyAction(exchange.responseHeaders, "Response headers", copy),
+                ) { HeaderList(exchange.responseHeaders) }
+                Section("Response body") {
+                    PayloadViewer(exchange.responseBody, "Response body", copy)
+                }
+            }
+            VGap.H24()
+        }
+    }
+}
+
+private const val TAB_REQUEST = 0
+private const val TAB_RESPONSE = 1
+
+@Composable
+internal fun Section(
+    title: String,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    VGap.H16()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SubtitleText(text = title, color = AccentColor, modifier = Modifier.weight(1f))
+        action?.invoke()
+    }
+    VGap.H8()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = CardColor,
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) { content() }
+    }
+}
+
+/** Section-title copy button that yields the whole header map, or null when there is nothing to copy. */
+private fun headerCopyAction(
+    headers: Map<String, String>,
+    label: String,
+    copy: (String, String) -> Unit,
+): (@Composable () -> Unit)? {
+    if (headers.isEmpty()) return null
+    return { ActionButton("Copy") { copy(label, headers.asHeaderText()) } }
+}
+
+/** Headers as `name: value` lines — the form used for both display and clipboard. */
+private fun Map<String, String>.asHeaderText(): String =
+    entries.joinToString("\n") { "${it.key}: ${it.value}" }
+
+@Composable
+private fun HeaderList(headers: Map<String, String>) {
+    if (headers.isEmpty()) {
+        CaptionText(text = "None", color = OnSurfaceMutedColor)
+        return
+    }
+    val display = remember(headers) {
+        buildAnnotatedString {
+            headers.entries.forEachIndexed { index, (name, value) ->
+                if (index > 0) append('\n')
+                withStyle(SpanStyle(color = OnSurfaceMutedColor)) { append("$name: ") }
+                append(value)
+            }
+        }
+    }
+    CaptionText(text = display, color = OnSurfaceColor)
+}
+
+@Composable
+internal fun KeyValue(key: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        CaptionText(text = key, color = OnSurfaceMutedColor, modifier = Modifier.weight(0.35f))
+        CaptionText(text = value, color = OnSurfaceColor, modifier = Modifier.weight(0.65f))
+    }
+}
+
+/**
+ * The call-level actions as a grouped button bar: one rounded background holds the copy/cURL chips
+ * so they read as a single toolbar rather than loose links. Each of [primaryActions] (such as
+ * "mock this call") sits inside the same card, set off
+ * by vertical spacing and pink accent text, since they do something categorically different from
+ * the read-only copy actions.
+ */
+@Composable
+private fun CallActionBar(
+    actions: List<Pair<String, () -> Unit>>,
+    primaryActions: List<Pair<String, () -> Unit>> = emptyList(),
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = ActionGroupColor,
+    ) {
+        Column(modifier = Modifier.padding(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                actions.forEach { (label, onClick) -> ActionChip(text = label, onClick = onClick) }
+            }
+            primaryActions.forEach { (label, onClick) ->
+                VGap.H12()
+                ActionChip(text = label, onClick = onClick, contentColor = BugeyeTheme.accent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionChip(
+    text: String,
+    onClick: () -> Unit,
+    containerColor: Color = ActionChipColor,
+    contentColor: Color = AccentColor,
+) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+    ) {
+        CaptionText(
+            text = text,
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+internal fun EmptyState(title: String, detail: String) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        TitleText(text = title, color = OnSurfaceColor)
+        VGap.H8()
+        BodyText(text = detail, color = OnSurfaceMutedColor)
+    }
+}
+
+private fun shareText(context: Context, text: String) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(intent, "Send cURL"))
+}
+
+internal val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+internal val CardColor: Color get() = BugeyeTheme.surfaceRaised
+private val ActionGroupColor: Color get() = BugeyeTheme.surfaceRaised
+private val ActionChipColor: Color get() = BugeyeTheme.surfaceChip
+internal val OnSurfaceColor: Color get() = BugeyeTheme.textPrimary
+internal val OnSurfaceMutedColor: Color get() = BugeyeTheme.textSecondary
+internal val AccentColor: Color get() = BugeyeTheme.accent
+internal val SuccessColor: Color get() = BugeyeTheme.success
+internal val WarningColor: Color get() = BugeyeTheme.warning
+internal val ErrorColor: Color get() = BugeyeTheme.error

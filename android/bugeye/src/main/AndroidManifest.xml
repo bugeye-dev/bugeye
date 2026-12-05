@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <application>
+
+        <service
+            android:name="dev.bugeye.launcher.LauncherNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Debug-only in-app developer tools entry point" />
+        </service>
+
+        <activity
+            android:name="dev.bugeye.launcher.BugeyeHostActivity"
+            android:exported="true"
+            android:label="Bugeye"
+            android:launchMode="singleTask" />
+
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="dev.bugeye.launcher.BugeyeStartup"
+                android:value="androidx.startup" />
+        </provider>
+
+    </application>
+
+</manifest>

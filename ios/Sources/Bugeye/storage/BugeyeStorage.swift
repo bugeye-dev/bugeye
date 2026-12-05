@@ -94,9 +94,19 @@ enum BugeyeStorage {
     /// Where the pre-spec builds kept their files: Application Support itself.
     static var legacyDirectory: URL? { applicationSupport }
 
-    private static var applicationSupport: URL? {
+    /// The real `Application Support` folder, whatever the host.
+    static var liveApplicationSupport: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
     }
+
+    /// `Application Support`, except inside a unit-test host, where a per-process temporary folder
+    /// stands in so tests that use the shared stores never touch the simulator's real files.
+    private static var applicationSupport: URL? {
+        BugeyeHub.isUnitTestHost ? unitTestRoot : liveApplicationSupport
+    }
+
+    private static let unitTestRoot = FileManager.default.temporaryDirectory
+        .appendingPathComponent("bugeye-unit-tests-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
 
     /// A spec file name inside the default directory.
     static func fileURL(_ name: String) -> URL? {

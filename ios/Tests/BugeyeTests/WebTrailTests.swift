@@ -141,8 +141,27 @@ final class WebTrailTests: XCTestCase {
         XCTAssertEqual(json["localStorage"] as? [String: String], ["b": "3"])
     }
 
+    /// Reports `didFinish` of the first navigation, so the test starts its script only on a loaded page.
+    private final class LoadWaiter: NSObject, WKNavigationDelegate {
+        let loaded: XCTestExpectation
+        init(_ loaded: XCTestExpectation) { self.loaded = loaded }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded.fulfill() }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            XCTFail("navigation failed: \(error)")
+            loaded.fulfill()
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            XCTFail("provisional navigation failed: \(error)")
+            loaded.fulfill()
+        }
+    }
+
     /// The injected script is the whole capture mechanism, so run it in a real web view: it must
     /// report localStorage writes, ignore sessionStorage, and never stop the write itself.
+    ///
+    /// Deterministic on a cold simulator: the first WebContent process launch can take far longer than
+    /// any fixed delay, so the test waits for the page to finish loading (the navigation delegate),
+    /// only then runs its script, and then waits for the actual storage callbacks.
     func testInjectedScriptReportsLocalStorageWritesFromARealPage() {
         let store = WebTrail(fileURL: fileURL)
         settle()
@@ -153,25 +172,39 @@ final class WebTrailTests: XCTestCase {
         let page = URL(string: "https://bugeye.test/")!
         tracker.started(url: page, authToken: nil)
 
-        let html = """
-        <script>
+        let loaded = expectation(description: "page loaded")
+        let waiter = LoadWaiter(loaded)
+        webView.navigationDelegate = waiter
+        webView.loadHTMLString("<html><body></body></html>", baseURL: page)
+        wait(for: [loaded], timeout: 60)
+
+        let script = """
           localStorage.setItem('currentUser', '{"id":7}');
           sessionStorage.setItem('ignored', 'x');
           localStorage.removeItem('currentUser');
           localStorage.setItem('stepDone', '1');
           document.title = localStorage.getItem('stepDone') === '1' ? 'write-kept' : 'write-lost';
+          var result = document.title;
           localStorage.clear();
-        </script>
+          result;
         """
-        webView.loadHTMLString(html, baseURL: page)
+        let evaluated = expectation(description: "script evaluated")
+        var title: String?
+        webView.evaluateJavaScript(script) { value, error in
+            XCTAssertNil(error)
+            title = value as? String
+            evaluated.fulfill()
+        }
+        wait(for: [evaluated], timeout: 30)
 
         let predicate = NSPredicate { _, _ in (store.sessions.first?.localStorage.count ?? 0) >= 4 }
-        wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: 10)
+        wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: 30)
 
         let writes = store.sessions.first?.localStorage ?? []
         XCTAssertEqual(writes.map(\.operation), [.set, .remove, .set, .clear])
         XCTAssertEqual(writes.first?.value, #"{"id":7}"#)
         XCTAssertFalse(writes.contains { $0.key == "ignored" }, "sessionStorage must not be reported")
-        XCTAssertEqual(webView.title, "write-kept", "the wrapped setItem must still store the value")
+        XCTAssertEqual(title, "write-kept", "the wrapped setItem must still store the value")
+        withExtendedLifetime(waiter) {}
     }
 }

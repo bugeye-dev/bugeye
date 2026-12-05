@@ -16,11 +16,13 @@ final class MockEditingTests: XCTestCase {
         call.responseBody = .captured(text: #"{"error":"none"}"#, bytes: 16)
 
         let rule = MockRule.prefilled(from: call)
-        XCTAssertEqual(rule.method, "GET")
-        XCTAssertEqual(rule.pattern, "/api/v1/items/upcoming", "query dropped so other pages still match")
-        XCTAssertFalse(rule.isRegex)
+        XCTAssertEqual(rule.match.method, "GET")
+        XCTAssertEqual(rule.match.url.value, "/api/v1/items/upcoming", "query dropped so other pages still match")
+        XCTAssertEqual(rule.match.url.type, .contains)
         XCTAssertTrue(rule.enabled)
-        XCTAssertEqual(rule.action, .mock(statusCode: 404, contentType: "application/problem+json", body: #"{"error":"none"}"#))
+        XCTAssertEqual(rule.action, .respond(status: 404,
+                                             headers: [MockHeader(name: "Content-Type", value: "application/problem+json")],
+                                             body: #"{"error":"none"}"#))
         XCTAssertTrue(rule.matches(method: "GET", url: "https://api.example.test/api/v1/items/upcoming?userId=1"))
     }
 
@@ -28,7 +30,8 @@ final class MockEditingTests: XCTestCase {
         var call = HttpExchange(request: URLRequest(url: URL(string: "https://x.test/a")!), requestBody: .absent)
         call.state = .failed
         let rule = MockRule.prefilled(from: call)
-        XCTAssertEqual(rule.action, .mock(statusCode: 200, contentType: "application/json", body: ""))
+        XCTAssertEqual(rule.action, .respond(status: 200,
+                                             headers: [MockHeader(name: "Content-Type", value: "application/json")], body: ""))
     }
 
     // MARK: - Colouring

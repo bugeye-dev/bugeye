@@ -5,13 +5,18 @@ struct MockEditorView: View {
 
     @State private var name: String
     @State private var method: String
+    @State private var urlType: MockMatchType
     @State private var pattern: String
-    @State private var isRegex: Bool
+    @State private var caseSensitive: Bool
+    @State private var queryRows: [PairRow]
+    @State private var headerConditionRows: [PairRow]
     @State private var actionKind: ActionKind
     @State private var statusCode: String
-    @State private var contentType: String
+    @State private var responseHeaders: [PairRow]
+    @State private var bodyEncoding: MockBodyEncoding
     @State private var mockBody: String
-    @State private var latencyMs: String
+    @State private var delayMs: String
+    @State private var failure: MockFailure
     @State private var failureMessage: String
     @State private var editingBody = false
 
@@ -19,8 +24,15 @@ struct MockEditorView: View {
     private let wasEnabled: Bool
     private let onSave: (MockRule) -> Void
 
+    /// One editable name/value line of a list editor.
+    struct PairRow: Identifiable, Equatable {
+        let id = UUID()
+        var name = ""
+        var value = ""
+    }
+
     private enum ActionKind: String, CaseIterable, Identifiable {
-        case mock = "Mock"
+        case respond = "Respond"
         case fail = "Fail"
         case passthrough = "Pass through"
         var id: String { rawValue }
@@ -33,32 +45,46 @@ struct MockEditorView: View {
         self.wasEnabled = rule.enabled
         self.onSave = onSave
         _name = State(initialValue: rule.name)
-        _method = State(initialValue: rule.method?.uppercased() ?? "ANY")
-        _pattern = State(initialValue: rule.pattern)
-        _isRegex = State(initialValue: rule.isRegex)
-        _latencyMs = State(initialValue: String(rule.latencyMs))
-        _failureMessage = State(initialValue: rule.failureMessage ?? "")
+        _method = State(initialValue: rule.match.method?.uppercased() ?? "ANY")
+        _urlType = State(initialValue: rule.match.url.type)
+        _pattern = State(initialValue: rule.match.url.value)
+        _caseSensitive = State(initialValue: rule.match.url.caseSensitive)
+        _queryRows = State(initialValue: rule.match.query.map { PairRow(name: $0.name, value: $0.value ?? "") })
+        _headerConditionRows = State(initialValue: rule.match.headers.map { PairRow(name: $0.name, value: $0.value ?? "") })
+        _delayMs = State(initialValue: String(rule.delayMs))
         switch rule.action {
-        case .mock(let status, let contentType, let body):
-            _actionKind = State(initialValue: .mock)
+        case .respond(let status, let headers, let body, let encoding):
+            _actionKind = State(initialValue: .respond)
             _statusCode = State(initialValue: String(status))
-            _contentType = State(initialValue: contentType)
+            _responseHeaders = State(initialValue: headers.map { PairRow(name: $0.name, value: $0.value) })
+            _bodyEncoding = State(initialValue: encoding)
             _mockBody = State(initialValue: body)
-        case .fail:
+            _failure = State(initialValue: .connectionLost)
+            _failureMessage = State(initialValue: "")
+        case .fail(let error, let message):
             _actionKind = State(initialValue: .fail)
             _statusCode = State(initialValue: "200")
-            _contentType = State(initialValue: "application/json")
+            // No implicit Content-Type: a new response starts with an explicit one to edit.
+            _responseHeaders = State(initialValue: [PairRow(name: "Content-Type", value: "application/json")])
+            _bodyEncoding = State(initialValue: .utf8)
             _mockBody = State(initialValue: "")
+            _failure = State(initialValue: error)
+            _failureMessage = State(initialValue: message ?? "")
         case .passthrough:
             _actionKind = State(initialValue: .passthrough)
             _statusCode = State(initialValue: "200")
-            _contentType = State(initialValue: "application/json")
+            _responseHeaders = State(initialValue: [PairRow(name: "Content-Type", value: "application/json")])
+            _bodyEncoding = State(initialValue: .utf8)
             _mockBody = State(initialValue: "")
+            _failure = State(initialValue: .connectionLost)
+            _failureMessage = State(initialValue: "")
         }
     }
 
     private var canSave: Bool {
-        !pattern.trimmingCharacters(in: .whitespaces).isEmpty
+        guard !pattern.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        if actionKind == .fail, failure == .custom { return !failureMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return true
     }
 
     var body: some View {
@@ -94,16 +120,28 @@ struct MockEditorView: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    field("URL pattern") {
+                    field("URL match") {
                         VStack(alignment: .leading, spacing: 8) {
-                            textField("substring or regex, e.g. /api/v1/config", text: $pattern)
-                            Toggle(isOn: $isRegex) {
-                                Text("Treat as regular expression")
+                            SwiftUI.Picker("URL match", selection: $urlType) {
+                                ForEach(MockMatchType.allCases) { Text($0.label).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                            textField("e.g. /api/v1/config", text: $pattern)
+                            Toggle(isOn: $caseSensitive) {
+                                Text("Case sensitive")
                                     .font(.footnote)
                                     .foregroundColor(BugeyeTheme.textPrimary)
                             }
                             .tint(BugeyeTheme.accent)
                         }
+                    }
+                    field("Query must include") {
+                        pairEditor($queryRows, addLabel: "Add query condition",
+                                   namePlaceholder: "name", valuePlaceholder: "any value")
+                    }
+                    field("Request headers must include") {
+                        pairEditor($headerConditionRows, addLabel: "Add header condition",
+                                   namePlaceholder: "name", valuePlaceholder: "any value")
                     }
                     field("Action") {
                         SwiftUI.Picker("Action", selection: $actionKind) {
@@ -111,25 +149,35 @@ struct MockEditorView: View {
                         }
                         .pickerStyle(.segmented)
                     }
-                    if actionKind == .mock {
+                    if actionKind == .respond {
                         field("Status code") {
                             textField("200", text: $statusCode)
                                 .keyboardType(.numberPad)
                         }
-                        field("Content-Type") {
-                            textField("application/json", text: $contentType)
+                        field("Response headers") {
+                            pairEditor($responseHeaders, addLabel: "Add header",
+                                       namePlaceholder: "Content-Type", valuePlaceholder: "application/json")
                         }
                         field("Response body", accessory: { bodyTools }, content: {
                             bodyPreview
                         })
                     }
                     if actionKind == .fail {
-                        field("Error message") {
-                            textField("blank = “The network connection was lost.”", text: $failureMessage)
+                        field("Error") {
+                            SwiftUI.Picker("Error", selection: $failure) {
+                                ForEach(MockFailure.allCases) { Text($0.label).tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                            .tint(BugeyeTheme.accent)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        field(failure == .custom ? "Error message (required)" : "Error message") {
+                            textField(failure == .custom ? "shown as the error’s description"
+                                                         : "blank = the system’s wording", text: $failureMessage)
                         }
                     }
-                    field("Latency (ms)") {
-                        textField("0", text: $latencyMs)
+                    field("Delay (ms)") {
+                        textField("0", text: $delayMs)
                             .keyboardType(.numberPad)
                     }
                 }
@@ -204,6 +252,34 @@ struct MockEditorView: View {
 
     private static let previewCharacters = 1_200
 
+    /// A minimal list editor: one name/value line per entry, with remove and add.
+    private func pairEditor(_ rows: Binding<[PairRow]>, addLabel: String,
+                            namePlaceholder: String, valuePlaceholder: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(rows) { $row in
+                HStack(spacing: 6) {
+                    textField(namePlaceholder, text: $row.name)
+                    textField(valuePlaceholder, text: $row.value)
+                    Button {
+                        rows.wrappedValue.removeAll { $0.id == row.id }
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .foregroundColor(BugeyeTheme.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove")
+                }
+            }
+            Button {
+                rows.wrappedValue.append(PairRow())
+            } label: {
+                Label(addLabel, systemImage: "plus.circle")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(BugeyeTheme.accent)
+            }
+        }
+    }
+
     private func textField(_ placeholderText: String, text: Binding<String>) -> some View {
         TextField("", text: text)
             .placeholder(shown: text.wrappedValue.isEmpty, text: placeholderText)
@@ -220,25 +296,33 @@ struct MockEditorView: View {
     private func assembledRule() -> MockRule {
         let action: MockRule.Action
         switch actionKind {
-        case .mock:
-            action = .mock(statusCode: Int(statusCode) ?? 200,
-                           contentType: contentType.isEmpty ? "application/json" : contentType,
-                           body: mockBody)
+        case .respond:
+            let headers = responseHeaders
+                .filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+                .map { MockHeader(name: $0.name.trimmingCharacters(in: .whitespaces), value: $0.value) }
+            action = .respond(status: min(max(Int(statusCode) ?? 200, 100), 599), headers: headers,
+                              body: mockBody, bodyEncoding: bodyEncoding)
         case .fail:
-            action = .fail
+            action = .fail(error: failure, message: Self.nilIfBlank(failureMessage))
         case .passthrough:
             action = .passthrough
         }
         let trimmedName = name.trimmingCharacters(in: .whitespaces)
+        func conditions(_ rows: [PairRow]) -> [MockCondition] {
+            rows.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+                .map { MockCondition(name: $0.name.trimmingCharacters(in: .whitespaces),
+                                     value: $0.value.isEmpty ? nil : $0.value) }
+        }
         return MockRule(id: ruleId,
-                                name: trimmedName.isEmpty ? "Rule \(pattern.prefix(30))" : trimmedName,
-                                enabled: wasEnabled,
-                                method: method == "ANY" ? nil : method,
-                                pattern: pattern.trimmingCharacters(in: .whitespaces),
-                                isRegex: isRegex,
-                                action: action,
-                                latencyMs: max(0, Int(latencyMs) ?? 0),
-                                failureMessage: actionKind == .fail ? Self.nilIfBlank(failureMessage) : nil)
+                        name: trimmedName.isEmpty ? "Rule \(pattern.prefix(30))" : trimmedName,
+                        enabled: wasEnabled,
+                        method: method == "ANY" ? nil : method,
+                        url: .init(type: urlType, value: pattern.trimmingCharacters(in: .whitespaces),
+                                   caseSensitive: caseSensitive),
+                        query: conditions(queryRows),
+                        headers: conditions(headerConditionRows),
+                        action: action,
+                        delayMs: max(0, Int(delayMs) ?? 0))
     }
 
     private static func nilIfBlank(_ value: String) -> String? {

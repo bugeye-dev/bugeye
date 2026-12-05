@@ -1,75 +1,349 @@
 import Foundation
 
-struct MockRule: Identifiable, Codable, Equatable {
-    /// Swift synthesises Codable for enums with associated values (discriminated encoding).
-    enum Action: Codable, Equatable {
-        /// Serve a canned response instead of hitting the network.
-        case mock(statusCode: Int, contentType: String, body: String)
-        /// Fail the call with a connection-lost error (message: `failureMessage`).
-        case fail
-        /// Let the call through unchanged (useful with `latencyMs` for slow-network simulation).
+/// One name with an optional value: a query or header condition. An absent value means any value.
+struct MockCondition: Equatable, Codable {
+    var name: String
+    var value: String?
+
+    private enum Keys: String, CodingKey { case name, value }
+
+    init(name: String, value: String? = nil) {
+        self.name = name
+        self.value = value
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        name = try c.decode(String.self, forKey: .name)
+        guard !name.isEmpty else {
+            throw DecodingError.dataCorruptedError(forKey: .name, in: c, debugDescription: "empty name")
+        }
+        value = try c.decodeIfPresent(String.self, forKey: .value)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(value, forKey: .value)
+    }
+}
+
+/// One response header: spec `{name, value}`.
+struct MockHeader: Equatable, Codable {
+    var name: String
+    var value: String
+}
+
+/// How a rule's URL value is compared with the full request URL.
+enum MockMatchType: String, CaseIterable, Identifiable {
+    case contains, exact, prefix, regex
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .contains: return "Contains"
+        case .exact: return "Exact"
+        case .prefix: return "Prefix"
+        case .regex: return "Regex"
+        }
+    }
+}
+
+/// The failure a `fail` action produces, by the spec's names.
+enum MockFailure: String, CaseIterable, Identifiable {
+    case timeout, offline, connectionLost, cannotConnect, dnsFailure, tls, cancelled, custom
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .timeout: return "Timeout"
+        case .offline: return "Offline"
+        case .connectionLost: return "Connection lost"
+        case .cannotConnect: return "Cannot connect"
+        case .dnsFailure: return "DNS failure"
+        case .tls: return "TLS failure"
+        case .cancelled: return "Cancelled"
+        case .custom: return "Custom message"
+        }
+    }
+
+    /// The `URLError` code from the spec table.
+    var code: URLError.Code {
+        switch self {
+        case .timeout: return .timedOut
+        case .offline: return .notConnectedToInternet
+        case .connectionLost: return .networkConnectionLost
+        case .cannotConnect: return .cannotConnectToHost
+        case .dnsFailure: return .cannotFindHost
+        case .tls: return .secureConnectionFailed
+        case .cancelled: return .cancelled
+        case .custom: return .unknown
+        }
+    }
+
+    /// The error the app sees. `message`, when given, overrides `localizedDescription`.
+    func urlError(message: String?) -> URLError {
+        guard let message, !message.isEmpty else { return URLError(code) }
+        return URLError(code, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+}
+
+/// How a mock response body string is turned into bytes.
+enum MockBodyEncoding: String {
+    case utf8, base64
+}
+
+/// A mock rule, shaped like spec v1 `mock-rules`. The on-disk form is the spec JSON.
+struct MockRule: Identifiable, Equatable {
+    struct URLMatch: Equatable {
+        var type: MockMatchType = .contains
+        var value: String
+        var caseSensitive = false
+    }
+
+    struct Match: Equatable {
+        /// Uppercase HTTP method; nil matches any method.
+        var method: String?
+        var url: URLMatch
+        var query: [MockCondition] = []
+        var headers: [MockCondition] = []
+    }
+
+    enum Action: Equatable {
+        /// Serve a canned response. Only the listed headers are sent: there is no implicit Content-Type.
+        case respond(status: Int, headers: [MockHeader], body: String, bodyEncoding: MockBodyEncoding = .utf8)
+        /// Fail the call with a `URLError`.
+        case fail(error: MockFailure, message: String? = nil)
+        /// Let the call through unchanged (useful with `delayMs` for slow-network simulation).
         case passthrough
 
         var summary: String {
             switch self {
-            case .mock(let statusCode, _, _): return "Mock \(statusCode)"
-            case .fail: return "Fail"
+            case .respond(let status, _, _, _): return "Mock \(status)"
+            case .fail(let error, let message):
+                if let message, !message.isEmpty { return "Fail: \(message)" }
+                return "Fail: \(error.label)"
             case .passthrough: return "Pass through"
             }
         }
     }
 
     // IDs attach to persisted data, so they must be unique across everything the data
-    // outlives — UUIDs, never a per-launch counter.
+    // outlives: UUIDs, never a per-launch counter.
     var id: UUID = UUID()
     var name: String
     var enabled: Bool = true
-    /// HTTP method to match; nil matches any method.
-    var method: String?
-    /// Substring (case-insensitive) or regular expression matched against the full URL.
-    var pattern: String
-    var isRegex: Bool = false
+    var match: Match
     var action: Action
-    /// Delay applied before serving/failing/passing through.
-    var latencyMs: Int = 0
-    /// Message carried by the `.fail` error, so the app's error UI can be checked with real text.
-    /// Optional so rules saved before this field existed still decode.
-    var failureMessage: String?
+    /// Delay applied before serving, failing or passing through.
+    var delayMs: Int = 0
 
-    /// "Mock this call": a new rule that replays the captured call — same method, the path without
-    /// its query (so paging and cache-busting params still match), the real status, content type and
-    /// response body — ready to tweak. Includes the content type.
+    /// A rule with the common shape: URL contains `pattern`, optional method.
+    init(id: UUID = UUID(), name: String, enabled: Bool = true, method: String? = nil,
+         url: URLMatch, query: [MockCondition] = [], headers: [MockCondition] = [],
+         action: Action, delayMs: Int = 0) {
+        self.id = id
+        self.name = name
+        self.enabled = enabled
+        self.match = Match(method: method, url: url, query: query, headers: headers)
+        self.action = action
+        self.delayMs = delayMs
+    }
+
+    /// "Mock this call": a new rule that replays the captured call: same method, the path without
+    /// its query (so paging and cache-busting params still match), the real status, content type
+    /// and response body, ready to tweak.
     static func prefilled(from transaction: HttpExchange) -> MockRule {
         let contentType = transaction.responseHeaders
             .first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?.value
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
         return MockRule(name: "Mock \(path.prefix(40))",
-                                method: transaction.method,
-                                pattern: path,
-                                action: .mock(statusCode: transaction.statusCode ?? 200,
-                                              contentType: contentType ?? "application/json",
-                                              body: transaction.responseBody.capturedText ?? ""))
+                        method: transaction.method,
+                        url: URLMatch(type: .contains, value: path),
+                        action: .respond(status: transaction.statusCode ?? 200,
+                                         headers: [MockHeader(name: "Content-Type", value: contentType ?? "application/json")],
+                                         body: transaction.responseBody.capturedText ?? ""))
     }
 
-    var outcomeSummary: String {
-        if case .fail = action, let failureMessage, !failureMessage.isEmpty {
-            return "Fail: \(failureMessage)"
-        }
-        return action.summary
-    }
+    var outcomeSummary: String { action.summary }
 
-    func matches(method requestMethod: String, url: String) -> Bool {
+    // MARK: - Matching
+
+    /// Whether this rule applies to the request. Disabled rules never match. `headers` are the
+    /// request's header fields.
+    func matches(method requestMethod: String, url: String, headers requestHeaders: [String: String] = [:]) -> Bool {
         guard enabled else { return false }
-        if let method, !method.isEmpty, method.caseInsensitiveCompare(requestMethod) != .orderedSame {
-            return false
+        if let method = match.method, !method.isEmpty, method.uppercased() != requestMethod.uppercased() { return false }
+        guard urlMatches(url) else { return false }
+        if !match.query.isEmpty {
+            let items = Self.queryItems(of: url)
+            for condition in match.query where !items.contains(where: {
+                $0.name == condition.name && (condition.value == nil || $0.value == condition.value)
+            }) { return false }
         }
-        let trimmed = pattern.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return false }
-        if isRegex {
-            guard let regex = try? NSRegularExpression(pattern: trimmed, options: [.caseInsensitive]) else { return false }
-            let range = NSRange(url.startIndex..., in: url)
-            return regex.firstMatch(in: url, options: [], range: range) != nil
+        for condition in match.headers {
+            let found = requestHeaders.contains { $0.key.caseInsensitiveCompare(condition.name) == .orderedSame
+                && (condition.value == nil || $0.value == condition.value) }
+            if !found { return false }
         }
-        return url.range(of: trimmed, options: .caseInsensitive) != nil
+        return true
+    }
+
+    private func urlMatches(_ url: String) -> Bool {
+        let rule = match.url
+        guard !rule.value.isEmpty else { return false }
+        var options: String.CompareOptions = [.literal]
+        if !rule.caseSensitive { options.insert(.caseInsensitive) }
+        switch rule.type {
+        case .contains:
+            return url.range(of: rule.value, options: options) != nil
+        case .exact:
+            return url.compare(rule.value, options: options) == .orderedSame
+        case .prefix:
+            return url.range(of: rule.value, options: options.union(.anchored)) != nil
+        case .regex:
+            let flags: NSRegularExpression.Options = rule.caseSensitive ? [] : [.caseInsensitive]
+            guard let regex = try? NSRegularExpression(pattern: rule.value, options: flags) else { return false }
+            return regex.firstMatch(in: url, options: [], range: NSRange(url.startIndex..., in: url)) != nil
+        }
+    }
+
+    /// The URL's query as percent-decoded name/value pairs, in order, repeats kept.
+    static func queryItems(of url: String) -> [(name: String, value: String)] {
+        guard let mark = url.firstIndex(of: "?") else { return [] }
+        var query = url[url.index(after: mark)...]
+        if let hash = query.firstIndex(of: "#") { query = query[..<hash] }
+        return query.split(separator: "&", omittingEmptySubsequences: true).map { pair in
+            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            let name = String(parts[0])
+            let value = parts.count > 1 ? String(parts[1]) : ""
+            return (name.removingPercentEncoding ?? name, value.removingPercentEncoding ?? value)
+        }
+    }
+}
+
+// MARK: - Spec v1 coding
+
+extension MockRule.Action: Codable {
+    private enum Keys: String, CodingKey { case type, status, headers, body, bodyEncoding, error, message }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        switch try c.decode(String.self, forKey: .type) {
+        case "respond":
+            let status = try c.decode(Int.self, forKey: .status)
+            guard (100...599).contains(status) else {
+                throw DecodingError.dataCorruptedError(forKey: .status, in: c, debugDescription: "status out of range")
+            }
+            let encodingName = try c.decodeIfPresent(String.self, forKey: .bodyEncoding)
+            guard let encoding = encodingName.map({ MockBodyEncoding(rawValue: $0) }) ?? .some(.utf8) else {
+                throw DecodingError.dataCorruptedError(forKey: .bodyEncoding, in: c, debugDescription: "unknown encoding")
+            }
+            self = .respond(status: status,
+                            headers: try c.decode([MockHeader].self, forKey: .headers),
+                            body: try c.decode(String.self, forKey: .body),
+                            bodyEncoding: encoding)
+        case "fail":
+            guard let error = MockFailure(rawValue: try c.decode(String.self, forKey: .error)) else {
+                throw DecodingError.dataCorruptedError(forKey: .error, in: c, debugDescription: "unknown error")
+            }
+            let message = try c.decodeIfPresent(String.self, forKey: .message)
+            if error == .custom, message == nil {
+                throw DecodingError.keyNotFound(Keys.message, .init(codingPath: c.codingPath, debugDescription: "custom needs a message"))
+            }
+            self = .fail(error: error, message: message)
+        case "passthrough":
+            self = .passthrough
+        default:
+            throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "unknown action")
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .respond(let status, let headers, let body, let encoding):
+            try c.encode("respond", forKey: .type)
+            try c.encode(status, forKey: .status)
+            try c.encode(headers, forKey: .headers)
+            try c.encode(body, forKey: .body)
+            if encoding != .utf8 { try c.encode(encoding.rawValue, forKey: .bodyEncoding) }
+        case .fail(let error, let message):
+            try c.encode("fail", forKey: .type)
+            try c.encode(error.rawValue, forKey: .error)
+            try c.encodeIfPresent(message, forKey: .message)
+        case .passthrough:
+            try c.encode("passthrough", forKey: .type)
+        }
+    }
+}
+
+extension MockRule: Codable {
+    private enum Keys: String, CodingKey { case id, name, enabled, match, action, delayMs }
+    private enum MatchKeys: String, CodingKey { case method, url, query, headers }
+    private enum URLKeys: String, CodingKey { case type, value, caseSensitive }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let m = try c.nestedContainer(keyedBy: MatchKeys.self, forKey: .match)
+        let u = try m.nestedContainer(keyedBy: URLKeys.self, forKey: .url)
+        let method = try m.decodeIfPresent(String.self, forKey: .method)
+        if let method, method.isEmpty || method.contains(where: { !("A"..."Z").contains($0) }) {
+            throw DecodingError.dataCorruptedError(forKey: .method, in: m, debugDescription: "method must be uppercase letters")
+        }
+        guard let type = MockMatchType(rawValue: try u.decode(String.self, forKey: .type)) else {
+            throw DecodingError.dataCorruptedError(forKey: .type, in: u, debugDescription: "unknown match type")
+        }
+        let delay = try c.decodeIfPresent(Int.self, forKey: .delayMs) ?? 0
+        guard delay >= 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .delayMs, in: c, debugDescription: "negative delay")
+        }
+        self.init(id: try c.decodeUUID(forKey: .id),
+                  name: try c.decode(String.self, forKey: .name),
+                  enabled: try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true,
+                  method: method,
+                  url: URLMatch(type: type,
+                                value: try u.decode(String.self, forKey: .value),
+                                caseSensitive: try u.decodeIfPresent(Bool.self, forKey: .caseSensitive) ?? false),
+                  query: try m.decodeIfPresent([MockCondition].self, forKey: .query) ?? [],
+                  headers: try m.decodeIfPresent([MockCondition].self, forKey: .headers) ?? [],
+                  action: try c.decode(Action.self, forKey: .action),
+                  delayMs: delay)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(SpecJSON.string(id), forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(enabled, forKey: .enabled)
+        var m = c.nestedContainer(keyedBy: MatchKeys.self, forKey: .match)
+        if let method = match.method, !method.isEmpty { try m.encode(method.uppercased(), forKey: .method) }
+        var u = m.nestedContainer(keyedBy: URLKeys.self, forKey: .url)
+        try u.encode(match.url.type.rawValue, forKey: .type)
+        try u.encode(match.url.value, forKey: .value)
+        if match.url.caseSensitive { try u.encode(true, forKey: .caseSensitive) }
+        if !match.query.isEmpty { try m.encode(match.query, forKey: .query) }
+        if !match.headers.isEmpty { try m.encode(match.headers, forKey: .headers) }
+        try c.encode(action, forKey: .action)
+        if delayMs != 0 { try c.encode(delayMs, forKey: .delayMs) }
+    }
+}
+
+/// The `mock-rules.json` body.
+struct MockRulesDocument: Codable {
+    var rules: [MockRule]
+
+    private enum Keys: String, CodingKey { case rules }
+
+    init(rules: [MockRule]) { self.rules = rules }
+
+    /// Bad rules are skipped; a missing or non-array `rules` fails the whole document.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        rules = try c.decode([Lossy<MockRule>].self, forKey: .rules).compactMap(\.value)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(rules, forKey: .rules)
     }
 }

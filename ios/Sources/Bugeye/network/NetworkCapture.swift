@@ -65,11 +65,12 @@ final class NetworkCapture: URLProtocol {
         }
         let bodyState = Self.extractBody(from: request, substitutingInto: mutableRequest)
         var transaction = HttpExchange(request: request, requestBody: bodyState)
-        let rule = MockBook.shared.firstMatch(method: transaction.method, url: transaction.url)
+        let rule = MockBook.shared.firstMatch(method: transaction.method, url: transaction.url,
+                                              headers: transaction.requestHeaders)
         if let rule {
             transaction.mockRuleName = rule.name
             transaction.mockRuleId = rule.id
-            transaction.injectedLatencyMs = rule.latencyMs
+            transaction.injectedLatencyMs = rule.delayMs
             if case .passthrough = rule.action { transaction.mockReachedNetwork = true }
         }
         withLock { record = transaction }
@@ -83,8 +84,8 @@ final class NetworkCapture: URLProtocol {
             guard let self else { return }
             self.apply(rule: rule, request: mutableRequest)
         }
-        if rule.latencyMs > 0 {
-            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(rule.latencyMs), execute: work)
+        if rule.delayMs > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(rule.delayMs), execute: work)
         } else {
             DispatchQueue.global().async(execute: work)
         }
@@ -150,12 +151,10 @@ final class NetworkCapture: URLProtocol {
     private func apply(rule: MockRule, request: NSMutableURLRequest) {
         guard !withLock({ isStopped }) else { return }
         switch rule.action {
-        case .fail:
-            let message = rule.failureMessage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        case .fail(let failure, let failureMessage):
+            let message = failureMessage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             // Still a URLError, so the app's error handling takes the same path as a real drop.
-            let error = message.isEmpty
-                ? URLError(.networkConnectionLost)
-                : URLError(.networkConnectionLost, userInfo: [NSLocalizedDescriptionKey: message])
+            let error = failure.urlError(message: message)
             let finished = completeRecord { transaction in
                 transaction.state = .failed
                 transaction.durationMs = Self.elapsedMs(since: transaction.startedAt)
@@ -164,31 +163,53 @@ final class NetworkCapture: URLProtocol {
             if finished != nil {
                 client?.urlProtocol(self, didFailWithError: error)
             }
-        case .mock(let statusCode, let contentType, let body):
-            serveMock(statusCode: statusCode, contentType: contentType, body: body)
+        case .respond(let statusCode, let headers, let body, let encoding):
+            serveMock(statusCode: statusCode, headers: headers, body: body, encoding: encoding)
         case .passthrough:
             passThrough(request)
         }
     }
 
-    private func serveMock(statusCode: Int, contentType: String, body: String) {
+    private func serveMock(statusCode: Int, headers: [MockHeader], body: String, encoding: MockBodyEncoding) {
+        // Only the rule's own headers are sent: no implicit Content-Type. Repeats are joined.
+        var fields: [String: String] = [:]
+        for header in headers {
+            if let existing = fields.first(where: { $0.key.caseInsensitiveCompare(header.name) == .orderedSame }) {
+                fields[existing.key] = existing.value + ", " + header.value
+            } else {
+                fields[header.name] = header.value
+            }
+        }
         guard let url = request.url,
               let response = HTTPURLResponse(url: url,
                                              statusCode: statusCode,
                                              httpVersion: "HTTP/1.1",
-                                             headerFields: ["Content-Type": contentType]) else {
+                                             headerFields: fields) else {
             let error = URLError(.badServerResponse)
             if completeRecord({ $0.state = .failed; $0.errorDescription = error.localizedDescription }) != nil {
                 client?.urlProtocol(self, didFailWithError: error)
             }
             return
         }
-        let bodyData = Data(body.utf8)
+        let bodyData: Data
+        if encoding == .base64 {
+            bodyData = Data(base64Encoded: body, options: .ignoreUnknownCharacters) ?? Data()
+        } else {
+            bodyData = Data(body.utf8)
+        }
+        let bodyState: PayloadState
+        if bodyData.isEmpty {
+            bodyState = .absent
+        } else if let text = String(data: bodyData, encoding: .utf8) {
+            bodyState = .captured(text: text, bytes: bodyData.count)
+        } else {
+            bodyState = .notReadable(reason: "binary mock body")
+        }
         let finished = completeRecord { transaction in
             transaction.state = .completed
             transaction.statusCode = statusCode
-            transaction.responseHeaders = ["Content-Type": contentType]
-            transaction.responseBody = body.isEmpty ? .absent : .captured(text: body, bytes: bodyData.count)
+            transaction.responseHeaders = fields
+            transaction.responseBody = bodyState
             transaction.responseBytes = bodyData.count
             transaction.durationMs = Self.elapsedMs(since: transaction.startedAt)
         }

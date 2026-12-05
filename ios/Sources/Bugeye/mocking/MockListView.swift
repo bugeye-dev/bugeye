@@ -6,7 +6,7 @@ struct MockListView: View {
 
     var body: some View {
         List {
-            Button(action: { editorDraft = MockRule(name: "", pattern: "", action: .mock(statusCode: 200, contentType: "application/json", body: "{}")) }) {
+            Button(action: { editorDraft = MockRule(name: "", url: .init(value: ""), action: .respond(status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}")) }) {
                 Label("Add rule", systemImage: "plus.circle.fill")
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(BugeyeTheme.accent)
@@ -58,13 +58,13 @@ struct MockRuleRow: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(BugeyeTheme.textPrimary)
                     HStack(spacing: 6) {
-                        Text(rule.method?.uppercased() ?? "ANY")
+                        Text(rule.match.method?.uppercased() ?? "ANY")
                             .font(.caption2.weight(.bold))
                             .foregroundColor(BugeyeTheme.textSecondary)
-                        Text(rule.isRegex ? "regex" : "contains")
+                        Text(rule.match.url.type.rawValue)
                             .font(.caption2)
                             .foregroundColor(BugeyeTheme.textSecondary)
-                        Text(rule.pattern)
+                        Text(rule.match.url.value)
                             .font(.caption2.monospaced())
                             .foregroundColor(BugeyeTheme.accent)
                             .lineLimit(1)
@@ -73,8 +73,8 @@ struct MockRuleRow: View {
                         Text(rule.outcomeSummary)
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(BugeyeTheme.mockBadge)
-                        if rule.latencyMs > 0 {
-                            Text("+\(rule.latencyMs) ms")
+                        if rule.delayMs > 0 {
+                            Text("+\(rule.delayMs) ms")
                                 .font(.caption2)
                                 .foregroundColor(BugeyeTheme.textSecondary)
                         }

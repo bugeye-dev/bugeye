@@ -228,6 +228,20 @@ final class MigrationTests: XCTestCase {
         XCTAssertFalse(exists(spec("web-trail.json")))
     }
 
+    func testLegacyWebTrailIsDeletedOnEveryStartOnceTheNewFileExists() throws {
+        try Data(legacyTrail.utf8).write(to: old("bugeye_webviews.json"))
+        _ = WebTrail(fileURL: spec("web-trail.json"), legacyFileURL: old("bugeye_webviews.json"))
+        settle()
+        XCTAssertTrue(exists(spec("web-trail.json")))
+
+        // An earlier delete failed, or an old build wrote the token file again.
+        try Data(legacyTrail.utf8).write(to: old("bugeye_webviews.json"))
+        let trail = WebTrail(fileURL: spec("web-trail.json"), legacyFileURL: old("bugeye_webviews.json"))
+        settle()
+        XCTAssertFalse(exists(old("bugeye_webviews.json")), "deleted even though nothing needed converting")
+        XCTAssertEqual(trail.sessions.count, 1, "the spec file is untouched")
+    }
+
     // MARK: - Launch stats
 
     func testLaunchStatsMigrateToAFlatOldestFirstList() throws {

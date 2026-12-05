@@ -10,7 +10,6 @@ import dev.bugeye.links.DevLink
 import dev.bugeye.okhttp.BugeyeInterceptor
 import okhttp3.OkHttpClient
 
-/** A View-only screen that touches the public surface of every Bugeye library. */
 class MainActivity : Activity() {
 
     private val newLayout = Flag(key = "new_layout", title = "New layout", defaultEnabled = true)

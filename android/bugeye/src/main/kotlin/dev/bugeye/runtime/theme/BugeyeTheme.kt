@@ -5,15 +5,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
-/**
- * Process-wide theme for every Bugeye screen. Reads are snapshot-aware, so changing [palette]
- * or [accent] recomposes any screen that is currently showing.
- */
+/** Reads are snapshot-aware, so changing [palette] or [accent] recomposes any screen showing. */
 internal object BugeyeTheme {
 
     var palette: Palette by mutableStateOf(Palette())
 
-    /** The one colour a host app normally overrides. */
     var accent: Color
         get() = palette.accent
         set(value) {

@@ -3,7 +3,6 @@ package dev.bugeye.runtime.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-/** Every colour the tools draw with. Surfaces are dark; [accent] is the single brand-style hue. */
 @Immutable
 internal data class Palette(
     val background: Color = Color(0xFF14141A),
@@ -29,7 +28,6 @@ internal data class Palette(
     val jsonKeyword: Color = Color(0xFFC9A7F5),
 ) {
     companion object {
-        /** Teal accent used until the host app picks its own. */
         val DEFAULT_ACCENT = Color(0xFF2DD4BF)
     }
 }

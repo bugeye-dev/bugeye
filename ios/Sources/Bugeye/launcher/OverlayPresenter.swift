@@ -6,6 +6,8 @@ final class OverlayPresenter {
 
     private var window: UIWindow?
     private weak var previousKeyWindow: UIWindow?
+    /// The app as it looked just before the tools were last opened (for "Attach screenshot").
+    private(set) var appScreenshot: UIImage?
 
     private let resolver: PresentationHostResolver
     private let center: NotificationCenter
@@ -102,10 +104,12 @@ final class OverlayPresenter {
     private func presentWindow() {
         guard window == nil else { return }
         guard let host = resolver.resolve() else { return }
+        // Before the tools cover the app: this is the picture "Share session" attaches.
+        appScreenshot = AppSnapshot.capture(in: host)
         // The bubble would float on top of the tools it just opened.
         FloatingBubble.shared.setHiddenWhileToolsVisible(true)
         previousKeyWindow = host.keyWindow
-        let overlay = host.makeWindow(UIWindow.self)
+        let overlay = host.makeWindow(ToolsWindow.self)
         overlay.windowLevel = .statusBar + 1
         overlay.backgroundColor = .clear
         overlay.rootViewController = UIHostingController(rootView: RootView(onClose: { [weak self] in

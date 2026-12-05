@@ -113,7 +113,13 @@ enum LegacyMigration {
     // MARK: - Web trail
 
     static func migrateWebTrail(from legacy: URL, to file: SpecFile) {
-        guard !file.exists, let data = try? Data(contentsOf: legacy) else { return }
+        // The legacy file may hold auth tokens. Once the new file exists it is deleted on every
+        // start, so a delete that failed once cannot leave it behind (spec/MIGRATION.md).
+        if file.exists {
+            try? FileManager.default.removeItem(at: legacy)
+            return
+        }
+        guard let data = try? Data(contentsOf: legacy) else { return }
         guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return }
         let decoded = (try? SpecJSON.makeDecoder().decode([Lossy<LegacyVisit>].self, from: data)) ?? []
         // Re-mask everything on the way through: old files kept tokens, raw URLs and raw values.

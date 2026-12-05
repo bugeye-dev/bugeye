@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.theme.CaptionText
+import dev.bugeye.runtime.theme.ReadOnlyNotice
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
@@ -36,6 +37,7 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
     }
 
     val rules by store.rules.collectAsState()
+    val readOnlyReason by store.readOnlyReason.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -52,6 +54,7 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
             color = MockOnSurfaceMuted,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
+        ReadOnlyNotice(readOnlyReason)
         VGap.H8()
 
         if (rules.isEmpty()) {

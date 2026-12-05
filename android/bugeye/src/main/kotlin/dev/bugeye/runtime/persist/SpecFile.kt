@@ -8,16 +8,16 @@ import java.io.RandomAccessFile
 import java.util.UUID
 import org.json.JSONObject
 
-/** Why a store refuses to write for the rest of the run. */
-internal enum class ReadOnlyReason {
+/** Why a store refuses to write for the rest of the run. [notice] is the line the screens show. */
+internal enum class ReadOnlyReason(val notice: String) {
     /** The file's `version` is newer than this build understands (reader rule 1). */
-    NEWER_VERSION,
+    NEWER_VERSION("Saved with a newer Bugeye. Changes are not saved."),
 
     /** The file holds content this build does not understand (reader rule 5). */
-    UNKNOWN_CONTENT,
+    UNKNOWN_CONTENT("Saved with a newer Bugeye. Changes are not saved."),
 
     /** The file exists but could not be read (reader rule 6). */
-    READ_ERROR,
+    READ_ERROR("Could not read saved data. Changes are not saved."),
 }
 
 /**

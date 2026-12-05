@@ -37,10 +37,11 @@ import dev.bugeye.runtime.network.highlightJson
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
-import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.LabelText
+import dev.bugeye.runtime.theme.ReadOnlyNotice
 import dev.bugeye.runtime.theme.SearchBarShape
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
@@ -67,6 +68,7 @@ internal fun WebTrailScreen(onSelect: (String) -> Unit) {
     }
 
     val sessions by store.sessions.collectAsState()
+    val readOnlyReason by store.readOnlyReason.collectAsState()
     var query by remember { mutableStateOf("") }
 
     val filtered = remember(sessions, query) {
@@ -84,6 +86,7 @@ internal fun WebTrailScreen(onSelect: (String) -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        ReadOnlyNotice(readOnlyReason)
         WebSearchField(query) { query = it }
         Row(
             modifier = Modifier

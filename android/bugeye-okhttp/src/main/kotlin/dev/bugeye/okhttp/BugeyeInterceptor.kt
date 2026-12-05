@@ -18,24 +18,9 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.ByteString.Companion.decodeBase64
 import okio.buffer
 
-/**
- * OkHttp interceptor that records every call into the Bugeye traffic log and applies mock rules.
- *
- * Add it as the last application interceptor so it sees the fully formed request, including any
- * auth headers other interceptors attached:
- * `OkHttpClient.Builder().addInterceptor(BugeyeInterceptor()).build()`.
- *
- * The response body is never read by the interceptor. The app receives it untouched, as it
- * arrives, while a copy of up to 1 MiB, as text or as base64 when it is binary, is kept on the side;
- * the recorded call is updated when the app finishes reading or closes the body. A request body is copied while OkHttp
- * writes it, so it is written exactly once (a mocked call writes it to nowhere, only to log it);
- * one-shot, duplex and multipart bodies are only described.
- *
- * Without the Bugeye runtime attached every request takes a single-branch fast path with no buffering.
- */
+/** Add it last among application interceptors so it sees auth headers other interceptors add. */
 public class BugeyeInterceptor internal constructor(private val host: CaptureHost) : Interceptor {
 
-    /** Creates an interceptor that records into the running Bugeye runtime, if there is one. */
     public constructor() : this(BugeyeCaptureHost)
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -44,12 +29,10 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
 
         val startedAt = System.currentTimeMillis()
         val startNanos = System.nanoTime()
-        // The body is copied while OkHttp writes it, so it is written exactly once.
         val plan = planRequestBody(request)
         val sent = SentRequest(request, plan)
 
-        // A broken mock rule must never take down a real request. The rule sees the request as it
-        // is sent from here, after the app's own interceptors have run.
+        // A broken mock rule must never fail a real request.
         val outcome = runCatching {
             host.resolveMock(request.method, request.url.toString(), requestHeadersOf(request))
         }.getOrNull()
@@ -62,7 +45,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 throw interrupted
             }
             if (outcome !is MockOutcome.Passthrough) {
-                // Nothing goes to the network, but the log still shows what the app tried to send.
+                // Not sent, but logged so the call still shows what the app tried.
                 plan.tee?.captureWithoutSending()
                 return serveMock(startedAt, startNanos, sent, outcome, mock)
             }
@@ -79,19 +62,12 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         return recordResponse(startedAt, startNanos, sent, response, mock)
     }
 
-    /** The request together with what was captured of its body. */
     private class SentRequest(val request: Request, private val plan: BodyPlan) {
-        /** Read when the exchange is recorded, by which time the body has been written or not. */
         val body: BodyCapture get() = plan.tee?.capture() ?: plan.fixed
     }
 
-    /** Either a fixed description of the request body, or a [tee] that captures it as it is sent. */
     private class BodyPlan(val fixed: BodyCapture, val tee: TeeRequestBody? = null)
 
-    /**
-     * Builds the canned result without touching the network. The configured latency has already
-     * been served by the caller, as a sleep that gives up as soon as the call is canceled.
-     */
     private fun serveMock(
         startedAt: Long,
         startNanos: Long,
@@ -112,7 +88,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 .protocol(Protocol.HTTP_1_1)
                 .code(outcome.code)
                 .message("Mocked by Bugeye")
-            // No implicit Content-Type: only the rule's own headers are sent.
+            // No implicit Content-Type; only the rule's own headers go out.
             outcome.headers.forEach { (name, value) -> builder.addHeader(name, value) }
             val mediaType = outcome.headers.firstOrNull { it.first.equals("Content-Type", ignoreCase = true) }
                 ?.second?.toMediaTypeOrNull()
@@ -132,11 +108,9 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
             mockResponse
         }
 
-        // Handled by the caller, which carries on to the network.
         is MockOutcome.Passthrough -> throw IllegalStateException("passthrough is not served")
     }
 
-    /** Sleeps in short steps; returns the reason to abort, or null once [millis] have passed. */
     private fun sleepUnlessCanceled(call: Call, millis: Long): IOException? {
         val deadline = System.nanoTime() + millis * 1_000_000
         while (true) {
@@ -159,7 +133,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         error: IOException,
         mock: HttpExchange.MockRecord?,
     ) {
-        // A capture failure must never take down a real request.
+        // A capture failure must never fail a real request.
         runCatching {
             host.record(
                 exchangeOf(
@@ -169,15 +143,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         }
     }
 
-    /**
-     * Records the call as soon as its headers arrive and returns [response] with its body wrapped
-     * so the capture completes while the app reads. The duration then covers the whole body: it is
-     * updated when the body ends, fails or is closed, while the time to the headers is kept apart.
-     * The call is [HttpExchange.State.IN_FLIGHT] until then.
-     *
-     * When OkHttp followed redirects, each earlier response is recorded first as a hop of its own
-     * (see [recordHops]) and this exchange describes the last request made.
-     */
     private fun recordResponse(
         startedAt: Long,
         startNanos: Long,
@@ -186,7 +151,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         mock: HttpExchange.MockRecord?,
     ): Response {
         val hops = recordHops(startedAt, sent, response, mock)
-        // After a redirect this row starts where the last hop ended, not at the start of the whole call.
+        // After a redirect this row starts where the last hop ended.
         val ownStart = if (hops.isEmpty()) startedAt else maxOf(startedAt, response.sentRequestAtMillis, hops.last())
         val ownNanos = startNanos + (ownStart - startedAt) * 1_000_000
         val request = if (hops.isEmpty()) sent.request else response.request
@@ -221,16 +186,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         return if (tee == null) response else response.newBuilder().body(tee).build()
     }
 
-    /**
-     * Records every earlier response of a followed redirect chain, oldest first, each as a
-     * completed [HttpExchange.redirectHop]. Returns the time each one was received, in order
-     * (empty when there was no redirect).
-     *
-     * OkHttp hands an application interceptor only the final response and the earlier ones through
-     * `priorResponse`, stripped of their bodies. So a hop has its request, status and headers, and
-     * its own start and end from `sentRequestAtMillis` and `receivedResponseAtMillis`, but never a
-     * body; and nothing is recorded for a redirect chain that ends in an exception.
-     */
+    /** priorResponse arrives without bodies, so hops are recorded without one. */
     private fun recordHops(
         callStartedAt: Long,
         sent: SentRequest,
@@ -258,11 +214,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         return received
     }
 
-    /**
-     * Whether bytes can follow the headers by HTTP rules: not for HEAD, 1xx, 204 and 304, nor for
-     * `Content-Length: 0`. (OkHttp's own check is internal, so it is restated here.) Such a body
-     * is never wrapped, so it cannot be left waiting for bytes that never come.
-     */
+    /** Mirrors OkHttp's internal bodiless check (HEAD, 1xx, 204, 304, Content-Length 0). */
     private fun Response.hasBody(): Boolean {
         if (request.method == "HEAD") return false
         if (code in 100..199 || code == 204 || code == 304) return false
@@ -320,10 +272,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         state = state,
     )
 
-    /**
-     * The headers as seen here, plus the body's `Content-Type` and, when known, `Content-Length`,
-     * which OkHttp adds only later.
-     */
+    /** OkHttp adds the body's Content-Type and Content-Length only later. */
     private fun requestHeadersOf(request: Request): List<Pair<String, String>> {
         val headers = request.headers.toPairs().toMutableList()
         fun missing(name: String) = headers.none { it.first.equals(name, ignoreCase = true) }
@@ -335,11 +284,6 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         return headers
     }
 
-    /**
-     * Decides how to record the request body. Bodies that must not be touched (one-shot, duplex)
-     * and multipart ones are only described. Any other body is copied by a [TeeRequestBody] while
-     * OkHttp writes it, and told apart as text or binary once it is whole.
-     */
     private fun planRequestBody(request: Request): BodyPlan {
         val body = request.body ?: return BodyPlan(BodyCapture.Absent)
         if (body.isDuplex() || body.isOneShot()) return BodyPlan(BodyCapture.NotReadable("streamed body"))
@@ -353,11 +297,7 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
 
     private fun sizeLabel(length: Long) = if (length >= 0) "$length bytes" else "unknown size"
 
-    /**
-     * Headers are captured verbatim, tokens included, in wire order and with duplicates kept — the
-     * tools exist to reproduce a real call. Anything copied or shared out of the tools is masked
-     * unless asked for otherwise. Only ever install Bugeye in debug or internal builds.
-     */
+    /** Headers are stored verbatim, tokens included; only ship Bugeye in debug builds. */
     private fun Headers.toPairs(): List<Pair<String, String>> = List(size) { index -> name(index) to value(index) }
 
     private companion object {

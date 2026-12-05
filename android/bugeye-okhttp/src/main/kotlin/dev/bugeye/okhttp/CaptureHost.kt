@@ -4,7 +4,7 @@ import dev.bugeye.Bugeye
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 
-/** What [BugeyeInterceptor] needs from the tools; a seam so the interceptor runs without a `Context`. */
+/** Seam so the interceptor can run without a Context. */
 internal interface CaptureHost {
     val isInstalled: Boolean
 
@@ -12,11 +12,9 @@ internal interface CaptureHost {
 
     fun record(exchange: HttpExchange)
 
-    /** Replaces the recorded call with [id] by [transform] of it. */
     fun update(id: Long, transform: (HttpExchange) -> HttpExchange)
 }
 
-/** The [Bugeye] facade, which is a no-op until a runtime is attached. */
 internal object BugeyeCaptureHost : CaptureHost {
     override val isInstalled: Boolean get() = Bugeye.isInstalled
 

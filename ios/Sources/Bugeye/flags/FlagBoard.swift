@@ -48,6 +48,7 @@ final class FlagBoard: ObservableObject {
     /// `legacyDefaults` is searched for pre-spec `bugeye.flag.<key>` values to migrate.
     init(fileURL: URL?, legacyDefaults: UserDefaults? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/flags") }
+        file?.onNoticeChange = { [weak self] in self?.publishNotice() }
         BugeyeStorage.ioQueue.async { [self] in load(legacyDefaults: legacyDefaults) }
         observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
     }
@@ -138,8 +139,14 @@ final class FlagBoard: ObservableObject {
         publishLoaded()
     }
 
+    /// A write failed or recovered.
+    private func publishNotice() {
+        let reason = file?.noticeReason
+        DispatchQueue.main.async { [self] in readOnlyReason = reason }
+    }
+
     private func publishLoaded() {
-        let reason = file?.readOnlyReason
+        let reason = file?.noticeReason
         DispatchQueue.main.async { [self] in
             readOnlyReason = reason
             objectWillChange.send()

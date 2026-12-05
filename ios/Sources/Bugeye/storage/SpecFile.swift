@@ -29,10 +29,14 @@ enum ReadOnlyReason: Equatable {
     case unreadable
     /// The file holds content this build does not understand (an unknown key, enum value or type).
     case notUnderstood
+    /// The last write failed (disk full, no permission, I/O error). Unlike the others it never
+    /// blocks writes: the next one may succeed, and the notice goes away when it does.
+    case saveFailed
 
     /// The one-line notice shown where the store's data is shown.
     var notice: String {
         switch self {
+        case .saveFailed: return "Changes could not be saved."
         case .newerVersion, .notUnderstood: return "Saved with a newer Bugeye. Changes are not saved."
         case .unreadable: return "Could not read saved data. Changes are not saved."
         }
@@ -81,6 +85,16 @@ final class SpecFile {
     /// it keeps the raw bytes of every line, so appending and trimming lose nothing.
     private(set) var readOnlyReason: ReadOnlyReason?
     var isReadOnly: Bool { readOnlyReason != nil }
+    /// True from a write that failed until the next one that succeeds. A write refused because the
+    /// file is read-only does not count: `readOnlyReason` already says so.
+    private(set) var lastWriteFailed = false {
+        didSet { if lastWriteFailed != oldValue { onNoticeChange?() } }
+    }
+    /// What a store shows above its data: why it is read-only, else that the last save failed.
+    var noticeReason: ReadOnlyReason? { readOnlyReason ?? (lastWriteFailed ? .saveFailed : nil) }
+    /// Called, on the writing thread, when `noticeReason` may have changed because a write failed
+    /// or succeeded.
+    var onNoticeChange: (() -> Void)?
     private var versionChecked = false
 
     init(url: URL, format: String, fileSystem: SpecFileSystem = .live, clock: @escaping () -> Date = Date.init) {
@@ -116,7 +130,10 @@ final class SpecFile {
     /// Writes `{format, version, ...body}`. Returns false when refused (newer file) or on failure.
     @discardableResult
     func writeDocument<Body: Encodable>(_ body: Body) -> Bool {
-        guard let data = try? SpecJSON.makeEncoder().encode(Envelope(format: format, body: body)) else { return false }
+        guard let data = try? SpecJSON.makeEncoder().encode(Envelope(format: format, body: body)) else {
+            lastWriteFailed = true
+            return false
+        }
         return replaceContents(with: data)
     }
 
@@ -178,8 +195,10 @@ final class SpecFile {
             chunk.append(line)
             chunk.append(0x0A)
             try handle.write(contentsOf: chunk)
+            lastWriteFailed = false
             return true
         } catch {
+            lastWriteFailed = true
             return false
         }
     }
@@ -228,9 +247,11 @@ final class SpecFile {
         do {
             try fileSystem.writeTemp(data, temp)
             try fileSystem.replace(temp, url)
+            lastWriteFailed = false
             return true
         } catch {
             try? FileManager.default.removeItem(at: temp)
+            lastWriteFailed = true
             return false
         }
     }

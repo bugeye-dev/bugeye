@@ -28,6 +28,7 @@ final class LaunchStats: ObservableObject {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/launch-stats") }
         self.legacyFileURL = legacyFileURL
         coalescer = WriteCoalescer(queue: BugeyeStorage.ioQueue, delay: writeDelay) { [weak self] in self?.write() }
+        file?.onNoticeChange = { [weak self] in self?.publishNotice() }
         BugeyeStorage.ioQueue.async { [self] in load() }
         observers.append(BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() })
         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
@@ -90,8 +91,14 @@ final class LaunchStats: ObservableObject {
         coalescer.markDirty()
     }
 
+    /// A write failed or recovered.
+    private func publishNotice() {
+        let reason = file?.noticeReason
+        DispatchQueue.main.async { [self] in readOnlyReason = reason }
+    }
+
     private func merge(_ read: SpecFile.DocumentRead<LaunchStatsDocument>) {
-        let reason = file?.readOnlyReason
+        let reason = file?.noticeReason
         guard case .loaded(let document) = read else {
             DispatchQueue.main.async { self.readOnlyReason = reason }
             return

@@ -43,8 +43,8 @@ public data class HttpExchange(
     public val isFailure: Boolean get() = error != null || (responseCode ?: 0) >= 400
 
     /**
-     * What was kept of a body. Text is kept up to a size cap; everything else is described by its
-     * size only.
+     * What was kept of a body. Text is kept up to a size cap, and binary as base64 up to the same cap;
+     * everything else is described by its size only.
      */
     @BugeyeInternalApi
     public sealed interface BodyCapture {
@@ -68,9 +68,12 @@ public data class HttpExchange(
         @BugeyeInternalApi
         public data class Incomplete(val content: String, val byteCount: Long) : BodyCapture
 
-        /** A non-text body; only its size is known. */
+        /**
+         * A non-text body. [base64] holds its bytes when they were kept (up to 1 MiB); null when it
+         * was larger, in which case only the size is known.
+         */
         @BugeyeInternalApi
-        public data class Binary(val byteCount: Long) : BodyCapture
+        public data class Binary(val byteCount: Long, val base64: String? = null) : BodyCapture
 
         /** The body exceeded the capture limit and was not kept. */
         @BugeyeInternalApi

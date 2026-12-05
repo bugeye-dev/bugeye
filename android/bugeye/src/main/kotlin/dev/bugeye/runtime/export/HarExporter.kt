@@ -90,8 +90,15 @@ internal class HarExporter(
             .put("queryString", queryString(url))
             .put("headersSize", -1)
             .put("bodySize", bodySize(exchange.requestBody))
-        bodyText(exchange.requestBody, contentType)?.let { text ->
+        val text = bodyText(exchange.requestBody, contentType)
+        val binary = (exchange.requestBody as? BodyCapture.Binary)?.base64
+        if (text != null) {
             request.put("postData", JSONObject().put("mimeType", contentType.orEmpty()).put("text", text))
+        } else if (binary != null) {
+            request.put(
+                "postData",
+                JSONObject().put("mimeType", contentType.orEmpty()).put("text", binary).put("_encoding", "base64"),
+            )
         }
         return request
     }
@@ -118,6 +125,7 @@ internal class HarExporter(
             .put("size", maxOf(0L, bodySize(exchange.responseBody)))
             .put("mimeType", contentType ?: "x-unknown")
         bodyText(exchange.responseBody, contentType)?.let { content.put("text", it) }
+        (exchange.responseBody as? BodyCapture.Binary)?.base64?.let { content.put("text", it).put("encoding", "base64") }
         val location = headerValue(headers, "Location").orEmpty()
         return JSONObject()
             .put("status", exchange.responseCode ?: 0)
@@ -225,8 +233,9 @@ internal class HarExporter(
                 .put("reason", "cut at the capture limit")
             is BodyCapture.Incomplete -> JSONObject().put("state", "incomplete").put("byteCount", body.byteCount)
                 .put("reason", "the body ended before it was fully read")
-            is BodyCapture.Binary -> JSONObject().put("state", "binary").put("byteCount", body.byteCount)
-                .put("reason", "a non-text body, only its size is kept")
+            is BodyCapture.Binary -> JSONObject().put("state", "binary").put("byteCount", body.byteCount).also {
+                if (body.base64 == null) it.put("reason", "binary body larger than the capture limit, not kept")
+            }
             is BodyCapture.TooLarge -> JSONObject().put("state", "tooLarge").put("byteCount", body.byteCount)
                 .put("reason", "larger than the capture limit")
             is BodyCapture.NotReadable -> JSONObject().put("state", "notReadable").put("reason", body.reason)

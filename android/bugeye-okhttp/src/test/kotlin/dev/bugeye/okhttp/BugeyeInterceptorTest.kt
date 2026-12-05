@@ -137,7 +137,7 @@ class BugeyeInterceptorTest {
             .use { it.body.bytes() }
 
         assertArrayEquals(bytes, received)
-        assertEquals(BodyCapture.Binary(2048), host.only().responseBody)
+        assertEquals(BodyCapture.Binary(2048, okio.Buffer().write(bytes).readByteString().base64()), host.only().responseBody)
     }
 
     @Test
@@ -188,7 +188,7 @@ class BugeyeInterceptorTest {
         server.enqueue(MockResponse.Builder().build())
         val body = ByteArray(64) { 0xFF.toByte() }.toRequestBody("application/octet-stream".toMediaType())
         client.newCall(Request.Builder().url(server.url("/")).post(body).build()).execute().close()
-        assertEquals(BodyCapture.Binary(64), host.only().requestBody)
+        assertEquals(BodyCapture.Binary(64, okio.Buffer().write(ByteArray(64) { 0xFF.toByte() }).readByteString().base64()), host.only().requestBody)
     }
 
     @Test
@@ -258,7 +258,7 @@ class BugeyeInterceptorTest {
             delayMillis = 0,
         )
         client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { assertArrayEquals(bytes, it.body.bytes()) }
-        assertEquals(BodyCapture.Binary(6), host.only().responseBody)
+        assertEquals(BodyCapture.Binary(6, host.only().responseBody.let { (it as BodyCapture.Binary).base64 }), host.only().responseBody)
     }
 
     @Test
@@ -566,5 +566,43 @@ class BugeyeInterceptorTest {
         socket.close()
 
         assertEquals(BodyCapture.Captured("""{"ok":true}""", 11), host.only().responseBody)
+    }
+
+    // ---- Binary bodies ----
+
+    private fun base64Of(bytes: ByteArray) = okio.Buffer().write(bytes).readByteString().base64()
+
+    @Test
+    fun aBinaryResponseAtTheLimitKeepsItsBase64() {
+        val bytes = ByteArray(MAX_CAPTURED_BODY_BYTES.toInt()) { (it % 251).toByte() }
+        server.enqueue(MockResponse.Builder().body(okio.Buffer().write(bytes)).addHeader("Content-Type", "application/octet-stream").build())
+        val received = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.bytes() }
+        assertArrayEquals(bytes, received)
+        assertEquals(BodyCapture.Binary(bytes.size.toLong(), base64Of(bytes)), host.only().responseBody)
+    }
+
+    @Test
+    fun aBinaryResponseOverTheLimitKeepsOnlyItsSize() {
+        val bytes = ByteArray(MAX_CAPTURED_BODY_BYTES.toInt() + 1) { 7 }
+        server.enqueue(MockResponse.Builder().body(okio.Buffer().write(bytes)).addHeader("Content-Type", "application/octet-stream").build())
+        val received = client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.body.bytes() }
+        assertEquals(bytes.size, received.size)
+        assertEquals(BodyCapture.Binary(bytes.size.toLong(), null), host.only().responseBody)
+    }
+
+    @Test
+    fun aBinaryRequestAtAndOverTheLimit() {
+        server.enqueue(MockResponse.Builder().build())
+        server.enqueue(MockResponse.Builder().build())
+        val type = "application/octet-stream".toMediaType()
+        val atLimit = ByteArray(MAX_CAPTURED_BODY_BYTES.toInt()) { 9 }
+        client.newCall(Request.Builder().url(server.url("/a")).post(atLimit.toRequestBody(type)).build()).execute().close()
+        assertEquals(BodyCapture.Binary(atLimit.size.toLong(), base64Of(atLimit)), host.exchanges[0].requestBody)
+        assertArrayEquals(atLimit, server.takeRequest().body!!.toByteArray())
+
+        val over = ByteArray(atLimit.size + 1) { 9 }
+        client.newCall(Request.Builder().url(server.url("/b")).post(over.toRequestBody(type)).build()).execute().close()
+        assertEquals(BodyCapture.Binary(over.size.toLong(), null), host.exchanges[1].requestBody)
+        assertEquals(over.size, server.takeRequest().body!!.size.toInt())
     }
 }

@@ -176,6 +176,7 @@ internal class DefaultRuntime(
             is HttpExchange.BodyCapture.Captured -> body.content.length.toLong()
             is HttpExchange.BodyCapture.Truncated -> body.content.length.toLong()
             is HttpExchange.BodyCapture.Incomplete -> body.content.length.toLong()
+            is HttpExchange.BodyCapture.Binary -> body.base64?.length?.toLong() ?: 0L
             else -> 0L
         }
     }

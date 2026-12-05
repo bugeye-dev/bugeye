@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.AnnotatedString
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.LabelText
@@ -23,6 +24,7 @@ internal fun PayloadViewer(
     label: String,
     contentType: String? = null,
     copy: (String, String) -> Unit,
+    shareBinary: ((label: String, bytes: ByteArray) -> Unit)? = null,
 ) {
     val raw = body.textOrNull()
     if (raw == null) {
@@ -43,8 +45,12 @@ internal fun PayloadViewer(
             is BodyCapture.Pending ->
                 CaptionText(text = "Still being received", color = OnSurfaceMutedColor)
 
-            is BodyCapture.Binary ->
+            is BodyCapture.Binary -> {
                 CaptionText(text = "Binary, ${body.byteCount} bytes", color = OnSurfaceMutedColor)
+                // The raw bytes are kept only up to the capture limit; larger bodies have just a size.
+                val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
+                if (bytes != null && shareBinary != null) ActionButton("Share") { shareBinary(label, bytes) }
+            }
 
             else -> Unit
         }

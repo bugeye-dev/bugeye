@@ -16,6 +16,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.ByteString.Companion.decodeBase64
+import okio.ByteString.Companion.toByteString
 import okio.buffer
 
 /**
@@ -26,10 +27,10 @@ import okio.buffer
  * `OkHttpClient.Builder().addInterceptor(BugeyeInterceptor()).build()`.
  *
  * The response body is never read by the interceptor. The app receives it untouched, as it
- * arrives, while a copy of up to 1 MB of text is kept on the side; the recorded call is updated
+ * arrives, while a copy of up to 1 MiB of text, or of binary as base64, is kept on the side; the recorded call is updated
  * when the app finishes reading or closes the body. A text request body is copied while OkHttp
- * writes it, so it is written exactly once; one-shot, duplex, multipart and binary bodies are
- * only described.
+ * writes it, so it is written exactly once; binary bodies up to 1 MiB are copied the same way and
+ * kept as base64; one-shot, duplex and multipart bodies are only described.
  *
  * Without the Bugeye runtime attached every request takes a single-branch fast path with no buffering.
  */
@@ -115,7 +116,10 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
             val mockResponse = builder.body(bytes.toResponseBody(mediaType)).build()
             val capture = when {
                 bytes.isEmpty() -> BodyCapture.Captured("", 0)
-                mediaType.bodyKind() == BodyKind.BINARY -> BodyCapture.Binary(bytes.size.toLong())
+                mediaType.bodyKind() == BodyKind.BINARY -> BodyCapture.Binary(
+                    bytes.size.toLong(),
+                    if (bytes.size <= MAX_CAPTURED_BODY_BYTES) bytes.toByteString().base64() else null,
+                )
                 else -> BodyCapture.Captured(String(bytes, mediaType.charsetOrUtf8()), bytes.size.toLong())
             }
             runCatching {
@@ -278,9 +282,10 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
             return BodyPlan(BodyCapture.NotReadable("multipart, ${body.parts.size} parts, ${sizeLabel(length)}"))
         }
         if (body.contentType().bodyKind() == BodyKind.BINARY) {
-            return BodyPlan(
-                if (length >= 0) BodyCapture.Binary(length) else BodyCapture.NotReadable("binary, unknown length")
-            )
+            // Over the cap only the size is kept, so the body is not copied at all.
+            if (length > MAX_CAPTURED_BODY_BYTES) return BodyPlan(BodyCapture.Binary(length))
+            val unsent = if (length >= 0) BodyCapture.Binary(length) else BodyCapture.NotReadable("binary, unknown length")
+            return BodyPlan(unsent, TeeRequestBody(body, BodyKind.BINARY, unsent))
         }
         if (length > MAX_CAPTURED_BODY_BYTES) return BodyPlan(BodyCapture.TooLarge(length))
         return BodyPlan(BodyCapture.NotReadable("not sent"), TeeRequestBody(body))

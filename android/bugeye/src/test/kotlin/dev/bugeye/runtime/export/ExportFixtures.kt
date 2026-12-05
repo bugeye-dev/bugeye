@@ -52,11 +52,11 @@ internal object ExportFixtures {
     fun exchanges(): List<HttpExchange> = listOf(
         exchange(
             8, "GET", "https://api.example.test/v1/final", BASE + 7_000,
-            responseHeaders = listOf("Content-Type" to "image/png"), responseBody = BodyCapture.Binary(3),
+            responseHeaders = listOf("Content-Type" to "image/png"), responseBody = BodyCapture.Binary(3, "AQID"),
         ),
         exchange(
             7, "POST", "https://api.example.test/v1/start", BASE + 6_000, code = 301, message = "Moved Permanently",
-            requestHeaders = listOf("Content-Type" to "application/octet-stream"), requestBody = BodyCapture.Binary(3),
+            requestHeaders = listOf("Content-Type" to "application/octet-stream"), requestBody = BodyCapture.Binary(3, "AQID"),
             responseHeaders = listOf("Location" to "https://api.example.test/v1/final"), responseBody = BodyCapture.Absent,
         ),
         exchange(

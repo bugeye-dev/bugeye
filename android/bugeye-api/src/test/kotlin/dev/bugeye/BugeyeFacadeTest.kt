@@ -105,12 +105,10 @@ class BugeyeFacadeTest {
         val registration = Bugeye.addFlagsListener { }
         registration.close()
 
-        // Defaults still answer.
         assertTrue(Bugeye.isEnabled(on.key))
         assertTrue(Bugeye.isEnabled("on"))
         assertFalse(Bugeye.isEnabled("off"))
 
-        // Nothing else was retained: a runtime that attaches later hears of none of it.
         val runtime = FakeRuntime()
         Bugeye.attachRuntime(runtime)
         assertTrue(runtime.receivedFlags.isEmpty())

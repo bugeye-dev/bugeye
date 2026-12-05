@@ -2,45 +2,25 @@ package dev.bugeye
 
 import androidx.annotation.ColorInt
 
-/**
- * Optional settings, applied through [Bugeye.configure].
- *
- * Build one with [Builder], or let the Kotlin DSL do it for you:
- *
- * ```kotlin
- * Bugeye.configure {
- *     accent(0xFF2DD4BF.toInt())
- *     badgeText("QA")
- * }
- * ```
- *
- * From Java: `Bugeye.configure(new BugeyeConfig.Builder().accent(color).badgeText("QA").build())`.
- *
- * @property accent Accent colour used across every screen, as an ARGB int. Defaults to teal.
- * @property badgeText Short text appended to the entry notification title, e.g. a build variant.
- * @property captureUncaughtExceptions When true, uncaught exceptions are recorded as crashes
- * before being passed on to whichever handler was installed first.
- * @property showNotification When true, a low-priority ongoing notification opens the tools. On
- * Android 13 and later it needs the `POST_NOTIFICATIONS` permission; without it the notification
- * is skipped and the Bugeye home screen offers a row to grant it.
- * @property addAppShortcut When true, a dynamic launcher shortcut named "Bugeye" opens the tools.
- * It is never added if the app already uses every dynamic shortcut slot.
- * @property openOnShake When true, shaking the device opens the tools while the app is in the
- * foreground.
- * @property showBubble When true, a small draggable bubble floats over the app's activities and
- * opens the tools when tapped. Long-pressing it hides it until the process restarts.
- */
+/** Optional settings, applied through [Bugeye.configure]. */
 public class BugeyeConfig private constructor(
+    /** Accent as an ARGB int. Null uses the default teal. */
     @get:ColorInt public val accent: Int?,
+    /** Short text added to the entry notification title, such as a build variant. */
     public val badgeText: String?,
+    /** Records uncaught exceptions as crashes, then passes them to the previous handler. */
     public val captureUncaughtExceptions: Boolean,
+    /** Ongoing notification that opens the tools. Needs POST_NOTIFICATIONS on Android 13+. */
     public val showNotification: Boolean,
+    /** Dynamic launcher shortcut. Skipped when the app already uses every dynamic shortcut slot. */
     public val addAppShortcut: Boolean,
+    /** Shaking the device opens the tools while the app is in the foreground. */
     public val openOnShake: Boolean,
+    /** Draggable floating bubble that opens the tools. Long-press hides it until restart. */
     public val showBubble: Boolean,
 ) {
 
-    /** Collects the settings for a [BugeyeConfig]. Every setting is optional and returns this builder. */
+    /** Collects the settings for a [BugeyeConfig]. Every setting is optional. */
     public class Builder {
         private var accent: Int? = null
         private var badgeText: String? = null

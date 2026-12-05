@@ -10,17 +10,8 @@ import android.view.ViewTreeObserver
 import dev.bugeye.Bugeye
 
 /**
- * Best-effort, in-process launch timing for the Launch stats screen. It is not a certified
- * benchmark (that is Macrobenchmark's job), just enough signal to compare before and after on a
- * real device.
- *
- * Cold, warm and hot have no public API below Android 15, so they are inferred: the first
- * creation of the launcher activity in this process is cold, a later one is warm (activity
- * recreated, process retained), and a start reached without onCreate (backgrounded then
- * foregrounded) is hot.
- *
- * Call [install] as the very first line of `Application.onCreate()` so the process-start mark is
- * as early as possible.
+ * Best-effort launch timing, not a benchmark. Call [install] first thing in `Application.onCreate`.
+ * Cold, warm and hot starts are inferred, since no public API exists below Android 15.
  */
 public object LaunchTimer {
 
@@ -36,16 +27,13 @@ public object LaunchTimer {
     private val firedMilestones = mutableSetOf<LaunchMetric>()
     private var reportedFullyDrawn = false
 
-    /**
-     * Starts tracking cold, warm and hot starts of [launcherActivity], the activity users land in
-     * when they open the app.
-     */
+    /** Starts tracking cold, warm and hot starts of [launcherActivity]. */
     @JvmStatic
     public fun install(application: Application, launcherActivity: Class<out Activity>) {
         application.registerActivityLifecycleCallbacks(TrackerCallbacks(launcherActivity))
     }
 
-    /** Behind [Bugeye.markFullyDrawn]; also calls [Activity.reportFullyDrawn] for Play Console. */
+    /** Also calls [Activity.reportFullyDrawn] for Play Console. */
     internal fun markFullyDrawn(activity: Activity?) {
         val metric = LaunchMetric.PRIMARY_CONTENT
         val shouldTime = firedMilestones.add(metric)

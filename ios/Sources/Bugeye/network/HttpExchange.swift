@@ -51,12 +51,11 @@ struct HeaderPair: Equatable {
     var name: String
     var value: String
 
-    // Sorted by name: a dictionary has no order.
     static func pairs(from fields: [String: String]) -> [HeaderPair] {
         fields.map { HeaderPair(name: $0.key, value: $0.value) }.sorted(by: nameOrder)
     }
 
-    // Foundation joins repeated headers with commas; Set-Cookie is split back because its commas aren't separators.
+    // Foundation joins repeated headers with commas, so Set-Cookie is split back.
     static func pairs(fromResponseFields fields: [AnyHashable: Any]) -> [HeaderPair] {
         var result: [HeaderPair] = []
         for (key, value) in fields {
@@ -68,7 +67,6 @@ struct HeaderPair: Equatable {
                 result.append(HeaderPair(name: name, value: text))
             }
         }
-        // Stable sort keeps same-name cookies in order.
         return result.enumerated().sorted { lhs, rhs in
             if nameOrder(lhs.element, rhs.element) { return true }
             if nameOrder(rhs.element, lhs.element) { return false }
@@ -81,7 +79,7 @@ struct HeaderPair: Equatable {
         return left == right ? lhs.name < rhs.name : left < right
     }
 
-    // A new cookie starts at a comma followed by `name=`; the comma in `Expires` doesn't.
+    // A new cookie starts at a comma followed by `name=`, not at the comma in `Expires`.
     static func splitSetCookies(_ value: String) -> [String] {
         guard let boundary = try? NSRegularExpression(pattern: #",\s*(?=[^;,=\s]+=)"#) else { return [value] }
         var result: [String] = []
@@ -118,7 +116,6 @@ struct HttpExchange: Identifiable {
     let url: String
     let host: String
     let path: String
-    // Sorted by name, not wire order, since Foundation hands over a dictionary.
     var requestHeaders: [HeaderPair]
     let requestBody: PayloadState
     let startedAt: Date
@@ -136,7 +133,6 @@ struct HttpExchange: Identifiable {
     var mockRuleId: UUID?
     var mockReachedNetwork = false
     var injectedLatencyMs: Int = 0
-    // A redirect hop carries the original request and would pair with the final call as a false duplicate.
     var isRedirectHop = false
 
     init(id: UUID = UUID(), request: URLRequest, requestBody: PayloadState, startedAt: Date = Date()) {
@@ -159,7 +155,6 @@ struct HttpExchange: Identifiable {
 
     func responseHeader(_ name: String) -> String? { responseHeaders.firstValue(of: name) }
 
-    // The capture point sits after auth, so the Authorization header is already attached.
     var authTag: String {
         guard let value = requestHeader("Authorization"), !value.isEmpty else { return "None" }
         if value.hasPrefix("Bearer ") { return "Bearer" }

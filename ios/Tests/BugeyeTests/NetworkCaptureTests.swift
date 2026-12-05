@@ -72,7 +72,6 @@ private final class ScriptedServer {
             if let type = reply.contentType { head += "Content-Type: \(type)\r\n" }
             for line in reply.extraHeaders { head += line + "\r\n" }
             head += "\r\n"
-            // URLSession reports the response only once body bytes arrive, so pause after the head and half the body.
             let first = reply.body.prefix(reply.body.count / 2)
             let rest = reply.body.dropFirst(first.count)
             connection.send(content: Data(head.utf8) + first, completion: .contentProcessed { _ in
@@ -213,7 +212,6 @@ final class NetworkCaptureTests: XCTestCase {
         let done = expectation(description: "response")
         session.dataTask(with: server.url()) { _, _, _ in done.fulfill() }.resume()
         wait(for: [done], timeout: 15)
-        // The log updates on main just after the completion handler.
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
             if let record = TrafficLog.shared.transactions.first, record.state != .inFlight { return record }
@@ -349,7 +347,6 @@ final class NetworkCaptureTests: XCTestCase {
     func testAnEncodingURLSessionCannotUndoIsRecordedAsEncoded() throws {
         let zstd = Data([0x28, 0xb5, 0x2f, 0xfd, 0x01, 0x02, 0x03])
         let record = try capture(.init(contentType: "application/json", extraHeaders: ["Content-Encoding: zstd"], body: zstd))
-        // Some iOS versions decode zstd themselves.
         if case .binary(_, _, let reason) = record.responseBody {
             XCTAssertEqual(reason, "encoded: zstd")
         }
@@ -431,7 +428,6 @@ final class NetworkCaptureTests: XCTestCase {
         capture.stopLoading()
         capture.cancel(challenge)
         capture.use(URLCredential(user: "u", password: "p", persistence: .none), for: challenge)
-        // The relay hop queued before the stop must now be a no-op.
         let settled = expectation(description: "main run loop turned")
         DispatchQueue.main.async { settled.fulfill() }
         wait(for: [settled], timeout: 5)

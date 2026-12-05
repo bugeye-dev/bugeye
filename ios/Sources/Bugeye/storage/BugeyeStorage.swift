@@ -2,14 +2,13 @@ import Foundation
 import UIKit
 
 enum BugeyeStorage {
-    /// Bulk stores: flags, mock rules, web trail, launch stats.
     static let ioQueue: DispatchQueue = {
         let queue = DispatchQueue(label: "dev.bugeye.storage", qos: .utility)
         queue.setSpecific(key: queueKey, value: ())
         return queue
     }()
 
-    /// Only the crash log and `ExitWatch` markers, which must land before the process dies; bulk work never goes here, so an `ioQueue` backlog can't delay it.
+    /// Only the crash log and `ExitWatch` markers, so a bulk backlog can't delay them.
     static let criticalQueue: DispatchQueue = {
         let queue = DispatchQueue(label: "dev.bugeye.storage.critical", qos: .userInitiated)
         queue.setSpecific(key: criticalKey, value: ())
@@ -28,7 +27,6 @@ enum BugeyeStorage {
         isOnIOQueue ? work() : ioQueue.sync(execute: work)
     }
 
-    /// Crash path and `ExitWatch` markers only.
     static func criticalSync<T>(_ work: () -> T) -> T {
         isOnCriticalQueue ? work() : criticalQueue.sync(execute: work)
     }
@@ -75,14 +73,13 @@ enum BugeyeStorage {
         applicationSupport?.appendingPathComponent("Bugeye-uitest", isDirectory: true)
     }
 
-    /// Pre-spec builds kept their files in Application Support itself.
     static var legacyDirectory: URL? { applicationSupport }
 
     static var liveApplicationSupport: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
     }
 
-    /// Unit-test hosts get a per-process temp folder, so tests never touch the simulator's real files.
+    /// Unit-test hosts get a temp folder, so tests never touch the simulator's real files.
     private static var applicationSupport: URL? {
         BugeyeHub.isUnitTestHost ? unitTestRoot : liveApplicationSupport
     }
@@ -98,7 +95,7 @@ enum BugeyeStorage {
     static let preferences: UserDefaults = UserDefaults(suiteName: "dev.bugeye") ?? .standard
 }
 
-/// Readers that can't work from an empty store wait here, bounded, instead of reading disk; edits never wait (see `StoreState`).
+/// Readers wait here, bounded, instead of reading disk. Edits never wait (see `StoreState`).
 final class LoadGate {
     private let group = DispatchGroup()
     private let lock = NSLock()
@@ -123,7 +120,7 @@ final class LoadGate {
     }
 }
 
-/// Edits queue behind a slow load and apply on top of it; once loaded they apply at once while the write is queued and takes the latest value. While the file is unreadable (`retainsEdits`) edits are replayed after a retry succeeds.
+/// Edits queue behind a slow load and apply on top of it (see `retainsEdits`).
 final class StoreState<Value> {
     typealias Edit = (inout Value) -> Void
 
@@ -172,7 +169,6 @@ final class StoreState<Value> {
         return false
     }
 
-    /// `loaded` is nil when nothing was read; `keepsEdits` means a retry is coming.
     func finishLoad(_ loaded: Value?, keepsEdits: Bool) {
         lock.lock()
         if let loaded { value = loaded }
@@ -182,7 +178,6 @@ final class StoreState<Value> {
         gate.open()
     }
 
-    /// On the I/O queue. True when edits were replayed, so the caller should write.
     @discardableResult
     func finishRetry(_ loaded: Value, keepsEdits: Bool) -> Bool {
         lock.lock()
@@ -204,7 +199,7 @@ final class StoreState<Value> {
     }
 }
 
-/// Many changes, one write: `markDirty()` schedules it once and later changes ride along.
+/// Many changes, one write: `markDirty()` schedules it once.
 final class WriteCoalescer {
     private let queue: DispatchQueue
     private let delay: TimeInterval

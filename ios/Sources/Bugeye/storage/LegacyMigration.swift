@@ -1,6 +1,6 @@
 import Foundation
 
-/// See `spec/MIGRATION.md`: the new file is written atomically before the old store is deleted, so a failure leaves it untouched.
+/// The new file is written atomically before the old store is deleted. See `spec/MIGRATION.md`.
 enum LegacyMigration {
 
     static func migrateCrashes(from legacy: URL, to file: SpecFile) {
@@ -28,7 +28,7 @@ enum LegacyMigration {
         let details: [String: String]?
 
         var entry: CrashEntry {
-            // Old files couldn't tell logCrash entries from uncaught ones; an unknown kind falls back to handledError.
+            // Old files couldn't tell logCrash from uncaught entries, so unknown falls back to handledError.
             CrashEntry(id: id ?? UUID(),
                        kind: CrashEntry.Kind(rawValue: kind) ?? .handledError,
                        type: type, message: message, stackTrace: stackTrace, threadName: threadName,
@@ -38,7 +38,6 @@ enum LegacyMigration {
     }
 
     static let legacyMockRulesKey = "bugeye.mockRules"
-    /// Unconvertible rules are kept as the original JSON, so migration never deletes a rule the user wrote.
     static let unconvertedMockRulesKey = "bugeye.mockRules.unconverted"
 
     static func migrateMockRules(from defaults: UserDefaults, to file: SpecFile) {
@@ -59,7 +58,7 @@ enum LegacyMigration {
         defaults.removeObject(forKey: legacyMockRulesKey)
     }
 
-    /// The old iOS action was Swift's synthesised enum JSON, e.g. `{"mock":{...}}` or `{"fail":{}}`.
+    /// The old iOS action was Swift's synthesised enum JSON, e.g. `{"fail":{}}`.
     private static func convertMockRule(_ old: [String: Any]) -> MockRule? {
         guard let name = old["name"] as? String, let action = old["action"] as? [String: Any] else { return nil }
         let converted: MockRule.Action
@@ -108,7 +107,7 @@ enum LegacyMigration {
     }
 
     static func migrateWebTrail(from legacy: URL, to file: SpecFile) {
-        // The legacy file may hold auth tokens, so it is deleted on every start once the new file exists.
+        // The legacy file may hold auth tokens, so delete it on every start once the new file exists.
         if file.exists {
             try? FileManager.default.removeItem(at: legacy)
             return
@@ -116,7 +115,6 @@ enum LegacyMigration {
         guard let data = try? Data(contentsOf: legacy) else { return }
         guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return }
         let decoded = (try? SpecJSON.makeDecoder().decode([Lossy<LegacyVisit>].self, from: data)) ?? []
-        // Old files kept tokens, raw URLs and raw values.
         let visits = decoded.compactMap { $0.value?.visit.persistable }.suffix(WebTrail.maxSessions)
         if !list.isEmpty && visits.isEmpty { return }
         guard file.writeDocument(WebTrailDocument(visits: Array(visits))) else { return }

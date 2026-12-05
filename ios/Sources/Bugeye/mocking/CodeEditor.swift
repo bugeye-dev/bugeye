@@ -9,7 +9,6 @@ enum CodeText {
         case keyword
     }
 
-    /// Past this many UTF-16 units colouring is skipped so typing stays smooth.
     static let highlightLimit = 20_000
     static let maxMatches = 500
     static let indentUnit = "  "
@@ -191,7 +190,7 @@ struct CodeEditor: UIViewRepresentable {
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             guard text == "\n" else { return true }
             let newline = CodeText.newline(in: textView.text as NSString, replacing: range)
-            // A bare newline needs nothing; replacing it ourselves would call back here.
+            // A bare newline needs nothing, and replacing it ourselves would call back here.
             guard newline.insertion != "\n",
                   let start = textView.position(from: textView.beginningOfDocument, offset: range.location),
                   let end = textView.position(from: start, offset: range.length),
@@ -250,7 +249,6 @@ struct PayloadEditorView: View {
                     Text(formatted == nil ? "Not JSON" : "Valid JSON")
                         .font(.caption2.weight(.bold))
                         .foregroundColor(formatted == nil ? BugeyeTheme.error : BugeyeTheme.success)
-                    // Only for parseable JSON, so it never silently does nothing.
                     Button("Format") { if let formatted { text = formatted } }
                         .disabled(formatted == nil)
                         .foregroundColor(formatted == nil ? BugeyeTheme.textSecondary : BugeyeTheme.accent)

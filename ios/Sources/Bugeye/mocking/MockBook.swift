@@ -1,11 +1,11 @@
 import Foundation
 import Combine
 
-// `state` is the source of truth for any thread; `rules` mirrors it on main for the UI. File I/O stays on the I/O queue.
+// `state` is the source of truth for any thread, `rules` mirrors it on main for the UI.
 final class MockBook: ObservableObject {
     static let shared = MockBook.makeShared()
 
-    /// UI-test launches use their own directory and start empty, so smoke-test rules never answer real calls on the simulator.
+    /// UI-test launches start empty in their own directory, so smoke-test rules never hit real calls.
     private static func makeShared() -> MockBook {
         if BugeyeHub.isUITestRun {
             return MockBook(fileURL: BugeyeStorage.uiTestDirectory?.appendingPathComponent("mock-rules.json"),
@@ -22,7 +22,6 @@ final class MockBook: ObservableObject {
     private let file: SpecFile?
     private var observer: NSObjectProtocol?
 
-    /// `legacyDefaults` is searched for the pre-spec `bugeye.mockRules` key to migrate.
     init(fileURL: URL?, legacyDefaults: UserDefaults? = nil, startsEmpty: Bool = false) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/mock-rules") }
         file?.onNoticeChange = { [weak self] in self?.publishReadOnly() }
@@ -34,7 +33,7 @@ final class MockBook: ObservableObject {
 
     func flush() { BugeyeStorage.flush() }
 
-    /// The first enabled matching rule in list order wins; safe off the main thread.
+    /// First enabled matching rule in list order wins. Safe off the main thread.
     func firstMatch(method: String, url: String, headers: [HeaderPair] = []) -> MockRule? {
         state.read().first { $0.matches(method: method, url: url, headers: headers) }
     }
@@ -49,7 +48,6 @@ final class MockBook: ObservableObject {
         }
     }
 
-    /// A colliding id gets a new one; returns how many did.
     @discardableResult
     func append(_ incoming: [MockRule]) -> Int {
         var renumbered = 0
@@ -64,7 +62,6 @@ final class MockBook: ObservableObject {
                 list.append(rule)
             }
         }
-        // Still queued behind the first load; wait so the count is real.
         if !appliedAtOnce { BugeyeStorage.sync {} }
         return renumbered
     }
@@ -82,7 +79,6 @@ final class MockBook: ObservableObject {
         }
     }
 
-    /// Never lost to a slow load (see `StoreState`).
     @discardableResult
     private func change(_ edit: @escaping (inout [MockRule]) -> Void) -> Bool {
         state.edit(edit) { [self] in

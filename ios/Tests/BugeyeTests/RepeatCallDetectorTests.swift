@@ -60,7 +60,6 @@ final class RepeatCallDetectorTests: XCTestCase {
     }
 
     func testCallsInAGroupAreOldestFirst() {
-        // The store is newest first; the group must read top to bottom in time order.
         let groups = RepeatCallDetector.groups(in: [
             call("GET", "https://x.test/config", at: 9),
             call("GET", "https://x.test/config", at: 3),

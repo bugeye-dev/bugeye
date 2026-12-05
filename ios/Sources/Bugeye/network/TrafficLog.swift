@@ -6,7 +6,7 @@ final class TrafficLog: ObservableObject {
     static let capacity = 500
     static let byteBudget = 32 * 1024 * 1024
 
-    // Main queue only; URLProtocol worker threads hand records over.
+    // Main queue only, URLProtocol worker threads hand records over.
     @Published private(set) var transactions: [HttpExchange] = []
 
     private let capacity: Int
@@ -26,7 +26,6 @@ final class TrafficLog: ObservableObject {
         }
     }
 
-    // Dropped if the record was already evicted.
     func update(_ transaction: HttpExchange) {
         onMain {
             if let index = self.transactions.firstIndex(where: { $0.id == transaction.id }) {

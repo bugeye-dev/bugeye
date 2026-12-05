@@ -13,13 +13,14 @@ public enum Bugeye {
     public static var isInstalled: Bool { BugeyeHub.isInstalled }
 
     /// Starts the capture sources and entry points; does nothing in App Store builds.
-    /// Set `allowsAppStoreBuilds` on the config to run in one anyway.
+    /// Set `allowsAppStoreBuilds` to run in one anyway. Later calls are ignored once it has started.
     @MainActor
     public static func install(_ config: BugeyeConfig = .init()) {
         BugeyeHub.install(config: config)
     }
 
     /// Installs with a default config you edit in place: `Bugeye.install { $0.badgeText = "QA" }`.
+    /// Later calls are ignored once it has started.
     @MainActor
     public static func install(_ configure: (inout BugeyeConfig) -> Void) {
         var config = BugeyeConfig()

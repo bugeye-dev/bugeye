@@ -379,7 +379,8 @@ extension MockRule.Action: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        switch try c.decode(String.self, forKey: .type) {
+        let actionType = try c.decode(String.self, forKey: .type)
+        switch actionType {
         case "respond":
             let status = try c.decode(Int.self, forKey: .status)
             guard (100...599).contains(status) else {
@@ -387,7 +388,7 @@ extension MockRule.Action: Codable {
             }
             let encodingName = try c.decodeIfPresent(String.self, forKey: .bodyEncoding)
             guard let encoding = encodingName.map({ MockBodyEncoding(rawValue: $0) }) ?? .some(.utf8) else {
-                throw DecodingError.dataCorruptedError(forKey: .bodyEncoding, in: c, debugDescription: "unknown encoding")
+                throw UnknownContentError(field: "bodyEncoding", value: encodingName ?? "")
             }
             let body = try c.decode(String.self, forKey: .body)
             guard encoding.accepts(body) else {
@@ -398,8 +399,9 @@ extension MockRule.Action: Codable {
                             body: body,
                             bodyEncoding: encoding)
         case "fail":
-            guard let error = MockFailure(rawValue: try c.decode(String.self, forKey: .error)) else {
-                throw DecodingError.dataCorruptedError(forKey: .error, in: c, debugDescription: "unknown error")
+            let errorName = try c.decode(String.self, forKey: .error)
+            guard let error = MockFailure(rawValue: errorName) else {
+                throw UnknownContentError(field: "error", value: errorName)
             }
             let message = try c.decodeIfPresent(String.self, forKey: .message)
             if error == .custom, message == nil {
@@ -409,7 +411,7 @@ extension MockRule.Action: Codable {
         case "passthrough":
             self = .passthrough
         default:
-            throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "unknown action")
+            throw UnknownContentError(field: "type", value: actionType)
         }
     }
 
@@ -445,8 +447,9 @@ extension MockRule: Codable {
         if let method, method.isEmpty || method.contains(where: { !("A"..."Z").contains($0) }) {
             throw DecodingError.dataCorruptedError(forKey: .method, in: m, debugDescription: "method must be uppercase letters")
         }
-        guard let type = MockMatchType(rawValue: try u.decode(String.self, forKey: .type)) else {
-            throw DecodingError.dataCorruptedError(forKey: .type, in: u, debugDescription: "unknown match type")
+        let typeName = try u.decode(String.self, forKey: .type)
+        guard let type = MockMatchType(rawValue: typeName) else {
+            throw UnknownContentError(field: "match.url.type", value: typeName)
         }
         let rawDelay = try c.decodeIfPresent(Int.self, forKey: .delayMs) ?? 0
         guard rawDelay >= 0 else {
@@ -485,8 +488,11 @@ extension MockRule: Codable {
 }
 
 /// The `mock-rules.json` body.
-struct MockRulesDocument: Codable {
+struct MockRulesDocument: Codable, ReportsUnderstanding {
     var rules: [MockRule]
+    /// False when a rule was skipped for an unknown type or enum value, or the file has an unknown key:
+    /// the file is then read-only for the run.
+    private(set) var isFullyUnderstood = true
 
     private enum Keys: String, CodingKey { case rules }
 
@@ -495,7 +501,9 @@ struct MockRulesDocument: Codable {
     /// Bad rules are skipped; a missing or non-array `rules` fails the whole document.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        rules = try c.decode([Lossy<MockRule>].self, forKey: .rules).compactMap(\.value)
+        let records = try c.decode([LossyRecord<MockRule>].self, forKey: .rules)
+        rules = records.compactMap(\.value)
+        isFullyUnderstood = records.allSatisfy(\.isUnderstood) && !decoder.hasUnknownKey(besides: ["rules"])
     }
 
     func encode(to encoder: Encoder) throws {

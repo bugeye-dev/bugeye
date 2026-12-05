@@ -66,7 +66,7 @@ struct SpecLaunchSample: Codable, Equatable {
         let c = try decoder.container(keyedBy: Keys.self)
         metric = try c.decode(String.self, forKey: .metric)
         guard Self.metrics.contains(metric) else {
-            throw DecodingError.dataCorruptedError(forKey: .metric, in: c, debugDescription: "unknown metric")
+            throw UnknownContentError(field: "metric", value: metric)
         }
         name = try c.decodeIfPresent(String.self, forKey: .name)
         if name?.isEmpty == true || (metric == "milestone" && name == nil) {

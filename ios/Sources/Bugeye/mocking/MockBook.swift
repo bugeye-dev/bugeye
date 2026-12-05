@@ -1,23 +1,6 @@
 import Foundation
 import Combine
 
-/// `mock-rules.json` as the store reads it: like `MockRulesDocument`, but it also reports content this
-/// build does not understand (a rule skipped for an unknown type or enum value, an unknown key), which
-/// makes the file read-only for the run.
-private struct MockRulesFile: Decodable, ReportsUnderstanding {
-    let rules: [MockRule]
-    let isFullyUnderstood: Bool
-
-    private enum Keys: String, CodingKey { case rules }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Keys.self)
-        let records = try c.decode([LossyRecord<MockRule>].self, forKey: .rules)
-        rules = records.compactMap(\.value)
-        isFullyUnderstood = records.allSatisfy(\.isUnderstood) && !decoder.hasUnknownKey(besides: ["rules"])
-    }
-}
-
 /// The mock rules (`mock-rules.json`). `state` is the source of truth, readable from any thread;
 /// `rules` is its main-actor mirror for the UI. The file is read and written on the I/O queue only.
 final class MockBook: ObservableObject {
@@ -129,7 +112,7 @@ final class MockBook: ObservableObject {
         if startsEmpty { try? FileManager.default.removeItem(at: file.url) }
         if let legacyDefaults { LegacyMigration.migrateMockRules(from: legacyDefaults, to: file) }
         var loaded: [MockRule]?
-        if case .loaded(let document) = file.readDocument(MockRulesFile.self) { loaded = document.rules }
+        if case .loaded(let document) = file.readDocument(MockRulesDocument.self) { loaded = document.rules }
         state.finishLoad(loaded, keepsEdits: file.readOnlyReason == .unreadable)
         publish()
         publishReadOnly()
@@ -139,7 +122,7 @@ final class MockBook: ObservableObject {
     private func retryLoad() {
         guard let file, state.isWaitingForRetry else { return }
         var base: [MockRule] = []
-        if case .loaded(let document) = file.readDocument(MockRulesFile.self) { base = document.rules }
+        if case .loaded(let document) = file.readDocument(MockRulesDocument.self) { base = document.rules }
         guard file.readOnlyReason != .unreadable else { return }
         if state.finishRetry(base, keepsEdits: false) { persist() }
         publish()

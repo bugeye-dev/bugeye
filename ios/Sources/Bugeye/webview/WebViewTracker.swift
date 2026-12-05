@@ -65,16 +65,6 @@ public final class WebViewTracker: NSObject, WKScriptMessageHandler {
         TrackingNavigationDelegate.install(on: webView, host: navigationDelegate, store: store)
     }
 
-    func navigation(_ url: URL?, phase: NavigationPhase) {
-        guard let sessionId, let url else { return }
-        store.navigation(url.absoluteString, phase: phase, for: sessionId)
-    }
-
-    func finished(_ url: URL?, title: String?) {
-        navigation(url, phase: .finished)
-        if let sessionId { store.setTitle(title, for: sessionId) }
-    }
-
     public func userContentController(
         _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
     ) {

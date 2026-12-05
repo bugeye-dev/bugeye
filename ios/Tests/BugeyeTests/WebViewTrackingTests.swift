@@ -24,10 +24,12 @@ private final class RedirectServer {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, _, _ in
             let head = String(decoding: data ?? Data(), as: UTF8.self)
+            let page = "<!DOCTYPE html><html><head><title>Shop</title></head><body>shop</body></html>"
             let reply =
                 head.hasPrefix("GET /old")
                 ? "HTTP/1.1 302 Found\r\nLocation: /new\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                : "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 13\r\nConnection: close\r\n\r\n<html></html>"
+                : "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(page.utf8.count)\r\n"
+                    + "Connection: close\r\n\r\n\(page)"
             connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
         }
     }
@@ -487,5 +489,35 @@ final class WebViewTrackingTests: XCTestCase {
         let store = WebTrail(fileURL: nil)
         let id = store.startSession(requestedURL: URL(string: "https://shop.test")!, authToken: nil)
         XCTAssertNotEqual(store.claimOrOpen(requestedURL: URL(string: "https://shop.test:8443/")!, current: UUID()), id)
+    }
+
+    func testTheVisitTakesThePageTitle() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        _ = track(webView)
+        webView.load(URLRequest(url: server.url("/new")))
+        waitForFinish(of: server.url("/new"))
+        let titled = expectation(
+            for: NSPredicate { _, _ in self.store.sessions.first?.title == "Shop" }, evaluatedWith: nil)
+        wait(for: [titled], timeout: 30)
+
+        XCTAssertEqual(store.sessions.first?.title, "Shop")
+    }
+
+    func testAnExistingTitleIsKept() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        _ = track(webView)
+        let id = store.startSession(requestedURL: server.url("/new"), authToken: nil)
+        store.setTitle("Mine", for: id)
+        webView.load(URLRequest(url: server.url("/new")))
+        waitForFinish(of: server.url("/new"))
+        let later = expectation(description: "title settles")
+        later.isInverted = true
+        wait(for: [later], timeout: 2)
+
+        XCTAssertEqual(store.sessions.first?.title, "Mine")
     }
 }

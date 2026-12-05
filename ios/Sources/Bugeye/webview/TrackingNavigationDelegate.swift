@@ -40,7 +40,9 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
     // Only main-frame callers pass opens: true, so a frame's own load never starts a visit.
     private func record(_ url: URL?, _ phase: NavigationPhase, opens: Bool = true) {
         guard let url else { return }
-        if visitId == nil, opens { visitId = store.claimOrOpen(requestedURL: url) }
+        if opens, visitId == nil || phase == .started {
+            visitId = store.claimOrOpen(requestedURL: url, current: visitId, isStart: phase == .started)
+        }
         guard let visitId else { return }
         store.navigation(url.absoluteString, phase: phase, for: visitId)
     }

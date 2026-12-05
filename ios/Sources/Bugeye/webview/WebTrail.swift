@@ -62,12 +62,17 @@ final class WebTrail: ObservableObject {
         return session.id
     }
 
-    /// The visit for a web view's first main-frame load: the newest unclaimed one, else a new one.
-    func claimOrOpen(requestedURL: URL) -> UUID {
-        if let visit = sessions.first(where: { unclaimed.contains($0.id) }) {
+    /// The visit a main-frame load belongs to. `current` is the web view's visit, if it has one.
+    func claimOrOpen(requestedURL: URL, current: UUID? = nil, isStart: Bool = true) -> UUID {
+        let url = requestedURL.absoluteString
+        // requestedURL is unmasked in memory, so it is the exact URL the host passed to started.
+        let exact = isStart ? sessions.first { unclaimed.contains($0.id) && $0.requestedURL == url } : nil
+        let newest = current == nil ? sessions.first { unclaimed.contains($0.id) } : nil
+        if let visit = exact ?? newest {
             unclaimed.remove(visit.id)
             return visit.id
         }
+        if let current { return current }
         let id = startSession(requestedURL: requestedURL, authToken: nil)
         unclaimed.remove(id)
         return id

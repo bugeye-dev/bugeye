@@ -168,11 +168,13 @@ internal data class MockRule(
                 MockBodyEncoding.BASE64 -> current.body
             },
             delayMillis = delayMs,
+            ruleId = id,
+            ruleName = name,
         )
 
-        is Action.Fail -> MockOutcome.Fail(current.error, current.message, delayMs)
+        is Action.Fail -> MockOutcome.Fail(current.error, current.message, delayMs, id, name)
 
-        Action.Passthrough -> MockOutcome.Passthrough(delayMs)
+        Action.Passthrough -> MockOutcome.Passthrough(delayMs, id, name)
     }
 
     val summary: String

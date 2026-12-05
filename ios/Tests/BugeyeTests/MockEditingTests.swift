@@ -17,13 +17,35 @@ final class MockEditingTests: XCTestCase {
 
         let rule = MockRule.prefilled(from: call)
         XCTAssertEqual(rule.match.method, "GET")
-        XCTAssertEqual(rule.match.url.value, "/api/v1/items/upcoming", "query dropped so other pages still match")
-        XCTAssertEqual(rule.match.url.type, .contains)
+        XCTAssertEqual(rule.match.url.value, "https://api.example.test/api/v1/items/upcoming", "query dropped so other pages still match")
+        XCTAssertEqual(rule.match.url.type, .prefix)
         XCTAssertTrue(rule.enabled)
         XCTAssertEqual(rule.action, .respond(status: 404,
                                              headers: [MockHeader(name: "Content-Type", value: "application/problem+json")],
                                              body: #"{"error":"none"}"#))
         XCTAssertTrue(rule.matches(method: "GET", url: "https://api.example.test/api/v1/items/upcoming?userId=1"))
+    }
+
+    func testMockThisCallMatchesOnlyTheSameHostAndPath() {
+        let call = HttpExchange(request: URLRequest(url: URL(string: "https://api.example.test/v1/items?page=1")!), requestBody: .absent)
+        let rule = MockRule.prefilled(from: call)
+        XCTAssertTrue(rule.matches(method: "GET", url: "https://api.example.test/v1/items?page=2"))
+        XCTAssertFalse(rule.matches(method: "GET", url: "https://other.test/v1/items"))
+        XCTAssertFalse(rule.matches(method: "GET", url: "https://api.example.test/v1/users"))
+        XCTAssertFalse(rule.matches(method: "GET", url: "http://api.example.test/v1/items"))
+        XCTAssertFalse(rule.matches(method: "POST", url: "https://api.example.test/v1/items"))
+    }
+
+    func testMockThisCallOnTheRootNeverMatchesEveryCallOnTheHost() {
+        for address in ["https://api.example.test/", "https://api.example.test", "https://api.example.test/?lang=en"] {
+            let call = HttpExchange(request: URLRequest(url: URL(string: address)!), requestBody: .absent)
+            let rule = MockRule.prefilled(from: call)
+            XCTAssertEqual(rule.match.url.type, .exact, address)
+            XCTAssertEqual(rule.match.url.value, address, address)
+            XCTAssertTrue(rule.matches(method: "GET", url: address), address)
+            XCTAssertFalse(rule.matches(method: "GET", url: "https://api.example.test/v1/items"), address)
+            XCTAssertFalse(rule.matches(method: "GET", url: "https://other.test/"), address)
+        }
     }
 
     func testMockThisCallOnAFailedCallDefaultsToA200JSONShell() {

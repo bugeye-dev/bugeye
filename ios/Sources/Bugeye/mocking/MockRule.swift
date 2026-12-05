@@ -250,15 +250,20 @@ struct MockRule: Identifiable, Equatable {
         self.delayMs = delayMs
     }
 
-    /// "Mock this call": a new rule that replays the captured call: same method, the path without
-    /// its query (so paging and cache-busting params still match), the real status, content type
-    /// and response body, ready to tweak.
+    /// "Mock this call": a new rule that replays the captured call: same method, the real status,
+    /// content type and response body, ready to tweak. The URL is matched by prefix on scheme,
+    /// host and path, so the query (paging, cache-busting params) may differ. A call on `/` or an
+    /// empty path would make that prefix match every call on the host, so it is matched exactly,
+    /// on its full URL.
     static func prefilled(from transaction: HttpExchange) -> MockRule {
         let contentType = transaction.responseHeader("Content-Type")
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
+        let withoutQuery = String(transaction.url.prefix { $0 != "?" && $0 != "#" })
+        let isRoot = path.isEmpty || path == "/"
         return MockRule(name: "Mock \(path.prefix(40))",
                         method: transaction.method,
-                        url: URLMatch(type: .contains, value: path),
+                        url: isRoot ? URLMatch(type: .exact, value: transaction.url)
+                                    : URLMatch(type: .prefix, value: withoutQuery),
                         action: .respond(status: transaction.statusCode ?? 200,
                                          headers: [MockHeader(name: "Content-Type", value: contentType ?? "application/json")],
                                          body: transaction.responseBody.capturedText ?? transaction.responseBody.binaryData?.base64EncodedString() ?? "",

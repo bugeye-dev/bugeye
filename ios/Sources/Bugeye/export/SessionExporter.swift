@@ -60,7 +60,9 @@ struct SessionExporter {
         files["launch-stats.json"] = SpecFile.encodeDocument(format: "bugeye/launch-stats",
                                                              body: LaunchStatsDocument(samples: snapshot.launchSamples))
         files["flags.json"] = SpecFile.encodeDocument(format: "bugeye/flags", body: FlagsDocument(overrides: snapshot.flagOverrides))
-        files["mock-rules.json"] = SpecFile.encodeDocument(format: "bugeye/mock-rules", body: MockRulesDocument(rules: snapshot.mockRules))
+        // A masked export masks the rules too: "Mock this call" copies real response bodies into them.
+        files["mock-rules.json"] = SpecFile.encodeDocument(format: "bugeye/mock-rules",
+                                                           body: MockRulesDocument(rules: masked ? snapshot.mockRules.map { $0.masked() } : snapshot.mockRules))
         return files
     }
 }

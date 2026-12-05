@@ -21,11 +21,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/**
- * A load that dies with an Error (out of memory, a stack overflow in a recursive parser) is not a
- * bad file and not an empty one: the store is read-only for the run, so the next edit cannot
- * replace what was never read.
- */
 class LoadCrashTest {
 
     @get:Rule
@@ -34,8 +29,6 @@ class LoadCrashTest {
     private val header = """{"format":"bugeye/flags","version":1,"overrides":{"checkout":true}}"""
 
     private fun fileOf(name: String, text: String): File = File(folder.root, name).also { it.writeText(text) }
-
-    // ---- SpecFile ----
 
     private class FailingRead(private val error: Throwable) : FileOps {
         override fun writeTemp(data: ByteArray, temp: File) = LiveFileOps.writeTemp(data, temp)
@@ -61,7 +54,6 @@ class LoadCrashTest {
         assertEquals(SpecFile.DocumentRead.ReadError, read)
         assertEquals(ReadOnlyReason.READ_ERROR, spec.readOnlyReason)
         assertFalse(spec.writeDocument(FlagBoard.documentOf(emptyMap())))
-        // Not renamed aside as a corrupt file either.
         assertEquals(listOf("flags.json"), folder.root.list()!!.toList())
         assertEquals(header, file.readText())
     }
@@ -84,8 +76,6 @@ class LoadCrashTest {
         assertTrue(folder.root.list()!!.any { it.startsWith("flags.json.unreadable-") })
         assertEquals(null, spec.readOnlyReason)
     }
-
-    // ---- Stores: an Error anywhere in the load, such as the legacy migration step ----
 
     private val crash = OutOfMemoryError("test")
 

@@ -15,16 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Where Bugeye keeps its files, the threads all disk I/O runs on, and its UI preferences.
- *
- * There are two single-thread lanes, so a backlog of bulk writes cannot delay the crash log:
- *
- * - the bulk lane (`bugeye-storage`): flags, mock rules, web trail, launch stats ([post],
- *   [postDelayed]);
- * - the critical lane (`bugeye-crash`): the crash log only ([postCritical], [sync]). The
- *   uncaught-exception handler waits on it while the process is about to die.
- */
+/** Two single-thread lanes so bulk writes can't delay the crash log; the crash handler waits on the critical lane. */
 internal object BugeyeStorage {
 
     private class Lane(name: String) {
@@ -72,44 +63,33 @@ internal object BugeyeStorage {
     private val bulk = Lane("bugeye-storage")
     private val critical = Lane("bugeye-crash")
 
-    /** True when called from either I/O thread. */
     val isOnIoThread: Boolean get() = bulk.isCurrent || critical.isCurrent
 
-    /** Queues [work] on the bulk lane. A failure inside it never escapes. */
     fun post(work: () -> Unit) = bulk.post(work)
 
-    /** Queues [work] on the bulk lane after [delayMs]. */
     fun postDelayed(delayMs: Long, work: () -> Unit) = bulk.postDelayed(delayMs, work)
 
-    /** Queues [work] on the critical lane (the crash log). */
     fun postCritical(work: () -> Unit) = critical.post(work)
 
-    /**
-     * Runs [work] on the critical lane and waits up to [timeoutMs], in place when already there. For
-     * the crash path, where the process is about to die and the line must be on disk before this
-     * returns. Returns null when it timed out or failed.
-     */
+    /** For the crash path: the line must be on disk before this returns. Null on timeout or failure. */
     fun <T> sync(timeoutMs: Long = SYNC_TIMEOUT_MS, work: () -> T): T? = critical.sync(timeoutMs, work)
 
-    /** Waits for everything queued so far on both lanes (not for delayed work). Tests only. */
     fun flush() {
         bulk.sync(FLUSH_TIMEOUT_MS) {}
         critical.sync(FLUSH_TIMEOUT_MS) {}
     }
 
-    /** `noBackupFilesDir/bugeye/`: never backed up by the system, so no host backup rules are needed. */
+    /** Never backed up by the system, so no host backup rules are needed. */
     fun directory(context: Context): File = File(context.noBackupFilesDir ?: File(context.cacheDir, "no-backup"), DIRECTORY_NAME)
 
-    /** Small UI preferences (bubble position). The only SharedPreferences file Bugeye owns. */
     fun uiPreferences(context: Context): SharedPreferences =
         context.getSharedPreferences(UI_PREFERENCES, Context.MODE_PRIVATE)
 
-    /** Logs from code that unit tests also reach, where `android.util.Log` is not available. */
+    /** Used where unit tests also reach, as android.util.Log is not available there. */
     fun warn(message: String) {
         try {
             Log.w("Bugeye", message)
         } catch (_: RuntimeException) {
-            // Plain JVM tests.
         }
     }
 
@@ -119,31 +99,22 @@ internal object BugeyeStorage {
     private const val FLUSH_TIMEOUT_MS = 30_000L
 }
 
-/**
- * Turns many "the data changed" calls into few writes. [markDirty] flags the store; one write per
- * [delayMs] window runs on the bulk lane and writes the latest state (the [write] callback reads the
- * store's current memory, never a snapshot taken earlier). With a zero delay the write is queued
- * at once but still collapses queued duplicates. [flush] writes pending changes now, for when the
- * app goes to the background.
- */
+/** The write callback reads the store's current memory, never an earlier snapshot. */
 internal class WriteCoalescer(private val delayMs: Long, private val write: () -> Unit) {
     private val dirty = AtomicBoolean(false)
     private val scheduled = AtomicBoolean(false)
 
-    /** Any thread. */
     fun markDirty() {
         dirty.set(true)
-        // With no delay and already on the I/O thread there is nothing to wait for: write now.
+        // No delay and already on the I/O thread: nothing to wait for.
         if (delayMs <= 0 && BugeyeStorage.isOnIoThread) return runIfDirty()
         if (scheduled.compareAndSet(false, true)) {
             if (delayMs <= 0) BugeyeStorage.post(::runScheduled) else BugeyeStorage.postDelayed(delayMs, ::runScheduled)
         }
     }
 
-    /** Any thread: queues a write of pending changes, if there are any. */
     fun flush() = BugeyeStorage.post(::runIfDirty)
 
-    /** I/O thread: forgets pending changes (the store is about to delete its file). */
     fun discard() = dirty.set(false)
 
     private fun runScheduled() {
@@ -156,34 +127,23 @@ internal class WriteCoalescer(private val delayMs: Long, private val write: () -
     }
 }
 
-/** What a store tells its screen about [ReadOnlyReason]: set from the I/O thread, read anywhere. */
 internal class ReadOnlyState {
     private val state = MutableStateFlow<ReadOnlyReason?>(null)
 
-    /** Null while changes are saved. */
     val reason: StateFlow<ReadOnlyReason?> = state.asStateFlow()
 
-    /** I/O thread: copies the file's current state, a failed last write included. */
     fun update(file: SpecFile) {
         state.value = file.noticeReason
     }
 }
 
-/**
- * Opens once a store has finished its first load. Readers that cannot work from an empty store
- * (flag values, mock rules matched on a network thread) wait here, bounded, instead of reading
- * the disk themselves. Only reads use it: an edit never waits and never depends on the timeout,
- * because edits are replayed over the loaded data and written after the load.
- */
+/** Only reads wait here; an edit never waits, because edits are replayed over the loaded data. */
 internal class LoadGate {
     private val latch = CountDownLatch(1)
 
     fun open() = latch.countDown()
 
-    /**
-     * Returns at once when open, or when called on the I/O thread (the load itself can never
-     * finish while that thread waits on it).
-     */
+    /** Returns at once on the I/O thread, since the load can't finish while that thread waits. */
     fun await(timeoutMs: Long = DEFAULT_TIMEOUT_MS) {
         if (latch.count == 0L || BugeyeStorage.isOnIoThread) return
         try {
@@ -200,14 +160,10 @@ internal class LoadGate {
     }
 }
 
-/**
- * Where a store's file lives, worked out lazily so that constructing a store on the main thread
- * never touches the disk. Tests pass a temp directory.
- */
+/** Lazy, so constructing a store on the main thread never touches the disk. */
 internal class StorageDir(private val locate: () -> File) {
     private val directory: File by lazy(locate)
 
-    /** The file [name] inside the directory. Call from the I/O thread. */
     fun file(name: String): File = File(directory, name)
 
     constructor(context: Context) : this({ BugeyeStorage.directory(context) })

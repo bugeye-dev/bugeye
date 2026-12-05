@@ -5,11 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 
-/**
- * Holds the stores' bulk I/O lane until the latch it returns is counted down. The latch is also kept
- * in [blockers], which a test class releases in an `@After`, so a failing assertion can never leave
- * the lane blocked for the tests that run after it.
- */
+/** Also kept in [blockers] so an @After releases it, and a failing assertion can't leave the lane blocked. */
 internal fun blockStorage(blockers: MutableList<java.util.concurrent.CountDownLatch>): java.util.concurrent.CountDownLatch {
     val release = java.util.concurrent.CountDownLatch(1)
     blockers += release
@@ -17,7 +13,6 @@ internal fun blockStorage(blockers: MutableList<java.util.concurrent.CountDownLa
     return release
 }
 
-/** Polls [condition] until it holds; fails after [timeoutMs]. Replaces a fixed sleep that hopes it was long enough. */
 internal fun waitUntil(timeoutMs: Long = 10_000, message: String = "condition", condition: () -> Boolean) {
     val deadline = System.nanoTime() + timeoutMs * 1_000_000
     while (!condition()) {
@@ -26,13 +21,11 @@ internal fun waitUntil(timeoutMs: Long = 10_000, message: String = "condition", 
     }
 }
 
-/** Waits for everything the stores have queued on the I/O thread. */
 internal fun settle() = BugeyeStorage.flush()
 
 internal fun specDirectory(): File =
     File(System.getProperty("bugeye.spec.dir") ?: error("bugeye.spec.dir is not set"))
 
-/** The fixtures of [folder] (`valid` or `invalid`) whose name starts with [prefix]. */
 internal fun fixtures(folder: String, prefix: String): List<File> {
     val found = File(specDirectory(), "fixtures/$folder").listFiles { file -> file.name.startsWith(prefix) }.orEmpty().sortedBy { it.name }
     check(found.isNotEmpty()) { "no $folder fixtures with prefix $prefix: is the spec path right?" }
@@ -46,7 +39,6 @@ private val DEFAULTS: Map<String, Any> = mapOf(
     "enabled" to true, "delayMs" to 0L, "caseSensitive" to false, "bodyEncoding" to "utf8", "prewarmed" to false,
 )
 
-/** Plain Kotlin values with nulls, spec defaults and empty optional lists/maps removed, numbers as Long. */
 internal fun normalized(value: Any?, key: String? = null): Any? = when (value) {
     is JSONObject -> {
         val out = LinkedHashMap<String, Any?>()

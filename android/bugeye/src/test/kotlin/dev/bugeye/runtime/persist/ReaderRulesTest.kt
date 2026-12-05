@@ -12,7 +12,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Spec "Reader and writer rules" 5 and 6, and the file hygiene sentence. */
 class ReaderRulesTest {
 
     @get:Rule
@@ -29,8 +28,6 @@ class ReaderRulesTest {
 
     private fun write(name: String, text: String) = File(folder.root, name).also { it.writeText(text) }
     private val valid = """{"format":"$format","version":1,"n":5}"""
-
-    // ---- Rule 6: read errors ----
 
     @Test
     fun anIoErrorMakesTheStoreReadOnlyAndTheFileIsNeverReplaced() {
@@ -69,7 +66,6 @@ class ReaderRulesTest {
         val spec = spec(ops = FailingRead { FileNotFoundException("data.json (No such file or directory)") })
         assertEquals(SpecFile.DocumentRead.Missing, spec.readDocument { root, _ -> root })
         assertNull(spec.readOnlyReason)
-        // Reading is hooked to fail, but writing is not.
         assertTrue(spec.writeDocument(org.json.JSONObject().put("n", 1)))
     }
 
@@ -88,8 +84,6 @@ class ReaderRulesTest {
         assertFalse(spec.writeDocument(org.json.JSONObject().put("n", 0)))
         assertEquals(valid, target.readText())
     }
-
-    // ---- Rule 5: content not understood ----
 
     private val rule = """{"id":"00000001-0000-4000-8000-000000000001","name":"a","match":{"url":{"type":"contains","value":"/a"}},"action":{"type":"passthrough"}}"""
 
@@ -136,14 +130,12 @@ class ReaderRulesTest {
         assertTrue(spec.writeDocument(MockBook.documentOf(read.value)))
     }
 
-    // ---- Hygiene ----
-
     @Test
     fun leftoverTempFilesOlderThanADayGoAndNewerOnesStay() {
         write("data.json", valid)
         val day = 24L * 60 * 60 * 1000
         val old = write(".data.json.tmp-old", "x").also { it.setLastModified(5_000L + day * 2) }
-        // The clock below says "now" is 5_000 + 3 days, so `old` is a day and more behind it.
+        // The clock says "now" is 5_000 + 3 days, so `old` is a day and more behind it.
         val fresh = write(".data.json.tmp-fresh", "x").also { it.setLastModified(5_000L + day * 3 - 1_000) }
         val other = write(".other.json.tmp-old", "x").also { it.setLastModified(0L) }
         val spec = spec(clock = { 5_000L + day * 3 + 5_000 })
@@ -157,7 +149,6 @@ class ReaderRulesTest {
     fun onlyTheNewestThreeUnreadableFilesAreKept() {
         write("data.json", "not json at all")
         (1L..5L).forEach { write("data.json.unreadable-${it * 100}", "old $it") }
-        // Reading the broken file sets it aside as .unreadable-<clock>, the newest of all.
         spec(clock = { 9_000L }).readDocument { root, _ -> root }
         val left = folder.root.list().orEmpty().filter { it.startsWith("data.json.unreadable-") }.sorted()
         assertEquals(listOf("data.json.unreadable-400", "data.json.unreadable-500", "data.json.unreadable-9000"), left)

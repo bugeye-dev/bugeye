@@ -25,7 +25,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** `spec/MIGRATION.md`: each legacy shape converts once, atomically, and the old store goes. */
 class MigrationTest {
 
     @get:Rule
@@ -49,15 +48,12 @@ class MigrationTest {
         }
     }
 
-    /** Fails the atomic replace, as a full disk would. */
     private object FailingOps : FileOps {
         override fun writeTemp(data: ByteArray, temp: File) = LiveFileOps.writeTemp(data, temp)
         override fun replace(temp: File, target: File) = throw IOException("disk full")
     }
 
     private fun specFile(name: String, format: String, ops: FileOps = LiveFileOps) = SpecFile(File(bugeyeDir, name), format, ops)
-
-    // ---- Crash log ----
 
     private val legacyCrashes = listOf(
         """{"id":1,"timestampMillis":100,"kind":"UNCAUGHT","type":"IllegalStateException","message":"boom","stackTrace":"at A","threadName":"main","outcome":"SUPPRESSED"}""",
@@ -79,14 +75,11 @@ class MigrationTest {
         val records = lines.drop(1).map { JSONObject(it) }
         assertEquals(listOf("uncaught", "handledError", "breadcrumb", "handledError"), records.map { it.getString("kind") })
         assertEquals(listOf(100L, 200L, 300L, 400L), records.map { it.getLong("timestamp") })
-        // The old outcome SUPPRESSED survives as a detail; the others are derived from the kind.
         assertEquals("suppressed", records[0].getJSONObject("details").getString("outcome"))
         assertFalse(records[1].has("details"))
         assertEquals("main", records[0].getString("thread"))
-        // Old ids were per-process counters: every record gets its own UUID.
         assertEquals(4, records.map { it.getString("id") }.toSet().size)
         assertTrue(records.all { it.getString("id").length == 36 })
-        // Newest first in memory.
         assertEquals(listOf(CrashKind.HANDLED_ERROR, CrashKind.BREADCRUMB, CrashKind.HANDLED_ERROR, CrashKind.UNCAUGHT), log.records.value.map { it.kind })
         assertTrue(log.records.value.last().isSuppressed)
     }
@@ -98,7 +91,6 @@ class MigrationTest {
         settle()
         val first = File(bugeyeDir, "crashes.jsonl").readText()
 
-        // A second start finds no legacy file; and even one that reappears is not converted again.
         legacy.writeText(legacyCrashes)
         val again = CrashLog(dir, legacyFile = { legacy })
         settle()
@@ -118,7 +110,6 @@ class MigrationTest {
     @Test
     fun aLegacyCrashFileLeftBesideTheNewFileMovesOutOfBackupScopeUndeleted() {
         val legacy = File(legacyDir, "bugeye_crashes.jsonl").apply { writeText("garbage\n") }
-        // First start: unconvertible, so it stays. The store then writes its own file.
         val log = CrashLog(dir, legacyFile = { legacy })
         settle()
         assertTrue(legacy.exists())
@@ -126,7 +117,6 @@ class MigrationTest {
         settle()
         assertTrue(File(bugeyeDir, "crashes.jsonl").exists())
 
-        // Next start: the file is not converted, deleted or read again. It is moved, content intact.
         CrashLog(dir, legacyFile = { legacy })
         settle()
         assertFalse(legacy.exists())
@@ -143,7 +133,6 @@ class MigrationTest {
         settle()
         assertFalse(legacy.exists())
         assertEquals(legacyCrashes, File(bugeyeDir, "legacy-bugeye_crashes.jsonl").readText())
-        // A third one does not overwrite the second.
         legacy.writeText("again\n")
         CrashLog(dir, legacyFile = { legacy })
         settle()
@@ -162,8 +151,6 @@ class MigrationTest {
         assertEquals(listOf("bugeye"), File(folder.root, "no-backup").list()!!.toList())
         assertTrue(bugeyeDir.list()!!.none { it.contains(".tmp-") })
     }
-
-    // ---- Mock rules ----
 
     private val legacyRules = """[
         {"id":"rule_1700000000000","label":"Config 500","enabled":true,"method":"get","matchType":"CONTAINS","pattern":"/config","responseCode":500,"responseBody":"{\"e\":1}","contentType":"application/problem+json","delayMillis":250,"failWithError":null},
@@ -187,7 +174,6 @@ class MigrationTest {
         assertEquals(MockMatchType.CONTAINS, respond.match.url.type)
         assertEquals(250L, respond.delayMs)
         assertEquals(36, respond.id.length)
-        // The old contentType field becomes an explicit header.
         assertEquals(
             MockRule.Action.Respond(500, listOf(MockHeader("Content-Type", "application/problem+json")), "{\"e\":1}"),
             respond.action,
@@ -201,7 +187,6 @@ class MigrationTest {
 
         assertEquals(MockRule.Action.Fail(FailKind.CUSTOM, "Simulated outage"), rules[2].action)
 
-        // On disk it is spec JSON, and a relaunch reads the same rules with the same ids.
         assertEquals("bugeye/mock-rules", JSONObject(File(bugeyeDir, "mock-rules.json").readText()).getString("format"))
         val relaunched = MockBook(dir, legacyPrefs = { FakePrefs() })
         settle()
@@ -214,13 +199,11 @@ class MigrationTest {
         MockBook(dir, legacyPrefs = { prefs })
         settle()
         val first = File(bugeyeDir, "mock-rules.json").readText()
-        // The preferences come back (a restored backup, say): the new file wins and is untouched.
         val restored = FakePrefs(mapOf("rules" to """[{"id":"x","label":"other","pattern":"/other"}]"""))
         val book = MockBook(dir, legacyPrefs = { restored })
         settle()
         assertEquals(first, File(bugeyeDir, "mock-rules.json").readText())
         assertEquals(3, book.rules.value.size)
-        // Not converted, not lost either: kept beside the new files, and gone from the backed-up preferences.
         assertTrue(restored.cleared)
         assertEquals("""[{"id":"x","label":"other","pattern":"/other"}]""", File(bugeyeDir, "mock-rules.unconverted.json").readText())
     }
@@ -248,7 +231,6 @@ class MigrationTest {
 
     @Test
     fun theLegacyRulesStayInPreferencesWhenTheyCannotBeSavedElsewhere() {
-        // A directory where the file should go: saving fails, so nothing may be cleared.
         File(bugeyeDir, "mock-rules.unconverted.json").mkdirs()
         val prefs = FakePrefs(mapOf("rules" to "[$goodRule, 42]"))
         MockBook(dir, legacyPrefs = { prefs })
@@ -297,8 +279,6 @@ class MigrationTest {
         assertEquals(MockRule.Action.Fail(FailKind.CUSTOM, "HTTP 500 from CDN"), LegacyMigration.failureOf("HTTP 500 from CDN"))
     }
 
-    // ---- Flags ----
-
     @Test
     fun flagsMigrateFromSharedPreferences() {
         val prefs = FakePrefs(mapOf("enabled" to setOf("checkout"), "disabled" to setOf("banner")))
@@ -333,8 +313,6 @@ class MigrationTest {
         assertFalse(File(bugeyeDir, "flags.json").exists())
     }
 
-    // ---- Web trail ----
-
     private val legacyTrail = """
         [{"id":1,"timestampMillis":5,"title":"Pay",
           "requestedUrl":"https://u:hunter2@x.test/cb?code=c1&token=T-REQ",
@@ -364,7 +342,6 @@ class MigrationTest {
         assertFalse(onDisk.contains("authToken"))
         assertFalse(onDisk.contains("\"payload\""))
         assertFalse(onDisk.contains("loadedUrl"))
-        // What is not secret is kept.
         assertTrue(onDisk.contains("code=c1"))
 
         val document = JSONObject(onDisk)
@@ -380,7 +357,6 @@ class MigrationTest {
         assertFalse(storage.getJSONObject(2).has("value"))
         assertFalse(visits.getJSONObject(1).has("title"))
 
-        // In memory: newest first, masked, with the same ids as the file.
         val sessions = trail.sessions.value
         assertEquals(2, sessions.size)
         assertEquals("https://u:${dev.bugeye.runtime.privacy.Redactor.MASK}@x.test/cb?code=c1&token=${dev.bugeye.runtime.privacy.Redactor.MASK}", sessions[1].requestedUrl)
@@ -396,7 +372,6 @@ class MigrationTest {
         settle()
         val first = File(bugeyeDir, "web-trail.json").readText()
 
-        // An earlier delete failed, or a restored file came back: it still goes, unread.
         legacy.writeText(legacyTrail)
         WebTrail(dir, legacyFile = { legacy })
         settle()
@@ -421,8 +396,6 @@ class MigrationTest {
         assertTrue(legacy.exists())
     }
 
-    // ---- Launch stats ----
-
     @Test
     fun launchStatsMigrateToAFlatOldestFirstList() {
         val newestFirst = (12 downTo 1).joinToString(",") { """{"durationMillis":${it * 10},"timestampMillis":${1000 + it}}""" }
@@ -440,7 +413,6 @@ class MigrationTest {
         assertFalse(legacy.exists())
         val samples = JSONObject(File(bugeyeDir, "launch-stats.json").readText()).getJSONArray("samples")
         val list = (0 until samples.length()).map { samples.getJSONObject(it) }
-        // 11 cold starts kept (the newest), then the others, all oldest first.
         assertEquals(11 + 3, list.size)
         assertEquals(list.map { it.getLong("timestamp") }.sorted(), list.map { it.getLong("timestamp") })
         assertEquals(listOf("coldStart"), list.filter { it.getString("metric") == "coldStart" }.map { it.getString("metric") }.distinct())
@@ -467,7 +439,6 @@ class MigrationTest {
         settle()
         assertEquals(first, File(bugeyeDir, "launch-stats.json").readText())
 
-        // The one that came back is moved, not deleted and not converted.
         assertFalse(legacy.exists())
         assertTrue(File(bugeyeDir, "legacy-bugeye_launch_stats.json").exists())
 

@@ -69,7 +69,6 @@ class SpecFileTest {
         assertEquals(SpecFile.DocumentRead.Unreadable, spec.readDocument { root, _ -> root })
         assertFalse(File(folder.root, "data.json").exists())
         assertEquals("not json {", File(folder.root, "data.json.unreadable-777").readText())
-        // The next write is free to create the file again.
         assertTrue(spec.writeDocument(body("n" to 1)))
     }
 
@@ -147,7 +146,6 @@ class SpecFileTest {
             assertTrue(temp, temp.startsWith(".data.json") && ".tmp-" in temp)
             assertTrue(replace.startsWith("replace $temp -> data.json"))
         }
-        // No temp file is left behind.
         assertEquals(setOf("data.json", "data.jsonl"), folder.root.list()!!.toSet())
     }
 

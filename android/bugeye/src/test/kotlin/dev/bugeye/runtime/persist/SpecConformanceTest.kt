@@ -14,11 +14,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/**
- * Every fixture in `spec/fixtures` that belongs to a persisted type goes through the Android reader
- * and writer. Valid files must survive read and write; invalid ones must be rejected whole or have
- * their bad record skipped.
- */
 class SpecConformanceTest {
 
     @get:Rule
@@ -27,7 +22,6 @@ class SpecConformanceTest {
     private class DocumentCase(
         val prefix: String,
         val format: String,
-        /** Reads the document and returns the body to write back, with the number of records read. */
         val roundTrip: (JSONObject) -> Pair<JSONObject, Int>,
     )
 
@@ -38,7 +32,6 @@ class SpecConformanceTest {
         DocumentCase("flags.", FlagBoard.FORMAT) { root -> FlagBoard.parse(root).let { FlagBoard.documentOf(it) to it.size } },
     )
 
-    /** The number of records read, or null when the reader rejected the whole file. */
     private fun roundTrip(case: DocumentCase, source: File, target: File): Int? {
         val read = SpecFile(source, case.format).readDocument { root, _ -> case.roundTrip(root) }
         val (body, count) = (read as? SpecFile.DocumentRead.Loaded)?.value ?: return null
@@ -75,7 +68,6 @@ class SpecConformanceTest {
         val case = cases.single { it.prefix == "flags." }
         val fixture = fixtures("invalid", "flags.non-bool-override").single()
         val directory = folder.newFolder()
-        // Reader rule 3: the file still loads, with the bad record counted out.
         assertEquals(0, roundTrip(case, copyInto(fixture, directory), File(directory, "out.json")))
         assertEquals(0, JSONObject(File(directory, "out.json").readText()).getJSONObject("overrides").length())
     }

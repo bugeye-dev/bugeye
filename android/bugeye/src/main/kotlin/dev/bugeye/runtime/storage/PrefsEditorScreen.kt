@@ -37,7 +37,6 @@ import dev.bugeye.runtime.theme.VGap
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.bugeye.storage.PrefsSource
 
-/** Lists, edits and deletes entries of the store the host supplied through `Bugeye.setPrefsSource`. */
 @Composable
 internal fun PrefsEditorScreen() {
     val source by (BugeyeHub.instance?.prefsSource ?: MutableStateFlow(null)).collectAsState()

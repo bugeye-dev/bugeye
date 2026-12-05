@@ -12,13 +12,7 @@ import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.TitleText
 
-/**
- * Discards a store's contents, behind a confirmation.
- *
- * Confirmed rather than immediate because there is no undo: the buffers are the only copy of a
- * session's traffic and events, and a mis-tap while mid-investigation throws away exactly the
- * evidence being chased.
- */
+/** Confirmed because there is no undo: a mis-tap would throw away the evidence being chased. */
 @Composable
 internal fun WipeDataButton(
     dialogTitle: String,

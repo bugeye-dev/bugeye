@@ -1,16 +1,16 @@
 package dev.bugeye
 
 import android.content.Context
-import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.storage.PrefsSource
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.startup.LaunchTimer
+import dev.bugeye.webview.NavigationPhase
+import android.app.Activity
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -58,7 +58,6 @@ public object Bugeye {
     private val flagDefaults = HashMap<String, Boolean>()
     private val pendingFlags = LinkedHashMap<String, Flag>()
     private var pendingLinks: List<DevLink>? = null
-    private var pendingPrefs: PrefsSource? = null
     private val flagRegistrations = CopyOnWriteArrayList<FlagsRegistration>()
 
     /** True once the runtime is attached. Hot paths can check this before building records. */
@@ -102,7 +101,6 @@ public object Bugeye {
             pendingConfig?.let(runtime::configure)
             if (pendingFlags.isNotEmpty()) runtime.registerFlags(pendingFlags.values.toList())
             pendingLinks?.let(runtime::setLinks)
-            pendingPrefs?.let(runtime::setPrefsSource)
             flagRegistrations.forEach { it.attach(runtime) }
         }
     }
@@ -184,36 +182,13 @@ public object Bugeye {
         outcome: ErrorOutcome = ErrorOutcome.REPORTED,
         message: String? = null,
     ) {
-        val current = runtime ?: return
-        current.logCrash(
-            CrashEntry(
-                kind = CrashEntry.Kind.HANDLED,
-                type = throwable::class.java.simpleName,
-                message = message ?: throwable.message,
-                stackTrace = throwable.stackTraceToString(),
-                threadName = Thread.currentThread().name,
-                outcome = when (outcome) {
-                    ErrorOutcome.REPORTED -> CrashEntry.Outcome.REPORTED
-                    ErrorOutcome.SUPPRESSED -> CrashEntry.Outcome.SUPPRESSED
-                },
-            )
-        )
+        runtime?.logError(throwable, outcome, message)
     }
 
     /** Records a breadcrumb: a note that explains what led up to a later crash. */
     @JvmStatic
     public fun leaveBreadcrumb(message: String) {
-        val current = runtime ?: return
-        current.logCrash(
-            CrashEntry(
-                kind = CrashEntry.Kind.BREADCRUMB,
-                type = "Breadcrumb",
-                message = message,
-                stackTrace = null,
-                threadName = Thread.currentThread().name,
-                outcome = CrashEntry.Outcome.NONE,
-            )
-        )
+        runtime?.leaveBreadcrumb(message)
     }
 
     // ---- Flags ----
@@ -229,13 +204,6 @@ public object Bugeye {
             runtime?.registerFlags(flags.toList())
         }
     }
-
-    /**
-     * Whether [flag] is switched on; its [Flag.defaultEnabled] until someone toggles it. Callable
-     * from any thread. Right after launch it may wait up to one second for the saved choices to load.
-     */
-    @JvmStatic
-    public fun isEnabled(flag: Flag): Boolean = runtime?.isEnabled(flag) ?: flag.defaultEnabled
 
     /**
      * Whether the registered flag with this [key] is switched on; false for an unknown key.
@@ -275,25 +243,20 @@ public object Bugeye {
         }
     }
 
-    // ---- Storage ----
-
-    /** Supplies the key-value store shown by the preferences editor. */
-    @JvmStatic
-    public fun setPrefsSource(source: PrefsSource) {
-        if (!runtimePresent) return
-        synchronized(lock) {
-            pendingPrefs = source
-            runtime?.setPrefsSource(source)
-        }
-    }
-
     // ---- WebView ----
 
     /** Opens a WebView visit that later local-storage writes and navigations attach to. */
     @BugeyeInternalApi
     @JvmStatic
-    public fun recordWebVisit(visit: WebVisit) {
-        runtime?.recordWebVisit(visit)
+    public fun recordWebVisit(
+        title: String,
+        requestedUrl: String,
+        loadedUrl: String,
+        authToken: String,
+        payload: String?,
+        attributes: Map<String, String>,
+    ) {
+        runtime?.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes)
     }
 
     /** Records a `localStorage` write against the newest WebView visit. */
@@ -303,20 +266,36 @@ public object Bugeye {
         runtime?.recordWebStorage(key, value)
     }
 
+    /** Records a `localStorage.clear()` against the newest WebView visit. */
+    @BugeyeInternalApi
+    @JvmStatic
+    public fun recordWebStorageCleared() {
+        runtime?.recordWebStorageCleared()
+    }
+
     /** Records a page navigation against the newest WebView visit. */
     @BugeyeInternalApi
     @JvmStatic
-    public fun recordWebNavigation(url: String, phase: WebVisit.Phase) {
+    public fun recordWebNavigation(url: String, phase: NavigationPhase) {
         runtime?.recordWebNavigation(url, phase)
     }
 
     // ---- Launch timing ----
 
+    /**
+     * Marks the screen the user was waiting for as fully drawn, once its content is on screen.
+     * Timed on the next drawn frame. Needs `LaunchTimer.install` in `Application.onCreate`.
+     */
+    @JvmStatic
+    public fun markFullyDrawn(activity: Activity?) {
+        LaunchTimer.markFullyDrawn(activity)
+    }
+
     /** Records one measured launch. `LaunchTimer` calls this for you. */
     @BugeyeInternalApi
     @JvmStatic
-    public fun recordLaunchSample(sample: LaunchSample) {
-        runtime?.recordLaunchSample(sample)
+    public fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) {
+        runtime?.recordLaunchSample(metric, durationMillis)
     }
 
     /** Back to the state of a fresh process, with [runtimePresent] decided by the test. */
@@ -328,7 +307,6 @@ public object Bugeye {
             flagDefaults.clear()
             pendingFlags.clear()
             pendingLinks = null
-            pendingPrefs = null
             flagRegistrations.clear()
         }
     }

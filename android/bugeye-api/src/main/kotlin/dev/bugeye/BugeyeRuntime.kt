@@ -1,15 +1,14 @@
 package dev.bugeye
 
 import android.content.Context
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.storage.PrefsSource
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.webview.NavigationPhase
 
 /**
  * What the `bugeye` runtime artifact provides behind the [Bugeye] facade. Without a runtime
@@ -33,18 +32,25 @@ public interface BugeyeRuntime {
         deliveries: List<EventDelivery>,
     )
     public fun setGlobalProperties(properties: Map<String, Any?>)
-    public fun logCrash(entry: CrashEntry)
+    public fun logError(throwable: Throwable, outcome: ErrorOutcome, message: String?)
+    public fun leaveBreadcrumb(message: String)
 
     public fun registerFlags(flags: List<Flag>)
-    public fun isEnabled(flag: Flag): Boolean
     public fun isEnabled(key: String): Boolean
     public fun addFlagsListener(listener: FlagsListener): AutoCloseable
 
     public fun setLinks(links: List<DevLink>)
-    public fun setPrefsSource(source: PrefsSource)
 
-    public fun recordWebVisit(visit: WebVisit)
+    public fun recordWebVisit(
+        title: String,
+        requestedUrl: String,
+        loadedUrl: String,
+        authToken: String,
+        payload: String?,
+        attributes: Map<String, String>,
+    )
     public fun recordWebStorage(key: String, value: String)
-    public fun recordWebNavigation(url: String, phase: WebVisit.Phase)
-    public fun recordLaunchSample(sample: LaunchSample)
+    public fun recordWebStorageCleared()
+    public fun recordWebNavigation(url: String, phase: NavigationPhase)
+    public fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long)
 }

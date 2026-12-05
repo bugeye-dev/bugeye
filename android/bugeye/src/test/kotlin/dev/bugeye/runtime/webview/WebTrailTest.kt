@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.webview
 
+import dev.bugeye.webview.NavigationPhase
 import dev.bugeye.runtime.persist.FileOps
 import dev.bugeye.runtime.persist.LiveFileOps
 import dev.bugeye.runtime.persist.ReadOnlyReason
@@ -9,7 +10,7 @@ import dev.bugeye.runtime.persist.blockStorage
 import dev.bugeye.runtime.persist.settle
 import dev.bugeye.runtime.persist.waitUntil
 import dev.bugeye.runtime.privacy.Redactor
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.webview.WebVisit
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONObject
@@ -50,7 +51,7 @@ class WebTrailTest {
                 attributes = mapOf("secretMode" to "S1", "mode" to "m"),
             )
         )
-        trail.addNavigation("https://x.test/p?session=T3", WebVisit.Phase.STARTED)
+        trail.addNavigation("https://x.test/p?session=T3", NavigationPhase.STARTED)
         trail.addLocalStorage("auth", "S2")
         trail.addLocalStorage("theme", "dark")
         trail.addLocalStorage(WebVisit.CLEAR_KEY, "")
@@ -75,7 +76,7 @@ class WebTrailTest {
     fun visitsSurviveARelaunchWithTheSameIdAndNoToken() {
         val first = trail()
         first.open(visit(token = "A"))
-        first.addNavigation("https://x.test/a", WebVisit.Phase.FINISHED)
+        first.addNavigation("https://x.test/a", NavigationPhase.FINISHED)
         settle()
         val id = first.sessions.value.single().id
 
@@ -102,10 +103,10 @@ class WebTrailTest {
     fun repeatedNavigationsAreCollapsedAndEachListIsCapped() {
         val trail = trail()
         trail.open(visit())
-        trail.addNavigation("https://x.test/a", WebVisit.Phase.STARTED)
-        trail.addNavigation("https://x.test/a", WebVisit.Phase.STARTED)
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED)
+        trail.addNavigation("https://x.test/a", NavigationPhase.STARTED)
         assertEquals(1, trail.sessions.value.single().navigations.size)
-        repeat(300) { trail.addNavigation("https://x.test/$it", WebVisit.Phase.HISTORY) }
+        repeat(300) { trail.addNavigation("https://x.test/$it", NavigationPhase.HISTORY) }
         repeat(300) { trail.addLocalStorage("k$it", "v") }
         settle()
         assertEquals(200, trail.sessions.value.single().navigations.size)
@@ -116,7 +117,7 @@ class WebTrailTest {
     fun writesWithNoSessionAreDropped() {
         val trail = trail()
         trail.addLocalStorage("k", "v")
-        trail.addNavigation("https://x.test", WebVisit.Phase.STARTED)
+        trail.addNavigation("https://x.test", NavigationPhase.STARTED)
         settle()
         assertTrue(trail.sessions.value.isEmpty())
         assertFalse(file.exists())

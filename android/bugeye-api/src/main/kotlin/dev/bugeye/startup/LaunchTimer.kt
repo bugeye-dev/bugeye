@@ -40,25 +40,16 @@ public object LaunchTimer {
      * Starts tracking cold, warm and hot starts of [launcherActivity], the activity users land in
      * when they open the app.
      */
+    @JvmStatic
     public fun install(application: Application, launcherActivity: Class<out Activity>) {
         application.registerActivityLifecycleCallbacks(TrackerCallbacks(launcherActivity))
     }
 
-    /**
-     * Call when a screen worth timing has landed on screen. Timed on the next drawn frame rather
-     * than at composition, matching how cold, warm and hot are measured.
-     *
-     * [contentLoaded] keeps the two halves apart: the Bugeye timing is always recorded, but
-     * [Activity.reportFullyDrawn] (which Play Console reads as "time to full display") is only
-     * called when real content is up, never for an empty or error state.
-     */
-    public fun markFullyDrawn(
-        activity: Activity?,
-        metric: LaunchMetric = LaunchMetric.PRIMARY_CONTENT,
-        contentLoaded: Boolean = true,
-    ) {
+    /** Behind [Bugeye.markFullyDrawn]; also calls [Activity.reportFullyDrawn] for Play Console. */
+    internal fun markFullyDrawn(activity: Activity?) {
+        val metric = LaunchMetric.PRIMARY_CONTENT
         val shouldTime = firedMilestones.add(metric)
-        val shouldReport = contentLoaded && !reportedFullyDrawn
+        val shouldReport = !reportedFullyDrawn
         if (!shouldTime && !shouldReport) return
         if (shouldReport) reportedFullyDrawn = true
 
@@ -74,13 +65,7 @@ public object LaunchTimer {
 
     private fun report(metric: LaunchMetric, durationMillis: Long) {
         if (durationMillis < 0 || !Bugeye.isInstalled) return
-        Bugeye.recordLaunchSample(
-            LaunchSample(
-                metric = metric,
-                durationMillis = durationMillis,
-                timestampMillis = System.currentTimeMillis(),
-            )
-        )
+        Bugeye.recordLaunchSample(metric, durationMillis)
     }
 
     private fun awaitFirstFrame(activity: Activity, onFrame: () -> Unit) {

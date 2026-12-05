@@ -6,7 +6,6 @@ import dev.bugeye.Bugeye
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.startup.LaunchTimer
-import dev.bugeye.storage.SharedPrefsSource
 
 class SampleApp : Application() {
 
@@ -30,9 +29,6 @@ class SampleApp : Application() {
                 DevLink(label = "Sample home", uri = "bugeyesample://demo/home"),
                 DevLink(label = "Sample details", uri = "bugeyesample://demo/details"),
             )
-        )
-        Bugeye.setPrefsSource(
-            SharedPrefsSource(getSharedPreferences("sample_prefs", MODE_PRIVATE))
         )
         Bugeye.setGlobalProperties(mapOf("app_version" to "0.1.0", "environment" to "sample"))
         getSharedPreferences("sample_prefs", MODE_PRIVATE).edit()

@@ -1,11 +1,14 @@
 package dev.bugeye.runtime.core
 
+import dev.bugeye.webview.NavigationPhase
 import android.app.Application
 import android.content.Context
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.BugeyeRuntime
+import dev.bugeye.crashes.ErrorOutcome
+import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.FlagsListener
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
@@ -13,9 +16,8 @@ import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.EventValues
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.storage.PrefsSource
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.startup.LaunchSample
+import dev.bugeye.runtime.webview.WebVisit
 
 /**
  * The [BugeyeRuntime] the facade talks to. Attaching it is cheap: settings, flags, mock rules,
@@ -150,11 +152,35 @@ internal class DefaultRuntime(
         dispatch { it.setGlobalProperties(values) }
     }
 
-    override fun logCrash(entry: CrashEntry) = dispatch { it.logCrash(entry) }
+    // Built here, not at dispatch: the thread name and stack are the caller's.
+    override fun logError(throwable: Throwable, outcome: ErrorOutcome, message: String?) {
+        val entry = CrashEntry(
+            kind = CrashEntry.Kind.HANDLED,
+            type = throwable::class.java.simpleName,
+            message = message ?: throwable.message,
+            stackTrace = throwable.stackTraceToString(),
+            threadName = Thread.currentThread().name,
+            outcome = when (outcome) {
+                ErrorOutcome.REPORTED -> CrashEntry.Outcome.REPORTED
+                ErrorOutcome.SUPPRESSED -> CrashEntry.Outcome.SUPPRESSED
+            },
+        )
+        dispatch { it.logCrash(entry) }
+    }
+
+    override fun leaveBreadcrumb(message: String) {
+        val entry = CrashEntry(
+            kind = CrashEntry.Kind.BREADCRUMB,
+            type = "Breadcrumb",
+            message = message,
+            stackTrace = null,
+            threadName = Thread.currentThread().name,
+            outcome = CrashEntry.Outcome.NONE,
+        )
+        dispatch { it.logCrash(entry) }
+    }
 
     override fun registerFlags(flags: List<Flag>) = state.flagBoard.register(flags)
-
-    override fun isEnabled(flag: Flag): Boolean = state.flagBoard.isEnabled(flag)
 
     override fun isEnabled(key: String): Boolean = state.flagBoard.isEnabled(key)
 
@@ -165,19 +191,31 @@ internal class DefaultRuntime(
         state.links.value = links
     }
 
-    override fun setPrefsSource(source: PrefsSource) {
-        state.prefsSource.value = source
+    override fun recordWebVisit(
+        title: String,
+        requestedUrl: String,
+        loadedUrl: String,
+        authToken: String,
+        payload: String?,
+        attributes: Map<String, String>,
+    ) {
+        val visit = WebVisit(title, requestedUrl, loadedUrl, attributes.toMap(), authToken, payload)
+        dispatch { it.recordWebVisit(visit) }
     }
-
-    override fun recordWebVisit(visit: WebVisit) = dispatch { it.recordWebVisit(visit) }
 
     override fun recordWebStorage(key: String, value: String) =
         dispatch { it.recordWebStorage(key, value) }
 
-    override fun recordWebNavigation(url: String, phase: WebVisit.Phase) =
+    override fun recordWebStorageCleared() =
+        dispatch { it.recordWebStorage(WebVisit.CLEAR_KEY, "cleared") }
+
+    override fun recordWebNavigation(url: String, phase: NavigationPhase) =
         dispatch { it.recordWebNavigation(url, phase) }
 
-    override fun recordLaunchSample(sample: LaunchSample) = dispatch { it.recordLaunchSample(sample) }
+    override fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) {
+        val sample = LaunchSample(metric, durationMillis, System.currentTimeMillis())
+        dispatch { it.recordLaunchSample(sample) }
+    }
 
     private companion object {
         const val MAX_PENDING = 256

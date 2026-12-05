@@ -35,7 +35,7 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 import kotlinx.coroutines.flow.MutableStateFlow
-import dev.bugeye.storage.PrefsSource
+import dev.bugeye.runtime.storage.PrefsSource
 
 @Composable
 internal fun PrefsEditorScreen() {
@@ -43,8 +43,8 @@ internal fun PrefsEditorScreen() {
     val current = source
     if (current == null) {
         EmptyPane(
-            title = "No preferences source",
-            detail = "Call Bugeye.setPrefsSource(...) from your app to edit stored values here.",
+            title = "No preferences",
+            detail = "The app's SharedPreferences could not be read.",
         )
         return
     }

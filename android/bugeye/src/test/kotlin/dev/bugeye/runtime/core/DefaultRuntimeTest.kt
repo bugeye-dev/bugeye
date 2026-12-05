@@ -1,8 +1,10 @@
 package dev.bugeye.runtime.core
 
+import dev.bugeye.webview.NavigationPhase
 import android.content.Context
 import dev.bugeye.BugeyeConfig
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.crashes.CrashEntry
+import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
@@ -15,8 +17,8 @@ import dev.bugeye.runtime.mocking.MockMatchType
 import dev.bugeye.runtime.mocking.MockRule
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.settle
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.startup.LaunchSample
+import dev.bugeye.runtime.webview.WebVisit
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -64,11 +66,16 @@ class DefaultRuntimeTest {
         }
 
         override fun setGlobalProperties(properties: Map<String, JsonValue>) = Unit
-        override fun logCrash(entry: CrashEntry) = Unit
+        val crashes = mutableListOf<CrashEntry>()
+
+        override fun logCrash(entry: CrashEntry) {
+            crashes += entry
+        }
+
         override fun recordLaunchSample(sample: LaunchSample) = Unit
         override fun recordWebVisit(visit: WebVisit) = Unit
         override fun recordWebStorage(key: String, value: String) = Unit
-        override fun recordWebNavigation(url: String, phase: WebVisit.Phase) = Unit
+        override fun recordWebNavigation(url: String, phase: NavigationPhase) = Unit
     }
 
     private fun state(): RuntimeState {
@@ -203,5 +210,23 @@ class DefaultRuntimeTest {
         assertNotNull(outcome)
         assertTrue(outcome is MockOutcome.Passthrough)
         assertNull(runtime.resolveMock("GET", "https://api.example.com/other", emptyList()))
+    }
+
+    @Test
+    fun logErrorAndBreadcrumbBecomeCrashEntriesOnTheCallingThread() {
+        val (runtime, hub) = runtime()
+        runtime.start()
+
+        runtime.logError(IllegalStateException("bad"), ErrorOutcome.SUPPRESSED, "while syncing")
+        runtime.leaveBreadcrumb("opened cart")
+
+        val (error, breadcrumb) = hub.crashes
+        assertEquals(CrashEntry.Kind.HANDLED, error.kind)
+        assertEquals(CrashEntry.Outcome.SUPPRESSED, error.outcome)
+        assertEquals("IllegalStateException", error.type)
+        assertEquals("while syncing", error.message)
+        assertEquals(Thread.currentThread().name, error.threadName)
+        assertEquals(CrashEntry.Kind.BREADCRUMB, breadcrumb.kind)
+        assertEquals("opened cart", breadcrumb.message)
     }
 }

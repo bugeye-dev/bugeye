@@ -9,7 +9,7 @@ import dev.bugeye.runtime.events.EventProperties
 import dev.bugeye.runtime.events.EventValues
 import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.runtime.webview.WebTrail
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.webview.WebVisit
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

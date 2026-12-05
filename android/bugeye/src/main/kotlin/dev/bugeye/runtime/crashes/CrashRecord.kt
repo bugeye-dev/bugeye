@@ -1,6 +1,6 @@
 package dev.bugeye.runtime.crashes
 
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.persist.FieldCap
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.UnknownContentException

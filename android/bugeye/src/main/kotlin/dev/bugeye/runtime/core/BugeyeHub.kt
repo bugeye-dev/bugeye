@@ -1,12 +1,13 @@
 package dev.bugeye.runtime.core
 
+import dev.bugeye.webview.NavigationPhase
 import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import dev.bugeye.BugeyeConfig
-import dev.bugeye.crashes.CrashEntry
+import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.links.DevLink
@@ -23,9 +24,9 @@ import dev.bugeye.runtime.network.TrafficLog
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.webview.WebTrail
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.storage.PrefsSource
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.startup.LaunchSample
+import dev.bugeye.runtime.storage.PrefsSource
+import dev.bugeye.runtime.webview.WebVisit
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -117,7 +118,7 @@ internal class BugeyeHub(private val application: Application, private val state
         webTrail.addLocalStorage(key, value)
     }
 
-    override fun recordWebNavigation(url: String, phase: WebVisit.Phase) {
+    override fun recordWebNavigation(url: String, phase: NavigationPhase) {
         webTrail.addNavigation(url, phase)
     }
 

@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import dev.bugeye.storage.PrefsSource
+import dev.bugeye.runtime.storage.PrefsSource
 
 internal enum class PrefType(val label: String) {
     INT("Int"), LONG("Long"), BOOLEAN("Boolean"), FLOAT("Float"), DOUBLE("Double"),

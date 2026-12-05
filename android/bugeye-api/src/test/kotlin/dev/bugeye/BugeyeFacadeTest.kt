@@ -1,16 +1,14 @@
 package dev.bugeye
 
 import android.content.Context
-import dev.bugeye.crashes.CrashEntry
 import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
-import dev.bugeye.startup.LaunchSample
-import dev.bugeye.storage.PrefsSource
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.webview.NavigationPhase
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,10 +23,10 @@ class BugeyeFacadeTest {
         var receivedConfig: BugeyeConfig? = null
         val receivedFlags = mutableListOf<Flag>()
         var receivedLinks: List<DevLink>? = null
-        var receivedPrefs: PrefsSource? = null
         val listeners = mutableListOf<FlagsListener>()
         var events = 0
-        val crashes = mutableListOf<CrashEntry>()
+        val errors = mutableListOf<Triple<Throwable, ErrorOutcome, String?>>()
+        val breadcrumbs = mutableListOf<String>()
 
         override fun configure(config: BugeyeConfig) {
             receivedConfig = config
@@ -58,23 +56,30 @@ class BugeyeFacadeTest {
             events++
         }
 
-        override fun isEnabled(flag: Flag): Boolean = false
         override fun isEnabled(key: String): Boolean = false
         override fun open(context: Context?) = Unit
         override fun recordExchange(exchange: HttpExchange) = Unit
         override fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) = Unit
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? = null
         override fun setGlobalProperties(properties: Map<String, Any?>) = Unit
-        override fun logCrash(entry: CrashEntry) {
-            crashes += entry
-        }
-        override fun setPrefsSource(source: PrefsSource) {
-            receivedPrefs = source
-        }
-        override fun recordWebVisit(visit: WebVisit) = Unit
         override fun recordWebStorage(key: String, value: String) = Unit
-        override fun recordWebNavigation(url: String, phase: WebVisit.Phase) = Unit
-        override fun recordLaunchSample(sample: LaunchSample) = Unit
+        override fun logError(throwable: Throwable, outcome: ErrorOutcome, message: String?) {
+            errors += Triple(throwable, outcome, message)
+        }
+        override fun leaveBreadcrumb(message: String) {
+            breadcrumbs += message
+        }
+        override fun recordWebVisit(
+            title: String,
+            requestedUrl: String,
+            loadedUrl: String,
+            authToken: String,
+            payload: String?,
+            attributes: Map<String, String>,
+        ) = Unit
+        override fun recordWebStorageCleared() = Unit
+        override fun recordWebNavigation(url: String, phase: NavigationPhase) = Unit
+        override fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) = Unit
     }
 
     @Before
@@ -89,18 +94,11 @@ class BugeyeFacadeTest {
         val on = Flag(key = "on", title = "On", defaultEnabled = true)
         Bugeye.registerFlags(on, Flag(key = "off", title = "Off"))
         Bugeye.setLinks(listOf(DevLink("Home", "app://home")))
-        Bugeye.setPrefsSource(object : PrefsSource {
-            override fun snapshot() = emptyMap<String, Any>()
-            override fun addListener(listener: (Map<String, Any>) -> Unit): AutoCloseable = AutoCloseable { }
-            override fun put(key: String, value: Any) = Unit
-            override fun remove(key: String) = Unit
-            override fun clear() = Unit
-        })
         val registration = Bugeye.addFlagsListener { }
         registration.close()
 
         // Defaults still answer.
-        assertTrue(Bugeye.isEnabled(on))
+        assertTrue(Bugeye.isEnabled(on.key))
         assertTrue(Bugeye.isEnabled("on"))
         assertFalse(Bugeye.isEnabled("off"))
 
@@ -109,7 +107,6 @@ class BugeyeFacadeTest {
         Bugeye.attachRuntime(runtime)
         assertTrue(runtime.receivedFlags.isEmpty())
         assertNull(runtime.receivedLinks)
-        assertNull(runtime.receivedPrefs)
         assertTrue(runtime.listeners.isEmpty())
     }
 
@@ -122,8 +119,8 @@ class BugeyeFacadeTest {
         Bugeye.logEvent("ignored")
         assertNull(Bugeye.resolveMock("GET", "https://example.com"))
         Bugeye.registerFlags(on, off)
-        assertTrue(Bugeye.isEnabled(on))
-        assertFalse(Bugeye.isEnabled(off))
+        assertTrue(Bugeye.isEnabled(on.key))
+        assertFalse(Bugeye.isEnabled(off.key))
         assertTrue(Bugeye.isEnabled("on"))
         assertFalse(Bugeye.isEnabled("unknown"))
 
@@ -150,19 +147,19 @@ class BugeyeFacadeTest {
     }
 
     @Test
-    fun logErrorRecordsAHandledErrorWithTheOutcomeAndMessage() {
+    fun logErrorPassesTheThrowableOutcomeAndMessage() {
         val runtime = FakeRuntime()
         Bugeye.attachRuntime(runtime)
+        val error = IllegalStateException("original")
 
-        Bugeye.logError(IllegalStateException("original"))
-        Bugeye.logError(IllegalStateException("original"), ErrorOutcome.SUPPRESSED, message = "while syncing")
+        Bugeye.logError(error)
+        Bugeye.logError(error, ErrorOutcome.SUPPRESSED, message = "while syncing")
+        Bugeye.leaveBreadcrumb("opened cart")
 
-        val (reported, suppressed) = runtime.crashes
-        assertEquals(CrashEntry.Kind.HANDLED, reported.kind)
-        assertEquals(CrashEntry.Outcome.REPORTED, reported.outcome)
-        assertEquals("original", reported.message)
-        assertEquals("IllegalStateException", reported.type)
-        assertEquals(CrashEntry.Outcome.SUPPRESSED, suppressed.outcome)
-        assertEquals("while syncing", suppressed.message)
+        assertEquals(
+            listOf(Triple(error, ErrorOutcome.REPORTED, null), Triple(error, ErrorOutcome.SUPPRESSED, "while syncing")),
+            runtime.errors,
+        )
+        assertEquals(listOf("opened cart"), runtime.breadcrumbs)
     }
 }

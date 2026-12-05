@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.webview
 
+import dev.bugeye.webview.NavigationPhase
 import android.content.Context
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.persist.FieldCap
@@ -11,7 +12,7 @@ import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.StorageDir
 import dev.bugeye.runtime.persist.WriteCoalescer
-import dev.bugeye.webview.WebVisit
+import dev.bugeye.runtime.webview.WebVisit
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -97,7 +98,7 @@ internal class WebTrail(
         updateNewest { session -> session.copy(localStorage = (session.localStorage + write).takeLast(MAX_ENTRIES_PER_SESSION)) }
     }
 
-    fun addNavigation(url: String, phase: WebVisit.Phase) {
+    fun addNavigation(url: String, phase: NavigationPhase) {
         val spec = phase.toSpec()
         updateNewest { session ->
             // onPageStarted/onPageFinished fire repeatedly for the same URL on some pages; keeping
@@ -240,12 +241,12 @@ internal class WebTrail(
         fun documentOf(visits: List<WebSession>): JSONObject =
             JSONObject().put("visits", JSONArray().also { array -> visits.forEach { array.put(it.toJson()) } })
 
-        fun WebVisit.Phase.toSpec(): WebPhase = when (this) {
-            WebVisit.Phase.STARTED -> WebPhase.STARTED
-            WebVisit.Phase.FINISHED -> WebPhase.FINISHED
-            WebVisit.Phase.REDIRECT -> WebPhase.REDIRECTED
-            WebVisit.Phase.BLOCKED -> WebPhase.BLOCKED
-            WebVisit.Phase.HISTORY -> WebPhase.HISTORY_UPDATED
+        fun NavigationPhase.toSpec(): WebPhase = when (this) {
+            NavigationPhase.STARTED -> WebPhase.STARTED
+            NavigationPhase.FINISHED -> WebPhase.FINISHED
+            NavigationPhase.REDIRECT -> WebPhase.REDIRECTED
+            NavigationPhase.BLOCKED -> WebPhase.BLOCKED
+            NavigationPhase.HISTORY -> WebPhase.HISTORY_UPDATED
         }
     }
 }

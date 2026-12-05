@@ -28,6 +28,8 @@ import org.json.JSONObject
 public object WebViewTracker {
 
     /** Opens a visit. Call it right before `loadUrl()`; later writes and navigations attach to it. */
+    @JvmStatic
+    @JvmOverloads
     public fun trackLoad(
         title: String,
         requestedUrl: String,
@@ -36,25 +38,14 @@ public object WebViewTracker {
         payload: String? = null,
         attributes: Map<String, String> = emptyMap(),
     ) {
-        Bugeye.recordWebVisit(
-            WebVisit(
-                title = title,
-                requestedUrl = requestedUrl,
-                loadedUrl = loadedUrl,
-                attributes = attributes,
-                authToken = authToken,
-                payload = payload,
-            )
-        )
+        Bugeye.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes)
     }
 
-    /** Records a page navigation against the newest visit. */
-    public fun trackNavigation(url: String, phase: WebVisit.Phase) {
+    internal fun trackNavigation(url: String, phase: NavigationPhase) {
         Bugeye.recordWebNavigation(url, phase)
     }
 
-    /** Records a `localStorage` write against the newest visit. */
-    public fun trackStorageWrite(key: String, value: String) {
+    internal fun trackStorageWrite(key: String, value: String) {
         Bugeye.recordWebStorage(key, value)
     }
 
@@ -62,6 +53,8 @@ public object WebViewTracker {
      * A [WebViewClient] that reports started, finished and history events, forwarding every
      * overridable callback to [delegate] and returning its results.
      */
+    @JvmStatic
+    @JvmOverloads
     public fun client(delegate: WebViewClient = WebViewClient()): WebViewClient =
         TrackingWebViewClient(delegate)
 }
@@ -77,17 +70,17 @@ public object WebViewTracker {
 internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebViewClient() {
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-        url?.let { WebViewTracker.trackNavigation(it, WebVisit.Phase.STARTED) }
+        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.STARTED) }
         delegate.onPageStarted(view, url, favicon)
     }
 
     override fun onPageFinished(view: WebView?, url: String?) {
-        url?.let { WebViewTracker.trackNavigation(it, WebVisit.Phase.FINISHED) }
+        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.FINISHED) }
         delegate.onPageFinished(view, url)
     }
 
     override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-        url?.let { WebViewTracker.trackNavigation(it, WebVisit.Phase.HISTORY) }
+        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.HISTORY) }
         delegate.doUpdateVisitedHistory(view, url, isReload)
     }
 
@@ -183,7 +176,7 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
 /** Clears `localStorage` and records the clear in the trail. Safe to call from any thread. */
 public fun WebView.clearLocalStorageTracked() {
     // Reported here rather than at the call sites so every caller is covered.
-    WebViewTracker.trackStorageWrite(WebVisit.CLEAR_KEY, "cleared")
+    Bugeye.recordWebStorageCleared()
     val webView = this
     MainThread.android.run {
         webView.evaluateJavascript("localStorage.clear();") {

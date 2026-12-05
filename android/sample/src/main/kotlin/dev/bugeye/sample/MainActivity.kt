@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import dev.bugeye.Bugeye
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.okhttp.BugeyeInterceptor
-import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -37,7 +36,7 @@ class MainActivity : ComponentActivity() {
                 SampleScreen(onFireRequest = ::fireRequest)
             }
         }
-        LaunchTimer.markFullyDrawn(this, LaunchMetric.PRIMARY_CONTENT)
+        Bugeye.markFullyDrawn(this)
     }
 
     private fun fireRequest() {

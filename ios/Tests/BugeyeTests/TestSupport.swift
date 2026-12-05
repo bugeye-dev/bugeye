@@ -2,10 +2,11 @@ import XCTest
 @testable import Bugeye
 
 extension XCTestCase {
-    /// Waits until everything queued on Bugeye's I/O queue has run, including the writes it queued
-    /// while running, and its results reached the main queue.
+    /// Waits until everything queued on Bugeye's I/O queues has run and its results reached the main queue.
+    /// Coalesced writes (web trail, launch stats) are not forced: call the store's `flush()` for those.
     func settle() {
         BugeyeStorage.flush()
+        BugeyeStorage.flushCritical()
         BugeyeStorage.flush()
         drainMain()
     }

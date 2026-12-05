@@ -35,6 +35,7 @@ final class LaunchStatsTests: XCTestCase {
         store.add(.fullyDrawn, durationMs: 2400, prewarmed: true)
         store.add(.hotStart, durationMs: 180)
         settle()
+        store.flush()
 
         let relaunched = LaunchStats(fileURL: fileURL)
         settle()
@@ -63,6 +64,7 @@ final class LaunchStatsTests: XCTestCase {
         store.add(.coldStart, durationMs: 100, prewarmed: true)
         store.add(.fullyDrawn, durationMs: 200)
         settle()
+        store.flush()
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any])
         let samples = try XCTUnwrap(object["samples"] as? [[String: Any]])
         XCTAssertEqual(samples.map { $0["metric"] as? String }, ["coldStart", "fullyDrawn"])

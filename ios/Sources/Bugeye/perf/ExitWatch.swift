@@ -34,7 +34,8 @@ enum PreviousRun: Equatable {
 }
 
 /// Tracks whether the last run ended cleanly. Its marker is rewritten every few seconds, so all of
-/// its work runs on `BugeyeStorage.ioQueue`; the lifecycle handlers that must land before the
+/// its work runs on `BugeyeStorage.criticalQueue` (shared with the crash log, never with bulk
+/// stores); the lifecycle handlers that must land before the
 /// process is suspended wait for it (the marker is one of the two synchronous writes).
 final class ExitWatch: ObservableObject {
     static let shared = ExitWatch(fileURL: BugeyeStorage.fileURL("session-state.json"),
@@ -47,7 +48,7 @@ final class ExitWatch: ObservableObject {
     private let file: SpecFile?
     private let legacyFileURL: URL?
     private let store: CrashLog
-    private var queue: DispatchQueue { BugeyeStorage.ioQueue }
+    private var queue: DispatchQueue { BugeyeStorage.criticalQueue }
     /// Touched only on the I/O queue.
     private var marker: ExitMarker
     private var timer: DispatchSourceTimer?
@@ -71,7 +72,7 @@ final class ExitWatch: ObservableObject {
     }
 
     /// Waits for pending I/O. Tests only.
-    func flush() { BugeyeStorage.flush() }
+    func flush() { BugeyeStorage.flushCritical() }
 
     /// On the I/O queue.
     private func begin() {
@@ -157,13 +158,13 @@ final class ExitWatch: ObservableObject {
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main, using: foreground))
         // Written synchronously: the process may be suspended or ended right after these.
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-            BugeyeStorage.sync {
+            BugeyeStorage.criticalSync {
                 self?.marker.inForeground = false
                 self?.write()
             }
         })
         observers.append(center.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            BugeyeStorage.sync {
+            BugeyeStorage.criticalSync {
                 self?.marker.cleanExit = true
                 self?.write()
             }

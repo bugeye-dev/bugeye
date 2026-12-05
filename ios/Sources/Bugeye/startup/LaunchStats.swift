@@ -3,7 +3,8 @@ import Combine
 import UIKit
 
 /// Launch timings (`launch-stats.json`). The in-memory samples update at once on the caller's
-/// thread (main); the file is read and written on the I/O queue.
+/// thread (main); the file is read and written on the I/O queue, with writes coalesced (one about a
+/// second after the last change, and one when the app goes to the background).
 final class LaunchStats: ObservableObject {
     static let shared = LaunchStats(fileURL: BugeyeStorage.fileURL("launch-stats.json"),
                                     legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_benchmarks.json"))
@@ -19,19 +20,33 @@ final class LaunchStats: ObservableObject {
     private let legacyFileURL: URL?
     /// On `ioQueue` only: the file's flat list, oldest first.
     private var onDisk: [SpecLaunchSample] = []
+    private var coalescer: WriteCoalescer!
     private var observers: [NSObjectProtocol] = []
 
-    init(fileURL: URL?, legacyFileURL: URL? = nil) {
+    /// `writeDelay` is how long a change waits for others before it is written.
+    init(fileURL: URL?, legacyFileURL: URL? = nil, writeDelay: TimeInterval = 1) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/launch-stats") }
         self.legacyFileURL = legacyFileURL
+        coalescer = WriteCoalescer(queue: BugeyeStorage.ioQueue, delay: writeDelay) { [weak self] in self?.write() }
         BugeyeStorage.ioQueue.async { [self] in load() }
         observers.append(BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() })
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+            BugeyeStorage.flushInBackground(on: BugeyeStorage.ioQueue) { self?.coalescer.runNow() }
+        })
     }
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
 
-    /// Waits for pending I/O. Tests only.
-    func flush() { BugeyeStorage.flush() }
+    /// Writes any change not yet written, and waits for it. Tests only.
+    func flush() {
+        BugeyeStorage.sync { _ = coalescer.runNow() }
+    }
+
+    /// On the I/O queue.
+    private func write() {
+        file?.writeDocument(LaunchStatsDocument(samples: onDisk))
+    }
 
     func add(_ metric: LaunchMetric, durationMs: Int, prewarmed: Bool = false) {
         guard durationMs >= 0 else { return }
@@ -44,7 +59,7 @@ final class LaunchStats: ObservableObject {
         BugeyeStorage.ioQueue.async { [self] in
             onDisk.append(record)
             onDisk = LaunchStatsDocument(samples: onDisk).trimmed(perMetric: Self.maxSamples)
-            file?.writeDocument(LaunchStatsDocument(samples: onDisk))
+            coalescer.markDirty()
         }
     }
 
@@ -57,6 +72,7 @@ final class LaunchStats: ObservableObject {
         samples = [:]
         BugeyeStorage.ioQueue.async { [self] in
             onDisk = []
+            coalescer.cancel()
             file?.remove()
         }
     }
@@ -71,7 +87,7 @@ final class LaunchStats: ObservableObject {
     private func retryLoad() {
         guard let file, file.readOnlyReason == .unreadable else { return }
         merge(file.readDocument(LaunchStatsDocument.self))
-        file.writeDocument(LaunchStatsDocument(samples: onDisk))
+        coalescer.markDirty()
     }
 
     private func merge(_ read: SpecFile.DocumentRead<LaunchStatsDocument>) {

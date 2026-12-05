@@ -1,0 +1,124 @@
+import XCTest
+@testable import Bugeye
+
+/// The Exceptions log is the one Bugeye log that must survive a relaunch — that is the whole
+/// point of it after a crash — so persistence is tested against a real file.
+final class CrashLogTests: XCTestCase {
+
+    private var fileURL: URL!
+
+    override func setUp() {
+        super.setUp()
+        fileURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bugeye-exceptions-\(UUID().uuidString).jsonl")
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: fileURL)
+        super.tearDown()
+    }
+
+    private func entry(_ index: Int) -> CrashEntry {
+        CrashEntry(kind: .breadcrumb, type: "Breadcrumb", message: "crumb \(index)", stackTrace: nil,
+                                threadName: "main", timestamp: Date(timeIntervalSince1970: TimeInterval(1_800_000_000 + index)))
+    }
+
+    func testRecordsSurviveARelaunchNewestFirstWithTheirIds() {
+        let first = CrashLog(fileURL: fileURL)
+        let older = entry(1)
+        let newer = entry(2)
+        first.record(older)
+        first.record(newer)
+
+        let relaunched = CrashLog(fileURL: fileURL)
+        XCTAssertEqual(relaunched.records.map(\.message), ["crumb 2", "crumb 1"])
+        XCTAssertEqual(relaunched.records.map(\.id), [newer.id, older.id])
+    }
+
+    func testCapIsEnforcedOnDiskNotJustInMemory() throws {
+        let store = CrashLog(fileURL: fileURL)
+        for index in 1...(CrashLog.capacity + 5) {
+            store.record(entry(index))
+        }
+        let lines = try String(contentsOf: fileURL, encoding: .utf8).split(separator: "\n")
+        XCTAssertEqual(lines.count, CrashLog.capacity)
+
+        let relaunched = CrashLog(fileURL: fileURL)
+        XCTAssertEqual(relaunched.records.count, CrashLog.capacity)
+        XCTAssertEqual(relaunched.records.first?.message, "crumb \(CrashLog.capacity + 5)")
+        XCTAssertEqual(relaunched.records.last?.message, "crumb 6")
+    }
+
+    func testATornLastLineIsSkipped() throws {
+        let store = CrashLog(fileURL: fileURL)
+        store.record(entry(1))
+        let handle = try FileHandle(forWritingTo: fileURL)
+        handle.seekToEndOfFile()
+        handle.write(Data(#"{"kind":"UNCAUGHT","ty"#.utf8))   // the process died mid-write
+        handle.closeFile()
+
+        XCTAssertEqual(CrashLog(fileURL: fileURL).records.map(\.message), ["crumb 1"])
+    }
+
+    func testClearDeletesTheFile() {
+        let store = CrashLog(fileURL: fileURL)
+        store.record(entry(1))
+        store.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+        XCTAssertTrue(CrashLog(fileURL: fileURL).records.isEmpty)
+    }
+
+    // MARK: - Sources
+
+    private func transaction(status: Int?, failed: String? = nil, mockRule: String? = nil,
+                             reachedNetwork: Bool = false) -> HttpExchange {
+        var request = URLRequest(url: URL(string: "https://x.test/api/v1/items?page=2")!)
+        request.httpMethod = "POST"
+        var call = HttpExchange(request: request, requestBody: .absent)
+        call.statusCode = status
+        call.state = failed == nil ? .completed : .failed
+        call.errorDescription = failed
+        call.mockRuleName = mockRule
+        call.mockReachedNetwork = reachedNetwork
+        return call
+    }
+
+    func testNetworkBreadcrumbsUseThePlainWording() {
+        XCTAssertEqual(CrashCapture.breadcrumbMessage(for: transaction(status: 404)),
+                       "net 404: POST /api/v1/items")
+        XCTAssertEqual(CrashCapture.breadcrumbMessage(for: transaction(status: nil, failed: "The request timed out.")),
+                       "net err: POST /api/v1/items (The request timed out.)")
+        XCTAssertNil(CrashCapture.breadcrumbMessage(for: transaction(status: 200)))
+        XCTAssertNil(CrashCapture.breadcrumbMessage(for: transaction(status: nil, failed: "Cancelled")))
+    }
+
+    func testMockServedFailuresAreNotBreadcrumbsButPassThroughOnesAre() {
+        XCTAssertNil(CrashCapture.breadcrumbMessage(for: transaction(status: 500, mockRule: "Force 500")))
+        XCTAssertNotNil(CrashCapture.breadcrumbMessage(
+            for: transaction(status: 500, mockRule: "Slow", reachedNetwork: true)))
+    }
+
+    func testMetricKitCrashBecomesACrashRecord() {
+        let record = CrashCapture.record(fromMetricKit: [
+            "diagnostic-type": "crash",
+            "signal-name": "SIGTRAP",
+            "exception-type-name": "EXC_BREAKPOINT",
+            "termination-reason": "unknown",
+            "crashed-thread-frames": "MyApp+0x1a ; libswiftCore.dylib+0x2b",
+            "last-screen": "Home",
+            "payload-window-end": 1_800_000_000.0
+        ])
+        XCTAssertEqual(record.kind, .crash)
+        XCTAssertEqual(record.type, "EXC_BREAKPOINT / SIGTRAP")
+        XCTAssertNil(record.message, "an 'unknown' termination reason is noise, not a message")
+        XCTAssertEqual(record.stackTrace, "MyApp+0x1a\nlibswiftCore.dylib+0x2b")
+        XCTAssertEqual(record.details["last-screen"], "Home")
+        XCTAssertEqual(record.timestamp, Date(timeIntervalSince1970: 1_800_000_000))
+    }
+
+    func testMetricKitHangBecomesADiagnostic() {
+        let record = CrashCapture.record(fromMetricKit: ["diagnostic-type": "hang", "hang-seconds": 3.5])
+        XCTAssertEqual(record.kind, .diagnostic)
+        XCTAssertEqual(record.message, "Main thread blocked for 3.5 s")
+    }
+}

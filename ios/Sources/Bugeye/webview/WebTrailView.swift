@@ -1,0 +1,333 @@
+import SwiftUI
+
+struct WebTrailView: View {
+    @ObservedObject private var store = WebTrail.shared
+    @State private var query = ""
+    @State private var selected: SelectedVisit?
+    @State private var confirmingClear = false
+
+    private struct SelectedVisit: Identifiable { let id: UUID }
+
+    private var filtered: [WebVisit] {
+        store.sessions.filter { $0.matches(query: query) }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SearchField(text: $query, placeholder: "Search URL, title or storage")
+            HStack {
+                Text("\(filtered.count) of \(store.sessions.count) sessions · last \(WebTrail.maxSessions) · persisted")
+                    .font(.caption)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                Spacer()
+                Button("Clear") { confirmingClear = true }
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(store.sessions.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
+                    .disabled(store.sessions.isEmpty)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 6)
+
+            if filtered.isEmpty {
+                EmptyState(systemImage: "safari",
+                                   title: query.isEmpty ? "No WebViews opened yet" : "No matches",
+                                   message: query.isEmpty
+                                   ? "Open any web screen — reschedule, referral, onboarding, payments — and it lands here."
+                                   : "Nothing matches “\(query)”.")
+            } else {
+                List {
+                    ForEach(filtered) { session in
+                        Button { selected = SelectedVisit(id: session.id) } label: {
+                            WebTrailRow(session: session)
+                        }
+                        .buttonStyle(.plain)
+                        .listRowBackground(BugeyeTheme.background)
+                        .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
+                    }
+                }
+                .listStyle(.plain)
+            }
+        }
+        .bugeyeScreen(title: "WebView history")
+        .alert("Clear WebView history?", isPresented: $confirmingClear) {
+            Button("Clear", role: .destructive) { store.clear() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Discards all \(store.sessions.count) sessions and deletes the file they are persisted in.")
+        }
+        .fullScreenCover(item: $selected) { selection in
+            CoverNavigation(onBack: { selected = nil }, content: {
+                WebVisitDetailView(sessionId: selection.id)
+            })
+        }
+    }
+}
+
+struct WebTrailRow: View {
+    let session: WebVisit
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(session.title ?? URL(string: session.requestedURL)?.host ?? "(no title)")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(BugeyeTheme.textPrimary)
+                    .lineLimit(1)
+                if session.authToken != nil {
+                    badge("token", BugeyeTheme.accent)
+                }
+            }
+            Text(session.currentURL)
+                .font(.caption.monospaced())
+                .foregroundColor(BugeyeTheme.textSecondary)
+                .lineLimit(2)
+            Text("\(Self.timeFormatter.string(from: session.startedAt))  ·  \(session.localStorage.count) storage writes  ·  \(session.navigations.count) navigations")
+                .font(.caption2)
+                .foregroundColor(BugeyeTheme.textSecondary)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func badge(_ text: String, _ color: Color) -> some View {
+        Text(text)
+            .font(.caption2.weight(.bold))
+            .foregroundColor(color)
+            .padding(.horizontal, 4)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(color.opacity(0.6)))
+    }
+}
+
+struct WebVisitDetailView: View {
+    let sessionId: UUID
+    @ObservedObject private var store = WebTrail.shared
+    @State private var toast: String?
+
+    private var session: WebVisit? {
+        store.sessions.first { $0.id == sessionId }
+    }
+
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter
+    }()
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss.SSS"
+        return formatter
+    }()
+
+    var body: some View {
+        Group {
+            if let session {
+                content(session)
+            } else {
+                EmptyState(systemImage: "safari", title: "Session no longer available",
+                                   message: "It aged out of the last \(WebTrail.maxSessions), or was cleared.")
+            }
+        }
+        .bugeyeScreen(title: "WebView")
+        .bugeyeToast($toast)
+    }
+
+    private func content(_ session: WebVisit) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.title ?? "(no title)")
+                        .font(.headline)
+                        .foregroundColor(BugeyeTheme.textPrimary)
+                    Text(Self.dateFormatter.string(from: session.startedAt))
+                        .font(.caption)
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                    copyButton("Copy JSON", value: Self.json(session), toastText: "Session JSON copied")
+                }
+
+                urlSection(session)
+                tokenSection(session)
+
+                SectionTitle("Local storage (\(session.localStorage.count))")
+                if session.localStorage.isEmpty {
+                    note("Nothing was written.")
+                } else {
+                    ForEach(Array(session.localStorage.enumerated()), id: \.offset) { _, write in
+                        storageRow(write)
+                    }
+                }
+
+                SectionTitle("Navigation trail (\(session.navigations.count))")
+                if session.navigations.isEmpty {
+                    note("The page never reported a navigation.")
+                } else {
+                    ForEach(Array(session.navigations.enumerated()), id: \.offset) { _, step in
+                        navigationRow(step)
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    @ViewBuilder
+    private func urlSection(_ session: WebVisit) -> some View {
+        sectionHeader("Loaded URL", copy: session.requestedURL)
+        monospaced(session.requestedURL)
+        if session.currentURL != session.requestedURL {
+            note("Now at:")
+            monospaced(session.currentURL)
+        }
+        let params = QueryParams.parameters(in: session.requestedURL)
+        SectionTitle("Query params (\(params.count))")
+        if params.isEmpty {
+            note("None")
+        } else {
+            KeyValueList(pairs: params)
+        }
+    }
+
+    @ViewBuilder
+    private func tokenSection(_ session: WebVisit) -> some View {
+        if let token = session.authToken {
+            sectionHeader("Auth token", copy: token)
+            note("Passed by the host when the page was opened.")
+            monospaced(token)
+        } else {
+            SectionTitle("Auth token")
+            note("None passed when the page was opened.")
+        }
+    }
+
+    private func storageRow(_ write: WebVisit.StorageWrite) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(write.operation == .clear ? "localStorage.clear()" : (write.key ?? "?"))
+                    .font(.caption.weight(.semibold).monospaced())
+                    .foregroundColor(write.operation == .set ? BugeyeTheme.accent : BugeyeTheme.warning)
+                if write.operation == .remove {
+                    Text("removed")
+                        .font(.caption2)
+                        .foregroundColor(BugeyeTheme.warning)
+                }
+                Spacer()
+                Text(Self.timeFormatter.string(from: write.timestamp))
+                    .font(.caption2)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                if let value = write.value {
+                    copyButton("Copy", value: value, toastText: "Value copied")
+                }
+            }
+            if let value = write.value {
+                Text(JsonColorizer.highlighted(JsonColorizer.prettyPrinted(String(value.prefix(8_192)))))
+                    .font(.caption2.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(10)
+        .background(BugeyeTheme.surface)
+        .cornerRadius(8)
+    }
+
+    private func navigationRow(_ step: WebVisit.Navigation) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(Self.label(step.phase))
+                .font(.caption2.weight(.bold))
+                .foregroundColor(Self.color(step.phase))
+                .frame(width: 84, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(step.url)
+                    .font(.caption2.monospaced())
+                    .foregroundColor(BugeyeTheme.textPrimary)
+                    .textSelection(.enabled)
+                Text(Self.timeFormatter.string(from: step.timestamp))
+                    .font(.caption2)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+            }
+        }
+    }
+
+    private func sectionHeader(_ title: String, copy value: String) -> some View {
+        HStack {
+            SectionTitle(title)
+            Spacer()
+            copyButton("Copy", value: value, toastText: "\(title) copied")
+        }
+    }
+
+    private func copyButton(_ label: String, value: String, toastText: String) -> some View {
+        Button {
+            UIPasteboard.general.string = value
+            withAnimation { toast = toastText }
+        } label: {
+            Label(label, systemImage: "doc.on.doc")
+                .font(.caption2.weight(.semibold))
+                .foregroundColor(BugeyeTheme.accent)
+        }
+    }
+
+    private func monospaced(_ text: String) -> some View {
+        Text(text)
+            .font(.caption.monospaced())
+            .foregroundColor(BugeyeTheme.textPrimary)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(BugeyeTheme.surface)
+            .cornerRadius(8)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundColor(BugeyeTheme.textSecondary)
+    }
+
+    private static func label(_ phase: NavigationPhase) -> String {
+        switch phase {
+        case .requested: return "requested"
+        case .openedInSafari: return "to Safari"
+        case .committed: return "committed"
+        case .finished: return "finished"
+        }
+    }
+
+    private static func color(_ phase: NavigationPhase) -> Color {
+        switch phase {
+        case .requested: return BugeyeTheme.textSecondary
+        case .openedInSafari: return BugeyeTheme.error
+        case .committed: return Color.indigo
+        case .finished: return BugeyeTheme.success
+        }
+    }
+
+    /// Copy JSON shape: later writes to the same key overwrite earlier ones.
+    static func json(_ session: WebVisit) -> String {
+        var storage: [String: String] = [:]
+        for write in session.localStorage {
+            switch write.operation {
+            case .set: if let key = write.key { storage[key] = write.value ?? "" }
+            case .remove: if let key = write.key { storage[key] = nil }
+            case .clear: storage.removeAll()
+            }
+        }
+        let object: [String: Any] = [
+            "title": session.title ?? NSNull(),
+            "when": dateFormatter.string(from: session.startedAt),
+            "requestedUrl": session.requestedURL,
+            "currentUrl": session.currentURL,
+            "authToken": session.authToken ?? NSNull(),
+            "localStorage": storage,
+            "navigations": session.navigations.map { "\(timeFormatter.string(from: $0.timestamp)) \(label($0.phase)) \($0.url)" }
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: object,
+                                                     options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+}

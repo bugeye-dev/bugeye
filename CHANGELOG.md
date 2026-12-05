@@ -14,10 +14,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: Bugeye refuses to start in App Store builds unless `BugeyeConfig.shared.allowsAppStoreBuilds` is set.
 - iOS: works in apps that do not use scenes.
 - Contributor docs, security policy, code of conduct and CI.
+- Saved data uses the spec v1 files on both platforms, stays out of device backups and is migrated once from earlier builds. Data saved by a newer Bugeye, or data that cannot be read, is never overwritten, and the screen says so.
+- Exports: the network log as a HAR file, a `.bugeye` session bundle with an optional screenshot, and mock rules as JSON. Exports are masked by default, written to disk as they are built, and deleted soon after sharing.
+- Mock rules: URL matching by exact, prefix, contains or regex, with query and header conditions; import with a summary; and "Mock this call".
+- Network log: header order and repeats, binary bodies up to 1 MiB, time to headers, redirect hops, call state, and the mock rule that answered each call.
+- Android: open the tools from a notification (no foreground service), a launcher shortcut, a shake or a floating bubble.
+- Android: undo after deleting a mock rule.
+- A notice when changes could not be saved.
 
 ### Changed
 
 - iOS and Android now share one redaction rule, so secrets are masked the same way in copies and exports.
+- Masking never fails open: one linear scanner on both platforms, strict JSON detection, and JSON is masked whatever its content type, including text inside binary bodies in exports.
+- Android: Bugeye starts only in the app's main process, and builds without the runtime keep nothing alive.
 
 ### Fixed
 
@@ -30,5 +39,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: secrets are masked in exports, and web tokens are kept off disk.
 - iOS: handled errors are recorded as errors, and real crashes are kept.
 - iOS: WebSockets are left alone, and authentication challenges are forwarded to the app.
+- Edits made while saved data is still loading are kept, and frequent writes are batched.
+- Mock regex matching is bounded in length and time, and one broken rule never stops the others.
+- Android: secure windows are never captured in screenshots.
+- The web trail is capped at 8 MiB on disk.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

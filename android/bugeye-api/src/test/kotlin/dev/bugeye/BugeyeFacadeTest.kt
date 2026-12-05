@@ -116,7 +116,7 @@ class BugeyeFacadeTest {
         assertTrue(Bugeye.isEnabled("on"))
         assertFalse(Bugeye.isEnabled("unknown"))
 
-        val config = BugeyeConfig(buildLabel = "test")
+        val config = BugeyeConfig.Builder().badgeText("test").build()
         Bugeye.configure(config)
         Bugeye.setLinks(listOf(DevLink("Home", "app://home")))
         val listener = FlagsListener { }

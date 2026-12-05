@@ -72,7 +72,7 @@ internal object LauncherNotification {
     }
 
     fun build(context: Context): Notification {
-        val label = BugeyeHub.instance?.config?.buildLabel
+        val label = BugeyeHub.instance?.config?.badgeText
         val title = if (label.isNullOrBlank()) "Bugeye" else "Bugeye · $label"
         val contentIntent = PendingIntent.getActivity(
             context,

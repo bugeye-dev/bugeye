@@ -28,7 +28,7 @@ internal class RuntimeState(
     )
 
     @Volatile
-    var config: BugeyeConfig = BugeyeConfig()
+    var config: BugeyeConfig = BugeyeConfig.Builder().build()
 
     val links = MutableStateFlow<List<DevLink>>(emptyList())
     val prefsSource = MutableStateFlow<PrefsSource?>(null)

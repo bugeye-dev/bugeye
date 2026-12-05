@@ -23,7 +23,7 @@ internal class EntryController<A : Any>(
     private val actions: EntryActions<A>,
     private val onBackground: () -> Unit = {},
 ) {
-    var config = BugeyeConfig()
+    var config = BugeyeConfig.Builder().build()
         private set
 
     private var startedCount = 0

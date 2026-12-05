@@ -25,12 +25,12 @@ class EntryControllerTest {
         shortcut: Boolean = false,
         shake: Boolean = false,
         bubble: Boolean = false,
-    ) = BugeyeConfig(
-        showNotification = notification,
-        addAppShortcut = shortcut,
-        openOnShake = shake,
-        showBubble = bubble,
-    )
+    ) = BugeyeConfig.Builder()
+        .showNotification(notification)
+        .addAppShortcut(shortcut)
+        .openOnShake(shake)
+        .showBubble(bubble)
+        .build()
 
     private val actions = Recorder()
     private val controller = EntryController(actions)

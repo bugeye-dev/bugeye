@@ -179,7 +179,7 @@ class DefaultRuntimeTest {
     fun aConfigureThatRacesTheStartIsStillApplied() {
         val hub = FakeHub()
         val runtime = DefaultRuntime(state()) { hub }
-        hub.onStart = { runtime.configure(BugeyeConfig(buildLabel = "late")) }
+        hub.onStart = { runtime.configure(BugeyeConfig.Builder().badgeText("late").build()) }
         runtime.start()
         // The entry points had already read the old config when it changed, so it is applied again.
         assertEquals(1, hub.configApplied)

@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.os.Bundle
 import android.widget.TextView
 import dev.bugeye.Bugeye
-import dev.bugeye.BugeyeConfig
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.okhttp.BugeyeInterceptor
@@ -22,7 +21,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Bugeye.configure(BugeyeConfig(accent = Color.parseColor("#2DD4BF"), buildLabel = "Compat"))
+        Bugeye.configure {
+            accent(Color.parseColor("#2DD4BF"))
+            badgeText("Compat")
+        }
         Bugeye.registerFlags(newLayout)
         Bugeye.setLinks(listOf(DevLink(label = "Home", uri = "compat://home")))
         Bugeye.logEvent("compat_opened", mapOf("flag" to Bugeye.isEnabled(newLayout)))

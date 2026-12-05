@@ -26,7 +26,6 @@ internal data class EventEntry(
 
     val droppedKeys: List<String> get() = deliveries.flatMap { it.droppedKeys }.distinct()
 
-    /** Whether [query] appears in a name, category, source, destination, note, key or stringified value. */
     fun matches(query: String): Boolean {
         fun String.has() = contains(query, ignoreCase = true)
         fun Map<String, JsonValue>.has() = any { (key, value) -> key.has() || value.searchText().has() }

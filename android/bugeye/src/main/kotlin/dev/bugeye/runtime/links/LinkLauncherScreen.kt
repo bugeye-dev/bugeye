@@ -44,10 +44,6 @@ import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 
-/**
- * Fires any link the host registered through `Bugeye.setLinks` into the running app, so testers can
- * exercise them without hand-crafting URLs or waiting on a push.
- */
 @Composable
 internal fun LinkLauncherScreen() {
     val context = LocalContext.current
@@ -116,7 +112,6 @@ internal fun LinkLauncherScreen() {
         )
         VGap.H16()
 
-        // Resolved URL preview so testers can see exactly what will be fired before triggering.
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
@@ -134,8 +129,7 @@ internal fun LinkLauncherScreen() {
             val fired = runCatching {
                 context.startActivity(
                     Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-                        // Target our own package so it routes straight into the app instead of a
-                        // chooser, and start a fresh task since Bugeye runs in its own.
+                        // Target our own package to skip the chooser, and use a fresh task since Bugeye has its own.
                         setPackage(context.packageName)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     },

@@ -4,11 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Latest snapshot of the registered analytics super (global) properties. Overwritten in full on
- * every change — this is a mirror of live state, not a history, so there is nothing to bound or
- * persist.
- */
+/** A mirror of live state, not a history, so nothing is bounded or persisted. */
 internal class GlobalProperties {
 
     private val _properties = MutableStateFlow<Map<String, JsonValue>>(emptyMap())

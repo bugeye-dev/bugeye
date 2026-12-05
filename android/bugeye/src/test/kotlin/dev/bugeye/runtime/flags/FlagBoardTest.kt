@@ -60,7 +60,6 @@ class FlagBoardTest {
         SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT)
             .writeDocument(FlagBoard.documentOf(mapOf("checkout" to true)))
 
-        // Hold the I/O thread, so the board's first load is still queued when it is asked.
         val release = blockStorage(blockers)
         val board = board()
         board.register(listOf(checkout))
@@ -73,7 +72,6 @@ class FlagBoardTest {
         }
         reader.start()
         asked.await()
-        // Parked on the gate's latch, not answering from the empty store.
         waitUntil(message = "the reader to wait on the load gate") {
             reader.state == Thread.State.TIMED_WAITING || reader.state == Thread.State.WAITING
         }
@@ -88,7 +86,6 @@ class FlagBoardTest {
         val release = blockStorage(blockers)
         val board = board()
         board.register(listOf(checkout))
-        // Returns although the load is still queued: the gate is bounded.
         val enabled = board.isEnabled("checkout")
         release.countDown()
         settle()
@@ -130,8 +127,6 @@ class FlagBoardTest {
         assertTrue(file.readText().contains("true"))
     }
 
-    // ---- Edits after load, read-only, threading ----
-
     @Test
     fun anEditMadeWhileTheExecutorIsBlockedKeepsOldAndNewOverrides() {
         SpecFile(File(folder.root, "flags.json"), FlagBoard.FORMAT)
@@ -141,7 +136,6 @@ class FlagBoardTest {
         board.register(listOf(checkout, banner))
 
         board.set(banner, false)
-        // Waits out the bounded read gate; the file must still hold exactly what it did.
         board.isEnabled("checkout")
         assertEquals(setOf("checkout", "old"), JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").keys().asSequence().toSet())
 
@@ -190,7 +184,6 @@ class FlagBoardTest {
         assertTrue(board.isEnabled("checkout"))
         assertTrue("the skipped key falls back to its default", board.isEnabled("banner"))
         assertEquals(null, board.readOnlyReason.value)
-        // Not renamed away: it is a bad record, not an unreadable file.
         assertFalse(folder.root.listFiles().orEmpty().any { it.name.startsWith("flags.json.unreadable") })
 
         board.set(checkout, false)
@@ -204,7 +197,7 @@ class FlagBoardTest {
     @Test
     fun aReadErrorMakesTheFlagsReadOnly() {
         val file = File(folder.root, "flags.json")
-        file.mkdirs() // a directory where the file should be: reading it fails with something other than "missing"
+        file.mkdirs()
         val board = board()
         board.register(listOf(checkout))
         board.set(checkout, true)
@@ -239,7 +232,6 @@ class FlagBoardTest {
         threads.forEach { it.join(20_000) }
         settle()
         assertEquals(0, failures.get())
-        // What was written is the final state in memory, not some thread's older snapshot.
         val saved = JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides")
         assertEquals(board.overrides.value, saved.keys().asSequence().associateWith { saved.getBoolean(it) })
         assertEquals(20, board.registered.value.size)

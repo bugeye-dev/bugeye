@@ -18,8 +18,7 @@ class EventLogTest {
 
     @Test
     fun theLastPublishedListIsAlwaysTheNewestState() {
-        // Many threads adding at once: whatever order they finish in, the published list has to
-        // end up holding everything (a stale snapshot published late would lose entries).
+        // Many threads adding at once: a stale snapshot published late would lose entries.
         repeat(50) {
             val log = EventLog(capacity = 1_000)
             val go = CountDownLatch(1)

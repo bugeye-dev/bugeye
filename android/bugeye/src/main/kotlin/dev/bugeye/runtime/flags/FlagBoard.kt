@@ -23,18 +23,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
 /**
- * The flags the host registered plus which of them were switched on or off by hand
- * (`flags.json`, spec `bugeye/flags`, `overrides: {key: bool}`). Those choices are persisted, so a
- * flag keeps its state across restarts while you test; a flag nobody touched follows its declared
- * default.
- *
- * Thread-safety: the registered flags (with their defaults) and the overrides are immutable values
- * behind StateFlows, replaced under one private lock. [isEnabled], [register], [set] and
- * [addListener] may be called from any thread. The overrides load first on the I/O thread; the
- * [isEnabled] reads wait (bounded, up to one second, so call it off the main thread if the app has
- * just started) for that load, so an early read returns the persisted override instead of the
- * default. A [set] never waits: it changes memory at once, and the file is written from memory
- * after the load, with the loaded overrides underneath the early ones, so nothing is lost.
+ * Registered flags plus hand-set overrides, persisted in `flags.json`. Safe from any thread.
+ * [isEnabled] waits up to one second for the first load, so an early read sees the saved override.
+ * [set] never waits, and the loaded overrides go underneath the early ones when written.
  */
 internal class FlagBoard(
     private val dir: StorageDir,
@@ -56,12 +47,10 @@ internal class FlagBoard(
 
     private val _overrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
-    /** The state chosen by hand per flag key; absent keys follow their default. */
     val overrides: StateFlow<Map<String, Boolean>> = _overrides.asStateFlow()
 
     private val readOnly = ReadOnlyState()
 
-    /** Why changes are not saved, or null. Shown on the Flags screen. */
     val readOnlyReason: StateFlow<ReadOnlyReason?> = readOnly.reason
 
     private val writer = WriteCoalescer(delayMs = 0) {
@@ -73,7 +62,6 @@ internal class FlagBoard(
         BugeyeStorage.post { load() }
     }
 
-    /** Adds flags to the board; a flag whose key is already registered is replaced in place. */
     fun register(flags: List<Flag>) {
         synchronized(lock) {
             _registered.value = flags.fold(_registered.value) { acc, flag ->
@@ -86,23 +74,18 @@ internal class FlagBoard(
     fun isEnabled(flag: Flag, overrides: Map<String, Boolean>): Boolean =
         overrides[flag.key] ?: flag.defaultEnabled
 
-    /** The override if there is one, else the registered default. Any thread; waits (bounded) for the first load. */
     fun isEnabled(key: String): Boolean {
         gate.await()
         val flag = _registered.value.firstOrNull { it.key == key }
         return _overrides.value[key] ?: flag?.defaultEnabled ?: false
     }
 
-    /** Any thread; waits (bounded) for the first load. */
     fun isEnabled(flag: Flag): Boolean {
         gate.await()
         return isEnabled(flag, _overrides.value)
     }
 
-    /**
-     * Switches [flag] by hand. Listeners are called on this thread, after the change, with the keys
-     * that are enabled at that moment.
-     */
+    /** Listeners are called on this thread, after the change. */
     fun set(flag: Flag, isEnabled: Boolean) = set(flag.key, isEnabled)
 
     fun set(key: String, isEnabled: Boolean) {
@@ -147,11 +130,7 @@ internal class FlagBoard(
 
         private val ROOT_KEYS = setOf("format", "version", "overrides")
 
-        /**
-         * The overrides of a `flags.json` document. An override whose value is not a boolean is a bad
-         * record (reader rule 3): it is skipped, the rest are kept, and the next write drops it. An
-         * unknown key at the top is recorded in [notes].
-         */
+        /** A non-boolean override is a bad record (reader rule 3): skipped, and dropped on the next write. */
         fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): Map<String, Boolean> {
             SpecJson.checkKeys(root, ROOT_KEYS, notes)
             val map = root.optJSONObject("overrides") ?: throw IllegalArgumentException("overrides missing")
@@ -162,7 +141,6 @@ internal class FlagBoard(
             return overrides
         }
 
-        /** The `flags.json` body (without the envelope). */
         fun documentOf(overrides: Map<String, Boolean>): JSONObject =
             JSONObject().put("overrides", JSONObject().also { out -> overrides.forEach { (k, v) -> out.put(k, v) } })
     }

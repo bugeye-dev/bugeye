@@ -74,7 +74,6 @@ class EventJsonTest {
         deliveries = json.optJSONArray("deliveries")?.let { array -> (0 until array.length()).map { delivery(array.getJSONObject(it)) } }.orEmpty(),
     ).copy(id = java.lang.Long.parseLong(json.getString("id").take(8), 16), timestampMillis = json.getLong("timestamp"))
 
-    // An absent source means "app" and an empty deliveries list means none; the writer states one and omits the other.
     private fun normalised(event: JSONObject): JSONObject = JSONObject(event.toString()).also {
         if (!it.has("source")) it.put("source", "app")
         if (it.optJSONArray("deliveries")?.length() == 0) it.remove("deliveries")
@@ -83,8 +82,6 @@ class EventJsonTest {
     private fun properties(json: JSONObject) = json.getJSONObject("properties")
 
     private fun parsedDocument(entries: List<EventEntry>, masked: Boolean) = JSONObject(EventJson.document(entries, masked))
-
-    // ---- spec fixtures ----
 
     @Test
     fun emptyDocumentEqualsTheFixture() {
@@ -119,8 +116,6 @@ class EventJsonTest {
         })
         assertTrue(got.toString(), similar(wantNormalised, got))
     }
-
-    // ---- deliveries and meta ----
 
     @Test
     fun noDeliveriesMeansNoDeliveriesKey() {
@@ -162,8 +157,6 @@ class EventJsonTest {
         assertEquals(false, meta.getJSONObject("meta").get("isAutomatic"))
     }
 
-    // ---- source and category ----
-
     @Test
     fun sourceIsAppAndCategoryOnlyWhenPresent() {
         val without = entry().toSpecJson()
@@ -171,8 +164,6 @@ class EventJsonTest {
         assertFalse(without.has("category"))
         assertEquals("commerce", entry(category = "commerce").toSpecJson().getString("category"))
     }
-
-    // ---- types and nesting ----
 
     @Test
     fun scalarsKeepTheirJsonType() {
@@ -223,7 +214,6 @@ class EventJsonTest {
 
     @Test
     fun nestingStopsAtFourLevelsAndTheRestIsJsonText() {
-        // Level 1 is the property value itself.
         val level4 = mapOf("a" to mapOf("b" to mapOf("c" to mapOf("d" to 1))))
         val kept = properties(entry(declared = mapOf("p" to level4)).toSpecJson())
         assertEquals("""{"a":{"b":{"c":{"d":1}}}}""", kept.getJSONObject("p").toString())
@@ -247,8 +237,6 @@ class EventJsonTest {
         val doc = parsedDocument(listOf(entry(declared = mapOf("note" to "Café ☕ • done"))), masked = true)
         assertEquals("Café ☕ • done", properties(doc.getJSONArray("events").getJSONObject(0)).getString("note"))
     }
-
-    // ---- masking ----
 
     private val secrets = mapOf("token" to "abc123", "password" to "hunter2", "sessionId" to "s-1", "plan" to "free", "screen" to "home")
 
@@ -337,8 +325,6 @@ class EventJsonTest {
         val props = properties(entry(declared = mapOf("note" to "token is {not json")).toSpecJson(masked = true))
         assertEquals("token is {not json", props.getString("note"))
     }
-
-    // ---- search ----
 
     @Test
     fun searchMatchesStringifiedValuesAndKeys() {

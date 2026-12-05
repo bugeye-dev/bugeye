@@ -41,12 +41,12 @@ public object WebViewTracker {
         Bugeye.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes)
     }
 
-    internal fun trackNavigation(url: String, phase: NavigationPhase) {
-        Bugeye.recordWebNavigation(url, phase)
+    internal fun trackNavigation(view: WebView?, url: String, phase: NavigationPhase) {
+        Bugeye.recordWebNavigation(url, phase, view)
     }
 
-    internal fun trackStorageWrite(key: String, value: String) {
-        Bugeye.recordWebStorage(key, value)
+    internal fun trackStorageWrite(view: WebView?, key: String, value: String) {
+        Bugeye.recordWebStorage(key, value, view)
     }
 
     /** A [WebViewClient] that reports navigation and forwards every callback to [delegate]. */
@@ -61,31 +61,31 @@ public object WebViewTracker {
 internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebViewClient() {
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.STARTED) }
+        url?.let { WebViewTracker.trackNavigation(view, it, NavigationPhase.STARTED) }
         delegate.onPageStarted(view, url, favicon)
     }
 
     override fun onPageFinished(view: WebView?, url: String?) {
-        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.FINISHED) }
+        url?.let { WebViewTracker.trackNavigation(view, it, NavigationPhase.FINISHED) }
         delegate.onPageFinished(view, url)
     }
 
     override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.HISTORY_UPDATED) }
+        url?.let { WebViewTracker.trackNavigation(view, it, NavigationPhase.HISTORY_UPDATED) }
         delegate.doUpdateVisitedHistory(view, url, isReload)
     }
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean =
         delegate.shouldOverrideUrlLoading(view, request).also { handled ->
-            trackIfExternal(request?.url?.toString(), handled)
+            trackIfExternal(view, request?.url?.toString(), handled)
         }
 
     override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean =
-        delegate.shouldOverrideUrlLoading(view, url).also { handled -> trackIfExternal(url, handled) }
+        delegate.shouldOverrideUrlLoading(view, url).also { handled -> trackIfExternal(view, url, handled) }
 
-    private fun trackIfExternal(url: String?, handled: Boolean) {
+    private fun trackIfExternal(view: WebView?, url: String?, handled: Boolean) {
         if (url != null && opensOutsideTheWebView(url, handled)) {
-            WebViewTracker.trackNavigation(url, NavigationPhase.OPENED_EXTERNALLY)
+            WebViewTracker.trackNavigation(view, url, NavigationPhase.OPENED_EXTERNALLY)
         }
     }
 
@@ -127,7 +127,7 @@ internal class TrackingWebViewClient(private val delegate: WebViewClient) : WebV
         delegate.onRenderProcessGone(view, detail)
 
     override fun onPageCommitVisible(view: WebView?, url: String?) {
-        url?.let { WebViewTracker.trackNavigation(it, NavigationPhase.COMMITTED) }
+        url?.let { WebViewTracker.trackNavigation(view, it, NavigationPhase.COMMITTED) }
         delegate.onPageCommitVisible(view, url)
     }
 
@@ -179,8 +179,8 @@ internal fun opensOutsideTheWebView(url: String, handled: Boolean): Boolean {
 
 /** Clears `localStorage` and records the clear. Safe to call from any thread. */
 public fun WebView.clearLocalStorageTracked() {
-    Bugeye.recordWebStorageCleared()
     val webView = this
+    Bugeye.recordWebStorageCleared(webView)
     MainThread.android.run {
         webView.evaluateJavascript("localStorage.clear();") {
             Log.d("Bugeye", "localStorage cleared: $it")
@@ -202,6 +202,7 @@ public fun WebView.setLocalStorageTracked(
     writeLocalStorage(
         main = MainThread.android,
         evaluator = { script, callback -> webView.evaluateJavascript(script, callback) },
+        view = webView,
         key = key,
         json = json,
         onResult = onResult,
@@ -231,11 +232,12 @@ internal fun interface ScriptEvaluator {
 internal fun writeLocalStorage(
     main: MainThread,
     evaluator: ScriptEvaluator,
+    view: WebView?,
     key: String,
     json: String,
     onResult: ((success: Boolean, message: String?) -> Unit)?,
 ) {
-    WebViewTracker.trackStorageWrite(key, json)
+    WebViewTracker.trackStorageWrite(view, key, json)
     main.run {
         evaluator.evaluate(localStorageSetScript(key, json)) { raw ->
             if (onResult != null) {

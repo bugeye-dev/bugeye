@@ -48,8 +48,8 @@ public interface BugeyeRuntime {
         payload: String?,
         attributes: Map<String, String>,
     )
-    public fun recordWebStorage(key: String, value: String)
-    public fun recordWebStorageCleared()
-    public fun recordWebNavigation(url: String, phase: NavigationPhase)
+    public fun recordWebStorage(key: String, value: String, owner: Any?)
+    public fun recordWebStorageCleared(owner: Any?)
+    public fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?)
     public fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long)
 }

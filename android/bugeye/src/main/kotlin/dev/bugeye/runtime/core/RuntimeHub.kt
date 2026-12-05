@@ -22,6 +22,6 @@ internal interface RuntimeHub {
     fun logCrash(entry: CrashEntry)
     fun recordLaunchSample(sample: LaunchSample)
     fun recordWebVisit(visit: WebVisit)
-    fun recordWebStorage(key: String, value: String)
-    fun recordWebNavigation(url: String, phase: NavigationPhase)
+    fun recordWebStorage(key: String, value: String, owner: Any?)
+    fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?)
 }

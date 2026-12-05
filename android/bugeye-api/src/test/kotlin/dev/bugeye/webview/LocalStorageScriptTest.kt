@@ -62,6 +62,7 @@ class LocalStorageScriptTest {
                 scripts += script
                 callback("\"ok\"")
             },
+            view = null,
             key = "k",
             json = "1",
             onResult = { ok, message -> result = ok to message },
@@ -82,6 +83,7 @@ class LocalStorageScriptTest {
         writeLocalStorage(
             main = fake.main,
             evaluator = { _, callback -> callback("\"error: SecurityError\"") },
+            view = null,
             key = "k",
             json = "1",
             onResult = { ok, message -> result = ok to message },

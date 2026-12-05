@@ -220,25 +220,25 @@ public object Bugeye {
         runtime?.recordWebVisit(title, requestedUrl, loadedUrl, authToken, payload, attributes)
     }
 
-    /** Records a `localStorage` write against the newest WebView visit. */
+    /** Records a `localStorage` write against the visit of the WebView [owner]. */
     @BugeyeInternalApi
     @JvmStatic
-    public fun recordWebStorage(key: String, value: String) {
-        runtime?.recordWebStorage(key, value)
+    public fun recordWebStorage(key: String, value: String, owner: Any?) {
+        runtime?.recordWebStorage(key, value, owner)
     }
 
-    /** Records a `localStorage.clear()` against the newest WebView visit. */
+    /** Records a `localStorage.clear()` against the visit of the WebView [owner]. */
     @BugeyeInternalApi
     @JvmStatic
-    public fun recordWebStorageCleared() {
-        runtime?.recordWebStorageCleared()
+    public fun recordWebStorageCleared(owner: Any?) {
+        runtime?.recordWebStorageCleared(owner)
     }
 
-    /** Records a page navigation against the newest WebView visit. */
+    /** Records a page navigation against the visit of the WebView [owner]. */
     @BugeyeInternalApi
     @JvmStatic
-    public fun recordWebNavigation(url: String, phase: NavigationPhase) {
-        runtime?.recordWebNavigation(url, phase)
+    public fun recordWebNavigation(url: String, phase: NavigationPhase, owner: Any?) {
+        runtime?.recordWebNavigation(url, phase, owner)
     }
 
     /** Marks the screen the user waited for as fully drawn. Needs `LaunchTimer.install` first. */

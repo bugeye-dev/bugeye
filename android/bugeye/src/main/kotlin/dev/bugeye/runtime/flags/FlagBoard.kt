@@ -144,15 +144,18 @@ internal class FlagBoard(
         private val ROOT_KEYS = setOf("format", "version", "overrides")
 
         /**
-         * The overrides of a `flags.json` document; anything but a boolean value is an error. An
+         * The overrides of a `flags.json` document. An override whose value is not a boolean is a bad
+         * record (reader rule 3): it is skipped, the rest are kept, and the next write drops it. An
          * unknown key at the top is recorded in [notes].
          */
         fun parse(root: JSONObject, notes: ReadNotes = ReadNotes()): Map<String, Boolean> {
             SpecJson.checkKeys(root, ROOT_KEYS, notes)
             val map = root.optJSONObject("overrides") ?: throw IllegalArgumentException("overrides missing")
-            return map.keys().asSequence().associateWith { key ->
-                map.opt(key) as? Boolean ?: throw IllegalArgumentException("override $key is not a boolean")
+            val overrides = LinkedHashMap<String, Boolean>()
+            for (key in map.keys()) {
+                (map.opt(key) as? Boolean)?.let { overrides[key] = it }
             }
+            return overrides
         }
 
         /** The `flags.json` body (without the envelope). */

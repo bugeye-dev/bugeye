@@ -166,6 +166,26 @@ class FlagBoardTest {
     }
 
     @Test
+    fun aNonBooleanOverrideIsSkippedAndTheRestAreKept() {
+        val file = File(folder.root, "flags.json")
+        file.writeText("""{"format":"bugeye/flags","version":1,"overrides":{"checkout":true,"banner":"variant-b","other":false}}""")
+        val board = board()
+        board.register(listOf(checkout, banner))
+        assertTrue(board.isEnabled("checkout"))
+        assertTrue("the skipped key falls back to its default", board.isEnabled("banner"))
+        assertEquals(null, board.readOnlyReason.value)
+        // Not renamed away: it is a bad record, not an unreadable file.
+        assertFalse(folder.root.listFiles().orEmpty().any { it.name.startsWith("flags.json.unreadable") })
+
+        board.set(checkout, false)
+        settle()
+        val overrides = JSONObject(file.readText()).getJSONObject("overrides")
+        assertFalse(overrides.getBoolean("checkout"))
+        assertFalse("dropped on the next write", overrides.has("banner"))
+        assertFalse(overrides.getBoolean("other"))
+    }
+
+    @Test
     fun aReadErrorMakesTheFlagsReadOnly() {
         val file = File(folder.root, "flags.json")
         file.mkdirs() // a directory where the file should be: reading it fails with something other than "missing"

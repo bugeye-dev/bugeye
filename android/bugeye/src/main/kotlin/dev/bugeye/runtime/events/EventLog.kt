@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import dev.bugeye.events.EventEntry
+import dev.bugeye.runtime.persist.FieldCap
 
 /**
  * Bounded in-memory ring buffer of analytics events, newest first. Not persisted: event volume is
@@ -17,7 +18,12 @@ internal class EventLog(private val capacity: Int = DEFAULT_CAPACITY) {
     private val _events = MutableStateFlow<List<EventEntry>>(emptyList())
     val events: StateFlow<List<EventEntry>> = _events.asStateFlow()
 
-    fun add(event: EventEntry) {
+    fun add(incoming: EventEntry) {
+        // One runaway property must not grow an entry without bound: each map is held to 64 KiB.
+        val event = incoming.copy(
+            declaredProperties = FieldCap.capProperties(incoming.declaredProperties),
+            sentProperties = FieldCap.capProperties(incoming.sentProperties),
+        )
         val snapshot = synchronized(lock) {
             entries.addFirst(event)
             while (entries.size > capacity) {

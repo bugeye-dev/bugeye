@@ -58,6 +58,19 @@ final class StorageRobustnessTests: XCTestCase {
         MockRule(name: name, url: .init(value: "/\(name)"), action: .passthrough)
     }
 
+    private func countWrites(to url: URL, _ body: () -> Void) -> Int {
+        let lock = NSLock()
+        var writes = 0
+        SpecFile.accessObserver = { observed in
+            lock.lock(); defer { lock.unlock() }
+            if observed == url { writes += 1 }
+        }
+        body()
+        SpecFile.accessObserver = nil
+        lock.lock(); defer { lock.unlock() }
+        return writes
+    }
+
     // MARK: - M2-02 release guard on the facade
 
     func testARefusedBuildTouchesNoStoreAndNoDisk() {
@@ -90,6 +103,7 @@ final class StorageRobustnessTests: XCTestCase {
         Bugeye.markFullyDrawn()
         Bugeye.close()
         settle()
+        BugeyeStorage.flushCritical()
 
         lock.lock(); defer { lock.unlock() }
         XCTAssertEqual(accessed, [], "no file was read or written")
@@ -457,6 +471,74 @@ final class StorageRobustnessTests: XCTestCase {
         let written = try String(contentsOf: url, encoding: .utf8)
         XCTAssertFalse(written.contains("telepathy"), "it counted toward the cap and was the oldest unprotected line")
         XCTAssertEqual(written.split(separator: "\n").count, 1 + CrashLog.capacity)
+    }
+
+    // MARK: - M2-06 coalesced writes and the critical queue
+
+    func testAThousandWebEventsMakeAHandfulOfWrites() {
+        let url = makeTempDirectory().appendingPathComponent("web-trail.json")
+        let trail = WebTrail(fileURL: url)
+        settle()
+        let writes = countWrites(to: url) {
+            let id = trail.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)
+            for index in 0..<1000 { trail.storage(.set, key: "k\(index % 7)", value: "v\(index)", for: id) }
+            trail.flush()
+        }
+        XCTAssertLessThanOrEqual(writes, 3)
+        XCTAssertGreaterThanOrEqual(writes, 1)
+    }
+
+    func testAThousandLaunchSamplesMakeAHandfulOfWrites() {
+        let url = makeTempDirectory().appendingPathComponent("launch-stats.json")
+        let stats = LaunchStats(fileURL: url)
+        settle()
+        let writes = countWrites(to: url) {
+            for index in 0..<1000 { stats.add(.coldStart, durationMs: index) }
+            stats.flush()
+        }
+        XCTAssertLessThanOrEqual(writes, 3)
+        XCTAssertGreaterThanOrEqual(writes, 1)
+    }
+
+    func testTheCoalescedWriteHappensByItselfAboutASecondLater() {
+        let url = makeTempDirectory().appendingPathComponent("web-trail.json")
+        let trail = WebTrail(fileURL: url, writeDelay: 0.2)
+        settle()
+        _ = trail.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        let written = NSPredicate { _, _ in FileManager.default.fileExists(atPath: url.path) }
+        wait(for: [XCTNSPredicateExpectation(predicate: written, object: nil)], timeout: 30)
+    }
+
+    func testGoingToTheBackgroundWritesAtOnce() {
+        let trailURL = makeTempDirectory().appendingPathComponent("web-trail.json")
+        let statsURL = makeTempDirectory().appendingPathComponent("launch-stats.json")
+        let trail = WebTrail(fileURL: trailURL, writeDelay: 600)
+        let stats = LaunchStats(fileURL: statsURL, writeDelay: 600)
+        settle()
+        _ = trail.startSession(requestedURL: URL(string: "https://a.test")!, authToken: nil)
+        stats.add(.coldStart, durationMs: 10)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: trailURL.path))
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        settle()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: trailURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: statsURL.path))
+    }
+
+    func testTheCrashPathDoesNotWaitBehindABulkBacklog() throws {
+        let url = makeTempDirectory().appendingPathComponent("crashes.jsonl")
+        let log = CrashLog(fileURL: url)
+        drainMain()
+        BugeyeStorage.flushCritical()
+
+        let unblock = blockIOQueue()
+        defer { unblock() }
+        let started = Date()
+        log.record(CrashEntry(kind: .uncaught, type: "Boom", message: nil, stackTrace: nil, threadName: nil, timestamp: Date()),
+                   synchronous: true)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 1, "returned while the bulk queue was stuck")
+        XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("Boom"), "and the line is on disk")
     }
 
     // MARK: - Matching works on a snapshot

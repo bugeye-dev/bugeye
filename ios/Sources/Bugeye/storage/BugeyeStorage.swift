@@ -1,21 +1,33 @@
 import Foundation
 import UIKit
 
-/// Where Bugeye keeps its files, the one queue all disk I/O runs on, and its UI preferences.
+/// Where Bugeye keeps its files, the queues all disk I/O runs on, and its UI preferences.
 enum BugeyeStorage {
-    /// The one serial queue for every read and write Bugeye makes. Results are published to the main
-    /// actor from here. The only synchronous callers are the crash path (the uncaught-exception
-    /// handler) and `ExitWatch`'s markers, and they go through `sync(_:)`.
+    /// The serial queue for bulk stores: flags, mock rules, the web trail, launch stats. Results are
+    /// published to the main actor from here.
     static let ioQueue: DispatchQueue = {
         let queue = DispatchQueue(label: "dev.bugeye.storage", qos: .utility)
         queue.setSpecific(key: queueKey, value: ())
         return queue
     }()
 
+    /// A small serial queue for the two things that must land before the process dies or is
+    /// suspended: the crash log (including its synchronous path in the uncaught-exception handler)
+    /// and `ExitWatch`'s markers. It never carries bulk work, so a backlog on `ioQueue` cannot delay it.
+    static let criticalQueue: DispatchQueue = {
+        let queue = DispatchQueue(label: "dev.bugeye.storage.critical", qos: .userInitiated)
+        queue.setSpecific(key: criticalKey, value: ())
+        return queue
+    }()
+
     private static let queueKey = DispatchSpecificKey<Void>()
+    private static let criticalKey = DispatchSpecificKey<Void>()
 
     /// True when called from `ioQueue` itself.
     static var isOnIOQueue: Bool { DispatchQueue.getSpecific(key: queueKey) != nil }
+
+    /// True when called from `criticalQueue` itself.
+    static var isOnCriticalQueue: Bool { DispatchQueue.getSpecific(key: criticalKey) != nil }
 
     /// Runs `work` on `ioQueue` and waits. Runs it in place when already on the queue, so a nested
     /// call cannot deadlock.
@@ -23,9 +35,20 @@ enum BugeyeStorage {
         isOnIOQueue ? work() : ioQueue.sync(execute: work)
     }
 
-    /// Waits for everything queued so far. Tests only.
+    /// Runs `work` on `criticalQueue` and waits (in place when already there). For the crash path and
+    /// `ExitWatch`'s lifecycle markers only.
+    static func criticalSync<T>(_ work: () -> T) -> T {
+        isOnCriticalQueue ? work() : criticalQueue.sync(execute: work)
+    }
+
+    /// Waits for everything queued so far on `ioQueue`. Tests only.
     static func flush() {
         sync {}
+    }
+
+    /// Waits for everything queued so far on `criticalQueue`. Tests only.
+    static func flushCritical() {
+        criticalSync {}
     }
 
     /// Waits, for at most `timeout`, until everything queued on `ioQueue` so far has run. Returns
@@ -42,6 +65,20 @@ enum BugeyeStorage {
     static func reloadWhenProtectedDataAvailable(on queue: DispatchQueue, _ reload: @escaping () -> Void) -> NSObjectProtocol {
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
                                                object: nil, queue: nil) { _ in queue.async(execute: reload) }
+    }
+
+    /// Runs `work` on `queue` and keeps the app alive long enough to finish it, for flushing when the
+    /// app goes to the background.
+    static func flushInBackground(on queue: DispatchQueue, _ work: @escaping () -> Void) {
+        final class Task { var id = UIBackgroundTaskIdentifier.invalid }
+        let task = Task()
+        task.id = UIApplication.shared.beginBackgroundTask(withName: "dev.bugeye.flush") {
+            UIApplication.shared.endBackgroundTask(task.id)
+        }
+        queue.async {
+            work()
+            UIApplication.shared.endBackgroundTask(task.id)
+        }
     }
 
     /// `Application Support/Bugeye/`. Computing the path touches no disk.
@@ -198,3 +235,53 @@ final class StoreState<Value> {
     }
 }
 
+/// One pending write for any number of changes: `markDirty()` schedules `action` once, `delay`
+/// later, on `queue`; changes made before it fires ride along. `runNow()` fires it at once.
+final class WriteCoalescer {
+    private let queue: DispatchQueue
+    private let delay: TimeInterval
+    private let action: () -> Void
+    private let lock = NSLock()
+    private var isDirty = false
+    private var isScheduled = false
+
+    init(queue: DispatchQueue, delay: TimeInterval = 1, action: @escaping () -> Void) {
+        self.queue = queue
+        self.delay = delay
+        self.action = action
+    }
+
+    func markDirty() {
+        lock.lock()
+        isDirty = true
+        let schedule = !isScheduled
+        isScheduled = true
+        lock.unlock()
+        guard schedule else { return }
+        queue.asyncAfter(deadline: .now() + delay) { [self] in
+            lock.lock()
+            isScheduled = false
+            lock.unlock()
+            runNow()
+        }
+    }
+
+    /// Runs `action` on the calling thread if anything changed since it last ran.
+    /// - Returns: true when it ran.
+    @discardableResult
+    func runNow() -> Bool {
+        lock.lock()
+        let wasDirty = isDirty
+        isDirty = false
+        lock.unlock()
+        if wasDirty { action() }
+        return wasDirty
+    }
+
+    /// Forgets changes not yet written (the data they describe was cleared).
+    func cancel() {
+        lock.lock()
+        isDirty = false
+        lock.unlock()
+    }
+}

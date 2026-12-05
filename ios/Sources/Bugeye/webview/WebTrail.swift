@@ -1,9 +1,12 @@
 import Foundation
 import Combine
+import UIKit
 import WebKit
 
 /// The web trail (`web-trail.json`). The in-memory sessions update at once on the main thread;
-/// the file is read and written on the I/O queue, and only ever holds masked data.
+/// the file is read and written on the I/O queue, and only ever holds masked data. Changes are
+/// coalesced: a burst of page events becomes one write about a second later (and one when the app
+/// goes to the background).
 final class WebTrail: ObservableObject {
     static let shared = WebTrail(fileURL: BugeyeStorage.fileURL("web-trail.json"),
                                  legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_webviews.json"))
@@ -22,13 +25,21 @@ final class WebTrail: ObservableObject {
     private let legacyFileURL: URL?
     /// On `ioQueue` only: the visits as last seen on disk, newest first (masked copies).
     private var onDisk: [WebVisit] = []
+    private var coalescer: WriteCoalescer!
     private var observers: [NSObjectProtocol] = []
 
-    init(fileURL: URL?, legacyFileURL: URL? = nil) {
+    /// `writeDelay` is how long a change waits for others before it is written.
+    init(fileURL: URL?, legacyFileURL: URL? = nil, writeDelay: TimeInterval = 1) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/web-trail") }
         self.legacyFileURL = legacyFileURL
+        coalescer = WriteCoalescer(queue: .main, delay: writeDelay) { [weak self] in self?.writeSnapshot() }
         BugeyeStorage.ioQueue.async { [self] in load() }
         observers.append(BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() })
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.coalescer.runNow() else { return }
+            BugeyeStorage.flushInBackground(on: BugeyeStorage.ioQueue) {}
+        })
     }
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
@@ -72,6 +83,7 @@ final class WebTrail: ObservableObject {
 
     func clear() {
         sessions.removeAll()
+        coalescer.cancel()
         BugeyeStorage.ioQueue.async { [self] in
             onDisk = []
             file?.remove()
@@ -85,9 +97,14 @@ final class WebTrail: ObservableObject {
         persist()
     }
 
-    /// Whole-file rewrite off the main thread, in order, so a slow write never stalls a page load.
-    /// Masking happens here too, so no secret reaches the queue's copy either.
+    /// A change was made: one write follows shortly, whatever else changes meanwhile.
     private func persist() {
+        coalescer.markDirty()
+    }
+
+    /// On main (the sessions are main-thread state): hands a snapshot to the I/O queue, which masks
+    /// it and rewrites the file. Masking happens there too, so no secret reaches the queue's copy either.
+    private func writeSnapshot() {
         let snapshot = sessions
         BugeyeStorage.ioQueue.async { [self] in
             let masked = snapshot.map(\.persistable)
@@ -100,8 +117,11 @@ final class WebTrail: ObservableObject {
         }
     }
 
-    /// Waits for pending writes. Tests only.
-    func flush() { BugeyeStorage.flush() }
+    /// Writes any change not yet written, and waits for it. Tests only; call from the main thread.
+    func flush() {
+        coalescer.runNow()
+        BugeyeStorage.flush()
+    }
 
     private func load() {
         guard let file else { return }
@@ -113,7 +133,7 @@ final class WebTrail: ObservableObject {
     private func retryLoad() {
         guard let file, file.readOnlyReason == .unreadable else { return }
         merge(file.readDocument(WebTrailDocument.self))
-        DispatchQueue.main.async { self.persist() }
+        coalescer.markDirty()
     }
 
     private func merge(_ read: SpecFile.DocumentRead<WebTrailDocument>) {

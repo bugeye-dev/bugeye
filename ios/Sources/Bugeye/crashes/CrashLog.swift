@@ -121,8 +121,9 @@ extension CrashEntry: Codable {
     }
 }
 
-/// The crash log (`crashes.jsonl`). All state lives on `BugeyeStorage.ioQueue`; `records` is the
-/// main-actor mirror, published after each change.
+/// The crash log (`crashes.jsonl`). All state lives on `BugeyeStorage.criticalQueue`, apart from the
+/// bulk stores, so the crash path never waits behind them; `records` is the main-actor mirror,
+/// published after each change.
 final class CrashLog: ObservableObject {
     static let shared = CrashLog(fileURL: BugeyeStorage.fileURL("crashes.jsonl"),
                                  legacyFileURL: BugeyeStorage.legacyDirectory?.appendingPathComponent("bugeye_exceptions.jsonl"))
@@ -149,26 +150,27 @@ final class CrashLog: ObservableObject {
     private let file: SpecFile?
     private let legacyFileURL: URL?
     private var observer: NSObjectProtocol?
-    /// On `ioQueue` only. Newest first, mirrors the file.
+    private var queue: DispatchQueue { BugeyeStorage.criticalQueue }
+    /// On `criticalQueue` only. Newest first, mirrors the file.
     private var lines: [StoredLine] = []
-    /// On `ioQueue` only. True when the file holds more than `capacity` lines or a corrupt
+    /// On `criticalQueue` only. True when the file holds more than `capacity` lines or a corrupt
     /// line, or an entry could not be written: the next write rewrites the whole file.
     private var needsRewrite = false
-    /// On `ioQueue` only. True when an entry is in memory but could not be written.
+    /// On `criticalQueue` only. True when an entry is in memory but could not be written.
     private var hasUnsaved = false
 
     /// Tests pass their own file; the app uses `shared`. Loading starts at once, off the main thread.
     init(fileURL: URL?, legacyFileURL: URL? = nil) {
         file = fileURL.map { SpecFile(url: $0, format: "bugeye/crash-log") }
         self.legacyFileURL = legacyFileURL
-        BugeyeStorage.ioQueue.async { [self] in load() }
-        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.ioQueue) { [weak self] in self?.retryLoad() }
+        BugeyeStorage.criticalQueue.async { [self] in load() }
+        observer = BugeyeStorage.reloadWhenProtectedDataAvailable(on: BugeyeStorage.criticalQueue) { [weak self] in self?.retryLoad() }
     }
 
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
 
     /// Waits for pending I/O. Tests only.
-    func flush() { BugeyeStorage.flush() }
+    func flush() { BugeyeStorage.flushCritical() }
 
     /// Records an entry. Asynchronous, except `synchronous: true` for the crash path, where the
     /// process is about to die and the line must be on disk before this returns. Safe from any
@@ -176,9 +178,9 @@ final class CrashLog: ObservableObject {
     func record(_ record: CrashEntry, synchronous: Bool = false) {
         let entry = record.capped()
         if synchronous {
-            BugeyeStorage.sync { apply(entry) }
+            BugeyeStorage.criticalSync { apply(entry) }
         } else {
-            BugeyeStorage.ioQueue.async { [self] in apply(entry) }
+            queue.async { [self] in apply(entry) }
         }
     }
 
@@ -188,7 +190,7 @@ final class CrashLog: ObservableObject {
     }
 
     func clear() {
-        BugeyeStorage.ioQueue.async { [self] in
+        queue.async { [self] in
             lines = []
             needsRewrite = false
             hasUnsaved = false
@@ -203,12 +205,12 @@ final class CrashLog: ObservableObject {
         return String(cString: __dispatch_queue_get_label(nil))
     }
 
-    // MARK: - On the I/O queue
+    // MARK: - On the critical queue
 
-    /// The records as of now, newest first. Call on `ioQueue` only.
+    /// The records as of now, newest first. Call on `criticalQueue` only.
     var recordsOnQueue: [CrashEntry] { lines.compactMap(\.entry) }
 
-    /// Adds an entry from code already running on `ioQueue`.
+    /// Adds an entry from code already running on `criticalQueue`.
     func recordOnQueue(_ entry: CrashEntry) { apply(entry.capped()) }
 
     private func load() {

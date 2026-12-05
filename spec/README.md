@@ -205,7 +205,7 @@ Android's `LocalStorageEntry` with key `"localStorage.clear()"` becomes `{op: "c
 | `SECONDARY_CONTENT` | | `milestone`, `name: "secondaryContent"` |
 
 ### session bundle
-A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale?, timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked; writers must set it to `false` for an unmasked export. `files` lists the entries present. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `screenshot.png`. Exports are **masked by default** with the redaction rule above.
+A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale?, timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked. Writers always write it explicitly. `false` means secrets were included in `network.har` and `events.json`; the web trail is masked regardless, and web auth tokens and payloads are never exported. `files` lists the entries present. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `screenshot.png`. Exports are **masked by default** with the redaction rule above.
 
 ## Versioning policy
 

@@ -1,0 +1,14 @@
+{
+  "id": "0000000a-0000-4000-8000-00000000000a",
+  "startedAt": 1764900000000,
+  "durationMs": 5,
+  "state": "failed",
+  "request": {
+    "method": "GET",
+    "url": "https://example.com/",
+    "headers": [],
+    "body": {
+      "state": "absent"
+    }
+  }
+}

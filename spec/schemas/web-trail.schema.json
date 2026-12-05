@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web-trail.schema.json",
+  "title": "Web trail document",
+  "type": "object",
+  "properties": {
+    "format": { "const": "bugeye/web-trail" },
+    "version": { "$ref": "common.schema.json#/$defs/version" },
+    "visits": { "type": "array", "items": { "$ref": "#/$defs/visit" } }
+  },
+  "required": ["format", "version", "visits"],
+  "additionalProperties": true,
+  "$defs": {
+    "navigation": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "phase": { "enum": ["started", "committed", "finished", "redirected", "blocked", "historyUpdated", "openedExternally"] },
+        "timestamp": { "$ref": "common.schema.json#/$defs/timestamp" }
+      },
+      "required": ["url", "phase", "timestamp"],
+      "additionalProperties": true
+    },
+    "storageWrite": {
+      "type": "object",
+      "properties": {
+        "op": { "enum": ["set", "remove", "clear"] },
+        "key": { "type": "string" },
+        "value": { "type": "string" },
+        "timestamp": { "$ref": "common.schema.json#/$defs/timestamp" }
+      },
+      "required": ["op", "timestamp"],
+      "additionalProperties": true,
+      "allOf": [
+        { "if": { "properties": { "op": { "enum": ["set", "remove"] } } }, "then": { "required": ["key"] } },
+        { "if": { "properties": { "op": { "const": "clear" } } }, "then": { "not": { "anyOf": [{ "required": ["key"] }, { "required": ["value"] }] } } },
+        { "if": { "properties": { "op": { "const": "remove" } } }, "then": { "not": { "required": ["value"] } } }
+      ]
+    },
+    "visit": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/uuid" },
+        "startedAt": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "title": { "type": "string" },
+        "requestedUrl": { "type": "string" },
+        "attributes": { "$ref": "common.schema.json#/$defs/stringMap" },
+        "navigations": { "type": "array", "items": { "$ref": "#/$defs/navigation" } },
+        "storage": { "type": "array", "items": { "$ref": "#/$defs/storageWrite" } }
+      },
+      "required": ["id", "startedAt", "requestedUrl", "navigations", "storage"],
+      "additionalProperties": true
+    }
+  }
+}

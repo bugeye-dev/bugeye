@@ -1,0 +1,80 @@
+[
+ {
+  "input": "{\"user\":\"bob\",\"password\":\"hunter2\",\"age\":3}",
+  "contentType": "application/json",
+  "expected": "{\"user\":\"bob\",\"password\":\"••••\",\"age\":3}"
+ },
+ {
+  "input": "{\"data\":{\"items\":[{\"id\":1,\"apiKey\":\"k\"},{\"id\":2,\"note\":\"ok\"}],\"auth\":{\"user\":\"a\",\"pass\":\"b\"}}}",
+  "contentType": "application/json",
+  "expected": "{\"data\":{\"items\":[{\"id\":1,\"apiKey\":\"••••\"},{\"id\":2,\"note\":\"ok\"}],\"auth\":\"••••\"}}"
+ },
+ {
+  "input": "[{\"token\":\"t1\"},{\"name\":\"n\"}]",
+  "contentType": "application/json",
+  "expected": "[{\"token\":\"••••\"},{\"name\":\"n\"}]"
+ },
+ {
+  "input": "{\"id\":1,\"name\":\"Ünï\",\"tags\":[\"a\",\"b\"],\"nested\":{\"x\":null}}",
+  "contentType": "application/json",
+  "expected": "{\"id\":1,\"name\":\"Ünï\",\"tags\":[\"a\",\"b\"],\"nested\":{\"x\":null}}"
+ },
+ {
+  "input": "{ \"id\" : 1,\n  \"name\" : \"plain\" }",
+  "contentType": "application/json",
+  "expected": "{ \"id\" : 1,\n  \"name\" : \"plain\" }"
+ },
+ {
+  "input": "{\"user\":\"bob\",\"refresh_token\":\"abc\",\"note\":\"cut here and then",
+  "contentType": "application/json",
+  "expected": "{\"user\":\"bob\",\"refresh_token\":\"••••\",\"note\":\"cut here and then"
+ },
+ {
+  "input": "{\"a\":1,\"password\":\"p\",\"b\":\"unfinished",
+  "expected": "{\"a\":1,\"password\":\"••••\",\"b\":\"unfinished"
+ },
+ {
+  "input": "grant_type=password&username=bob&password=hunter2&client_secret=zzz",
+  "contentType": "application/x-www-form-urlencoded",
+  "expected": "grant_type=password&username=bob&password=••••&client_secret=••••"
+ },
+ {
+  "input": "access%5Ftoken=abc&q=a+b&sid=9&sidebar=1",
+  "contentType": "application/x-www-form-urlencoded",
+  "expected": "access%5Ftoken=••••&q=a+b&sid=••••&sidebar=1"
+ },
+ {
+  "input": "username=bob&otp=123456&author=jane&pin=4321",
+  "contentType": "application/x-www-form-urlencoded",
+  "expected": "username=bob&otp=••••&author=jane&pin=••••"
+ },
+ {
+  "input": "not json at all, \"sessionId\" : \"s-1\", \"x\":\"y\"",
+  "contentType": "text/plain",
+  "expected": "not json at all, \"sessionId\" : \"••••\", \"x\":\"y\""
+ },
+ {
+  "input": "{\"jwt\":\"a.b.c\",\"pwd\":\"x\",\"sidebar\":\"y\",\"cvv\":123,\"card\":{\"pin\":[1,2]}}",
+  "contentType": "application/json",
+  "expected": "{\"jwt\":\"••••\",\"pwd\":\"••••\",\"sidebar\":\"y\",\"cvv\":\"••••\",\"card\":{\"pin\":\"••••\"}}"
+ },
+ {
+  "input": "{\"escaped\":\"a\\\"b\",\"secret\":\"s\\\"q\"}",
+  "contentType": "application/json",
+  "expected": "{\"escaped\":\"a\\\"b\",\"secret\":\"••••\"}"
+ },
+ {
+  "input": "{\"password\":\"p\"",
+  "contentType": "application/json",
+  "expected": "{\"password\":\"••••\""
+ },
+ {
+  "input": "{\"user\":\"bob\",\"token\":\"abc",
+  "contentType": "application/json",
+  "expected": "{\"user\":\"bob\",\"token\":\"••••"
+ },
+ {
+  "input": "user=bob&note=x {\"api_key\":\"k1\",\"msg\":\"hi\",\"session\":\"unfinished",
+  "expected": "user=bob&note=x {\"api_key\":\"••••\",\"msg\":\"hi\",\"session\":\"••••"
+ }
+]

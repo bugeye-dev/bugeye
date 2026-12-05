@@ -1,0 +1,12 @@
+{
+  "id": "0000003f-0000-4000-8000-00000000003f",
+  "timestamp": 1764900000000,
+  "name": "x",
+  "properties": {},
+  "deliveries": [
+    {
+      "destination": "a",
+      "status": "delivered"
+    }
+  ]
+}

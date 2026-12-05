@@ -1,0 +1,65 @@
+{
+  "format": "bugeye/mock-rules",
+  "version": 1,
+  "rules": [
+    {
+      "id": "0000002a-0000-4000-8000-00000000002a",
+      "name": "Offline search",
+      "match": {
+        "method": "POST",
+        "url": {
+          "type": "prefix",
+          "value": "https://api.example.com/search"
+        },
+        "query": [
+          {
+            "name": "q",
+            "value": "shoes"
+          },
+          {
+            "name": "debug"
+          }
+        ],
+        "headers": [
+          {
+            "name": "X-Test",
+            "value": "1"
+          }
+        ]
+      },
+      "action": {
+        "type": "fail",
+        "error": "offline"
+      }
+    },
+    {
+      "id": "0000002b-0000-4000-8000-00000000002b",
+      "name": "Custom failure",
+      "match": {
+        "url": {
+          "type": "exact",
+          "value": "https://api.example.com/boom"
+        }
+      },
+      "action": {
+        "type": "fail",
+        "error": "custom",
+        "message": "Simulated boom"
+      }
+    },
+    {
+      "id": "0000002c-0000-4000-8000-00000000002c",
+      "name": "Let it through",
+      "match": {
+        "url": {
+          "type": "contains",
+          "value": "example.org"
+        }
+      },
+      "action": {
+        "type": "passthrough"
+      },
+      "delayMs": 0
+    }
+  ]
+}

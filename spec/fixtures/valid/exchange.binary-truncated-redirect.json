@@ -1,0 +1,35 @@
+{
+  "id": "00000004-0000-4000-8000-000000000004",
+  "startedAt": 1764900000000,
+  "durationMs": 900,
+  "state": "completed",
+  "redirectHop": true,
+  "request": {
+    "method": "POST",
+    "url": "https://example.org/form",
+    "headers": [
+      {
+        "name": "Content-Type",
+        "value": "multipart/form-data; boundary=x"
+      }
+    ],
+    "body": {
+      "state": "truncated",
+      "text": "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1",
+      "byteCount": 300000
+    }
+  },
+  "response": {
+    "status": 302,
+    "headers": [
+      {
+        "name": "Location",
+        "value": "https://example.org/done"
+      }
+    ],
+    "body": {
+      "state": "binary",
+      "byteCount": 0
+    }
+  }
+}

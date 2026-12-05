@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "session-manifest.schema.json",
+  "title": "Session bundle manifest (manifest.json inside a .bugeye zip)",
+  "type": "object",
+  "properties": {
+    "format": { "const": "bugeye/session" },
+    "version": { "$ref": "common.schema.json#/$defs/version" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "bugeyeVersion": { "type": "string", "minLength": 1 },
+    "app": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "build": { "type": "string" }
+      },
+      "required": ["id"],
+      "additionalProperties": true
+    },
+    "device": {
+      "type": "object",
+      "properties": {
+        "platform": { "enum": ["android", "ios"] },
+        "osVersion": { "type": "string" },
+        "model": { "type": "string" },
+        "locale": { "type": "string" },
+        "timeZone": { "type": "string" }
+      },
+      "required": ["platform", "osVersion", "model"],
+      "additionalProperties": true
+    },
+    "files": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["network.har", "events.json", "crashes.jsonl", "web-trail.json", "launch-stats.json", "flags.json", "mock-rules.json", "screenshot.png"] }
+    },
+    "masked": { "type": "boolean", "default": true },
+    "notes": { "type": "string" }
+  },
+  "required": ["format", "version", "createdAt", "bugeyeVersion", "app", "device", "files"],
+  "additionalProperties": true
+}

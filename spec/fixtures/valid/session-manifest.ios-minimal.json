@@ -1,0 +1,15 @@
+{
+  "format": "bugeye/session",
+  "version": 1,
+  "createdAt": 1764900000000,
+  "bugeyeVersion": "1.0.0",
+  "app": {
+    "id": "com.example.app"
+  },
+  "device": {
+    "platform": "ios",
+    "osVersion": "18.2",
+    "model": "iPhone16,1"
+  },
+  "files": []
+}

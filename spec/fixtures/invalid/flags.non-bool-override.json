@@ -1,0 +1,7 @@
+{
+  "format": "bugeye/flags",
+  "version": 1,
+  "overrides": {
+    "new_checkout": "yes"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "format": "bugeye/session",
+  "version": 1,
+  "createdAt": 1764900000000,
+  "bugeyeVersion": "1.0.0",
+  "app": {
+    "id": "com.example.app",
+    "name": "Example",
+    "version": "2.3.1",
+    "build": "231"
+  },
+  "device": {
+    "platform": "android",
+    "osVersion": "15",
+    "model": "Pixel 9",
+    "locale": "en-IN",
+    "timeZone": "Asia/Kolkata"
+  },
+  "files": [
+    "network.har",
+    "events.json",
+    "crashes.jsonl",
+    "web-trail.json",
+    "launch-stats.json",
+    "flags.json",
+    "mock-rules.json",
+    "screenshot.png"
+  ],
+  "notes": "Checkout hangs after coupon ✓"
+}

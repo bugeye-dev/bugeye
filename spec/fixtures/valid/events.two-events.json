@@ -1,0 +1,20 @@
+{
+  "format": "bugeye/events",
+  "version": 1,
+  "events": [
+    {
+      "id": "0000003c-0000-4000-8000-00000000003c",
+      "timestamp": 1764900000000,
+      "name": "open",
+      "properties": {
+        "n": 1
+      }
+    },
+    {
+      "id": "0000003d-0000-4000-8000-00000000003d",
+      "timestamp": 1764900000005,
+      "name": "close",
+      "properties": {}
+    }
+  ]
+}

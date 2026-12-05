@@ -1,0 +1,4 @@
+{"format": "bugeye/crash-log", "version": 1}
+{"id": "00000054-0000-4000-8000-000000000054", "timestamp": 1764900000084, "kind": "crash", "type": "EXC_BAD_ACCESS", "details": {"source": "metrickit"}}
+{"id": "00000055-0000-4000-8000-000000000055", "timestamp": 1764900000085, "kind": "diagnostic", "type": "MXCPUExceptionDiagnostic"}
+{"id": "00000056-0000-4000-8000-000000000056", "timestamp": 1764900000086, "kind": "handledError", "type": "NSURLErrorDomain", "message": "-1009", "thread": "Thread 3"}

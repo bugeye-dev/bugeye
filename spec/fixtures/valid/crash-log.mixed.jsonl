@@ -1,0 +1,5 @@
+{"format": "bugeye/crash-log", "version": 1}
+{"id": "00000050-0000-4000-8000-000000000050", "timestamp": 1764900000080, "kind": "uncaught", "type": "java.lang.IllegalStateException", "message": "Fragment not attached", "stackTrace": "java.lang.IllegalStateException: Fragment not attached\n\tat com.example.app.Home.onResume(Home.kt:42)", "thread": "main", "details": {"outcome": "suppressed"}}
+{"id": "00000051-0000-4000-8000-000000000051", "timestamp": 1764900000081, "kind": "breadcrumb", "type": "navigation", "message": "Opened ünïcode screen ✓"}
+{"id": "00000052-0000-4000-8000-000000000052", "timestamp": 1764900000082, "kind": "hang", "type": "MainThreadHang", "message": "Blocked for 4200 ms", "details": {"durationMs": "4200"}}
+{"id": "00000053-0000-4000-8000-000000000053", "timestamp": 1764900000083, "kind": "abnormalExit", "type": "KILLED"}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "body-capture.schema.json",
+  "title": "Body capture",
+  "description": "What was captured of a request or response body.",
+  "type": "object",
+  "properties": {
+    "state": { "enum": ["absent", "pending", "captured", "truncated", "incomplete", "binary", "tooLarge", "notReadable"] },
+    "text": { "type": "string" },
+    "encoding": { "enum": ["utf8", "base64"], "default": "utf8" },
+    "byteCount": { "type": "integer", "minimum": 0 },
+    "reason": { "type": "string" }
+  },
+  "required": ["state"],
+  "additionalProperties": true,
+  "allOf": [
+    { "if": { "properties": { "state": { "enum": ["absent", "pending"] } } },
+      "then": { "not": { "required": ["text"] } } },
+    { "if": { "properties": { "state": { "const": "captured" } } },
+      "then": { "required": ["text"] } },
+    { "if": { "properties": { "state": { "const": "truncated" } } },
+      "then": { "required": ["text"] } },
+    { "if": { "properties": { "state": { "const": "incomplete" } } },
+      "then": { "required": ["text"] } },
+    { "if": { "properties": { "state": { "const": "binary" } } },
+      "then": { "required": ["byteCount"] } },
+    { "if": { "properties": { "state": { "const": "tooLarge" } } },
+      "then": { "required": ["byteCount"], "not": { "required": ["text"] } } },
+    { "if": { "properties": { "state": { "const": "notReadable" } } },
+      "then": { "required": ["reason"], "not": { "required": ["text"] } } }
+  ]
+}

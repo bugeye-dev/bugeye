@@ -1,0 +1,46 @@
+{
+  "id": "00000001-0000-4000-8000-000000000001",
+  "startedAt": 1764900000000,
+  "durationMs": 182,
+  "state": "completed",
+  "request": {
+    "method": "GET",
+    "url": "https://api.example.com/v1/items?page=2&q=caf%C3%A9",
+    "headers": [
+      {
+        "name": "Accept",
+        "value": "application/json"
+      },
+      {
+        "name": "Authorization",
+        "value": "••••"
+      }
+    ],
+    "body": {
+      "state": "absent"
+    }
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": [
+      {
+        "name": "Content-Type",
+        "value": "application/json; charset=utf-8"
+      },
+      {
+        "name": "Set-Cookie",
+        "value": "a=••••; Path=/"
+      },
+      {
+        "name": "Set-Cookie",
+        "value": "b=••••; Path=/; HttpOnly"
+      }
+    ],
+    "body": {
+      "state": "captured",
+      "text": "{\"items\":[],\"name\":\"Zażółć gęślą jaźń \\u2603\"}",
+      "byteCount": 52
+    }
+  }
+}

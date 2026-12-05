@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "exchange.schema.json",
+  "title": "HTTP exchange",
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/uuid" },
+    "startedAt": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "durationMs": { "$ref": "common.schema.json#/$defs/durationMs" },
+    "state": { "enum": ["inFlight", "completed", "failed"] },
+    "request": {
+      "type": "object",
+      "properties": {
+        "method": { "$ref": "common.schema.json#/$defs/httpMethod" },
+        "url": { "type": "string", "minLength": 1 },
+        "headers": { "$ref": "common.schema.json#/$defs/headers" },
+        "body": { "$ref": "body-capture.schema.json" }
+      },
+      "required": ["method", "url", "headers", "body"],
+      "additionalProperties": true
+    },
+    "response": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "statusText": { "type": "string" },
+        "headers": { "$ref": "common.schema.json#/$defs/headers" },
+        "body": { "$ref": "body-capture.schema.json" }
+      },
+      "required": ["status", "headers", "body"],
+      "additionalProperties": true
+    },
+    "error": { "type": "string" },
+    "mock": {
+      "type": "object",
+      "properties": {
+        "ruleId": { "$ref": "common.schema.json#/$defs/uuid" },
+        "ruleName": { "type": "string" },
+        "action": { "enum": ["respond", "fail", "passthrough"] },
+        "delayMs": { "$ref": "common.schema.json#/$defs/durationMs" }
+      },
+      "required": ["ruleId", "ruleName", "action", "delayMs"],
+      "additionalProperties": true
+    },
+    "redirectHop": { "type": "boolean" }
+  },
+  "required": ["id", "startedAt", "state", "request"],
+  "additionalProperties": true,
+  "allOf": [
+    { "if": { "properties": { "state": { "const": "inFlight" } } },
+      "then": { "not": { "anyOf": [{ "required": ["durationMs"] }, { "required": ["response"] }] } } },
+    { "if": { "properties": { "state": { "const": "completed" } } },
+      "then": { "required": ["durationMs", "response"] } },
+    { "if": { "properties": { "state": { "const": "failed" } } },
+      "then": { "required": ["durationMs", "error"] } }
+  ]
+}

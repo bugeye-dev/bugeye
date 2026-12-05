@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "crash-log-record.schema.json",
+  "title": "Crash log record (one JSON Lines line after the header)",
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/uuid" },
+    "timestamp": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "kind": { "enum": ["uncaught", "crash", "handledError", "breadcrumb", "hang", "abnormalExit", "diagnostic"] },
+    "type": { "type": "string" },
+    "message": { "type": "string" },
+    "stackTrace": { "type": "string" },
+    "thread": { "type": "string" },
+    "details": { "$ref": "common.schema.json#/$defs/stringMap" }
+  },
+  "required": ["id", "timestamp", "kind", "type"],
+  "additionalProperties": true
+}

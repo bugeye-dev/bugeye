@@ -1,0 +1,13 @@
+{
+  "id": "42",
+  "startedAt": 1764900000000,
+  "state": "inFlight",
+  "request": {
+    "method": "GET",
+    "url": "https://example.com/",
+    "headers": [],
+    "body": {
+      "state": "absent"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "flag-definition.schema.json",
+  "title": "Flag definition (exports and agents; definitions come from code)",
+  "type": "object",
+  "properties": {
+    "key": { "type": "string", "minLength": 1 },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "defaultValue": { "type": "boolean" },
+    "note": { "type": "string" }
+  },
+  "required": ["key", "title", "defaultValue"],
+  "additionalProperties": true
+}

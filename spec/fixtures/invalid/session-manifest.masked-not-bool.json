@@ -1,0 +1,18 @@
+{
+  "format": "bugeye/session",
+  "version": 1,
+  "createdAt": 1764900000000,
+  "bugeyeVersion": "1.0.0",
+  "app": {
+    "id": "a"
+  },
+  "device": {
+    "platform": "ios",
+    "osVersion": "1",
+    "model": "m"
+  },
+  "files": [
+    "network.har"
+  ],
+  "masked": "no"
+}

@@ -1,0 +1,13 @@
+{
+  "format": "bugeye/web-trail",
+  "version": 1,
+  "visits": [
+    {
+      "id": "00000065-0000-4000-8000-000000000065",
+      "startedAt": 1764900000000,
+      "requestedUrl": "https://example.com/",
+      "navigations": [],
+      "storage": []
+    }
+  ]
+}

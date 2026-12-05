@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Shared definitions",
+  "$defs": {
+    "uuid": {
+      "description": "UUID string. Writers emit lowercase; readers compare case-insensitively.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "timestamp": {
+      "description": "Instant as integer epoch milliseconds (UTC).",
+      "type": "integer",
+      "minimum": 0
+    },
+    "durationMs": {
+      "description": "Duration as non-negative integer milliseconds.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "version": {
+      "description": "Format version understood by this schema.",
+      "const": 1
+    },
+    "header": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "value": { "type": "string" }
+      },
+      "required": ["name", "value"],
+      "additionalProperties": true
+    },
+    "headers": {
+      "description": "Ordered list of header pairs. Duplicate names are allowed and keep their order.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/header" }
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "httpMethod": {
+      "type": "string",
+      "pattern": "^[A-Z]+$"
+    }
+  }
+}

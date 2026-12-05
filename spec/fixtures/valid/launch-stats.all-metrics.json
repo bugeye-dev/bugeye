@@ -1,0 +1,33 @@
+{
+  "format": "bugeye/launch-stats",
+  "version": 1,
+  "samples": [
+    {
+      "metric": "coldStart",
+      "durationMs": 1240,
+      "timestamp": 1764900000000,
+      "prewarmed": true
+    },
+    {
+      "metric": "warmStart",
+      "durationMs": 620,
+      "timestamp": 1764900000001
+    },
+    {
+      "metric": "hotStart",
+      "durationMs": 180,
+      "timestamp": 1764900000002
+    },
+    {
+      "metric": "fullyDrawn",
+      "durationMs": 1900,
+      "timestamp": 1764900000003
+    },
+    {
+      "metric": "milestone",
+      "name": "secondaryContent",
+      "durationMs": 2400,
+      "timestamp": 1764900000004
+    }
+  ]
+}

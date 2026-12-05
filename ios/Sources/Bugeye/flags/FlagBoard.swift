@@ -12,10 +12,8 @@ final class FlagBoard: ObservableObject {
 
     @Published private(set) var flags: [Flag] = []
 
-    private let lock = NSLock()
-    private var overrides: [String: Bool] = [:]
+    private let overrides = StoreState<[String: Bool]>([:])
     private let file: SpecFile?
-    private let gate = LoadGate()
 
     /// Tests pass their own file and defaults. Loading starts at once, off the main thread;
     /// `legacyDefaults` is searched for pre-spec `bugeye.flag.<key>` values to migrate.
@@ -42,21 +40,15 @@ final class FlagBoard: ObservableObject {
     }
 
     /// The persisted overrides, for exports. Waits (bounded) for the first load.
-    var currentOverrides: [String: Bool] {
-        gate.wait()
-        lock.lock()
-        defer { lock.unlock() }
-        return overrides
-    }
+    var currentOverrides: [String: Bool] { overrides.read() }
 
-    /// The override if there is one, else the registered default. Waits (bounded) for the first
-    /// load rather than answering from an empty store.
+    /// The override if there is one, else the registered default.
+    ///
+    /// May block briefly at launch: it waits (at most one second) for the first load of
+    /// `flags.json` and for edits still queued, rather than answering from an empty store. Past
+    /// that wait it answers from what is loaded.
     func isEnabled(_ key: String) -> Bool {
-        gate.wait()
-        lock.lock()
-        let override = overrides[key]
-        lock.unlock()
-        if let override { return override }
+        if let override = overrides.read()[key] { return override }
         return flags.first { $0.key == key }?.defaultValue ?? false
     }
 
@@ -71,26 +63,24 @@ final class FlagBoard: ObservableObject {
         }
     }
 
-    private func update(_ edit: (inout [String: Bool]) -> Void) {
-        gate.wait()
-        lock.lock()
-        edit(&overrides)
-        let snapshot = overrides
-        lock.unlock()
-        objectWillChange.send()
-        BugeyeStorage.ioQueue.async { [file] in
-            file?.writeDocument(FlagsDocument(overrides: snapshot))
+    private func update(_ edit: @escaping (inout [String: Bool]) -> Void) {
+        overrides.edit(edit) { [self] in
+            objectWillChange.send()
+            BugeyeStorage.ioQueue.async { [self] in persist() }
         }
     }
 
+    /// On the I/O queue: writes the latest overrides.
+    private func persist() {
+        file?.writeDocument(FlagsDocument(overrides: overrides.current))
+    }
+
     private func load(legacyDefaults: UserDefaults?) {
-        defer { gate.open() }
-        guard let file else { return }
+        guard let file else { return overrides.finishLoad(nil) }
         if let legacyDefaults { LegacyMigration.migrateFlags(from: legacyDefaults, to: file) }
-        guard case .loaded(let document) = file.readDocument(FlagsDocument.self) else { return }
-        lock.lock()
-        overrides = document.overrides
-        lock.unlock()
+        var loaded: [String: Bool]?
+        if case .loaded(let document) = file.readDocument(FlagsDocument.self) { loaded = document.overrides }
+        overrides.finishLoad(loaded)
         DispatchQueue.main.async { self.objectWillChange.send() }
     }
 }

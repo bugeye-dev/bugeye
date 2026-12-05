@@ -8,12 +8,6 @@ final class EventLogTests: XCTestCase {
         EventEntry(name: name, kind: kind, timestamp: Date(), properties: ["k": "v"], deliveries: deliveries)
     }
 
-    private func drainMain() {
-        let drained = expectation(description: "main queue drained")
-        DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 2)
-    }
-
     func testNewestFirstAndCapped() {
         let log = EventLog()
         for index in 1...(EventLog.capacity + 3) { log.insert(entry("e\(index)")) }

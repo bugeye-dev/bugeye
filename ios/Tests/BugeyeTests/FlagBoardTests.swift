@@ -10,12 +10,6 @@ final class FlagBoardTests: XCTestCase {
         board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
     }
 
-    private func drainMain() {
-        let drained = expectation(description: "main queue drained")
-        DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 2)
-    }
-
     func testDefaultValueIsUsedUntilChanged() {
         board.register([Flag(key: "newHome", title: "New home", defaultValue: true),
                         Flag(key: "oldHome", title: "Old home")])

@@ -1,9 +1,8 @@
 import Foundation
 import Combine
 
-/// The mock rules (`mock-rules.json`). `stored` (under `lock`) is the source of truth, readable from
-/// any thread; `rules` is its main-actor mirror for the UI. The file is read and written on the
-/// I/O queue only.
+/// The mock rules (`mock-rules.json`). `state` is the source of truth, readable from any thread;
+/// `rules` is its main-actor mirror for the UI. The file is read and written on the I/O queue only.
 final class MockBook: ObservableObject {
     static let shared = MockBook.makeShared()
 
@@ -22,10 +21,8 @@ final class MockBook: ObservableObject {
 
     @Published private(set) var rules: [MockRule] = []
 
-    private let lock = NSLock()
-    private var stored: [MockRule] = []
+    private let state = StoreState<[MockRule]>([])
     private let file: SpecFile?
-    private let gate = LoadGate()
 
     /// Tests pass their own file and defaults; loading starts at once, off the main thread.
     /// `legacyDefaults` is searched for the pre-spec `bugeye.mockRules` key to migrate.
@@ -40,10 +37,7 @@ final class MockBook: ObservableObject {
     /// Thread-safe; called by NetworkCapture off the main thread. The first enabled rule in list
     /// order that matches wins.
     func firstMatch(method: String, url: String, headers: [HeaderPair] = []) -> MockRule? {
-        gate.wait()
-        lock.lock()
-        defer { lock.unlock() }
-        return stored.first { $0.matches(method: method, url: url, headers: headers) }
+        state.read().first { $0.matches(method: method, url: url, headers: headers) }
     }
 
     func upsert(_ rule: MockRule) {
@@ -62,7 +56,7 @@ final class MockBook: ObservableObject {
     @discardableResult
     func append(_ incoming: [MockRule]) -> Int {
         var renumbered = 0
-        change { list in
+        let appliedAtOnce = change { list in
             var taken = Set(list.map(\.id))
             for var rule in incoming {
                 if taken.contains(rule.id) {
@@ -73,6 +67,8 @@ final class MockBook: ObservableObject {
                 list.append(rule)
             }
         }
+        // Still queued behind the first load: wait for it, so the count is real.
+        if !appliedAtOnce { BugeyeStorage.sync {} }
         return renumbered
     }
 
@@ -89,37 +85,33 @@ final class MockBook: ObservableObject {
         }
     }
 
-    private func change(_ edit: (inout [MockRule]) -> Void) {
-        gate.wait()
-        lock.lock()
-        edit(&stored)
-        let snapshot = stored
-        lock.unlock()
-        publish()
-        BugeyeStorage.ioQueue.async { [file] in
-            file?.writeDocument(MockRulesDocument(rules: snapshot))
+    /// Applies `edit` to the rules and saves them. Never lost to a slow load (see `StoreState`).
+    /// - Returns: true when the edit was applied before this call returned.
+    @discardableResult
+    private func change(_ edit: @escaping (inout [MockRule]) -> Void) -> Bool {
+        state.edit(edit) { [self] in
+            publish()
+            BugeyeStorage.ioQueue.async { [self] in persist() }
         }
     }
 
+    /// On the I/O queue: writes the latest rules.
+    private func persist() {
+        file?.writeDocument(MockRulesDocument(rules: state.current))
+    }
+
     private func load(legacyDefaults: UserDefaults?) {
-        defer { gate.open() }
-        guard let file else { return }
+        guard let file else { return state.finishLoad(nil) }
         if let legacyDefaults { LegacyMigration.migrateMockRules(from: legacyDefaults, to: file) }
-        guard case .loaded(let document) = file.readDocument(MockRulesDocument.self) else { return }
-        lock.lock()
-        stored = document.rules
-        lock.unlock()
+        var loaded: [MockRule]?
+        if case .loaded(let document) = file.readDocument(MockRulesDocument.self) { loaded = document.rules }
+        state.finishLoad(loaded)
         publish()
     }
 
     /// Reads the latest state when it runs, so a stale load never overwrites a newer edit.
     private func publish() {
-        let update = {
-            self.lock.lock()
-            let latest = self.stored
-            self.lock.unlock()
-            self.rules = latest
-        }
+        let update = { self.rules = self.state.current }
         if Thread.isMainThread { update() } else { DispatchQueue.main.async(execute: update) }
     }
 }

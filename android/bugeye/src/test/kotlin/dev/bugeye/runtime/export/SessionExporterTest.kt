@@ -82,7 +82,6 @@ class SessionExporterTest {
             assertFalse(secret, String(masked.getValue("events.json")).contains(secret))
             assertFalse(secret, String(masked.getValue("mock-rules.json")).contains(secret))
         }
-        // A masked rule body, inside the zip.
         val rules = ExportFixtures.json(masked.getValue("mock-rules.json")).getJSONArray("rules")
         assertTrue(rules.getJSONObject(0).getJSONObject("action").getString("body").contains("\"access_token\":\"••••\""))
 
@@ -137,7 +136,6 @@ class SessionExporterTest {
             exporter().export(ExportFixtures.snapshot(), SessionExportOptions()) { ++calls > 3 }
             fail("should be cancelled")
         } catch (_: CancellationException) {
-            // expected
         }
         assertTrue(out.listFiles().orEmpty().all { it.listFiles().isNullOrEmpty() })
     }

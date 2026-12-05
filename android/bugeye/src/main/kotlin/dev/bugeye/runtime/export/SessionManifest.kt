@@ -7,7 +7,6 @@ import java.util.Locale
 import java.util.TimeZone
 import org.json.JSONObject
 
-/** `manifest.json` of a `.bugeye` bundle (`session-manifest.schema.json`). */
 internal data class SessionManifest(
     val createdAtMillis: Long,
     val app: App,
@@ -25,7 +24,6 @@ internal data class SessionManifest(
         }
 
         companion object {
-            /** Read from the package info of the host app. */
             @Suppress("DEPRECATION")
             fun current(context: Context): App {
                 val info = try {
@@ -73,7 +71,6 @@ internal data class SessionManifest(
         }
     }
 
-    /** The manifest body, without the `format` and `version` envelope. */
     fun toJson(): JSONObject = JSONObject()
         .put("createdAt", createdAtMillis)
         .put("bugeyeVersion", bugeyeVersion)

@@ -15,16 +15,12 @@ import java.util.concurrent.CancellationException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** What the tester chose in the Share session screen. */
 internal data class SessionExportOptions(
     val notes: String? = null,
-    /** PNG of the app as it looked before the tools opened; null leaves the screenshot out. */
     val screenshotPng: ByteArray? = null,
-    /** True writes the network capture and events unmasked, and `masked: false` in the manifest. */
     val includeSecrets: Boolean = false,
 )
 
-/** Builds a `.bugeye` bundle: a zip of `manifest.json` and the session's spec documents. */
 internal class SessionExporter(
     private val app: SessionManifest.App,
     private val device: SessionManifest.Device,
@@ -32,11 +28,7 @@ internal class SessionExporter(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
-    /**
-     * Writes the bundle and returns its file, `<app-name>-<yyyyMMdd-HHmmss>.bugeye` inside a folder of
-     * its own. [isCancelled] is checked between entries; a cancelled export deletes what it wrote and
-     * throws [CancellationException]. Any other failure deletes the file too, and is rethrown.
-     */
+    /** A cancelled or failed export deletes what it wrote. [isCancelled] is checked between entries. */
     fun export(snapshot: SessionSnapshot, options: SessionExportOptions, isCancelled: () -> Boolean = { false }): File {
         val now = clock()
         val masked = !options.includeSecrets
@@ -80,7 +72,6 @@ internal class SessionExporter(
         zip.closeEntry()
     }
 
-    /** Writes the spec document called [name] (one of [DOCUMENTS]) to [out]. */
     fun writeDocument(name: String, snapshot: SessionSnapshot, masked: Boolean, out: OutputStream, isCancelled: () -> Boolean = { false }) {
         if (name == "network.har") {
             // The HAR can be the biggest document by far: it goes out entry by entry.
@@ -91,8 +82,7 @@ internal class SessionExporter(
         }
         val text = when (name) {
             "events.json" -> EventJson.document(snapshot.events.asReversed(), masked)
-            // The raw stored lines, as they are on disk. Crash messages and stack traces are the host's
-            // own text and are not masked in either mode (the share screen says so).
+            // Raw stored lines. Crash messages and stack traces are the host's own text, so never masked.
             "crashes.jsonl" -> SpecFile.encodeLines("bugeye/crash-log", snapshot.crashLines)
             // The web trail is always written the way it is stored: masked, without the auth token and payload.
             "web-trail.json" -> SpecFile.encodeDocument(
@@ -114,12 +104,10 @@ internal class SessionExporter(
     companion object {
         const val SCREENSHOT = "screenshot.png"
 
-        /** The spec documents in a bundle, besides the manifest and the screenshot. */
         val DOCUMENTS = listOf("network.har", "events.json", "crashes.jsonl", "web-trail.json", "launch-stats.json", "flags.json", "mock-rules.json")
     }
 }
 
-/** The reason shown to the tester when an export fails. */
 internal fun Throwable.exportFailureText(): String {
     if (this is OutOfMemoryError) return OUT_OF_MEMORY_TEXT
     val reason = message?.trim().orEmpty().ifEmpty { this::class.java.simpleName }

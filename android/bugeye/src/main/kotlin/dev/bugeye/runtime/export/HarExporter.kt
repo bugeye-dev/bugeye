@@ -14,30 +14,21 @@ import java.util.concurrent.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Turns captured exchanges into a HAR 1.2 document, as `spec/har.md` describes.
- *
- * Masked by default: header values, URL parameters, cookie values and body keys go through
- * [Redactor] before anything is written. Unmasked output is for a tester who asked for it.
- */
+/** Masked by default through [Redactor], before anything is written. Unmasked is opt-in. */
 internal class HarExporter(
     private val masked: Boolean = true,
     private val creatorVersion: String = BugeyeBuild.VERSION,
 ) {
 
-    /** The HAR as JSON text, entries ordered by start time (oldest first). Tests and small inputs; export uses [write]. */
     fun text(exchanges: List<HttpExchange>): String = StringWriter().also { write(exchanges, it) }.toString()
 
     /**
-     * Writes the HAR to [out] one entry at a time, so memory holds about one exchange plus buffers
-     * however many calls there are. The bytes are those of `document(exchanges).toString(2)`:
-     * each entry is rendered with the same JSON library and indented to its place. [isCancelled] is
-     * checked between entries; true throws [CancellationException].
+     * Streams one entry at a time, so memory holds about one exchange however many calls there are.
+     * Same bytes as `document(exchanges).toString(2)`. [isCancelled] is checked between entries.
      */
     fun write(exchanges: List<HttpExchange>, out: Writer, isCancelled: () -> Boolean = { false }) {
         val order = orderOf(exchanges)
-        // Render the frame around two stand-in lines for the entries, then cut between them, so the
-        // surrounding text is exactly what the library prints.
+        // Render the frame around two stand-in lines and cut between them, to match the library's text.
         val frame = frameWith(JSONArray().put(PLACEHOLDER).put(PLACEHOLDER)).toString(2)
         if (order.isEmpty()) {
             out.write(frameWith(JSONArray()).toString(2))
@@ -72,22 +63,16 @@ internal class HarExporter(
             .put("entries", entries),
     )
 
-    /**
-     * Indexes of [exchanges] ordered by start time, oldest first. The input is usually newest first,
-     * so a later index is older on a tie. Reads each exchange once, and keeps no reference to it.
-     */
+    /** Oldest first. The input is usually newest first, so a later index is older on a tie. */
     private fun orderOf(exchanges: List<HttpExchange>): List<Int> {
         val starts = LongArray(exchanges.size) { exchanges[it].startedAtMillis }
         return exchanges.indices.sortedWith(compareBy<Int>({ starts[it] }, { -it }))
     }
 
-    // ---- Entry ----
-
     private fun entry(exchange: HttpExchange): JSONObject {
         val state = stateOf(exchange)
         val duration = if (state == State.IN_FLIGHT) 0L else maxOf(0L, exchange.durationMillis)
-        // The time until the headers arrived is the wait; the rest of the call is the receive. All
-        // zero while in flight. `timeToHeadersMillis` defaults to the duration, so then it is all wait.
+        // Time until the headers is the wait, the rest is the receive. In flight all of it is wait.
         val wait = if (state == State.IN_FLIGHT) 0L else minOf(duration, maxOf(0L, exchange.timeToHeadersMillis))
         return JSONObject()
             .put("startedDateTime", timestamp(exchange.startedAtMillis))
@@ -109,14 +94,12 @@ internal class HarExporter(
         FAILED("failed"),
     }
 
-    /** The state the interceptor recorded. Headers in with the body still streaming is `inFlight`. */
+    /** Headers in with the body still streaming is `inFlight`. */
     private fun stateOf(exchange: HttpExchange): State = when (exchange.state) {
         HttpExchange.State.IN_FLIGHT -> State.IN_FLIGHT
         HttpExchange.State.COMPLETED -> State.COMPLETED
         HttpExchange.State.FAILED -> State.FAILED
     }
-
-    // ---- Request ----
 
     private fun request(exchange: HttpExchange): JSONObject {
         val url = if (masked) Redactor.maskUrl(exchange.url) else exchange.url
@@ -155,8 +138,6 @@ internal class HarExporter(
             }
         }
     }
-
-    // ---- Response ----
 
     private fun response(exchange: HttpExchange, state: State): JSONObject {
         if (state != State.COMPLETED) return unansweredResponse(exchange, state)
@@ -220,8 +201,6 @@ internal class HarExporter(
         return cookie
     }
 
-    // ---- _bugeye ----
-
     private fun custom(exchange: HttpExchange, state: State): JSONObject {
         val custom = JSONObject()
             .put("id", exchangeId(exchange.id))
@@ -239,9 +218,6 @@ internal class HarExporter(
         return custom
     }
 
-    // ---- Helpers ----
-
-    /** The body text a HAR carries, masked when exporting masked; null when the body has none. */
     private fun bodyText(body: BodyCapture, contentType: String?): String? {
         val text = when (body) {
             is BodyCapture.Captured -> body.content
@@ -252,11 +228,9 @@ internal class HarExporter(
         return if (masked) Redactor.maskBody(text, contentType) else text
     }
 
-    /** A binary body as it is exported: when masked, text inside it is masked and an encoded one loses its bytes. */
     private fun maskedBinary(body: BodyCapture, contentType: String?): BodyCapture =
         if (masked) Redactor.maskCapture(body, contentType) else body
 
-    /** Headers in order, sensitive values masked when exporting masked. */
     private fun pairs(list: List<Pair<String, String>>): List<Pair<String, String>> =
         if (masked) Redactor.maskHeaders(list) else list
 
@@ -270,7 +244,7 @@ internal class HarExporter(
     companion object {
         private const val PLACEHOLDER = "@entries@"
 
-        /** `bodySize`: the known byte count, 0 for no body, and -1 when the size is unknown. */
+        /** `bodySize` is 0 for no body and -1 when the size is unknown. */
         fun bodySize(body: BodyCapture): Long = when (body) {
             BodyCapture.Absent -> 0
             BodyCapture.Pending -> -1
@@ -282,7 +256,6 @@ internal class HarExporter(
             is BodyCapture.NotReadable -> -1
         }
 
-        /** The body-capture object without `text` and `encoding`: `byteCount` and `reason` whenever known. */
         fun bodyState(body: BodyCapture): JSONObject = when (body) {
             BodyCapture.Absent -> JSONObject().put("state", "absent")
             BodyCapture.Pending -> JSONObject().put("state", "pending")
@@ -302,11 +275,11 @@ internal class HarExporter(
             is BodyCapture.NotReadable -> JSONObject().put("state", "notReadable").put("reason", body.reason)
         }
 
-        /** Android call ids are counters; the spec wants UUIDs. The counter fills the first and last groups. */
+        /** Android call ids are counters, but the spec wants UUIDs. */
         fun exchangeId(counter: Long): String =
             String.format(Locale.ROOT, "%08x-0001-4000-8000-%012x", counter and 0xFFFFFFFFL, counter and 0xFFFFFFFFFFFFL)
 
-        /** `[{name, value}]` from the query of [url], in order, percent-decoded (`+` stays). A `#fragment` is not part of it. */
+        /** Percent-decoded, `+` stays. A `#fragment` is not part of the query. */
         fun queryString(url: String): JSONArray {
             val result = JSONArray()
             MockRule.queryItems(url).forEach { (name, value) ->
@@ -315,13 +288,11 @@ internal class HarExporter(
             return result
         }
 
-        /** `name=value` into its two halves; text without `=` is all name. */
         private fun splitPair(text: String): Pair<String, String> {
             val equals = text.indexOf('=')
             return if (equals < 0) text to "" else text.substring(0, equals) to text.substring(equals + 1)
         }
 
-        /** ISO 8601 UTC with milliseconds, e.g. `2026-12-05T10:40:00.000Z`. */
         fun timestamp(epochMillis: Long): String = timestamp(Date(epochMillis))
 
         private fun timestamp(date: Date): String =

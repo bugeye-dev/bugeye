@@ -24,9 +24,7 @@ import java.util.zip.ZipFile
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Realistic data for the export tests. */
 internal object ExportFixtures {
-    /** 2026-12-05T10:40:00.000Z */
     const val BASE = 1_796_467_200_000L
 
     fun exchange(
@@ -55,7 +53,6 @@ internal object ExportFixtures {
         mock = mock, redirectHop = redirectHop, state = state,
     )
 
-    /** Newest first, like the log; eight different shapes of call. */
     fun exchanges(): List<HttpExchange> = listOf(
         exchange(
             8, "GET", "https://api.example.test/v1/final", BASE + 7_000,
@@ -186,7 +183,6 @@ internal object ExportFixtures {
     val app = SessionManifest.App(id = "com.example.shop", name = "Shop", version = "2.1", build = "77")
     val device = SessionManifest.Device(osVersion = "15", model = "Pixel 9", locale = "en-IN", timeZone = "Asia/Kolkata")
 
-    /** The entry names of [bundle] in zip order, and their text by name. */
     fun entries(bundle: File): Pair<List<String>, Map<String, ByteArray>> = ZipFile(bundle).use { zip ->
         val names = zip.entries().asSequence().map { it.name }.toList()
         names to names.associateWith { zip.getInputStream(zip.getEntry(it)).readBytes() }

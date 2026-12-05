@@ -124,7 +124,6 @@ class HarExporterTest {
 
     @Test
     fun aBinaryBodyKeepsItsSizeButNoText() {
-        // This one is over the capture limit: its size is kept, not its bytes.
         val entry = one(ExportFixtures.exchanges().first { it.id == 6L })
         val content = entry.getJSONObject("response").getJSONObject("content")
         assertEquals(2_048, content.getInt("size"))
@@ -335,7 +334,6 @@ class HarExporterTest {
         assertFalse(entry.getJSONObject("response").getJSONObject("content").has("text"))
         assertEquals(20, entry.getJSONObject("response").getJSONObject("content").getInt("size"))
         assertEquals("encoded: br", entry.getJSONObject("_bugeye").getJSONObject("responseBodyState").getString("reason"))
-        // Unmasked, the encoded bytes are kept as they came.
         assertEquals(base64(secret), one(call, masked = false).getJSONObject("response").getJSONObject("content").getString("text"))
     }
 
@@ -365,11 +363,9 @@ class HarExporterTest {
 
     @Test
     fun theStoredStateDecidesWhatTheHarSays() {
-        // Headers and status are in, but the state says the body is still being read.
         val streaming = one(exchange(1, responseBody = BodyCapture.Captured("x", 1), state = HttpExchange.State.IN_FLIGHT))
         assertEquals("inFlight", streaming.getJSONObject("_bugeye").getString("state"))
         assertEquals(0, streaming.getInt("time"))
-        // A mid-stream failure keeps its status in the exchange but is `failed` here.
         val failed = one(
             exchange(2, error = "IOException: reset", responseBody = BodyCapture.Incomplete("par", 3)),
         )
@@ -400,18 +396,13 @@ class HarExporterTest {
         }
     }
 
-    /**
-     * 2,000 calls with 512 KiB response bodies (a gigabyte of text) pass through a test JVM whose
-     * heap is 192 MB (see build.gradle.kts). Building the tree first would not fit; writing entry by
-     * entry needs about one call plus buffers.
-     */
+    /** 2,000 calls with 512 KiB bodies pass a 192 MB test heap only if entries are written one by one. */
     @Test
     fun aGigabyteOfTrafficStreamsInASmallHeap() {
         val count = 2_000
         val body = "{\"data\":\"" + "x".repeat(512 * 1024 - 20) + "\"}"
         val calls = object : AbstractList<HttpExchange>() {
             override val size get() = count
-            // A new call every time, so nothing here keeps a body alive between entries.
             override fun get(index: Int) = exchange(
                 index.toLong(), at = ExportFixtures.BASE + (count - index),
                 responseBody = BodyCapture.Captured(String(body.toCharArray()), body.length.toLong()),

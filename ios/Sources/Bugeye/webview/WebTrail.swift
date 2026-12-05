@@ -48,12 +48,14 @@ final class WebTrail: ObservableObject {
 
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
 
-    func startSession(requestedURL: URL, authToken: String?, attributes: [String: String]? = nil) -> UUID {
+    func startSession(
+        requestedURL: URL, authToken: String?, attributes: [String: String]? = nil, bound: Bool = false
+    ) -> UUID {
         let session = WebVisit(
             startedAt: Date(), requestedURL: requestedURL.absoluteString,
             authToken: authToken, attributes: attributes)
         sessions.insert(session, at: 0)
-        unclaimed.insert(session.id)
+        if !bound { unclaimed.insert(session.id) }
         if sessions.count > Self.maxSessions {
             for dropped in sessions.suffix(sessions.count - Self.maxSessions) { unclaimed.remove(dropped.id) }
             sessions.removeLast(sessions.count - Self.maxSessions)
@@ -64,9 +66,13 @@ final class WebTrail: ObservableObject {
 
     /// The visit a main-frame load belongs to. `current` is the web view's visit, if it has one.
     func claimOrOpen(requestedURL: URL, current: UUID? = nil, isStart: Bool = true) -> UUID {
-        let url = requestedURL.absoluteString
-        // requestedURL is unmasked in memory, so it is the exact URL the host passed to started.
-        let exact = isStart ? sessions.first { unclaimed.contains($0.id) && $0.requestedURL == url } : nil
+        let url = Self.normalized(requestedURL)
+        // requestedURL is unmasked in memory, so it is the URL the host passed to started.
+        let exact =
+            isStart
+            ? sessions.first {
+                unclaimed.contains($0.id) && URL(string: $0.requestedURL).map(Self.normalized) == url
+            } : nil
         let newest = current == nil ? sessions.first { unclaimed.contains($0.id) } : nil
         if let visit = exact ?? newest {
             unclaimed.remove(visit.id)
@@ -76,6 +82,19 @@ final class WebTrail: ObservableObject {
         let id = startSession(requestedURL: requestedURL, authToken: nil)
         unclaimed.remove(id)
         return id
+    }
+
+    /// The URL as the spec compares it: lowercase scheme and host, no default port or fragment.
+    static func normalized(_ url: URL) -> String {
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url.absoluteString }
+        parts.scheme = parts.scheme?.lowercased()
+        parts.host = parts.host?.lowercased()
+        parts.fragment = nil
+        if (parts.scheme == "http" && parts.port == 80) || (parts.scheme == "https" && parts.port == 443) {
+            parts.port = nil
+        }
+        if parts.path.isEmpty { parts.path = "/" }
+        return parts.string ?? url.absoluteString
     }
 
     func contains(_ id: UUID) -> Bool { sessions.contains { $0.id == id } }

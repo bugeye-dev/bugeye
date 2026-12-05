@@ -2,23 +2,39 @@ import Foundation
 import ObjectiveC
 import WebKit
 
+/// What a web view owns, shared by its proxy and by `started(url:webView:)`.
+final class WebViewSlot {
+    private static var key: UInt8 = 0
+    var visitId: UUID?
+    /// Set by an explicit bind; the web view's next main-frame start keeps that visit.
+    var isFresh = false
+
+    static func of(_ webView: WKWebView) -> WebViewSlot {
+        if let slot = objc_getAssociatedObject(webView, &key) as? WebViewSlot { return slot }
+        let slot = WebViewSlot()
+        objc_setAssociatedObject(webView, &key, slot, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return slot
+    }
+}
+
 final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
     // WKWebView holds its delegate weakly, so an associated object keeps the proxy alive.
     private static var retainKey: UInt8 = 0
 
-    private var claimedId: UUID?
+    private weak var webView: WKWebView?
     /// The visit this web view owns, unless Clear or the trim removed it.
-    var visitId: UUID? { claimedId.flatMap { store.contains($0) ? $0 : nil } }
+    var visitId: UUID? { webView.flatMap { Self.visitId(of: $0, in: store) } }
     private weak var host: WKNavigationDelegate?
     private let store: WebTrail
 
-    init(host: WKNavigationDelegate?, store: WebTrail) {
+    init(host: WKNavigationDelegate?, store: WebTrail, webView: WKWebView? = nil) {
+        self.webView = webView
         self.host = host
         self.store = store
     }
 
     static func install(on webView: WKWebView, host: WKNavigationDelegate?, store: WebTrail) {
-        let proxy = TrackingNavigationDelegate(host: host, store: store)
+        let proxy = TrackingNavigationDelegate(host: host, store: store, webView: webView)
         objc_setAssociatedObject(webView, &retainKey, proxy, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         // WKWebView caches which delegate methods respond when this is set, so pass the host now.
         webView.navigationDelegate = proxy
@@ -33,16 +49,21 @@ final class TrackingNavigationDelegate: NSObject, WKNavigationDelegate {
         return super.forwardingTarget(for: selector)
     }
 
-    static func visitId(of webView: WKWebView?) -> UUID? {
-        guard let webView else { return nil }
-        return (objc_getAssociatedObject(webView, &retainKey) as? TrackingNavigationDelegate)?.visitId
+    static func visitId(of webView: WKWebView?, in store: WebTrail) -> UUID? {
+        guard let webView, let id = WebViewSlot.of(webView).visitId, store.contains(id) else { return nil }
+        return id
     }
 
     // Only main-frame callers pass opens: true, so a frame's own load never starts a visit.
     private func record(_ url: URL?, _ phase: NavigationPhase, opens: Bool = true) {
         guard let url else { return }
-        if opens, visitId == nil || phase == .started {
-            claimedId = store.claimOrOpen(requestedURL: url, current: visitId, isStart: phase == .started)
+        if opens, let webView, visitId == nil || phase == .started {
+            let slot = WebViewSlot.of(webView)
+            if phase == .started, slot.isFresh, visitId != nil {
+                slot.isFresh = false
+            } else {
+                slot.visitId = store.claimOrOpen(requestedURL: url, current: visitId, isStart: phase == .started)
+            }
         }
         guard let visitId else { return }
         store.navigation(url.absoluteString, phase: phase, for: visitId)

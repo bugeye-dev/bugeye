@@ -28,10 +28,13 @@ import org.json.JSONObject
  * flag keeps its state across restarts while you test; a flag nobody touched follows its declared
  * default.
  *
- * The overrides load first on the I/O thread. [isEnabled] by key waits on a bounded gate for that
- * load, so an early read returns the persisted override instead of the default. A [set] never
- * waits: it changes memory at once, and the file is written from memory after the load, with the
- * loaded overrides underneath the early ones, so nothing is lost.
+ * Thread-safety: the registered flags (with their defaults) and the overrides are immutable values
+ * behind StateFlows, replaced under one private lock. [isEnabled], [register], [set] and
+ * [addListener] may be called from any thread. The overrides load first on the I/O thread; the
+ * [isEnabled] reads wait (bounded, up to one second, so call it off the main thread if the app has
+ * just started) for that load, so an early read returns the persisted override instead of the
+ * default. A [set] never waits: it changes memory at once, and the file is written from memory
+ * after the load, with the loaded overrides underneath the early ones, so nothing is lost.
  */
 internal class FlagBoard(
     private val dir: StorageDir,
@@ -43,6 +46,7 @@ internal class FlagBoard(
         legacyPrefs = { SharedPreferencesLegacy(context, LEGACY_PREFS) },
     )
 
+    private val lock = Any()
     private val listeners = CopyOnWriteArrayList<FlagsListener>()
     private val gate = LoadGate()
     private val file: SpecFile by lazy { newFile(dir.file(FILE_NAME)) }
@@ -70,33 +74,42 @@ internal class FlagBoard(
     }
 
     /** Adds flags to the board; a flag whose key is already registered is replaced in place. */
-    @Synchronized
     fun register(flags: List<Flag>) {
-        _registered.value = flags.fold(_registered.value) { acc, flag ->
-            val index = acc.indexOfFirst { it.key == flag.key }
-            if (index >= 0) acc.toMutableList().also { it[index] = flag } else acc + flag
+        synchronized(lock) {
+            _registered.value = flags.fold(_registered.value) { acc, flag ->
+                val index = acc.indexOfFirst { it.key == flag.key }
+                if (index >= 0) acc.toMutableList().also { it[index] = flag } else acc + flag
+            }
         }
     }
 
     fun isEnabled(flag: Flag, overrides: Map<String, Boolean>): Boolean =
         overrides[flag.key] ?: flag.defaultEnabled
 
-    /** The override if there is one, else the registered default. Waits (bounded) for the first load. */
+    /** The override if there is one, else the registered default. Any thread; waits (bounded) for the first load. */
     fun isEnabled(key: String): Boolean {
         gate.await()
         val flag = _registered.value.firstOrNull { it.key == key }
         return _overrides.value[key] ?: flag?.defaultEnabled ?: false
     }
 
+    /** Any thread; waits (bounded) for the first load. */
     fun isEnabled(flag: Flag): Boolean {
         gate.await()
         return isEnabled(flag, _overrides.value)
     }
 
+    /**
+     * Switches [flag] by hand. Listeners are called on this thread, after the change, with the keys
+     * that are enabled at that moment.
+     */
     fun set(flag: Flag, isEnabled: Boolean) {
-        val updated = synchronized(this) { (_overrides.value + (flag.key to isEnabled)).also { _overrides.value = it } }
+        val enabledKeys = synchronized(lock) {
+            val updated = _overrides.value + (flag.key to isEnabled)
+            _overrides.value = updated
+            _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
+        }
         writer.markDirty()
-        val enabledKeys = _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
         listeners.forEach { it.onFlagsChanged(enabledKeys) }
     }
 
@@ -113,7 +126,7 @@ internal class FlagBoard(
             if (read is SpecFile.DocumentRead.Loaded) onDisk = read.value
         } finally {
             // Anything set before the load finished wins over what was on disk, key by key.
-            synchronized(this) {
+            synchronized(lock) {
                 _overrides.value = onDisk + _overrides.value
             }
             readOnly.update(file)

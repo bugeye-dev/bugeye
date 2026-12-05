@@ -188,10 +188,16 @@ public object Bugeye {
         }
     }
 
-    /** Whether [flag] is switched on; its [Flag.defaultEnabled] until someone toggles it. */
+    /**
+     * Whether [flag] is switched on; its [Flag.defaultEnabled] until someone toggles it. Callable
+     * from any thread. Right after launch it may wait up to one second for the saved choices to load.
+     */
     public fun isEnabled(flag: Flag): Boolean = runtime?.isEnabled(flag) ?: flag.defaultEnabled
 
-    /** Whether the registered flag with this [key] is switched on; false for an unknown key. */
+    /**
+     * Whether the registered flag with this [key] is switched on; false for an unknown key.
+     * Callable from any thread. Right after launch it may wait up to one second for the saved choices to load.
+     */
     public fun isEnabled(key: String): Boolean {
         val current = runtime
         if (current != null) return current.isEnabled(key)

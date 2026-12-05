@@ -25,11 +25,28 @@ final class WebTrail: ObservableObject {
 
     init(fileURL: URL?) {
         self.fileURL = fileURL
-        if let fileURL, let data = try? Data(contentsOf: fileURL),
-           let decoded = try? Self.decoder.decode([WebVisit].self, from: data) {
+        guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return }
+        if let decoded = Self.decodeSessions(data) {
             // Stored oldest first.
             sessions = Array(decoded.reversed().prefix(Self.maxSessions))
+        } else {
+            // Not a list of sessions at all. Set the file aside rather than let the next write
+            // replace it: what the user had stays recoverable.
+            let aside = fileURL.appendingPathExtension("unreadable")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: fileURL, to: aside)
         }
+    }
+
+    /// Decodes each session on its own, so one damaged or newer-format entry costs only itself.
+    /// Returns nil when `data` is not a JSON array.
+    private static func decodeSessions(_ data: Data) -> [WebVisit]? {
+        struct Lossy: Decodable {
+            let value: WebVisit?
+            init(from decoder: Decoder) throws { value = try? WebVisit(from: decoder) }
+        }
+        guard let boxes = try? decoder.decode([Lossy].self, from: data) else { return nil }
+        return boxes.compactMap(\.value)
     }
 
     func startSession(requestedURL: URL, authToken: String?) -> UUID {
@@ -90,7 +107,7 @@ final class WebTrail: ObservableObject {
     /// Whole-file rewrite off the main thread, in order, so a slow write never stalls a page load.
     private func persist() {
         guard let fileURL else { return }
-        let snapshot = Array(sessions.reversed())
+        let snapshot = sessions.reversed().map(\.persistable)
         ioQueue.async {
             guard let data = try? Self.encoder.encode(snapshot) else { return }
             try? data.write(to: fileURL, options: .atomic)

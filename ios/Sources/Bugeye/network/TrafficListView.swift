@@ -97,14 +97,14 @@ struct TrafficListView: View {
                         Label("Mock this call", systemImage: "wand.and.stars")
                     }
                     Button {
-                        UIPasteboard.general.string = transaction.url
+                        UIPasteboard.general.string = transaction.maskedURL
                         toast = "URL copied"
                     } label: {
                         Label("Copy URL", systemImage: "link")
                     }
                     Button {
                         UIPasteboard.general.string = transaction.curlCommand
-                        toast = "cURL copied — contains live credentials"
+                        toast = "cURL copied — secrets masked"
                     } label: {
                         Label("Copy cURL", systemImage: "doc.on.doc")
                     }

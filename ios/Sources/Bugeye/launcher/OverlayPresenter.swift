@@ -63,6 +63,7 @@ final class OverlayPresenter {
     }
 
     /// Presents the system share sheet above the tools window (used for "Share cURL").
+    /// Shares `text` as given: callers pass masked text unless the user asked otherwise.
     func share(text: String) {
         onMain {
             guard let root = self.window?.rootViewController else { return }

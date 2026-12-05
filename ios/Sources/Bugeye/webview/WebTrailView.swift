@@ -147,7 +147,11 @@ struct WebVisitDetailView: View {
                     Text(Self.dateFormatter.string(from: session.startedAt))
                         .font(.caption)
                         .foregroundColor(BugeyeTheme.textSecondary)
-                    copyButton("Copy JSON", value: Self.json(session), toastText: "Session JSON copied")
+                    HStack(spacing: 16) {
+                        copyButton("Copy JSON", value: Self.json(session), toastText: "Session JSON copied — secrets masked")
+                        copyButton("Copy unmasked", value: Self.json(session, masked: false),
+                                   toastText: "Session JSON copied — contains live credentials")
+                    }
                 }
 
                 urlSection(session)
@@ -307,12 +311,17 @@ struct WebVisitDetailView: View {
         }
     }
 
-    /// Copy JSON shape: later writes to the same key overwrite earlier ones.
-    static func json(_ session: WebVisit) -> String {
+    /// Copy JSON shape: later writes to the same key overwrite earlier ones. Masked by default:
+    /// the auth token and sensitive storage values show `Redactor.mask`.
+    static func json(_ session: WebVisit, masked: Bool = true) -> String {
         var storage: [String: String] = [:]
         for write in session.localStorage {
             switch write.operation {
-            case .set: if let key = write.key { storage[key] = write.value ?? "" }
+            case .set:
+                if let key = write.key {
+                    let value = write.value ?? ""
+                    storage[key] = masked ? Redactor.maskStorageValue(value, forKey: key) : value
+                }
             case .remove: if let key = write.key { storage[key] = nil }
             case .clear: storage.removeAll()
             }
@@ -322,7 +331,7 @@ struct WebVisitDetailView: View {
             "when": dateFormatter.string(from: session.startedAt),
             "requestedUrl": session.requestedURL,
             "currentUrl": session.currentURL,
-            "authToken": session.authToken ?? NSNull(),
+            "authToken": session.authToken.map { masked ? Redactor.mask : $0 } ?? NSNull(),
             "localStorage": storage,
             "navigations": session.navigations.map { "\(timeFormatter.string(from: $0.timestamp)) \(label($0.phase)) \($0.url)" }
         ]

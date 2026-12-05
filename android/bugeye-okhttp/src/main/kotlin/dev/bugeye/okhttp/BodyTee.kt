@@ -4,6 +4,7 @@ import dev.bugeye.network.HttpExchange.BodyCapture
 import java.io.IOException
 import java.nio.charset.Charset
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.TimeUnit
 import okhttp3.MediaType
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
@@ -78,10 +79,13 @@ internal class TeeResponseBody(
             }
 
             override fun close() {
+                // The app may stop at the end of its own data (a JSON reader does) without reading to
+                // EOF. As OkHttp's own close does, give the end of the body a moment to show up.
+                val atEnd = !finished.get() && endsWithin(this@TeeResponseBody.delegate.source(), CLOSE_PROBE_MILLIS)
                 try {
                     super.close()
                 } finally {
-                    finish(reachedEnd = false)
+                    finish(reachedEnd = atEnd)
                 }
             }
         }.buffer()
@@ -92,6 +96,26 @@ internal class TeeResponseBody(
     override fun contentLength(): Long = delegate.contentLength()
 
     override fun source(): BufferedSource = teeSource
+
+    /**
+     * True when [source] has nothing more to deliver, waiting at most [millis]. The original
+     * timeout is put back afterwards. Mirrors the discard OkHttp does when a body is closed.
+     */
+    private fun endsWithin(source: BufferedSource, millis: Long): Boolean {
+        val timeout = source.timeout()
+        val hadDeadline = timeout.hasDeadline()
+        val originalRemaining = if (hadDeadline) timeout.deadlineNanoTime() - System.nanoTime() else Long.MAX_VALUE
+        timeout.deadline(minOf(originalRemaining, TimeUnit.MILLISECONDS.toNanos(millis)), TimeUnit.NANOSECONDS)
+        return try {
+            source.exhausted()
+        } catch (_: IOException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        } finally {
+            if (hadDeadline) timeout.deadlineNanoTime(System.nanoTime() + originalRemaining) else timeout.clearDeadline()
+        }
+    }
 
     private fun copy(sink: Buffer, read: Long) {
         synchronized(lock) {
@@ -129,6 +153,8 @@ internal class TeeResponseBody(
         }
     }
 }
+
+private const val CLOSE_PROBE_MILLIS = 100L
 
 /**
  * A [RequestBody] that writes the real body once, straight to OkHttp's sink, and keeps a copy of

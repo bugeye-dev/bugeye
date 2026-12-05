@@ -540,4 +540,31 @@ class BugeyeInterceptorTest {
         assertEquals(0, server.requestCount)
         assertEquals(BodyCapture.NotReadable("not sent"), host.only().requestBody)
     }
+
+    @Test
+    fun aReaderThatStopsAtTheEndOfTheJsonIsNotIncomplete() {
+        // Chunked, so the length is unknown. A Gson-style reader consumes the closing brace and
+        // closes without reading on to EOF.
+        val socket = ServerSocket(0)
+        val serverThread = thread {
+            socket.accept().use { conn ->
+                conn.getInputStream().bufferedReader().readLine()
+                val out = conn.getOutputStream()
+                out.write(
+                    ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n" +
+                        "b\r\n{\"ok\":true}\r\n0\r\n\r\n").toByteArray()
+                )
+                out.flush()
+                Thread.sleep(300)
+            }
+        }
+        client.newCall(Request.Builder().url("http://localhost:${socket.localPort}/").build()).execute().use { response ->
+            val source = response.body.source()
+            assertEquals("{\"ok\":true}", source.readUtf8(11))
+        }
+        serverThread.join(5_000)
+        socket.close()
+
+        assertEquals(BodyCapture.Captured("""{"ok":true}""", 11), host.only().responseBody)
+    }
 }

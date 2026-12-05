@@ -2,9 +2,7 @@ package dev.bugeye.runtime.mocking
 
 import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.privacy.Redactor
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.CodingErrorAction
+import dev.bugeye.runtime.privacy.strictUtf8
 
 /**
  * The rule as a masked export carries it (`spec/README.md`, session bundle). The rule on the device
@@ -53,14 +51,4 @@ private fun maskedBody(body: String, encoding: MockBodyEncoding, contentType: St
             if (masked == text) body else Base64Codec.encode(masked.toByteArray(Charsets.UTF_8))
         }
     }
-}
-
-private fun strictUtf8(bytes: ByteArray): String? = try {
-    Charsets.UTF_8.newDecoder()
-        .onMalformedInput(CodingErrorAction.REPORT)
-        .onUnmappableCharacter(CodingErrorAction.REPORT)
-        .decode(ByteBuffer.wrap(bytes))
-        .toString()
-} catch (_: CharacterCodingException) {
-    null
 }

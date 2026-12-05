@@ -286,6 +286,59 @@ class HarExporterTest {
         assertTrue(entry.getJSONObject("_bugeye").getJSONObject("responseBodyState").has("reason"))
     }
 
+    private fun base64(text: String) = dev.bugeye.runtime.persist.Base64Codec.encode(text.toByteArray())
+
+    private fun decodedContent(entry: JSONObject): String =
+        String(dev.bugeye.runtime.persist.Base64Codec.decode(entry.getJSONObject("response").getJSONObject("content").getString("text"))!!)
+
+    @Test
+    fun aMaskedExportMasksTextHeldInABinaryResponse() {
+        val secret = """{"Result":{"AccessToken":"eyJsecret","Other":"keep"}}"""
+        val call = exchange(
+            1, responseHeaders = listOf("Content-Type" to "application/x-amz-json-1.1"),
+            responseBody = BodyCapture.Binary(secret.length.toLong(), base64(secret)),
+        )
+        val masked = decodedContent(one(call))
+        assertFalse(masked, "eyJsecret" in masked)
+        assertTrue(masked, "keep" in masked)
+        assertEquals("base64", one(call).getJSONObject("response").getJSONObject("content").getString("encoding"))
+        assertEquals(secret, decodedContent(one(call, masked = false)))
+    }
+
+    @Test
+    fun aMaskedExportMasksTextHeldInABinaryRequest() {
+        val secret = """{"password":"hunter2"}"""
+        val call = exchange(
+            1, method = "POST", requestHeaders = listOf("Content-Type" to "application/octet-stream"),
+            requestBody = BodyCapture.Binary(secret.length.toLong(), base64(secret)),
+        )
+        val post = one(call).getJSONObject("request").getJSONObject("postData")
+        assertEquals("base64", post.getString("_encoding"))
+        assertFalse("hunter2" in String(dev.bugeye.runtime.persist.Base64Codec.decode(post.getString("text"))!!))
+    }
+
+    @Test
+    fun aBinaryBodyWithNoTextInItIsExportedAsItIs() {
+        val bytes = dev.bugeye.runtime.persist.Base64Codec.encode(byteArrayOf(0x89.toByte(), 0x50, 0, -1))
+        val call = exchange(1, responseHeaders = listOf("Content-Type" to "image/png"), responseBody = BodyCapture.Binary(4, bytes))
+        assertEquals(bytes, one(call).getJSONObject("response").getJSONObject("content").getString("text"))
+    }
+
+    @Test
+    fun aMaskedExportOfAnEncodedBodyKeepsOnlyItsSize() {
+        val secret = """{"access_token":"x"}"""
+        val call = exchange(
+            1, responseHeaders = listOf("Content-Type" to "application/json"),
+            responseBody = BodyCapture.Binary(20, base64(secret), "encoded: br"),
+        )
+        val entry = one(call)
+        assertFalse(entry.getJSONObject("response").getJSONObject("content").has("text"))
+        assertEquals(20, entry.getJSONObject("response").getJSONObject("content").getInt("size"))
+        assertEquals("encoded: br", entry.getJSONObject("_bugeye").getJSONObject("responseBodyState").getString("reason"))
+        // Unmasked, the encoded bytes are kept as they came.
+        assertEquals(base64(secret), one(call, masked = false).getJSONObject("response").getJSONObject("content").getString("text"))
+    }
+
     @Test
     fun anEncodedBinaryBodyCarriesItsReason() {
         val entry = one(

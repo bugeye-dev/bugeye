@@ -46,10 +46,11 @@ internal fun PayloadViewer(
                 CaptionText(text = "Still being received", color = OnSurfaceMutedColor)
 
             is BodyCapture.Binary -> {
-                CaptionText(text = "Binary, ${body.byteCount} bytes", color = OnSurfaceMutedColor)
+                val encoded = body.reason?.let { " ($it)" }.orEmpty()
+                CaptionText(text = "Binary, ${body.byteCount} bytes$encoded", color = OnSurfaceMutedColor)
                 // The raw bytes are kept only up to the capture limit; larger bodies have just a size.
                 val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
-                if (bytes != null && shareBinary != null) ActionButton("Share") { shareBinary(label, bytes) }
+                if (bytes != null && shareBinary != null) ActionButton("Share (bytes are not masked)") { shareBinary(label, bytes) }
             }
 
             else -> Unit

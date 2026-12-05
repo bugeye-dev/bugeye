@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.AnnotatedString
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.privacy.Redactor
 import dev.bugeye.theme.CaptionText
 import dev.bugeye.theme.LabelText
 import dev.bugeye.theme.VGap
@@ -38,9 +39,31 @@ internal fun PayloadViewer(
             is BodyCapture.NotReadable ->
                 CaptionText(text = "Not readable (${body.reason})", color = WarningColor)
 
+            is BodyCapture.Pending ->
+                CaptionText(text = "Still being received", color = OnSurfaceMutedColor)
+
+            is BodyCapture.Binary ->
+                CaptionText(text = "Binary, ${body.byteCount} bytes", color = OnSurfaceMutedColor)
+
             else -> Unit
         }
         return
+    }
+
+    when (body) {
+        is BodyCapture.Truncated ->
+            CaptionText(
+                text = "Showing the first ${raw.length} characters of ${body.byteCount} bytes.",
+                color = WarningColor,
+            )
+
+        is BodyCapture.Incomplete ->
+            CaptionText(
+                text = "Closed before the end — ${body.byteCount} bytes were read.",
+                color = WarningColor,
+            )
+
+        else -> Unit
     }
 
     val formatted = remember(raw) { formatJsonOrNull(raw) }
@@ -63,8 +86,8 @@ internal fun PayloadViewer(
         if (formatted != null) {
             ActionButton(if (prettyPrint) "Raw" else "Format JSON") { prettyPrint = !prettyPrint }
         }
-        // Copy always yields the full body, never just the visible page.
-        ActionButton("Copy") { copy(label, shownText) }
+        // Copy always yields the full body, never just the visible page, with secret keys masked.
+        ActionButton("Copy") { copy(label, Redactor.maskJson(shownText)) }
     }
 
     BodySearchBar(

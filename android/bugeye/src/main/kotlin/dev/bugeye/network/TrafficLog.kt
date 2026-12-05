@@ -21,19 +21,30 @@ class TrafficLog(private val capacity: Int = DEFAULT_CAPACITY) {
 
     /** Called from OkHttp threads, so mutation is guarded and publication is a snapshot. */
     fun add(exchange: HttpExchange) {
-        val snapshot = synchronized(lock) {
+        synchronized(lock) {
             entries.addFirst(exchange)
             while (entries.size > capacity) {
                 entries.removeLast()
             }
-            entries.toList()
+            _exchanges.value = entries.toList()
         }
-        _exchanges.value = snapshot
+    }
+
+    /** Replaces the call with [id] by [transform] of it; does nothing if it has aged out. */
+    internal fun update(id: Long, transform: (HttpExchange) -> HttpExchange) {
+        synchronized(lock) {
+            val index = entries.indexOfFirst { it.id == id }
+            if (index < 0) return
+            entries[index] = transform(entries[index])
+            _exchanges.value = entries.toList()
+        }
     }
 
     fun clear() {
-        synchronized(lock) { entries.clear() }
-        _exchanges.value = emptyList()
+        synchronized(lock) {
+            entries.clear()
+            _exchanges.value = emptyList()
+        }
     }
 
     fun findById(id: Long): HttpExchange? =

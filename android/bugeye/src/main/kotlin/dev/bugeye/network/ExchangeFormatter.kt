@@ -1,6 +1,7 @@
 package dev.bugeye.network
 
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,24 +25,30 @@ fun formatJsonOrNull(raw: String): String? {
 }
 
 /** Text of a body capture, or null when there is nothing to show. */
-fun BodyCapture.textOrNull(): String? = (this as? BodyCapture.Captured)?.content
+fun BodyCapture.textOrNull(): String? = when (this) {
+    is BodyCapture.Captured -> content
+    is BodyCapture.Truncated -> content
+    is BodyCapture.Incomplete -> content
+    else -> null
+}
 
 /**
- * Builds a runnable cURL command for this call.
- *
- * Headers are emitted verbatim, so the command reproduces the request exactly — including its
- * Authorization token. That is the point of the feature, and also why it must never leave a
- * developer's machine.
+ * Builds a cURL command for this call. With [masked] (the default) secrets in headers, query
+ * parameters and JSON or form bodies are replaced by a mask; pass `false` to reproduce the request
+ * exactly, tokens included.
  */
-fun HttpExchange.toCurlCommand(): String = buildString {
-    append("curl -X ").append(method)
-    requestHeaders.forEach { (name, value) ->
-        append(" \\\n  -H ").append(shellQuote("$name: $value"))
+fun HttpExchange.toCurlCommand(masked: Boolean = true): String {
+    val exchange = if (masked) Redactor.mask(this) else this
+    return buildString {
+        append("curl -X ").append(exchange.method)
+        exchange.requestHeaders.forEach { (name, value) ->
+            append(" \\\n  -H ").append(shellQuote("$name: $value"))
+        }
+        (exchange.requestBody as? BodyCapture.Captured)?.content?.let { body ->
+            append(" \\\n  --data-raw ").append(shellQuote(body))
+        }
+        append(" \\\n  ").append(shellQuote(exchange.url))
     }
-    requestBody.textOrNull()?.let { body ->
-        append(" \\\n  --data-raw ").append(shellQuote(body))
-    }
-    append(" \\\n  ").append(shellQuote(url))
 }
 
 /**

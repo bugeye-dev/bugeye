@@ -23,6 +23,11 @@ data class MockRule(
 ) {
     enum class MatchType { CONTAINS, REGEX }
 
+    /** Compiled once per rule; null when [pattern] is not a valid regex. */
+    private val compiledRegex: Regex? by lazy {
+        runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }.getOrNull()
+    }
+
     fun matches(requestMethod: String, url: String): Boolean {
         if (!enabled) return false
         if (method != null && !method.equals(requestMethod, ignoreCase = true)) return false
@@ -30,9 +35,7 @@ data class MockRule(
         return when (matchType) {
             MatchType.CONTAINS -> url.contains(pattern, ignoreCase = true)
             // An invalid regex must not break real traffic; treat it as "no match".
-            MatchType.REGEX -> runCatching {
-                Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(url)
-            }.getOrDefault(false)
+            MatchType.REGEX -> compiledRegex?.containsMatchIn(url) ?: false
         }
     }
 

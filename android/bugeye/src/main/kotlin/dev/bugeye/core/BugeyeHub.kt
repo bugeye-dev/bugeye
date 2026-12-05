@@ -89,6 +89,10 @@ internal class BugeyeHub(private val application: Application) {
         ensureEntryNotificationVisible()
     }
 
+    fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
+        traffic.update(id, transform)
+    }
+
     fun resolveMock(method: String, url: String): MockOutcome? = mockBook.resolve(method, url)
 
     fun logEvent(entry: EventEntry) {

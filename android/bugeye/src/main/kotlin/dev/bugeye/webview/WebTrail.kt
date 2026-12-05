@@ -1,6 +1,7 @@
 package dev.bugeye.webview
 
 import android.content.Context
+import dev.bugeye.privacy.Redactor
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -14,7 +15,8 @@ import org.json.JSONObject
  * The last [MAX_SESSIONS] WebViews the app opened, newest first, oldest evicted.
  *
  * Persisted — unlike the network and analytics buffers — so a host that
- * relaunches itself does not throw away exactly the session being investigated. The
+ * relaunches itself does not throw away exactly the session being investigated. The auth token and
+ * payload stay in memory only, and local storage values under sensitive keys are masked on disk. The
  * file is small and rewritten whole on a background thread, since a session keeps growing (local
  * storage writes, navigations) after it is first recorded.
  */
@@ -130,8 +132,6 @@ class WebTrail(context: Context) {
         put("requestedUrl", requestedUrl)
         put("loadedUrl", loadedUrl)
         put("attributes", JSONObject(attributes))
-        put("authToken", authToken)
-        put("payload", payload ?: JSONObject.NULL)
         put(
             "localStorage",
             JSONArray().apply {
@@ -139,7 +139,7 @@ class WebTrail(context: Context) {
                     put(
                         JSONObject().apply {
                             put("key", entry.key)
-                            put("value", entry.value)
+                            put("value", entry.value.maskedForDisk(entry.key))
                             put("timestampMillis", entry.timestampMillis)
                         }
                     )
@@ -162,13 +162,14 @@ class WebTrail(context: Context) {
         )
     }
 
+    private fun String.maskedForDisk(key: String): String =
+        if (Redactor.isSensitiveKey(key)) Redactor.MASK else Redactor.maskJson(this)
+
     private fun JSONObject.toSessionRecord(): WebVisit = WebVisit(
         title = optString("title"),
         requestedUrl = optString("requestedUrl"),
         loadedUrl = optString("loadedUrl"),
         attributes = optJSONObject("attributes").toStringMap(),
-        authToken = optString("authToken"),
-        payload = if (isNull("payload")) null else optString("payload"),
         localStorage = optJSONArray("localStorage").map { entry ->
             WebVisit.LocalStorageEntry(
                 key = entry.optString("key"),

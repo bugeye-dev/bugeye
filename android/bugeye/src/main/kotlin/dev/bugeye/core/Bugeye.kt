@@ -75,6 +75,10 @@ object Bugeye {
         hub?.recordExchange(exchange)
     }
 
+    internal fun updateExchange(id: Long, transform: (HttpExchange) -> HttpExchange) {
+        hub?.updateExchange(id, transform)
+    }
+
     /** The canned result for this call, or null to let it reach the network. */
     fun resolveMock(method: String, url: String): MockOutcome? = hub?.resolveMock(method, url)
 

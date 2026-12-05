@@ -154,19 +154,17 @@ enum Redactor {
         return false
     }
 
-    /// nil when `text` is not a JSON object or array.
+    /// nil when `text` is not a JSON object or array under strict RFC 8259 JSON.
     private static func maskParsedJSON(_ text: String) -> String? {
-        guard let data = text.data(using: .utf8),
-              let parsed = try? JSONSerialization.jsonObject(with: data),
-              parsed is [String: Any] || parsed is [Any] else { return nil }
-        return String(bytes: JSONKeyScanner.mask(Array(data), with: mask), encoding: .utf8)
+        let bytes = Array(text.utf8)
+        guard StrictJSON.isContainer(bytes) else { return nil }
+        return String(bytes: JSONKeyScanner.mask(bytes, with: mask), encoding: .utf8)
     }
 
     /// Whether `text` is a JSON object or array within the cap and the nesting limit.
     fileprivate static func isJSONContainer(_ text: String) -> Bool {
-        guard text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth),
-              let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { return false }
-        return parsed is [String: Any] || parsed is [Any]
+        guard text.utf8.count <= NetworkCapture.bodyCap, !nestsDeeperThan(text, limit: maxParseDepth) else { return false }
+        return StrictJSON.isContainer(Array(text.utf8))
     }
 
     /// Best-effort `"name" : "value"` masking in one linear pass (no regex, no recursion). At each
@@ -370,5 +368,134 @@ private enum JSONKeyScanner {
         let stops = closing.union(space).union([UInt8(ascii: ",")])
         while index < bytes.count, !stops.contains(bytes[index]) { index += 1 }
         return index
+    }
+}
+
+/// A strict RFC 8259 check, written out because the system parser is lenient: it accepts trailing
+/// commas and a byte order mark. No single quotes, comments, trailing commas, unquoted keys, BOM
+/// or JSON5. The top-level value must be an object or an array. One pass, no recursion.
+enum StrictJSON {
+    private enum Expect { case value, valueOrEnd, keyOrEnd, key, colon, afterValue }
+
+    static func isContainer(_ b: [UInt8]) -> Bool {
+        var i = 0
+        var stack: [UInt8] = []
+        var state = Expect.value
+        func skipSpace() { while i < b.count, b[i] == 0x20 || b[i] == 0x09 || b[i] == 0x0A || b[i] == 0x0D { i += 1 } }
+        skipSpace()
+        guard i < b.count, b[i] == UInt8(ascii: "{") || b[i] == UInt8(ascii: "[") else { return false }
+        while true {
+            skipSpace()
+            guard i < b.count else { return false }
+            let c = b[i]
+            switch state {
+            case .value, .valueOrEnd:
+                switch c {
+                case UInt8(ascii: "{"): stack.append(c); state = .keyOrEnd; i += 1
+                case UInt8(ascii: "["): stack.append(c); state = .valueOrEnd; i += 1
+                case UInt8(ascii: "]"):
+                    guard state == .valueOrEnd, stack.last == UInt8(ascii: "[") else { return false }
+                    stack.removeLast(); state = .afterValue; i += 1
+                case UInt8(ascii: "\""):
+                    guard let end = stringEnd(b, from: i + 1) else { return false }
+                    i = end + 1; state = .afterValue
+                case UInt8(ascii: "-"), UInt8(ascii: "0")...UInt8(ascii: "9"):
+                    guard let end = numberEnd(b, from: i) else { return false }
+                    i = end; state = .afterValue
+                case UInt8(ascii: "t"): guard literal("true", b, i) else { return false }; i += 4; state = .afterValue
+                case UInt8(ascii: "f"): guard literal("false", b, i) else { return false }; i += 5; state = .afterValue
+                case UInt8(ascii: "n"): guard literal("null", b, i) else { return false }; i += 4; state = .afterValue
+                default: return false
+                }
+            case .keyOrEnd, .key:
+                if c == UInt8(ascii: "\"") {
+                    guard let end = stringEnd(b, from: i + 1) else { return false }
+                    i = end + 1; state = .colon
+                } else if c == UInt8(ascii: "}"), state == .keyOrEnd, stack.last == UInt8(ascii: "{") {
+                    stack.removeLast(); state = .afterValue; i += 1
+                } else {
+                    return false
+                }
+            case .colon:
+                guard c == UInt8(ascii: ":") else { return false }
+                state = .value; i += 1
+            case .afterValue:
+                guard let top = stack.last else { return false }
+                if c == UInt8(ascii: ",") {
+                    state = top == UInt8(ascii: "{") ? .key : .value
+                    i += 1
+                } else if (c == UInt8(ascii: "}") && top == UInt8(ascii: "{")) || (c == UInt8(ascii: "]") && top == UInt8(ascii: "[")) {
+                    stack.removeLast(); i += 1
+                } else {
+                    return false
+                }
+            }
+            if stack.isEmpty, state == .afterValue {
+                skipSpace()
+                return i == b.count
+            }
+        }
+    }
+
+    /// Index of the closing quote; nil for a raw control character, a bad escape or no closing quote.
+    private static func stringEnd(_ b: [UInt8], from start: Int) -> Int? {
+        var i = start
+        while i < b.count {
+            let c = b[i]
+            if c < 0x20 { return nil }
+            if c == UInt8(ascii: "\"") { return i }
+            if c == UInt8(ascii: "\\") {
+                guard i + 1 < b.count else { return nil }
+                switch b[i + 1] {
+                case UInt8(ascii: "\""), UInt8(ascii: "\\"), UInt8(ascii: "/"), UInt8(ascii: "b"), UInt8(ascii: "f"),
+                     UInt8(ascii: "n"), UInt8(ascii: "r"), UInt8(ascii: "t"):
+                    i += 2
+                case UInt8(ascii: "u"):
+                    guard i + 5 < b.count, b[(i + 2)...(i + 5)].allSatisfy(isHex) else { return nil }
+                    i += 6
+                default:
+                    return nil
+                }
+            } else {
+                i += 1
+            }
+        }
+        return nil
+    }
+
+    private static func isHex(_ c: UInt8) -> Bool {
+        (0x30...0x39).contains(c) || (0x41...0x46).contains(c) || (0x61...0x66).contains(c)
+    }
+
+    /// Index just past a number: `-? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?`.
+    private static func numberEnd(_ b: [UInt8], from start: Int) -> Int? {
+        var i = start
+        func digits() -> Bool {
+            let first = i
+            while i < b.count, (0x30...0x39).contains(b[i]) { i += 1 }
+            return i > first
+        }
+        if b[i] == UInt8(ascii: "-") { i += 1 }
+        guard i < b.count else { return nil }
+        if b[i] == UInt8(ascii: "0") {
+            i += 1
+        } else {
+            guard (0x31...0x39).contains(b[i]), digits() else { return nil }
+        }
+        if i < b.count, b[i] == UInt8(ascii: ".") {
+            i += 1
+            guard digits() else { return nil }
+        }
+        if i < b.count, b[i] == UInt8(ascii: "e") || b[i] == UInt8(ascii: "E") {
+            i += 1
+            if i < b.count, b[i] == UInt8(ascii: "+") || b[i] == UInt8(ascii: "-") { i += 1 }
+            guard digits() else { return nil }
+        }
+        return i
+    }
+
+    private static func literal(_ word: String, _ b: [UInt8], _ at: Int) -> Bool {
+        let w = Array(word.utf8)
+        return at + w.count <= b.count && Array(b[at..<(at + w.count)]) == w
     }
 }

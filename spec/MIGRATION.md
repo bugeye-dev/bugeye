@@ -15,6 +15,8 @@ For M2 implementers. "Today" is the code in this repo before M2. Ids: Android `L
 
 Migration procedure: on first launch with the spec build, if the new file does not exist and the old store does, convert, write the new file atomically, then delete the old store. If conversion fails, leave the old store in place and start empty (do not retry forever). Exception for stores that may hold secrets (the legacy web trail): once the new file exists, delete the legacy file on every start, even if an earlier delete failed, so an old token file cannot linger.
 
+Never delete data that was not converted. A platform may set such data aside instead of leaving it in the old store: Android moves a leftover legacy crash or launch file to `legacy-<name>` in its no-backup directory, and saves mock rules that failed conversion to `mock-rules.unconverted.json` before clearing the old preference; iOS keeps the old mock rule list in place. Readers ignore set-aside files.
+
 ## exchange (not persisted today)
 
 | Spec | Android today | iOS today |

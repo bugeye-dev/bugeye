@@ -1,5 +1,7 @@
 package dev.bugeye.runtime.theme
 
+import android.view.View
+import android.widget.Button
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
+import kotlin.math.min
 
 private val CardShape = RoundedCornerShape(BugeyeRadius.md)
 
@@ -178,6 +183,7 @@ internal fun ListRow(
     chevron: Boolean = true,
     divider: Boolean = true,
     titleMaxLines: Int = 1,
+    subtitleMaxLines: Int = 1,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = BugeyeTheme.colors
@@ -197,7 +203,12 @@ internal fun ListRow(
                 if (subtitle !=
                     null
                 ) {
-                    BugeyeText(subtitle, BugeyeType.supporting, color = colors.textSecondary, maxLines = 1)
+                    BugeyeText(
+                        subtitle,
+                        BugeyeType.supporting,
+                        color = colors.textSecondary,
+                        maxLines = subtitleMaxLines,
+                    )
                 }
             }
             if (trailing != null) trailing()

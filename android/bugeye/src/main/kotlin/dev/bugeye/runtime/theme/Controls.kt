@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.theme
 
+import android.graphics.Outline
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,23 +13,28 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -40,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -58,10 +63,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import dev.bugeye.runtime.persist.ReadOnlyReason
+import kotlin.math.max
+import kotlin.math.min
 
 internal enum class ButtonStyle { Primary, Outline, Ghost }
 
@@ -490,7 +496,37 @@ internal fun BugeyeSwitch(
     }
 }
 
-/** Sized to its content, so there is no dead space under the buttons. */
+/** A calm dialog: title, content, and two pill buttons. Sized to its content. */
+@Composable
+internal fun BugeyeDialog(
+    title: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    dismissLabel: String = "Cancel",
+    destructive: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = BugeyeTheme.colors
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(BugeyeRadius.panel), color = colors.surface) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                BugeyeText(title, BugeyeType.titleLarge, overflow = TextOverflow.Visible)
+                VGap.H8()
+                content()
+                VGap.H24()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                ) {
+                    BugeyeButton(dismissLabel, onDismiss, style = ButtonStyle.Ghost, size = ButtonSize.Small)
+                    BugeyeButton(confirmLabel, onConfirm, size = ButtonSize.Small, destructive = destructive)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun BugeyeConfirmDialog(
     title: String,
@@ -500,23 +536,8 @@ internal fun BugeyeConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = BugeyeTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(BugeyeRadius.panel), color = colors.surface) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                BugeyeText(title, BugeyeType.titleLarge)
-                VGap.H8()
-                BugeyeText(message, BugeyeType.body, color = colors.textSecondary, overflow = TextOverflow.Visible)
-                VGap.H24()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                ) {
-                    BugeyeButton(dismissLabel, onDismiss, style = ButtonStyle.Ghost, size = ButtonSize.Small)
-                    BugeyeButton(confirmLabel, onConfirm, size = ButtonSize.Small, destructive = true)
-                }
-            }
-        }
+    BugeyeDialog(title, confirmLabel, onConfirm, onDismiss, dismissLabel, destructive = true) {
+        BugeyeText(message, BugeyeType.body, color = BugeyeTheme.colors.textSecondary, overflow = TextOverflow.Visible)
     }
 }
 
@@ -581,6 +602,129 @@ internal fun OverflowMenu(
                         item.onClick()
                     },
                 )
+            }
+        }
+    }
+}
+
+/** A labelled text input: surface, 1 dp border, accent-text border while focused. */
+@Composable
+internal fun BugeyeField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String = "",
+    singleLine: Boolean = true,
+    mono: Boolean = false,
+    minLines: Int = 1,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    val colors = BugeyeTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(BugeyeRadius.tile)
+    val style = (if (mono) BugeyeType.mono else BugeyeType.body).copy(color = colors.textPrimary)
+    Column(modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f)) {
+        if (label != null) {
+            BugeyeText(label, BugeyeType.supportingStrong, color = colors.textSecondary)
+            VGap.H6()
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .background(colors.surface, shape)
+                .border(if (focused) 1.5.dp else 1.dp, if (focused) colors.accentText else colors.border, shape)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
+        ) {
+            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                BugeyeText(placeholder, style, color = colors.textTertiary, maxLines = 1)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                enabled = enabled,
+                singleLine = singleLine,
+                minLines = minLines,
+                textStyle = style,
+                cursorBrush = SolidColor(colors.accentText),
+                keyboardOptions = keyboardOptions,
+                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            )
+        }
+    }
+}
+
+/** A field-shaped picker that opens a menu of [options]. */
+@Composable
+internal fun BugeyeSelect(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+) {
+    val colors = BugeyeTheme.colors
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(BugeyeRadius.tile)
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (label != null) {
+            BugeyeText(label, BugeyeType.supportingStrong, color = colors.textSecondary)
+            VGap.H6()
+        }
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .background(colors.surface, shape)
+                    .border(1.dp, colors.border, shape)
+                    .clip(shape)
+                    .clickable(role = Role.DropdownList) { open = true }
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BugeyeText(
+                    options.getOrElse(selectedIndex) {
+                        ""
+                    },
+                    BugeyeType.body,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Symbol.ExpandMore, colors.textTertiary, size = 18.dp)
+            }
+            DropdownMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                containerColor = colors.surface,
+                shape = RoundedCornerShape(BugeyeRadius.md),
+                tonalElevation = 0.dp,
+                modifier = Modifier.heightIn(max = 360.dp),
+            ) {
+                options.forEachIndexed { index, text ->
+                    DropdownMenuItem(
+                        text = {
+                            BugeyeText(
+                                text,
+                                BugeyeType.bodyStrong,
+                                color = if (index ==
+                                    selectedIndex
+                                ) {
+                                    colors.accentText
+                                } else {
+                                    colors.textPrimary
+                                },
+                            )
+                        },
+                        onClick = {
+                            open = false
+                            onSelect(index)
+                        },
+                    )
+                }
             }
         }
     }

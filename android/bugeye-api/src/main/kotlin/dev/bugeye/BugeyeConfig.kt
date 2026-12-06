@@ -4,7 +4,7 @@ import androidx.annotation.ColorInt
 
 /** Optional settings, applied through [Bugeye.configure]. */
 public class BugeyeConfig private constructor(
-    /** Accent as an ARGB int. Null follows the host app's `colorPrimary`, then teal; Compose-only apps should set it. */
+    /** Accent as an ARGB int. Null follows the host app's `colorPrimary`, then cyan; Compose-only apps should set it. */
     @get:ColorInt public val accent: Int?,
     /** Short text added to the entry notification title, such as a build variant. */
     public val badgeText: String?,
@@ -33,7 +33,7 @@ public class BugeyeConfig private constructor(
         private var showBubble: Boolean = true
         private var probeHosts: List<String> = emptyList()
 
-        /** Sets [BugeyeConfig.accent]; pass null to follow the host app, then teal. */
+        /** Sets [BugeyeConfig.accent]; pass null to follow the host app, then cyan. */
         public fun accent(@ColorInt accent: Int?): Builder = apply { this.accent = accent }
 
         /** Sets [BugeyeConfig.badgeText]; pass null for none. */

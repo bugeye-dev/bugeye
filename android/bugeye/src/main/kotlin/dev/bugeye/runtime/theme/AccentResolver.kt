@@ -10,12 +10,12 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** The Accent convention from spec/README.md: config, then the host app's colour, then teal. */
+/** The Accent convention from spec/README.md: config, then the host app's colour, then cyan. */
 internal object AccentResolver {
 
     class Result(val accent: Int, val onAccent: Int, val usedFallback: Boolean)
 
-    private const val TEAL = 0x2DD4BF
+    private const val CYAN = 0x22D3EE
     private const val SURFACE_RAISED = 0x23232E
     private const val MIN_CONTRAST = 4.5
     private const val MIN_CHROMA = 0.04
@@ -30,7 +30,7 @@ internal object AccentResolver {
         host != null && !isGrey(host and 0xFFFFFF) && !clashesWithStatus(host and 0xFFFFFF) ->
             finish(host and 0xFFFFFF, false)
 
-        else -> finish(TEAL, true)
+        else -> finish(CYAN, true)
     }
 
     private fun finish(rgb: Int, usedFallback: Boolean): Result {

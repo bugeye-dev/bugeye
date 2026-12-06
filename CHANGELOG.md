@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The fallback accent is now cyan `#22D3EE` (was teal `#2DD4BF`), on both platforms and in the spec.
 - iOS and Android now share one redaction rule, so secrets are masked the same way in copies and exports.
 - Masking never fails open: one linear scanner on both platforms, strict JSON detection, and JSON is masked whatever its content type, including text inside binary bodies in exports.
 - Android: Bugeye starts only in the app's main process, and builds without the runtime keep nothing alive.

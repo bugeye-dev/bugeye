@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Accent convention from spec/README.md: config, then the host app's colour, then teal.
+/// The Accent convention from spec/README.md: config, then the host app's colour, then cyan.
 enum AccentResolver {
     struct Result: Equatable {
         let accent: UInt32
@@ -8,7 +8,7 @@ enum AccentResolver {
         let usedFallback: Bool
     }
 
-    private static let teal: UInt32 = 0x2DD4BF
+    private static let cyan: UInt32 = 0x22D3EE
     private static let surfaceRaised: UInt32 = 0x23232E
     private static let minContrast = 4.5
     private static let minChroma = 0.04
@@ -22,7 +22,7 @@ enum AccentResolver {
         if let host, !isGrey(host & 0xFFFFFF), !clashesWithStatus(host & 0xFFFFFF) {
             return finish(host & 0xFFFFFF, usedFallback: false)
         }
-        return finish(teal, usedFallback: true)
+        return finish(cyan, usedFallback: true)
     }
 
     private static func finish(_ rgb: UInt32, usedFallback: Bool) -> Result {

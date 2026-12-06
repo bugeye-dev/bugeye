@@ -57,6 +57,7 @@ internal fun BugeyeConfirmDialog(
     title: String,
     message: String,
     confirmLabel: String,
+    dismissLabel: String = "Cancel",
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -69,7 +70,7 @@ internal fun BugeyeConfirmDialog(
                 VGap.H8()
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) {
-                        CaptionText(text = "Cancel", color = BugeyeTheme.textSecondary)
+                        CaptionText(text = dismissLabel, color = BugeyeTheme.textSecondary)
                     }
                     TextButton(onClick = onConfirm) {
                         CaptionText(text = confirmLabel, color = BugeyeTheme.error)

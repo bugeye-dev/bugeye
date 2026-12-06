@@ -1,7 +1,6 @@
 package dev.bugeye.runtime.webview
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,15 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,22 +27,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.mocking.masked
 import dev.bugeye.runtime.network.highlightJson
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.storage.WipeDataButton
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
-import dev.bugeye.runtime.theme.LabelText
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.Divider
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.IconTile
+import dev.bugeye.runtime.theme.InfoRow
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
+import dev.bugeye.runtime.theme.MenuItem
+import dev.bugeye.runtime.theme.OverflowMenu
 import dev.bugeye.runtime.theme.ReadOnlyNotice
-import dev.bugeye.runtime.theme.SearchBarShape
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
+import dev.bugeye.runtime.theme.SearchField
+import dev.bugeye.runtime.theme.SectionHeader
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.Tag
+import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.tnum
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,15 +93,19 @@ internal fun WebTrailScreen(onSelect: (String) -> Unit) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         ReadOnlyNotice(readOnlyReason)
-        WebSearchField(query) { query = it }
+        SearchField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = "Search url, title or storage",
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+        )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CaptionText(
-                text = "${filtered.size} of ${counted(sessions.size, "visit")} · last 20 · persisted",
+            BugeyeText(
+                "${filtered.size} of ${counted(sessions.size, "visit")} · last 20 · persisted",
+                BugeyeType.supporting.tnum,
                 color = WebOnSurfaceMuted,
                 modifier = Modifier.weight(1f),
             )
@@ -112,52 +127,41 @@ internal fun WebTrailScreen(onSelect: (String) -> Unit) {
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
         ) {
-            items(filtered, key = { it.id }) { session ->
-                WebSessionRow(session) { onSelect(session.id) }
+            item {
+                ListCard {
+                    filtered.forEachIndexed { index, session ->
+                        WebSessionRow(session, divider = index < filtered.lastIndex) { onSelect(session.id) }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WebSessionRow(session: WebSession, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SubtitleText(
-                text = session.displayTitle,
-                color = WebOnSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            session.attributes.filterValues { it == "true" }.keys.forEach { name ->
-                HGap.W8()
-                WebBadge(text = name, color = WebWarning)
+private fun WebSessionRow(session: WebSession, divider: Boolean, onClick: () -> Unit) {
+    val flagged = session.attributes.filterValues { it == "true" }.keys.firstOrNull()
+    ListRow(
+        title = session.displayTitle,
+        subtitle = session.loadedUrl,
+        leading = { IconTile(Symbol.Public, ToneKind.Blue) },
+        trailing = {
+            if (flagged != null) {
+                Tag(flagged, BugeyeTheme.colors.tagYellow)
+            } else {
+                BugeyeText(
+                    webTimeFormat.format(Date(session.timestampMillis)),
+                    BugeyeType.supporting.tnum,
+                    color = WebOnSurfaceMuted,
+                )
             }
-        }
-        VGap.H4()
-        CaptionText(
-            text = session.loadedUrl,
-            color = WebOnSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        VGap.H4()
-        CaptionText(
-            text = "${webTimeFormat.format(Date(session.timestampMillis))}  ·  " +
-                "${counted(session.localStorage.size, "storage write")}  ·  " +
-                counted(session.pageLoads, "page load"),
-            color = WebOnSurfaceMuted,
-        )
-    }
+        },
+        chevron = false,
+        divider = divider,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -187,71 +191,85 @@ internal fun WebVisitDetailScreen(sessionId: String) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TitleText(
-                text = session.displayTitle,
-                color = WebOnSurface,
-                modifier = Modifier.weight(1f),
-            )
-            WebActionButton("Copy JSON") { copy("Session JSON", session.toShareableJson(masked = true)) }
-            WebActionButton("Copy unmasked") {
-                copy("Unmasked session JSON", session.toShareableJson(masked = false))
+        Card(padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BugeyeText(session.displayTitle, BugeyeType.titleLarge)
+                    BugeyeText(
+                        webDateFormat.format(Date(session.timestampMillis)),
+                        BugeyeType.supporting.tnum,
+                        color = WebOnSurfaceMuted,
+                    )
+                }
+                OverflowMenu(
+                    items = listOf(
+                        MenuItem("Copy JSON", {
+                            copy("Session JSON", session.toShareableJson(masked = true))
+                        }, Symbol.ContentCopy),
+                        MenuItem(
+                            "Copy unmasked",
+                            { copy("Unmasked session JSON", session.toShareableJson(masked = false)) },
+                            Symbol.ContentCopy,
+                            destructive = true,
+                        ),
+                    ),
+                    symbol = Symbol.IosShare,
+                    description = "Copy session",
+                )
             }
         }
-        VGap.H4()
-        CaptionText(
-            text = webDateFormat.format(Date(session.timestampMillis)),
-            color = WebOnSurfaceMuted,
-        )
 
         WebSection(
             title = "Loaded URL",
             action = { WebActionButton("Copy") { copy("URL", Redactor.maskUrl(session.loadedUrl)) } },
         ) {
-            CaptionText(text = session.loadedUrl, color = WebOnSurface)
+            BugeyeText(session.loadedUrl, BugeyeType.mono, overflow = TextOverflow.Visible)
             if (session.requestedUrl != session.loadedUrl) {
-                VGap.H8()
-                CaptionText(text = "Before the host appended its own params:", color = WebOnSurfaceMuted)
+                VGap.H12()
+                BugeyeText("Before the host appended its own params:", BugeyeType.supporting, color = WebOnSurfaceMuted)
                 VGap.H4()
-                CaptionText(text = session.requestedUrl, color = WebOnSurfaceMuted)
+                BugeyeText(
+                    session.requestedUrl,
+                    BugeyeType.mono,
+                    color = WebOnSurfaceMuted,
+                    overflow = TextOverflow.Visible,
+                )
             }
         }
 
         val queryParams = remember(session.loadedUrl) { session.loadedUrl.queryParams() }
         if (queryParams.isNotEmpty()) {
             WebSection("Query params (${queryParams.size})") {
-                queryParams.forEach { (key, value) -> WebKeyValue(key, value) }
+                queryParams.forEach { (key, value) -> InfoRow(key, value) }
             }
         }
 
         if (session.attributes.isNotEmpty()) {
             WebSection("Attributes") {
-                session.attributes.forEach { (key, value) -> WebKeyValue(key, value) }
+                session.attributes.forEach { (key, value) -> InfoRow(key, value) }
             }
         }
 
         // Shown for debugging, but no Copy button: the token never leaves the screen unmasked.
         WebSection(title = "Auth token") {
             if (session.authToken.isBlank()) {
-                CaptionText(text = "None passed", color = WebOnSurfaceMuted)
+                BugeyeText("None passed", BugeyeType.supporting, color = WebOnSurfaceMuted)
             } else {
-                CaptionText(
-                    text = "Handed to the page by the host app.",
-                    color = WebOnSurfaceMuted,
-                )
+                BugeyeText("Handed to the page by the host app.", BugeyeType.supporting, color = WebOnSurfaceMuted)
                 VGap.H8()
-                CaptionText(text = session.authToken, color = WebOnSurface)
+                BugeyeText(session.authToken, BugeyeType.mono, overflow = TextOverflow.Visible)
             }
         }
 
         WebSection("Local storage (${session.localStorage.size})") {
             if (session.localStorage.isEmpty()) {
-                CaptionText(text = "Nothing was injected.", color = WebOnSurfaceMuted)
+                BugeyeText("Nothing was injected.", BugeyeType.supporting, color = WebOnSurfaceMuted)
             } else {
                 session.localStorage.forEachIndexed { index, entry ->
-                    if (index > 0) VGap.H12()
+                    if (index > 0) Divider(modifier = Modifier.padding(vertical = 12.dp))
                     WebStorageEntry(entry) { copy(entry.label, Redactor.maskStorageValue(entry.text, entry.key)) }
                 }
             }
@@ -259,131 +277,81 @@ internal fun WebVisitDetailScreen(sessionId: String) {
 
         WebSection("Navigation trail (${counted(session.pageLoads, "page load")})") {
             if (session.navigations.isEmpty()) {
-                CaptionText(text = "The page never reported a navigation.", color = WebOnSurfaceMuted)
+                BugeyeText("The page never reported a navigation.", BugeyeType.supporting, color = WebOnSurfaceMuted)
             } else {
                 session.navigationsForDisplay().forEach { navigation ->
-                    Row(modifier = Modifier.padding(vertical = 3.dp)) {
-                        CaptionText(
-                            text = navigation.phase.label,
-                            color = navigation.phase.color(),
-                            modifier = Modifier.weight(0.28f),
-                        )
-                        Column(modifier = Modifier.weight(0.72f)) {
-                            CaptionText(text = navigation.url, color = WebOnSurface)
-                            CaptionText(
-                                text = webTimeFormat.format(Date(navigation.timestampMillis)),
+                    Column(
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BugeyeText(
+                                navigation.phase.label,
+                                BugeyeType.supportingStrong,
+                                color = navigation.phase.color(),
+                            )
+                            BugeyeText(
+                                webTimeFormat.format(Date(navigation.timestampMillis)),
+                                BugeyeType.supporting.tnum,
                                 color = WebOnSurfaceMuted,
                             )
                         }
+                        BugeyeText(navigation.url, BugeyeType.mono, overflow = TextOverflow.Visible)
                     }
                 }
             }
         }
-        VGap.H24()
     }
 }
 
 @Composable
 private fun WebStorageEntry(entry: WebSession.StorageWrite, onCopy: () -> Unit) {
     val pretty = remember(entry.value) { entry.text.prettyJsonOrRaw() }
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LabelText(
-                text = entry.label,
-                color = if (entry.op == StorageOp.CLEAR) WebWarning else WebAccent,
-                modifier = Modifier.weight(1f),
-            )
-            CaptionText(
-                text = webTimeFormat.format(Date(entry.timestampMillis)),
-                color = WebOnSurfaceMuted,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                BugeyeText(
+                    entry.label,
+                    BugeyeType.bodyStrong,
+                    color = if (entry.op ==
+                        StorageOp.CLEAR
+                    ) {
+                        WebWarning
+                    } else {
+                        WebOnSurface
+                    },
+                )
+                BugeyeText(
+                    webTimeFormat.format(Date(entry.timestampMillis)),
+                    BugeyeType.supporting.tnum,
+                    color = WebOnSurfaceMuted,
+                )
+            }
             WebActionButton("Copy", onCopy)
         }
-        CaptionText(text = highlightJson(pretty), color = WebOnSurface)
+        BugeyeText(highlightJson(pretty), BugeyeType.mono, overflow = TextOverflow.Visible)
     }
-}
-
-@Composable
-private fun WebSearchField(query: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onChange,
-        singleLine = true,
-        shape = SearchBarShape,
-        placeholder = { CaptionText(text = "Search url, title or storage", color = WebOnSurfaceMuted) },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = WebOnSurface,
-            unfocusedTextColor = WebOnSurface,
-            cursorColor = BugeyeTheme.colors.accentText,
-            focusedBorderColor = BugeyeTheme.colors.accentText,
-            unfocusedBorderColor = BugeyeTheme.colors.border,
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    )
 }
 
 @Composable
 private fun WebSection(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    VGap.H16()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SubtitleText(text = title, color = WebAccent, modifier = Modifier.weight(1f))
-        action?.invoke()
-    }
-    VGap.H8()
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = WebCard,
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) { content() }
-    }
-}
-
-@Composable
-private fun WebBadge(text: String, color: Color) {
-    Surface(shape = RoundedCornerShape(6.dp), color = WebCard) {
-        CaptionText(
-            text = text,
-            color = color,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader(title = title, trailing = action)
+        Card { content() }
     }
 }
 
 @Composable
 private fun WebActionButton(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
-        CaptionText(text = text, color = WebAccent)
-    }
-}
-
-@Composable
-private fun WebKeyValue(key: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
-    ) {
-        CaptionText(text = key, color = WebOnSurfaceMuted, modifier = Modifier.weight(0.4f))
-        CaptionText(text = value, color = WebOnSurface, modifier = Modifier.weight(0.6f))
-    }
+    BugeyeButton(text, onClick, style = ButtonStyle.Ghost, size = ButtonSize.Small)
 }
 
 @Composable
 private fun WebEmptyState(title: String, detail: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        TitleText(text = title, color = WebOnSurface)
-        VGap.H8()
-        BodyText(text = detail, color = WebOnSurfaceMuted)
-    }
+    EmptyState(Symbol.Public, title, detail)
 }
 
 /** Pretty-prints JSON values and leaves bare strings like `"1"` untouched. */

@@ -109,5 +109,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the Performance badge counts freezes of 700 ms or more and abnormal exits. Shorter freezes are still listed, marked "short".
 - Android: a freeze's detail is titled "Freeze", and its name skips compiler-generated lambda frames, so `MainActivityKt.runBusyWork` replaces `ComposableSingletons$MainActivityKt.lambda_…`.
 - Android: status colours follow the class of the code (2xx green, 3xx muted, 4xx amber, 5xx and transport failures red), the same in the list and the call detail.
+- Android: an empty body says "No body" instead of showing Copy and "Find in body" controls that do nothing.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

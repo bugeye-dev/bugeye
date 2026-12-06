@@ -65,6 +65,11 @@ internal fun PayloadViewer(
         return
     }
 
+    if (raw.isEmpty()) {
+        CaptionText(text = "No body", color = OnSurfaceMutedColor)
+        return
+    }
+
     when (body) {
         is BodyCapture.Truncated ->
             CaptionText(

@@ -2,6 +2,7 @@ package dev.bugeye.runtime.connectivity
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -92,29 +94,66 @@ internal fun ConnectivityScreen() {
     val finished = state.attempts.isNotEmpty() && !state.running
     val environment = remember(network) { listOf(deviceLine()) + network.reportLines() }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-    ) {
-        item {
-            CaptionText(
-                text = "Test the connection to a host from this device, on this network",
-                color = BugeyeTheme.textSecondary,
-            )
-            VGap.H16()
-            NetworkCard(network)
-            VGap.H16()
-            TargetField(target, hosts, enabled = !state.running) { target = it }
-            CaptionText(
-                text = host ?: "Enter a host such as example.com",
-                color = if (host == null) BugeyeTheme.error else BugeyeTheme.textSecondary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            PillTabRow(
-                tabs = ATTEMPT_CHOICES.map { "$it per test" },
-                selectedIndex = attemptChoice,
-                onSelect = { if (!state.running) attemptChoice = it },
-            )
+    // Results belong to the host that was run; once the field moves on they are dimmed, not trusted.
+    val stale = state.attempts.isNotEmpty() && !state.running && state.host != host
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            item {
+                CaptionText(
+                    text = "Test the connection to a host from this device, on this network",
+                    color = BugeyeTheme.textSecondary,
+                )
+                VGap.H16()
+                NetworkCard(network)
+                VGap.H16()
+                TargetField(target, hosts, enabled = !state.running) { target = it }
+                val typed = target.trim()
+                if (host == null || host != typed) {
+                    CaptionText(
+                        text = host ?: "Enter a host such as example.com",
+                        color = if (host == null) BugeyeTheme.error else BugeyeTheme.textSecondary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                PillTabRow(
+                    tabs = ATTEMPT_CHOICES.map { "$it per test" },
+                    selectedIndex = attemptChoice,
+                    horizontalPadding = 0.dp,
+                    onSelect = { if (!state.running) attemptChoice = it },
+                )
+                if (stale) {
+                    CaptionText(
+                        text = "These results are for ${state.host}. Run again for ${host ?: "the new host"}.",
+                        color = BugeyeTheme.warning,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                VGap.H12()
+                Column(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f)) {
+                    if (state.attempts.isNotEmpty()) SummaryCard(state)
+                }
+            }
+            if (state.attempts.isNotEmpty()) {
+                item {
+                    VGap.H16()
+                    SubtitleText(
+                        text = "Attempts",
+                        color = BugeyeTheme.textPrimary,
+                        modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f),
+                    )
+                    VGap.H8()
+                }
+                items(state.attempts, key = { it.index }) {
+                    Column(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f)) { AttemptRow(it) }
+                }
+            }
+        }
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            CaptionText(text = if (stale) "Idle" else state.status, color = BugeyeTheme.textSecondary)
             Controls(
                 running = state.running,
                 canRun = host != null,
@@ -123,22 +162,11 @@ internal fun ConnectivityScreen() {
                 onCancel = runner::cancel,
                 reportText = { ProbeReport.text(state, environment) },
             )
-            VGap.H8()
-            CaptionText(text = state.status, color = BugeyeTheme.textSecondary)
-            VGap.H12()
-            if (state.attempts.isNotEmpty()) SummaryCard(state)
-        }
-        if (state.attempts.isNotEmpty()) {
-            item {
-                VGap.H16()
-                SubtitleText(text = "Attempts", color = BugeyeTheme.textPrimary)
-                VGap.H8()
-            }
-            items(state.attempts, key = { it.index }) { AttemptRow(it) }
-            item { VGap.H24() }
         }
     }
 }
+
+private const val STALE_ALPHA = 0.4f
 
 @Composable
 private fun NetworkCard(network: NetworkSnapshot) {
@@ -195,7 +223,7 @@ private fun Controls(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -292,7 +320,13 @@ private fun AttemptRow(attempt: ProbeAttempt) {
             color = if (attempt.ok) BugeyeTheme.textSecondary else BugeyeTheme.error,
         )
         if (attempt.error != null && attempt.detail.isNotEmpty()) {
-            CaptionText(text = attempt.detail, color = BugeyeTheme.textSecondary)
+            var open by remember(attempt.index) { mutableStateOf(false) }
+            CaptionText(
+                text = if (open) "Hide details" else "Details",
+                color = BugeyeTheme.accent,
+                modifier = Modifier.clickable { open = !open }.padding(vertical = 2.dp),
+            )
+            if (open) CaptionText(text = attempt.detail, color = BugeyeTheme.textSecondary)
         }
     }
 }

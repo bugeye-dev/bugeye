@@ -28,6 +28,7 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.compose) apply false
     alias(libs.plugins.maven.publish) apply false
+    alias(libs.plugins.roborazzi) apply false
     // Build-time only: renders KDoc into each javadoc jar.
     alias(libs.plugins.dokka) apply false
     alias(libs.plugins.binary.compatibility.validator)

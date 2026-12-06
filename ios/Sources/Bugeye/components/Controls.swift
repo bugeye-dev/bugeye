@@ -111,7 +111,11 @@ struct Chip: View {
     var symbol: String?
     let selected: Bool
     var identifier: String?
+    /// With a namespace, the selected look is one shape that glides from chip to chip.
+    var glide: Namespace.ID?
     let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
@@ -126,15 +130,27 @@ struct Chip: View {
             .font(.bugeye(.supportingStrong))
             .foregroundColor(selected ? BugeyeTheme.accentText : BugeyeTheme.textPrimary)
             .padding(.horizontal, 17).frame(height: 34)
-            .background(selected ? BugeyeTheme.accentSubtle : BugeyeTheme.surface, in: Capsule())
-            .overlay(
-                Capsule().stroke(selected ? BugeyeTheme.accentText : BugeyeTheme.border, lineWidth: selected ? 1.5 : 1)
-            )
-            .animation(Motion.ease(), value: selected)
+            .background { backdrop }
+            .animation(Motion.effects, value: selected)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+extension Chip {
+    @ViewBuilder
+    fileprivate var backdrop: some View {
+        ZStack {
+            Capsule().fill(BugeyeTheme.surface)
+            Capsule().stroke(BugeyeTheme.border, lineWidth: 1)
+            if selected {
+                let look = Capsule().fill(BugeyeTheme.accentSubtle)
+                    .overlay(Capsule().stroke(BugeyeTheme.accentText, lineWidth: 1.5))
+                if let glide { look.matchedGeometryEffect(id: "chip", in: glide) } else { look }
+            }
+        }
     }
 }
 
@@ -147,15 +163,20 @@ struct FilterChips<Value: Hashable>: View {
 
     let items: [Item]
     @Binding var selection: Value
+    @Namespace private var glide
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Space.s8) {
                 ForEach(items.indices, id: \.self) { index in
                     Chip(
-                        title: items[index].title, count: items[index].count, selected: items[index].value == selection
+                        title: items[index].title, count: items[index].count, selected: items[index].value == selection,
+                        glide: glide
                     ) {
-                        selection = items[index].value
+                        withAnimation(Motion.respecting(reduceMotion, Motion.spatial)) {
+                            selection = items[index].value
+                        }
                     }
                 }
             }
@@ -184,7 +205,7 @@ struct Pills<Value: Hashable>: View {
                 let on = item.value == selection
                 Button {
                     Haptics.tick()
-                    withAnimation(reduceMotion ? .easeOut(duration: Motion.fast) : Motion.ease(Motion.base)) {
+                    withAnimation(Motion.respecting(reduceMotion, Motion.spatial)) {
                         selection = item.value
                     }
                 } label: {

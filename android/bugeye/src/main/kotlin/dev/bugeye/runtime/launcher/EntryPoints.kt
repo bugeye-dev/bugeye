@@ -44,8 +44,11 @@ internal class EntryPoints(private val application: Application, onBackground: (
             if (!registered) {
                 registered = true
                 application.registerActivityLifecycleCallbacks(this)
+                controller.apply(initial)
+                EarlyLifecycle.handOver(controller)
+            } else {
+                controller.apply(initial)
             }
-            controller.apply(initial)
         }
     }
 

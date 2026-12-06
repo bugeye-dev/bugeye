@@ -107,10 +107,12 @@ A colour from step 2 is skipped for teal when:
 - its HSL hue is within 22° of success `#6BD98D`, warning `#E8C468` or error `#E87A7A`, so the accent never looks like a status.
 
 Then, whatever the source:
-- **Legibility:** if the colour has less than 4.5:1 contrast on `surfaceRaised` `#23232E`, raise its OKLCH lightness, keeping hue and chroma, until it reaches 4.5:1.
+- **Legibility:** if the colour has less than 4.5:1 contrast on `surfaceRaised` `#23232E`, raise its OKLCH lightness, keeping hue and chroma, until it reaches 4.5:1. Lightness goes up in steps of 0.01 and the first step that reaches 4.5:1 once rounded to 8-bit sRGB wins. If a step leaves the sRGB gamut, reduce chroma just enough to fit (largest in-gamut chroma at that hue and lightness).
 - **Text on the accent:** black or white, whichever has more contrast.
 
 A colour set in step 1 is the developer's explicit choice and is only adjusted for legibility.
+
+`spec/fixtures/accent/vectors.json` holds shared cases (`source`, `input`, `expected`) and `spec/tools/accent.py` is the reference; both platforms pass every case.
 
 **Body capture** (`body-capture`): `{state, text?, encoding? (utf8|base64, default utf8), byteCount?, reason?}`.
 

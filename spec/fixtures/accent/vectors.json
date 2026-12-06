@@ -1,0 +1,352 @@
+[
+ {
+  "name": "teal as config",
+  "source": "config",
+  "input": "#2DD4BF",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "no colour at all",
+  "source": "none",
+  "input": null,
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "host teal kept",
+  "source": "host",
+  "input": "#2DD4BF",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "Material purple, too dark, lifted",
+  "source": "host",
+  "input": "#6200EE",
+  "expected": {
+   "accent": "#8A76FF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "Material purple set in config, lifted",
+  "source": "config",
+  "input": "#6200EE",
+  "expected": {
+   "accent": "#8A76FF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "deep violet, lifted",
+  "source": "host",
+  "input": "#5E35B1",
+  "expected": {
+   "accent": "#9675F5",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "electric violet, already light enough",
+  "source": "host",
+  "input": "#7C4DFF",
+  "expected": {
+   "accent": "#9077FF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "navy, lifted",
+  "source": "host",
+  "input": "#0A1F44",
+  "expected": {
+   "accent": "#718CB9",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "black in config, lifted to grey",
+  "source": "config",
+  "input": "#000000",
+  "expected": {
+   "accent": "#8C8C8C",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "white in config, unchanged",
+  "source": "config",
+  "input": "#FFFFFF",
+  "expected": {
+   "accent": "#FFFFFF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "black from host, grey fallback",
+  "source": "host",
+  "input": "#000000",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "white from host, grey fallback",
+  "source": "host",
+  "input": "#FFFFFF",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "mid grey from host, fallback",
+  "source": "host",
+  "input": "#808080",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "mid grey in config, lifted",
+  "source": "config",
+  "input": "#808080",
+  "expected": {
+   "accent": "#8C8C8C",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "tinted grey from host, fallback",
+  "source": "host",
+  "input": "#6B7280",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "slate just above the chroma floor, lifted",
+  "source": "host",
+  "input": "#5B6B8C",
+  "expected": {
+   "accent": "#7B8CAE",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "iOS system blue",
+  "source": "host",
+  "input": "#007AFF",
+  "expected": {
+   "accent": "#338AFF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "Google blue",
+  "source": "host",
+  "input": "#4285F4",
+  "expected": {
+   "accent": "#4588F7",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "pure blue, out of gamut when lifted",
+  "source": "host",
+  "input": "#0000FF",
+  "expected": {
+   "accent": "#4F85FF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "brand red from host, fallback",
+  "source": "host",
+  "input": "#D32F2F",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "brand red in config, kept and lifted",
+  "source": "config",
+  "input": "#D32F2F",
+  "expected": {
+   "accent": "#F4514A",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "orange from host, fallback",
+  "source": "host",
+  "input": "#FB923C",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "orange in config, kept",
+  "source": "config",
+  "input": "#FB923C",
+  "expected": {
+   "accent": "#FB923C",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "brand green from host, fallback",
+  "source": "host",
+  "input": "#1DB954",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "brand green in config, kept",
+  "source": "config",
+  "input": "#1DB954",
+  "expected": {
+   "accent": "#1DB954",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "amber from host, fallback",
+  "source": "host",
+  "input": "#FFC107",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "indigo, lifted",
+  "source": "host",
+  "input": "#3F51B5",
+  "expected": {
+   "accent": "#6D85EE",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "pink, too close to error, fallback",
+  "source": "host",
+  "input": "#E91E63",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "raspberry, lifted",
+  "source": "host",
+  "input": "#C2185B",
+  "expected": {
+   "accent": "#F14E80",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "hot pink, kept",
+  "source": "host",
+  "input": "#FF69B4",
+  "expected": {
+   "accent": "#FF69B4",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "yellow from host, fallback",
+  "source": "host",
+  "input": "#FFEB3B",
+  "expected": {
+   "accent": "#2DD4BF",
+   "onAccent": "#000000",
+   "usedFallback": true
+  }
+ },
+ {
+  "name": "lime, kept",
+  "source": "host",
+  "input": "#8BC34A",
+  "expected": {
+   "accent": "#8BC34A",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "cyan, kept",
+  "source": "host",
+  "input": "#00BCD4",
+  "expected": {
+   "accent": "#00BCD4",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "magenta, kept",
+  "source": "host",
+  "input": "#FF00FF",
+  "expected": {
+   "accent": "#FF00FF",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ },
+ {
+  "name": "purple, lifted",
+  "source": "host",
+  "input": "#9C27B0",
+  "expected": {
+   "accent": "#CD5CE2",
+   "onAccent": "#000000",
+   "usedFallback": false
+  }
+ }
+]

@@ -9,6 +9,8 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
 SPEC = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import accent  # noqa: E402
 SCHEMAS = {}
 resources = []
 for p in sorted((SPEC / "schemas").glob("*.schema.json")):
@@ -229,6 +231,19 @@ def check_documents(directory):
     return 1 if bad else 0
 
 
+def check_accent_vectors():
+    path = SPEC / "fixtures" / "accent" / "vectors.json"
+    cases = json.loads(path.read_text(encoding="utf-8"))
+    bad = 0
+    for case in cases:
+        got = accent.resolve(case["source"], case["input"])
+        want = (case["expected"]["accent"], case["expected"]["onAccent"], case["expected"]["usedFallback"])
+        if got != want:
+            bad += 1
+            print(f"FAIL accent vector '{case['name']}': reference gives {got}, file says {want}")
+    return len(cases), bad
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--documents":
         return check_documents(sys.argv[2])
@@ -262,7 +277,12 @@ def main():
         except json.JSONDecodeError as e:
             bad += 1
             print(f"FAIL redaction vector not JSON {path.name}: {e}")
-    print(f"{n_valid} valid, {n_invalid} invalid, {n_red} redaction files checked; {bad} problem(s)")
+    n_accent, accent_bad = check_accent_vectors()
+    bad += accent_bad
+    print(
+        f"{n_valid} valid, {n_invalid} invalid, {n_red} redaction files, "
+        f"{n_accent} accent vectors checked; {bad} problem(s)"
+    )
     return 1 if bad else 0
 
 

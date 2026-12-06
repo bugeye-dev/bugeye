@@ -1,7 +1,7 @@
 package dev.bugeye.runtime.repeats
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +19,7 @@ import dev.bugeye.runtime.core.formatDuration
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.DisclosureChevron
 import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.Icon
 import dev.bugeye.runtime.theme.IconTile
@@ -27,6 +28,7 @@ import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tag
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.Unfold
 import dev.bugeye.runtime.theme.tnum
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,7 +63,7 @@ private fun RepeatGroupCard(group: RepeatCallGroup, onSelect: (Long) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val colors = BugeyeTheme.colors
 
-    ListCard(modifier = Modifier.animateContentSize()) {
+    ListCard {
         ListRow(
             title = group.path,
             subtitle = group.method + " · " + counted(group.calls.size, "call"),
@@ -69,27 +71,29 @@ private fun RepeatGroupCard(group: RepeatCallGroup, onSelect: (Long) -> Unit) {
                 if (group.isBurst) Tag("Burst", colors.tagYellow) else IconTile(Symbol.Repeat, ToneKind.Amber)
             },
             trailing = {
-                Icon(if (expanded) Symbol.ExpandMore else Symbol.ChevronRight, colors.textTertiary, size = 17.dp)
+                DisclosureChevron(expanded, colors.textTertiary)
             },
             chevron = false,
             divider = expanded,
             onClick = { expanded = !expanded },
         )
-        if (expanded) {
-            group.calls.forEachIndexed { i, call ->
-                ListRow(
-                    title = timeFormat.format(Date(call.startedAtMillis)),
-                    trailing = {
-                        BugeyeText(
-                            formatDuration(call.durationMillis),
-                            BugeyeType.supporting.tnum,
-                            color = colors.textSecondary,
-                        )
-                    },
-                    chevron = false,
-                    divider = i < group.calls.lastIndex,
-                    onClick = { onSelect(call.id) },
-                )
+        Unfold(expanded, group.calls.size) {
+            Column {
+                group.calls.forEachIndexed { i, call ->
+                    ListRow(
+                        title = timeFormat.format(Date(call.startedAtMillis)),
+                        trailing = {
+                            BugeyeText(
+                                formatDuration(call.durationMillis),
+                                BugeyeType.supporting.tnum,
+                                color = colors.textSecondary,
+                            )
+                        },
+                        chevron = false,
+                        divider = i < group.calls.lastIndex,
+                        onClick = { onSelect(call.id) },
+                    )
+                }
             }
         }
     }

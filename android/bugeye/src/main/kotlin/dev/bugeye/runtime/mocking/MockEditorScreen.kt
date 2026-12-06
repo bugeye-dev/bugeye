@@ -77,6 +77,7 @@ import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.ButtonStyle
 import dev.bugeye.runtime.theme.Callout
 import dev.bugeye.runtime.theme.Chip
+import dev.bugeye.runtime.theme.DisclosureChevron
 import dev.bugeye.runtime.theme.Divider
 import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.FooterBar
@@ -456,7 +457,7 @@ private fun Disclosure(title: String, badge: String?, expanded: Boolean, onToggl
     ) {
         BugeyeText(title, BugeyeType.bodyStrong, modifier = Modifier.weight(1f))
         if (badge != null) Tag(badge, colors.tagAccent)
-        Icon(if (expanded) Symbol.ExpandMore else Symbol.ChevronRight, colors.textTertiary, size = 17.dp)
+        DisclosureChevron(expanded, colors.textTertiary)
     }
 }
 

@@ -49,6 +49,7 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.Callout
 import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.DisclosureChevron
 import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.Icon
 import dev.bugeye.runtime.theme.IconTile
@@ -57,6 +58,7 @@ import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.SectionHeader
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.Unfold
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.theme.tnum
 import java.text.SimpleDateFormat
@@ -279,17 +281,15 @@ private fun RecordSection(
                 ListRow(
                     title = "$foldedTitle (${folded.size})",
                     trailing = {
-                        Icon(
-                            if (foldedOpen) Symbol.ExpandMore else Symbol.ChevronRight,
-                            colors.textTertiary,
-                            size = 17.dp,
-                        )
+                        DisclosureChevron(foldedOpen, colors.textTertiary)
                     },
                     chevron = false,
                     divider = foldedOpen,
                     onClick = { foldedOpen = !foldedOpen },
                 )
-                if (foldedOpen) RecordRows(folded, detail, dateFormat, muted = true, onSelect)
+                Unfold(foldedOpen, folded.size) {
+                    Column { RecordRows(folded, detail, dateFormat, muted = true, onSelect) }
+                }
             }
         }
         if (records.size > MAX_ROWS) {

@@ -225,6 +225,15 @@ Storage: Android records the writes the host makes through `setLocalStorageTrack
 
 Android's `LocalStorageEntry` with key `"localStorage.clear()"` becomes `{op: "clear", timestamp}` (no key, no value).
 
+### Performance health badge
+Not stored data, but both platforms show the same badge on the Performance card of the hub.
+
+- **Counts:** `abnormalExit` records, and `hang` records of 700 ms or more (`details["duration-ms"]`; a hang with no readable duration counts). Handled errors, uncaught exceptions and shorter freezes are never counted.
+- **Recording:** a hang of 250 ms or more is recorded, so freezes under 700 ms stay in the list without raising the badge.
+- **Since last viewed:** only records newer than the time the Performance screen was last opened count. The time is saved when the screen opens and when it closes, and never moves back. On a fresh install nothing has been seen, so only records that exist count.
+- **Text:** `N new since you last looked`; no badge when N is 0.
+- **Debugger:** no hang is recorded while a debugger is attached, since a breakpoint pause is not a freeze. An exit of a run that had a debugger attached is not recorded as an abnormal exit either, where the platform can tell (iOS).
+
 ### launch-stats
 `{format, version, samples: [{metric, name?, durationMs, timestamp, prewarmed?}]}`; flat list ordered oldest first. `metric`: `coldStart`, `warmStart`, `hotStart`, `fullyDrawn`, `milestone`; `name` is required for `milestone`. Platforms keep the newest 11 samples per metric (per `name` for milestones).
 

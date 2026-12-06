@@ -8,15 +8,30 @@
 
 /* Begin PBXBuildFile section */
 		0C71D363EF785A807FBDE501 /* BugeyeExampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */; };
+		2027AECE98311A4498F402CA /* ExampleUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE20BB02360683641825661 /* ExampleUITestCase.swift */; };
+		5BA15C796FD0749C2650B2B2 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */; };
 		5DB9274AB4CA464BAA07488A /* Bugeye in Frameworks */ = {isa = PBXBuildFile; productRef = D1402E0DEC36F86BC9413AEE /* Bugeye */; };
 		6F274C69EA33EF5690014EF3 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B898373B9F566AA537A3865 /* ContentView.swift */; };
 		F3C2F4BB5997AE71BC9941AB /* WebScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DFB9058AEB485BEB744FD76 /* WebScreen.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		97BAD06928F6A77015FF366E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B19FF7B1C7269528FD730870 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 88A9E59C5B6189A657A4B0FA;
+			remoteInfo = BugeyeExample;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		1EE20BB02360683641825661 /* ExampleUITestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExampleUITestCase.swift; sourceTree = "<group>"; };
 		3DFB9058AEB485BEB744FD76 /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebScreen.swift; sourceTree = "<group>"; };
+		566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
+		63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BugeyeExampleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7AB173E8ADBA51134F52A65E /* qa-ios-wt */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "qa-ios-wt"; path = ../..; sourceTree = SOURCE_ROOT; };
 		9B898373B9F566AA537A3865 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		B01CB4734C3D63E8EFECB70B /* agent-a35430869034a3bce */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "agent-a35430869034a3bce"; path = ../..; sourceTree = SOURCE_ROOT; };
 		B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugeyeExampleApp.swift; sourceTree = "<group>"; };
 		D085A6B84143C336ABFE003A /* BugeyeExample.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BugeyeExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -33,10 +48,20 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		1184A3E724EDA0E08F0A8D9B /* BugeyeExampleUITests */ = {
+			isa = PBXGroup;
+			children = (
+				1EE20BB02360683641825661 /* ExampleUITestCase.swift */,
+				566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */,
+			);
+			path = BugeyeExampleUITests;
+			sourceTree = "<group>";
+		};
 		16F884167EE081301B13E3D2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				D085A6B84143C336ABFE003A /* BugeyeExample.app */,
+				63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -44,7 +69,7 @@
 		6274CBAF1425243B6023E28B /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				B01CB4734C3D63E8EFECB70B /* agent-a35430869034a3bce */,
+				7AB173E8ADBA51134F52A65E /* qa-ios-wt */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -63,6 +88,7 @@
 			isa = PBXGroup;
 			children = (
 				CC6A3568D16EB1ECE444804E /* BugeyeExample */,
+				1184A3E724EDA0E08F0A8D9B /* BugeyeExampleUITests */,
 				6274CBAF1425243B6023E28B /* Packages */,
 				16F884167EE081301B13E3D2 /* Products */,
 			);
@@ -71,6 +97,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		2C3D7B3585ADE9AE809DFB3D /* BugeyeExampleUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 516F112ABBC4EDDC0D87F287 /* Build configuration list for PBXNativeTarget "BugeyeExampleUITests" */;
+			buildPhases = (
+				BF675FBDE5D627E16494F953 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F6F72B20F55E652A62E21488 /* PBXTargetDependency */,
+			);
+			name = BugeyeExampleUITests;
+			packageProductDependencies = (
+			);
+			productName = BugeyeExampleUITests;
+			productReference = 63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		88A9E59C5B6189A657A4B0FA /* BugeyeExample */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A03BD076A267D199B6E7F382 /* Build configuration list for PBXNativeTarget "BugeyeExample" */;
@@ -99,6 +143,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					2C3D7B3585ADE9AE809DFB3D = {
+						TestTargetID = 88A9E59C5B6189A657A4B0FA;
+					};
 				};
 			};
 			buildConfigurationList = 946F8381788C24DBB550A2FA /* Build configuration list for PBXProject "BugeyeExample" */;
@@ -119,11 +166,21 @@
 			projectRoot = "";
 			targets = (
 				88A9E59C5B6189A657A4B0FA /* BugeyeExample */,
+				2C3D7B3585ADE9AE809DFB3D /* BugeyeExampleUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXSourcesBuildPhase section */
+		BF675FBDE5D627E16494F953 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2027AECE98311A4498F402CA /* ExampleUITestCase.swift in Sources */,
+				5BA15C796FD0749C2650B2B2 /* SmokeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CCDD27CAB91C290B04C285E1 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -136,7 +193,33 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		F6F72B20F55E652A62E21488 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 88A9E59C5B6189A657A4B0FA /* BugeyeExample */;
+			targetProxy = 97BAD06928F6A77015FF366E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		32D47893B6DD4FACBD4FAEFB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.bugeye.example.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BugeyeExample;
+			};
+			name = Debug;
+		};
 		523E8D8147530123C5EA0CE1 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -302,9 +385,36 @@
 			};
 			name = Release;
 		};
+		7FBABBDA8AF62EFC48FB5001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.bugeye.example.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = BugeyeExample;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		516F112ABBC4EDDC0D87F287 /* Build configuration list for PBXNativeTarget "BugeyeExampleUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				32D47893B6DD4FACBD4FAEFB /* Debug */,
+				7FBABBDA8AF62EFC48FB5001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		946F8381788C24DBB550A2FA /* Build configuration list for PBXProject "BugeyeExample" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

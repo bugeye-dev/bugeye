@@ -160,6 +160,7 @@ struct TrafficListView: View {
                     selected = SelectedExchange(id: transaction.id)
                 } label: {
                     ExchangeRow(transaction: transaction)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

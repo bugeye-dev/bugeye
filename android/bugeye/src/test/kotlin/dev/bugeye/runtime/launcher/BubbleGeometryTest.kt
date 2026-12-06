@@ -79,4 +79,28 @@ class BubbleGeometryTest {
         assertEquals(900f to 1750f, BubbleGeometry.clamp(2000f, 4000f, area, size))
         assertEquals(300f to 400f, BubbleGeometry.clamp(300f, 400f, area, size))
     }
+
+    @Test
+    fun aFlickTowardTheLeftWallLandsLeftEvenWhenReleasedRightOfCentre() {
+        assertTrue(BubbleGeometry.snap(600f, 500f, area, size).onRight)
+        assertFalse(BubbleGeometry.snap(600f, 500f, area, size, vx = -3000f).onRight)
+    }
+
+    @Test
+    fun aFlickTowardTheRightWallLandsRightEvenWhenReleasedLeftOfCentre() {
+        assertFalse(BubbleGeometry.snap(300f, 500f, area, size).onRight)
+        assertTrue(BubbleGeometry.snap(300f, 500f, area, size, vx = 3000f).onRight)
+    }
+
+    @Test
+    fun aGentleDriftDoesNotChangeTheSide() {
+        assertFalse(BubbleGeometry.snap(300f, 500f, area, size, vx = 200f).onRight)
+    }
+
+    @Test
+    fun aVerticalFlingCarriesTheHeightAndIsClamped() {
+        val still = BubbleGeometry.snap(0f, 500f, area, size).yFraction
+        assertTrue(BubbleGeometry.snap(0f, 500f, area, size, vy = 1500f).yFraction > still)
+        assertEquals(1f, BubbleGeometry.snap(0f, 500f, area, size, vy = 90000f).yFraction, 0f)
+    }
 }

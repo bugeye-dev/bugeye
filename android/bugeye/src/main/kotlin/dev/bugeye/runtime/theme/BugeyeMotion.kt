@@ -19,6 +19,14 @@ internal object BugeyeMotion {
     const val FADE_OUT = 100
     const val COPIED_HOLD_MS = 1200L
 
+    /** The bubble lifts when picked up. */
+    const val BUBBLE_LIFT_MS = 120L
+    const val BUBBLE_LIFT_SCALE = 1.06f
+
+    /** The bubble's landing is one of the two places allowed to overshoot a little. */
+    const val BUBBLE_SNAP_DAMPING = 0.75f
+    const val BUBBLE_SNAP_STIFFNESS = 400f
+
     /** A live list takes new rows at most this often, about four times a second. */
     const val LIVE_BATCH_MS = 250L
 

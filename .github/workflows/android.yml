@@ -38,6 +38,10 @@ jobs:
         working-directory: android
         run: ./gradlew check :sample:assembleRelease publishToMavenLocal
 
+      - name: Verify screenshots
+        working-directory: android
+        run: ./gradlew :bugeye:verifyRoborazziDebug
+
       - name: Compat check (consumer build against the published artifacts)
         working-directory: android/compat-check
         run: ./gradlew assembleDebug assembleRelease testDebugUnitTest
@@ -50,4 +54,14 @@ jobs:
           path: |
             android/**/build/reports/
             android/**/build/test-results/
+          if-no-files-found: ignore
+
+      - name: Upload screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-diffs
+          path: |
+            android/bugeye/build/outputs/roborazzi/
+            android/bugeye/build/reports/roborazzi/
           if-no-files-found: ignore

@@ -30,13 +30,14 @@ public final class dev/bugeye/Bugeye {
 }
 
 public final class dev/bugeye/BugeyeConfig {
-	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZZLjava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccent ()Ljava/lang/Integer;
 	public final fun getAddAppShortcut ()Z
 	public final fun getBadgeText ()Ljava/lang/String;
 	public final fun getCaptureUncaughtExceptions ()Z
 	public final fun getOpenOnShake ()Z
+	public final fun getProbeHosts ()Ljava/util/List;
 	public final fun getShowBubble ()Z
 	public final fun getShowNotification ()Z
 	public fun hashCode ()I
@@ -51,6 +52,7 @@ public final class dev/bugeye/BugeyeConfig$Builder {
 	public final fun build ()Ldev/bugeye/BugeyeConfig;
 	public final fun captureUncaughtExceptions (Z)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun openOnShake (Z)Ldev/bugeye/BugeyeConfig$Builder;
+	public final fun probeHosts (Ljava/util/List;)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun showBubble (Z)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun showNotification (Z)Ldev/bugeye/BugeyeConfig$Builder;
 }

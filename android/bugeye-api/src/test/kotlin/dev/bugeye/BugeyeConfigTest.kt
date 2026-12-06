@@ -18,6 +18,15 @@ class BugeyeConfigTest {
         assertTrue(config.addAppShortcut)
         assertTrue(config.openOnShake)
         assertTrue(config.showBubble)
+        assertTrue(config.probeHosts.isEmpty())
+    }
+
+    @Test
+    fun probeHostsAreCopiedWhenBuilt() {
+        val hosts = mutableListOf("example.test")
+        val config = BugeyeConfig.Builder().probeHosts(hosts).build()
+        hosts.add("other.test")
+        assertEquals(listOf("example.test"), config.probeHosts)
     }
 
     @Test

@@ -21,4 +21,13 @@ final class MotionSnapshotTests: SnapshotTestCase {
         .background(BugeyeTheme.canvas)
         assertScreen(view, named: "copied", wrapped: false)
     }
+
+    func testNewRowsPill() {
+        let view = VStack {
+            NewRowsPill(count: 3) {}
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(BugeyeTheme.canvas)
+        assertScreen(view, named: "newRowsPill", wrapped: false)
+    }
 }

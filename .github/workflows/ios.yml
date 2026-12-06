@@ -59,18 +59,22 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Test
+        env:
+          SIM_NAME: ${{ steps.sim.outputs.name }}
         run: |
           xcodebuild test \
             -scheme Bugeye \
-            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -destination "platform=iOS Simulator,name=$SIM_NAME" \
             -resultBundlePath "$RUNNER_TEMP/Bugeye.xcresult"
 
       - name: Build the example app
+        env:
+          SIM_NAME: ${{ steps.sim.outputs.name }}
         run: |
           xcodebuild build \
             -project ios/Example/BugeyeExample.xcodeproj \
             -scheme BugeyeExample \
-            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -destination "platform=iOS Simulator,name=$SIM_NAME" \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Upload result bundle

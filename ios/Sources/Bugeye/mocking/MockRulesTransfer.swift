@@ -39,7 +39,7 @@ struct MockImportSummary: Equatable {
     private static let listedLimit = 8
 
     var message: String {
-        var text = added == 1 ? "Imported 1 rule" : "Imported \(added) rules"
+        var text = "Imported \(counted(added, "rule"))"
         if skipped > 0 { text += ", skipped \(skipped) invalid" }
         return text
     }

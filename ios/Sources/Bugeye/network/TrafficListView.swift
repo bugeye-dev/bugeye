@@ -44,7 +44,7 @@ struct TrafficListView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Discards all \(store.transactions.count) calls in the buffer. Mock rules are kept.")
+            Text("Discards all \(counted(store.transactions.count, "call")) in the buffer. Mock rules are kept.")
         }
     }
 
@@ -74,7 +74,7 @@ struct TrafficListView: View {
 
     private var counts: some View {
         Text(
-            "\(filtered.count) of \(store.transactions.count) calls"
+            "\(filtered.count) of \(counted(store.transactions.count, "call"))"
                 + (store.transactions.isEmpty || dynamicTypeSize.isAccessibilitySize ? "" : " · swipe left to mock")
         )
         .font(.bugeye(.caption))
@@ -99,8 +99,10 @@ struct TrafficListView: View {
             Group {
                 if narrowed {
                     Menu {
-                        Button("Export \(filtered.count) filtered calls") { exportHAR(filtered) }
-                        Button("Export all \(store.transactions.count) calls") { exportHAR(store.transactions) }
+                        Button("Export \(counted(filtered.count, "filtered call"))") { exportHAR(filtered) }
+                        Button("Export all \(counted(store.transactions.count, "call"))") {
+                            exportHAR(store.transactions)
+                        }
                     } label: {
                         exportLabel
                     }

@@ -147,3 +147,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: tapping anywhere on a row opens it in the network, exceptions, events, mock rule and web trail lists, not only at the left edge.
 - iOS: Back on call detail and other full-screen views is a chevron, like the rest of Bugeye.
 - iOS: the call detail's action chips keep equal heights and no longer wrap mid-word.
+- iOS: counts read "1 call", "1 page load" and so on instead of "1 calls".

@@ -211,7 +211,7 @@ struct PayloadViewer: View {
     private var matchesView: some View {
         let lines = matchingLines
         return VStack(alignment: .leading, spacing: 4) {
-            Text("\(lines.count) matching line\(lines.count == 1 ? "" : "s")")
+            Text(counted(lines.count, "matching line"))
                 .font(.bugeye(.caption2))
                 .foregroundColor(BugeyeTheme.textSecondary)
             Text(lines.prefix(300).joined(separator: "\n"))

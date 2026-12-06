@@ -45,7 +45,7 @@ struct LiveEventsView: View {
                     frozen = nil
                 } label: {
                     Banner(
-                        text: "\(arrivedWhilePaused) new event\(arrivedWhilePaused == 1 ? "" : "s") — tap to resume",
+                        text: "\(counted(arrivedWhilePaused, "new event")) — tap to resume",
                         color: BugeyeTheme.accent)
                 }
                 .buttonStyle(.plain)
@@ -87,7 +87,7 @@ struct LiveEventsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Discards all \(live.count) captured events. Nothing is unsent.")
+            Text("Discards all \(counted(live.count, "captured event")). Nothing is unsent.")
         }
         .fullScreenCover(item: $selected) { record in
             CoverNavigation(
@@ -112,7 +112,7 @@ struct LiveEventsView: View {
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
-                    .accessibilityLabel("\(lastMinute) events in the last minute")
+                    .accessibilityLabel("\(counted(lastMinute, "event")) in the last minute")
             }
             Spacer()
             if live.contains(where: { $0.isAutomatic }) {
@@ -177,7 +177,7 @@ struct LiveEventRow: View {
             }
             HStack(spacing: 6) {
                 Text(Self.timeFormatter.string(from: record.timestamp))
-                Text("· \(record.properties.count) props")
+                Text("· \(counted(record.properties.count, "prop"))")
             }
             .font(.bugeye(.caption2).monospacedDigit())
             .foregroundColor(BugeyeTheme.textSecondary)

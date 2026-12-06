@@ -39,7 +39,7 @@ struct CrashListView: View {
         VStack(spacing: 0) {
             SearchField(text: $query, placeholder: "Search type, message, outcome")
             HStack {
-                Text("\(filtered.count) of \(store.records.count) entries · persisted")
+                Text("\(filtered.count) of \(counted(store.records.count, "entry", many: "entries")) · persisted")
                     .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Button {
@@ -99,7 +99,7 @@ struct CrashListView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Discards all \(store.records.count) entries and deletes the file they are persisted in. This is the one log that survives restarts."
+                "Discards all \(counted(store.records.count, "entry", many: "entries")) and deletes the file they are persisted in. This is the one log that survives restarts."
             )
         }
         .fullScreenCover(item: $selected) { record in

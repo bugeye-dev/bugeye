@@ -109,7 +109,7 @@ struct WebTrailRow: View {
                 .foregroundColor(BugeyeTheme.textSecondary)
                 .lineLimit(2)
             Text(
-                "\(Self.timeFormatter.string(from: session.startedAt))  ·  \(session.localStorage.count) storage writes  ·  \(session.pageLoads) page loads"
+                "\(Self.timeFormatter.string(from: session.startedAt))  ·  \(counted(session.localStorage.count, "storage write"))  ·  \(counted(session.pageLoads, "page load"))"
             )
             .font(.bugeye(.caption2))
             .foregroundColor(BugeyeTheme.textSecondary)
@@ -191,7 +191,7 @@ struct WebVisitDetailView: View {
                 }
                 if let line = Self.emptySectionsLine(session) { note(line) }
 
-                SectionTitle("Navigation trail (\(session.pageLoads) page loads)")
+                SectionTitle("Navigation trail (\(counted(session.pageLoads, "page load")))")
                 if session.navigations.isEmpty {
                     note("The page never reported a navigation.")
                 } else {

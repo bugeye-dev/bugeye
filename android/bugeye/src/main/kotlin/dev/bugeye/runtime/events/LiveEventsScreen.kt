@@ -22,11 +22,13 @@ import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.CopyButton
 import dev.bugeye.runtime.theme.IconTile
 import dev.bugeye.runtime.theme.ListCard
 import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.rememberCopier
 
 @Composable
 internal fun GlobalPropertiesCard(count: Int, onClick: () -> Unit) {
@@ -50,8 +52,7 @@ internal fun GlobalPropertiesScreen() {
     }
 
     val properties by store.properties.collectAsState()
-    val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val copy = rememberCopier()
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(
@@ -73,9 +74,8 @@ internal fun GlobalPropertiesScreen() {
         LogSection(
             "Properties (${properties.size})",
             action = {
-                LogActionButton("Copy JSON") {
-                    clipboard.setText(AnnotatedString(properties.toShareableJson()))
-                    Toast.makeText(context, "Global properties JSON copied", Toast.LENGTH_SHORT).show()
+                CopyButton(copy.copied != null, label = "Copy JSON") {
+                    copy("Global properties JSON", properties.toShareableJson())
                 }
             },
         ) {

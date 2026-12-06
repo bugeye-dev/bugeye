@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.group
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,6 +60,9 @@ import dev.bugeye.runtime.theme.SectionHeader
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.copySwap
+import dev.bugeye.runtime.theme.rememberCopier
+import dev.bugeye.runtime.theme.rememberReducedMotion
 import dev.bugeye.runtime.theme.tnum
 import java.net.URL
 
@@ -265,20 +267,23 @@ private fun Controls(
     onCancel: () -> Unit,
     reportText: () -> String,
 ) {
-    val clipboard = LocalClipboardManager.current
+    val copy = rememberCopier()
     val context = LocalContext.current
+    val reduced = rememberReducedMotion()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (running) {
             BugeyeButton("Cancel", onCancel, modifier = Modifier.weight(1f), destructive = true)
         } else {
             BugeyeButton("Run", onRun, modifier = Modifier.weight(1f), enabled = canRun, leading = Symbol.PlayArrow)
         }
+        val copied = copy.copied != null
         BugeyeButton(
-            "Copy",
-            onClick = { clipboard.setText(AnnotatedString(reportText())) },
+            if (copied) "Copied" else "Copy",
+            onClick = { copy("Report", reportText()) },
             style = ButtonStyle.Ghost,
             enabled = canShare,
-            leading = Symbol.ContentCopy,
+            leading = if (copied) Symbol.Check else Symbol.ContentCopy,
+            swap = { copySwap(reduced) },
         )
         BugeyeButton(
             "Share",

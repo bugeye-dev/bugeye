@@ -23,10 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.mocking.MockAction
@@ -44,6 +42,8 @@ import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.ButtonStyle
 import dev.bugeye.runtime.theme.Callout
 import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.Copier
+import dev.bugeye.runtime.theme.CopyButton
 import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.FooterBar
 import dev.bugeye.runtime.theme.InfoCard
@@ -60,6 +60,7 @@ import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.rememberCopier
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -81,7 +82,6 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
     }
 
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val shareBinary: (String, ByteArray) -> Unit = { label, bytes ->
         scope.launch {
@@ -91,10 +91,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
             }
         }
     }
-    val copy: (String, String) -> Unit = { label, value ->
-        clipboard.setText(AnnotatedString(value))
-        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
-    }
+    val copy = rememberCopier()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_RESPONSE) }
 
@@ -121,7 +118,13 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
         title = exchange.path,
         subtitle = "${exchange.method} · ${timeFormat.format(Date(exchange.startedAtMillis))}",
         onBack = onBack,
-        actions = { OverflowMenu(shareMenu, symbol = Symbol.IosShare, description = "Share") },
+        actions = {
+            OverflowMenu(
+                shareMenu,
+                symbol = if (copy.copied != null) Symbol.Check else Symbol.IosShare,
+                description = "Share",
+            )
+        },
         footer = {
             FooterBar { BugeyeButton("Mock this call", onMockThisCall, modifier = Modifier.fillMaxWidth()) }
         },
@@ -288,7 +291,7 @@ private fun Overview(exchange: HttpExchange) {
 }
 
 @Composable
-private fun HeadersSection(title: String, headers: List<Pair<String, String>>, copy: (String, String) -> Unit) {
+private fun HeadersSection(title: String, headers: List<Pair<String, String>>, copy: Copier) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(
             title = title,
@@ -342,10 +345,12 @@ internal fun Section(title: String, action: (@Composable () -> Unit)? = null, co
 private fun headerCopyAction(
     headers: List<Pair<String, String>>,
     label: String,
-    copy: (String, String) -> Unit,
+    copy: Copier,
 ): (@Composable () -> Unit)? {
     if (headers.isEmpty()) return null
-    return { ActionButton("Copy") { copy(label, Redactor.maskHeaders(headers).asHeaderText()) } }
+    return {
+        CopyButton(copy.copied == label) { copy(label, Redactor.maskHeaders(headers).asHeaderText()) }
+    }
 }
 
 private fun List<Pair<String, String>>.asHeaderText(): String = joinToString("\n") { "${it.first}: ${it.second}" }

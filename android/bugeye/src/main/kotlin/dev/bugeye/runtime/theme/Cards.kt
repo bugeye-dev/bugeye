@@ -416,6 +416,7 @@ internal fun CodeBlock(
     modifier: Modifier = Modifier,
     title: String? = null,
     onCopy: (() -> Unit)? = null,
+    copied: Boolean = false,
     scrollsSideways: Boolean = false,
 ) {
     val colors = BugeyeTheme.colors
@@ -423,11 +424,7 @@ internal fun CodeBlock(
         if (title != null || onCopy != null) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BugeyeText(title, BugeyeType.supportingStrong, modifier = Modifier.weight(1f))
-                if (onCopy !=
-                    null
-                ) {
-                    BugeyeButton("Copy", onClick = onCopy, style = ButtonStyle.Ghost, size = ButtonSize.Small)
-                }
+                if (onCopy != null) CopyButton(copied, onCopy = onCopy)
             }
             VGap.H8()
         }

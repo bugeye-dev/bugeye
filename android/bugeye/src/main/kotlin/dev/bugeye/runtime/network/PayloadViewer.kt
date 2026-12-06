@@ -25,6 +25,7 @@ import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.ButtonStyle
 import dev.bugeye.runtime.theme.CodeBlock
+import dev.bugeye.runtime.theme.Copier
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.theme.tnum
@@ -34,7 +35,7 @@ internal fun PayloadViewer(
     body: BodyCapture,
     label: String,
     contentType: String? = null,
-    copy: (String, String) -> Unit,
+    copy: Copier,
     shareBinary: ((label: String, bytes: ByteArray) -> Unit)? = null,
 ) {
     val colors = BugeyeTheme.colors
@@ -141,6 +142,7 @@ internal fun PayloadViewer(
         text = text,
         title = label,
         onCopy = { copy(label, Redactor.maskBody(shownText, contentType)) },
+        copied = copy.copied == label,
     )
 
     if (pages.size > 1) {

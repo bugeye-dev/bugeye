@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,7 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -76,7 +83,9 @@ internal fun PerfScreen(onSelect: (String) -> Unit) {
     }
 
     val records by hub.crashLog.records.collectAsState()
-    val freezes = remember(records) { records.filter { it.kind == CrashKind.HANG } }
+    val allFreezes = remember(records) { records.filter { it.kind == CrashKind.HANG } }
+    val freezes = remember(allFreezes) { allFreezes.filterNot { FreezeRecords.isShort(it) } }
+    val shortFreezes = remember(allFreezes) { allFreezes.filter { FreezeRecords.isShort(it) } }
     val exits = remember(records) {
         records.filter {
             it.kind == CrashKind.UNCAUGHT || it.kind == CrashKind.CRASH ||
@@ -96,13 +105,13 @@ internal fun PerfScreen(onSelect: (String) -> Unit) {
         VGap.H20()
         RecordSection(
             title = "Freezes (${freezes.size})",
-            note = "Any main-thread freeze of ${FreezeWatchdog.DEFAULT_THRESHOLD_MS} ms or more is recorded " +
-                "with the stack at that moment. The top app frame is what blocked it. " +
-                "Only freezes of ${FreezeRecords.BADGE_THRESHOLD_MS} ms or more raise the badge.",
-            empty = "No freezes recorded.",
+            note = "${FreezeRecords.BADGE_THRESHOLD_MS} ms or more raises the badge. " +
+                "The top app frame is what blocked it.",
+            empty = "No freezes of ${FreezeRecords.BADGE_THRESHOLD_MS} ms or more.",
             records = freezes,
             detail = { it.details["duration-ms"]?.let { ms -> "$ms ms" } },
-            shortLabel = { FreezeRecords.isShort(it) },
+            folded = shortFreezes,
+            foldedTitle = "Short freezes",
             onSelect = onSelect,
         )
         VGap.H20()
@@ -241,9 +250,11 @@ private fun RecordSection(
     records: List<CrashRecord>,
     detail: (CrashRecord) -> String?,
     onSelect: (String) -> Unit,
-    shortLabel: (CrashRecord) -> Boolean = { false },
+    folded: List<CrashRecord> = emptyList(),
+    foldedTitle: String = "",
 ) {
     val dateFormat = remember { SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault()) }
+    var foldedOpen by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
         SubtitleText(text = title, color = BugeyeTheme.textPrimary)
         VGap.H4()
@@ -251,41 +262,64 @@ private fun RecordSection(
         VGap.H8()
         if (records.isEmpty()) {
             CaptionText(text = empty, color = BugeyeTheme.success)
-            return@Column
         }
-        records.take(MAX_ROWS).forEach { record ->
-            Column(
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(record.id) }.padding(vertical = 6.dp),
+        RecordRows(records, detail, dateFormat, muted = false, onSelect)
+        if (folded.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { foldedOpen = !foldedOpen }
+                    .semantics { stateDescription = if (foldedOpen) "Expanded" else "Collapsed" },
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CaptionText(text = record.kind.specName, color = record.tint())
-                    HGap.W8()
-                    CaptionText(
-                        text = record.type,
-                        color = BugeyeTheme.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    val short = shortLabel(record)
-                    if (short) {
-                        CaptionText(text = "short", color = BugeyeTheme.textSecondary)
-                        HGap.W8()
-                    }
-                    detail(record)?.let {
-                        CaptionText(text = it, color = if (short) BugeyeTheme.textSecondary else BugeyeTheme.warning)
-                    }
-                }
-                CaptionText(text = dateFormat.format(Date(record.timestampMillis)), color = BugeyeTheme.textSecondary)
+                CaptionText(
+                    text = "$foldedTitle (${folded.size})",
+                    color = BugeyeTheme.textSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                CaptionText(text = if (foldedOpen) "Hide" else "Show", color = BugeyeTheme.textSecondary)
             }
+            if (foldedOpen) RecordRows(folded, detail, dateFormat, muted = true, onSelect)
         }
-        if (records.size > MAX_ROWS) {
-            VGap.H4()
-            CaptionText(
-                text = "Latest $MAX_ROWS of ${records.size}. The rest are under Activity, Crashes.",
-                color = BugeyeTheme.textSecondary,
-            )
+    }
+}
+
+@Composable
+private fun RecordRows(
+    records: List<CrashRecord>,
+    detail: (CrashRecord) -> String?,
+    dateFormat: SimpleDateFormat,
+    muted: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    records.take(MAX_ROWS).forEach { record ->
+        Column(
+            modifier = Modifier.fillMaxWidth().clickable { onSelect(record.id) }.padding(vertical = 6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CaptionText(text = record.kind.specName, color = record.tint())
+                HGap.W8()
+                CaptionText(
+                    text = record.type,
+                    color = BugeyeTheme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                detail(record)?.let {
+                    CaptionText(text = it, color = if (muted) BugeyeTheme.textSecondary else BugeyeTheme.warning)
+                }
+            }
+            CaptionText(text = dateFormat.format(Date(record.timestampMillis)), color = BugeyeTheme.textSecondary)
         }
+    }
+    if (records.size > MAX_ROWS) {
+        VGap.H4()
+        CaptionText(
+            text = "Latest $MAX_ROWS of ${records.size}. The rest are under Activity, Crashes.",
+            color = BugeyeTheme.textSecondary,
+        )
     }
 }
 

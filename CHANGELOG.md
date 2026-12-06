@@ -91,6 +91,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the web trail lists each load as started, committed, history, finished. Exports keep arrival order.
 - Android: Connectivity folds identical failures into one expandable row, dims Copy and Share until a test has run, says what to do before the first run, and names the old host in the status line when results are dimmed.
 - Android: the mock editor folds query conditions, request and response headers and case sensitivity behind rows that show a count, starts them open when they hold values, and opens with a one-line summary such as "GET httpbin.org/get → 200". At large font sizes each header pair has its own Remove button.
+- Android: Performance lists freezes of 700 ms or more and folds shorter ones under "Short freezes", with a one-line explainer.
 - Android: `WebViewTracker.trackLoad` takes the web view to bind the visit to it, and visits match on normalised URLs otherwise.
 - Android: event values nested deeper than 4 levels are stored with plain slashes, as on iOS.
 - Android: Java calls the web view storage helpers on `WebViewStorage` instead of `WebViewTrackerKt`.

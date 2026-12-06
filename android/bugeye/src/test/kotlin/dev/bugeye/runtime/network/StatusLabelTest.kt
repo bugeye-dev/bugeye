@@ -21,4 +21,16 @@ class StatusLabelTest {
         assertEquals("ERR", exchange(null, HttpExchange.State.FAILED).statusLabel())
         assertEquals("—", exchange(null, HttpExchange.State.COMPLETED).statusLabel())
     }
+
+    @Test
+    fun toneFollowsTheStatusClass() {
+        fun tone(code: Int?, state: HttpExchange.State = HttpExchange.State.COMPLETED) =
+            exchange(code, state).statusTone()
+        assertEquals(StatusTone.SUCCESS, tone(204))
+        assertEquals(StatusTone.NEUTRAL, tone(302))
+        assertEquals(StatusTone.WARNING, tone(404))
+        assertEquals(StatusTone.ERROR, tone(503))
+        assertEquals(StatusTone.ERROR, tone(null, HttpExchange.State.FAILED))
+        assertEquals(StatusTone.NEUTRAL, tone(null, HttpExchange.State.IN_FLIGHT))
+    }
 }

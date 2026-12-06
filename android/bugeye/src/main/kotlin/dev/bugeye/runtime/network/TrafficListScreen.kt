@@ -199,11 +199,7 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
 
 @Composable
 private fun ExchangeRow(exchange: HttpExchange, onClick: () -> Unit) {
-    val statusColor = when {
-        exchange.error != null -> ErrorColor
-        exchange.isFailure -> WarningColor
-        else -> SuccessColor
-    }
+    val statusColor = exchange.statusColor()
 
     Column(
         modifier = Modifier

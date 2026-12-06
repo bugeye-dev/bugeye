@@ -1,7 +1,7 @@
 package dev.bugeye.runtime.events
 
+import android.graphics.Outline
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,18 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,20 +29,33 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.Bugeye
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.mocking.masked
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.storage.WipeDataButton
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
-import dev.bugeye.runtime.theme.MicroText
-import dev.bugeye.runtime.theme.SearchBarShape
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.Divider
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.InfoCard
+import dev.bugeye.runtime.theme.InfoRow
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
+import dev.bugeye.runtime.theme.SearchField
+import dev.bugeye.runtime.theme.SectionHeader
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.Tag
+import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.tnum
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,11 +91,12 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
             visibleCount = LOG_PAGE_SIZE
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CaptionText(
-                text = "${filtered.size} of ${counted(events.size, "event")}",
+            BugeyeText(
+                "${filtered.size} of ${counted(events.size, "event")}",
+                BugeyeType.supporting.tnum,
                 color = LogOnSurfaceMuted,
                 modifier = Modifier.weight(1f),
             )
@@ -100,26 +110,34 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
             )
         }
 
-        GlobalPropertiesCard(count = superProperties.size, onClick = onOpenGlobalProperties)
-
-        if (filtered.isEmpty()) {
-            LogEmptyState("No analytics events", "Use the app and they will appear here.")
-            return
-        }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(filtered.take(visibleCount), key = { it.id }) { event ->
-                EventRow(event) { onSelect(event.id) }
+            item(key = "globals") {
+                GlobalPropertiesCard(count = superProperties.size, onClick = onOpenGlobalProperties)
+            }
+            if (filtered.isEmpty()) {
+                item(key = "empty") { LogEmptyState("No analytics events", "Use the app and they will appear here.") }
+            } else {
+                item(key = "events") {
+                    val shown = filtered.take(visibleCount)
+                    ListCard {
+                        shown.forEachIndexed { index, event ->
+                            EventRow(event, divider = index < shown.lastIndex) { onSelect(event.id) }
+                        }
+                    }
+                }
             }
             if (visibleCount < filtered.size) {
                 item(key = "more") {
-                    TextButton(onClick = { visibleCount += LOG_PAGE_SIZE }) {
-                        CaptionText(text = "Load more", color = LogAccent)
-                    }
+                    BugeyeButton(
+                        "Load more",
+                        onClick = { visibleCount += LOG_PAGE_SIZE },
+                        style = ButtonStyle.Outline,
+                        size = ButtonSize.Small,
+                    )
                 }
             }
         }
@@ -127,35 +145,29 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
 }
 
 @Composable
-private fun EventRow(event: EventEntry, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SubtitleText(text = event.category?.uppercase() ?: "EVENT", color = LogAccent)
-            HGap.W8()
-            SubtitleText(
-                text = event.name,
-                color = LogOnSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        VGap.H4()
-        CaptionText(
-            text = buildString {
-                append(logTimeFormat.format(Date(event.timestampMillis)))
-                if (event.deliveries.isNotEmpty()) {
-                    val destinations = event.deliveries.joinToString(", ") { it.destination }
-                    append("  →  $destinations")
+private fun EventRow(event: EventEntry, divider: Boolean, onClick: () -> Unit) {
+    val colors = BugeyeTheme.colors
+    ListRow(
+        title = event.name,
+        subtitle = buildString {
+            append(logTimeFormat.format(Date(event.timestampMillis)))
+            if (event.deliveries.isNotEmpty()) append(" · " + event.deliveries.joinToString(", ") { it.destination })
+            append(" · ${counted(event.properties.size, "prop")}")
+        },
+        leading = { Tag(event.category ?: "Event", colors.tagAccent) },
+        trailing = if (event.droppedKeys.isNotEmpty()) {
+            (
+                {
+                    Tag("${event.droppedKeys.size} dropped", colors.tagYellow)
                 }
-                append("  ·  ${counted(event.properties.size, "prop")}")
-                if (event.droppedKeys.isNotEmpty()) append("  ·  ${event.droppedKeys.size} dropped")
-            },
-            color = if (event.droppedKeys.isNotEmpty()) LogWarning else LogOnSurfaceMuted,
-        )
-    }
+                )
+        } else {
+            null
+        },
+        chevron = false,
+        divider = divider,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -170,38 +182,51 @@ internal fun EventDetailScreen(eventId: Long) {
 
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val colors = BugeyeTheme.colors
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(
+            rememberScrollState(),
+        ).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TitleText(
-                text = event.name,
-                color = LogOnSurface,
-                modifier = Modifier.weight(1f),
-            )
-            LogActionButton("Copy JSON") {
-                clipboard.setText(AnnotatedString(event.toShareableJson()))
-                Toast.makeText(context, "Event JSON copied", Toast.LENGTH_SHORT).show()
+        Card(padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BugeyeText(event.name, BugeyeType.titleLarge)
+                    BugeyeText(
+                        "${event.category ?: "Event"} · ${event.source}",
+                        BugeyeType.supporting,
+                        color = LogOnSurfaceMuted,
+                    )
+                    BugeyeText(
+                        logDateFormat.format(Date(event.timestampMillis)),
+                        BugeyeType.supporting.tnum,
+                        color = LogOnSurfaceMuted,
+                    )
+                }
+                LogActionButton("Copy JSON") {
+                    clipboard.setText(AnnotatedString(event.toShareableJson()))
+                    Toast.makeText(context, "Event JSON copied", Toast.LENGTH_SHORT).show()
+                }
             }
         }
-        VGap.H4()
-        CaptionText(
-            text = "${event.category?.uppercase() ?: "EVENT"}  ·  ${event.source}",
-            color = LogOnSurfaceMuted,
+        Callout(
+            symbol = Symbol.Info,
+            tone = ToneKind.Blue,
+            title = "Global properties",
+            message = "Properties your SDK merges onto every event after capture are not shown here. " +
+                "See Global properties on the Events list.",
         )
-        CaptionText(text = logDateFormat.format(Date(event.timestampMillis)), color = LogOnSurfaceMuted)
-        VGap.H8()
-        CaptionText(
-            text = "Global properties your SDK merges onto every event after capture are not " +
-                "shown here. See the Global properties card on the Events list.",
-            color = LogOnSurfaceMuted,
-        )
-        VGap.H16()
 
         LogSection("Properties (${event.properties.size})") {
             if (event.properties.isEmpty()) {
-                CaptionText(text = "None", color = LogOnSurfaceMuted)
+                BugeyeText(
+                    "None",
+                    BugeyeType.supporting,
+                    color = LogOnSurfaceMuted,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
             } else {
                 event.properties.forEach { (k, v) -> LogTypedValue(k, v) }
             }
@@ -224,10 +249,16 @@ internal fun EventDetailScreen(eventId: Long) {
                 if (delivery.droppedKeys.isNotEmpty()) {
                     LogKeyValue("Dropped", delivery.droppedKeys.joinToString(", "))
                 }
-                delivery.notes.forEach { CaptionText(text = it, color = LogWarning) }
+                delivery.notes.forEach {
+                    BugeyeText(
+                        it,
+                        BugeyeType.supporting,
+                        color = colors.warningText,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
             }
         }
-        VGap.H24()
     }
 }
 
@@ -239,79 +270,50 @@ private fun deliveryLabel(status: EventDelivery.Status): String = when (status) 
 
 @Composable
 internal fun LogSearchField(query: String, onChange: (String) -> Unit) {
-    OutlinedTextField(
+    SearchField(
         value = query,
         onValueChange = onChange,
-        singleLine = true,
-        shape = SearchBarShape,
-        placeholder = { CaptionText(text = "Search", color = LogOnSurfaceMuted) },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = LogOnSurface,
-            unfocusedTextColor = LogOnSurface,
-            cursorColor = BugeyeTheme.colors.accentText,
-            focusedBorderColor = BugeyeTheme.colors.accentText,
-            unfocusedBorderColor = BugeyeTheme.colors.border,
-        ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        placeholder = "Search",
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
     )
 }
 
 @Composable
 internal fun LogSection(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
-    VGap.H16()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SubtitleText(text = title, color = LogAccent, modifier = Modifier.weight(1f))
-        action?.invoke()
-    }
-    VGap.H8()
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = LogCard,
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) { content() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader(title = title, trailing = action)
+        InfoCard { content() }
     }
 }
 
 @Composable
 internal fun LogActionButton(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
-        CaptionText(text = text, color = LogAccent)
-    }
+    BugeyeButton(text, onClick, style = ButtonStyle.Ghost, size = ButtonSize.Small)
 }
 
 @Composable
 internal fun LogKeyValue(key: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        CaptionText(text = key, color = LogOnSurfaceMuted, modifier = Modifier.weight(0.4f))
-        CaptionText(text = value, color = LogOnSurface, modifier = Modifier.weight(0.6f))
-    }
+    InfoRow(key, value)
 }
 
 /** A property with its type badge, as Preferences shows. */
 @Composable
 internal fun LogTypedValue(key: String, value: JsonValue) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CaptionText(text = key, color = LogAccent, modifier = Modifier.weight(1f, fill = false))
-            HGap.W8()
-            MicroText(text = value.typeName, color = LogOnSurfaceMuted)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BugeyeText(key, BugeyeType.supportingStrong, modifier = Modifier.weight(1f, fill = false))
+                Tag(value.typeName, BugeyeTheme.colors.tagNeutral)
+            }
+            BugeyeText(value.displayText().ifEmpty { "\"\"" }, BugeyeType.mono, overflow = TextOverflow.Visible)
         }
-        CaptionText(text = value.displayText().ifEmpty { "\"\"" }, color = LogOnSurface)
+        Divider()
     }
 }
 
 @Composable
 internal fun LogEmptyState(title: String, detail: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        TitleText(text = title, color = LogOnSurface)
-        VGap.H8()
-        BodyText(text = detail, color = LogOnSurfaceMuted)
-    }
+    EmptyState(Symbol.Analytics, title, detail)
 }
 
 internal fun EventEntry.toShareableJson(): String = SpecJson.text(toSpecJson(masked = true), 2)

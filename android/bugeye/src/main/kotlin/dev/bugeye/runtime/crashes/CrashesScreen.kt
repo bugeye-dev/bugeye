@@ -1,7 +1,7 @@
 package dev.bugeye.runtime.crashes
 
+import android.graphics.Outline
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,48 +9,53 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.events.LOG_PAGE_SIZE
-import dev.bugeye.runtime.events.LogAccent
-import dev.bugeye.runtime.events.LogActionButton
 import dev.bugeye.runtime.events.LogEmptyState
-import dev.bugeye.runtime.events.LogError
 import dev.bugeye.runtime.events.LogKeyValue
-import dev.bugeye.runtime.events.LogOnSurface
 import dev.bugeye.runtime.events.LogOnSurfaceMuted
 import dev.bugeye.runtime.events.LogSearchField
 import dev.bugeye.runtime.events.LogSection
-import dev.bugeye.runtime.events.LogWarning
 import dev.bugeye.runtime.events.logDateFormat
 import dev.bugeye.runtime.events.logTimeFormat
 import dev.bugeye.runtime.storage.WipeDataButton
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeText
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.CodeBlock
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.IconTile
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.ReadOnlyNotice
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.tnum
 import java.util.Date
 
 @Composable
@@ -86,11 +91,12 @@ internal fun CrashesList(onSelect: (String) -> Unit) {
             visibleCount = LOG_PAGE_SIZE
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CaptionText(
-                text = "${filtered.size} of ${counted(records.size, "entry", "entries")} · persisted",
+            BugeyeText(
+                "${filtered.size} of ${counted(records.size, "entry", "entries")} · persisted",
+                BugeyeType.supporting.tnum,
                 color = LogOnSurfaceMuted,
                 modifier = Modifier.weight(1f),
             )
@@ -107,26 +113,36 @@ internal fun CrashesList(onSelect: (String) -> Unit) {
         }
 
         if (filtered.isEmpty()) {
-            LogEmptyState(
+            EmptyState(
+                Symbol.Error,
                 "No crashes recorded",
                 "Crashes, handled errors and breadcrumbs land here and survive restarts.",
+                tone = ToneKind.Green,
             )
             return
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(filtered.take(visibleCount), key = { it.id }) { record ->
-                CrashRow(record) { onSelect(record.id) }
+            item(key = "records") {
+                val shown = filtered.take(visibleCount)
+                ListCard {
+                    shown.forEachIndexed { index, record ->
+                        CrashRow(record, divider = index < shown.lastIndex) { onSelect(record.id) }
+                    }
+                }
             }
             if (visibleCount < filtered.size) {
                 item(key = "more") {
-                    TextButton(onClick = { visibleCount += LOG_PAGE_SIZE }) {
-                        CaptionText(text = "Load more", color = LogAccent)
-                    }
+                    BugeyeButton(
+                        "Load more",
+                        onClick = { visibleCount += LOG_PAGE_SIZE },
+                        style = ButtonStyle.Outline,
+                        size = ButtonSize.Small,
+                    )
                 }
             }
         }
@@ -134,35 +150,22 @@ internal fun CrashesList(onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun CrashRow(record: CrashRecord, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SubtitleText(text = record.kind.specName, color = record.color())
-            HGap.W8()
-            SubtitleText(
-                text = record.type,
-                color = LogOnSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+private fun CrashRow(record: CrashRecord, divider: Boolean, onClick: () -> Unit) {
+    ListRow(
+        title = record.type,
+        subtitle = record.message.orEmpty().ifBlank { "(no message)" },
+        leading = { IconTile(record.symbol(), record.tone()) },
+        trailing = {
+            BugeyeText(
+                logTimeFormat.format(Date(record.timestampMillis)),
+                BugeyeType.supporting.tnum,
+                color = LogOnSurfaceMuted,
             )
-        }
-        VGap.H4()
-        CaptionText(
-            text = record.message.orEmpty().ifBlank { "(no message)" },
-            color = LogOnSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        VGap.H4()
-        CaptionText(
-            text = "${logTimeFormat.format(Date(record.timestampMillis))}  ·  " +
-                "${record.outcomeLabel}  ·  ${record.threadName.orEmpty()}",
-            color = LogOnSurfaceMuted,
-        )
-    }
+        },
+        chevron = false,
+        divider = divider,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -181,12 +184,36 @@ internal fun CrashDetailScreen(recordId: String) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(
+            rememberScrollState(),
+        ).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        TitleText(text = record.type, color = LogOnSurface)
-        VGap.H4()
-        CaptionText(text = record.message.orEmpty(), color = LogOnSurfaceMuted)
-        VGap.H16()
+        Card(padding = 14.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconTile(record.symbol(), record.tone(), size = 44.dp)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BugeyeText(record.type, BugeyeType.titleLarge)
+                    BugeyeText(
+                        record.message.orEmpty().ifBlank {
+                            "(no message)"
+                        },
+                        BugeyeType.supporting,
+                        color = LogOnSurfaceMuted,
+                        overflow = TextOverflow.Visible,
+                    )
+                }
+            }
+        }
+
+        if (record.isSuppressed) {
+            Callout(
+                Symbol.Info,
+                ToneKind.Amber,
+                "Suppressed",
+                "The host app's own handler caught this, so the app did not crash.",
+            )
+        }
 
         LogSection("Summary") {
             LogKeyValue("Kind", record.kind.specName)
@@ -195,30 +222,26 @@ internal fun CrashDetailScreen(recordId: String) {
             LogKeyValue("When", logDateFormat.format(Date(record.timestampMillis)))
         }
 
-        if (record.isSuppressed) {
-            VGap.H8()
-            CaptionText(
-                text = "This was suppressed by the host app's own handler, so the app did not crash.",
-                color = LogWarning,
+        record.stackTrace?.takeIf { it.isNotBlank() }?.let { trace ->
+            CodeBlock(
+                text = AnnotatedString(trace),
+                title = "Stack trace",
+                onCopy = { copy("Stack trace", trace) },
+                scrollsSideways = true,
             )
         }
-
-        record.stackTrace?.takeIf { it.isNotBlank() }?.let { trace ->
-            LogSection(
-                title = "Stack trace",
-                action = { LogActionButton("Copy") { copy("Stack trace", trace) } },
-            ) {
-                CaptionText(text = trace, color = LogOnSurface)
-            }
-        }
-        VGap.H24()
     }
 }
 
-private fun CrashRecord.color(): Color = when {
-    isSuppressed -> LogWarning
-    isFatal -> LogError
-    kind == CrashKind.HANDLED_ERROR -> LogAccent
-    kind == CrashKind.HANG -> LogWarning
-    else -> LogOnSurfaceMuted
+private fun CrashRecord.tone(): ToneKind = when {
+    isSuppressed -> ToneKind.Amber
+    isFatal -> ToneKind.Danger
+    kind == CrashKind.HANDLED_ERROR -> ToneKind.Accent
+    kind == CrashKind.HANG -> ToneKind.Amber
+    else -> ToneKind.Violet
+}
+
+private fun CrashRecord.symbol(): Symbol = when (kind) {
+    CrashKind.HANG -> Symbol.Warning
+    else -> Symbol.Error
 }

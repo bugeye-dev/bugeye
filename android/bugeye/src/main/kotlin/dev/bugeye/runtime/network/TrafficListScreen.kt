@@ -219,7 +219,7 @@ private fun ExchangeRow(exchange: HttpExchange, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SubtitleText(
-                text = exchange.responseCode?.toString() ?: "ERR",
+                text = exchange.statusLabel(),
                 color = statusColor,
             )
             HGap.W8()

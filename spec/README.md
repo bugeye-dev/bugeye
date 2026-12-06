@@ -95,7 +95,7 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 - `failed`: transport failure; `durationMs` and `error` (string) required, `response` absent.
 - `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`). `redirectHop` is true for an intermediate redirect response. Hops are separate exchanges, oldest first, before the final one; the final exchange's `request` is the last request actually sent (its URL and method after redirects), not the original.
 
-**Status tone** (UI convention, both platforms): 2xx success; 3xx and in-flight muted; 4xx warning; 5xx and transport failures error.
+**Status tone** (UI convention, both platforms): 2xx success; 3xx and in-flight muted (an in-flight call shows `···` as its status, never an error marker); 4xx warning; 5xx and transport failures error.
 
 **Accent** (UI convention, both platforms): Bugeye wears the host app's colour, so it feels like part of the app. The first match wins:
 1. `accent` in the config, as the developer set it.

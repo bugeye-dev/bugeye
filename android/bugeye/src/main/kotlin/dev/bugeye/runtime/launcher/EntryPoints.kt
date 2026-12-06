@@ -15,7 +15,11 @@ internal class EntryPoints(private val application: Application, onBackground: (
     private val main = Handler(Looper.getMainLooper())
     private val shake = ShakeTrigger(application, ::onShake)
     private val bubble =
-        FloatingBubble(application, onOpen = { open(it) }, onShow = { BugeyeHub.instance?.refreshAccent(it) })
+        FloatingBubble(
+            application,
+            onOpen = { activity, view, position -> BugeyeHub.instance?.openFromBubble(activity, view, position) },
+            onShow = { BugeyeHub.instance?.refreshAccent(it) },
+        )
     private var registered = false
 
     private val controller = EntryController(

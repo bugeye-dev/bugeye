@@ -33,6 +33,7 @@ import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.formatDuration
 import dev.bugeye.runtime.export.ExportSharing
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.BugeyeButton
@@ -163,7 +164,6 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
                 TAB_OVERVIEW -> Overview(exchange)
 
                 TAB_REQUEST -> {
-                    HeadersSection("Request headers", exchange.requestHeaders, copy)
                     Card {
                         PayloadViewer(
                             exchange.requestBody,
@@ -173,10 +173,10 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
                             shareBinary,
                         )
                     }
+                    HeadersSection("Request headers", exchange.requestHeaders, copy)
                 }
 
                 else -> {
-                    HeadersSection("Response headers", exchange.responseHeaders, copy)
                     Card {
                         PayloadViewer(
                             exchange.responseBody,
@@ -186,6 +186,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
                             shareBinary,
                         )
                     }
+                    HeadersSection("Response headers", exchange.responseHeaders, copy)
                 }
             }
         }
@@ -242,9 +243,6 @@ private fun CallHeader(exchange: HttpExchange) {
 }
 
 private fun isoFormat() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)
-
-private fun formatDuration(millis: Long): String =
-    if (millis < 1_000) "$millis ms" else String.format(Locale.US, "%.2f s", millis / 1_000.0)
 
 private fun formatSize(bytes: Long): String = when {
     bytes < 1_024 -> "$bytes B"

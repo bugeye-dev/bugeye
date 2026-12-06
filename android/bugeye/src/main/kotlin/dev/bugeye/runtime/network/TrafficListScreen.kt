@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.core.formatDuration
 import dev.bugeye.runtime.export.ExportActions
 import dev.bugeye.runtime.repeats.RepeatCallsContent
 import dev.bugeye.runtime.repeats.findRepeatGroups
@@ -305,7 +306,13 @@ private fun ExchangeRow(exchange: HttpExchange, divider: Boolean, onClick: () ->
         exchange.isMocked -> StatusKind.Mocked
         else -> StatusKind.Neutral
     }
-    val duration = if (exchange.state == HttpExchange.State.IN_FLIGHT) "In flight" else "${exchange.durationMillis} ms"
+    val duration = if (exchange.state ==
+        HttpExchange.State.IN_FLIGHT
+    ) {
+        "In flight"
+    } else {
+        formatDuration(exchange.durationMillis)
+    }
     val note = when {
         exchange.redirectHop -> " · Redirect"
         else -> ""

@@ -2,9 +2,12 @@ package dev.bugeye.runtime.theme
 
 import android.view.View
 import android.widget.Button
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -203,12 +206,18 @@ internal fun ListRow(
                 if (subtitle !=
                     null
                 ) {
-                    BugeyeText(
+                    AnimatedContent(
                         subtitle,
-                        BugeyeType.supporting,
-                        color = colors.textSecondary,
-                        maxLines = subtitleMaxLines,
-                    )
+                        transitionSpec = { fadeIn(BugeyeMotion.fadeIn()) togetherWith fadeOut(BugeyeMotion.fadeOut()) },
+                        label = "subtitle",
+                    ) { line ->
+                        BugeyeText(
+                            line,
+                            BugeyeType.supporting,
+                            color = colors.textSecondary,
+                            maxLines = subtitleMaxLines,
+                        )
+                    }
                 }
             }
             if (trailing != null) trailing()
@@ -222,11 +231,14 @@ internal fun ListRow(
 @Composable
 internal fun StatusTile(text: String, kind: StatusKind, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val colors = BugeyeTheme.colors
-    val (fill, ink) = when (kind) {
+    val (target, targetInk) = when (kind) {
         StatusKind.Failed -> colors.dangerSubtle to colors.dangerText
         StatusKind.Mocked -> colors.accentSubtle to colors.accentText
         StatusKind.Neutral -> colors.subtle to colors.textPrimary
     }
+    val fill by animateColorAsState(target, BugeyeMotion.effects(), label = "statusFill")
+    val ink by animateColorAsState(targetInk, BugeyeMotion.effects(), label = "statusInk")
+    val reduced = rememberReducedMotion()
     Box(
         modifier = modifier.size(size).clip(
             RoundedCornerShape(
@@ -241,21 +253,16 @@ internal fun StatusTile(text: String, kind: StatusKind, modifier: Modifier = Mod
         ).background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        BugeyeText(
-            text,
-            (
-                if (size >
-                    40.dp
-                ) {
-                    BugeyeType.titleLarge
-                } else {
-                    BugeyeType.supportingStrong
-                }
-                ).tnum,
-            color = ink,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-        )
+        // The code rolls in when a call finishes; a row scrolling back into view does not replay it.
+        AnimatedContent(text, transitionSpec = { statusRoll(reduced) }, label = "statusText") { shown ->
+            BugeyeText(
+                shown,
+                (if (size > 40.dp) BugeyeType.titleLarge else BugeyeType.supportingStrong).tnum,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+            )
+        }
     }
 }
 

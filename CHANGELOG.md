@@ -69,6 +69,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the Bugeye task card in recents shows the Bugeye name and icon.
 - Android: search fields show the accent border only while focused.
 - Android: every switch uses the accent colour, and a disabled mock rule looks dimmed.
+- Android: Preferences hides Bugeye's own files and puts framework files such as the web view's under a collapsed System group.
 - Android: each tracked web view keeps its own web trail visit, so two web views no longer mix navigations and storage writes.
 - Android: streaming responses are captured without breaking the app's stream.
 - Android: secrets are masked in exports.

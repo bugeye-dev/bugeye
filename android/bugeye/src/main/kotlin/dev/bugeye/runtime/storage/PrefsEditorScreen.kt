@@ -18,6 +18,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -85,14 +88,39 @@ private fun PrefsEditorContent(source: PrefsSource) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
 
+        val (system, app) = state.filtered.partition { it.isSystem }
+        var systemOpen by rememberSaveable { mutableStateOf(false) }
+        val showSystem = systemOpen || state.query.isNotBlank()
         LazyColumn(modifier = Modifier.fillMaxSize()) {
-            items(state.filtered, key = { it.key }) { entry ->
+            items(app, key = { it.key }) { entry ->
                 PrefRow(
                     entry = entry,
                     revealed = entry.key in state.revealedKeys,
                     dispatch = dispatch,
                 )
                 VGap.H8()
+            }
+            if (system.isNotEmpty()) {
+                item {
+                    CaptionText(
+                        text = "System (${system.size}) · ${if (showSystem) "hide" else "show"}",
+                        color = DsAccent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { systemOpen = !systemOpen }
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                    )
+                }
+                if (showSystem) {
+                    items(system, key = { it.key }) { entry ->
+                        PrefRow(
+                            entry = entry,
+                            revealed = entry.key in state.revealedKeys,
+                            dispatch = dispatch,
+                        )
+                        VGap.H8()
+                    }
+                }
             }
             if (state.filtered.isEmpty()) {
                 item {

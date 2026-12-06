@@ -19,9 +19,29 @@ internal interface PrefsSource {
     fun clear()
 }
 
+/** Which preference files belong to Bugeye itself and which to the framework. */
+internal object PrefsFiles {
+    private const val OWN_PREFIX = "dev.bugeye."
+
+    private val SYSTEM_PREFIXES = listOf(
+        "AwOrigin",
+        "WebViewChromium",
+        "org.chromium",
+        "androidx.",
+        "com.android.",
+        "com.google.android.",
+        "com.google.firebase.",
+        "FirebaseAppHeartBeat",
+    )
+
+    fun isOwn(file: String) = file.startsWith(OWN_PREFIX)
+
+    fun isSystem(file: String) = SYSTEM_PREFIXES.any { file.startsWith(it) }
+}
+
 /**
- * Every `SharedPreferences` file of the app, with keys shown as `file/key`. Files created after
- * the editor opens appear the next time it opens.
+ * Every `SharedPreferences` file of the app except Bugeye's own, with keys shown as `file/key`.
+ * Files created after the editor opens appear the next time it opens.
  */
 internal class AppPrefsSource(private val context: Context) : PrefsSource {
 
@@ -29,6 +49,7 @@ internal class AppPrefsSource(private val context: Context) : PrefsSource {
         get() = File(context.applicationInfo.dataDir, "shared_prefs").listFiles { f -> f.name.endsWith(".xml") }
             .orEmpty()
             .map { it.name.removeSuffix(".xml") }
+            .filterNot(PrefsFiles::isOwn)
             .sorted()
 
     private fun prefs(file: String): SharedPreferences = context.getSharedPreferences(file, Context.MODE_PRIVATE)

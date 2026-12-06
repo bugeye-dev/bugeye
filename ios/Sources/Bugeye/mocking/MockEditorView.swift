@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MockEditorView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var name: String
     @State private var method: String
@@ -98,6 +99,77 @@ struct MockEditorView: View {
         return true
     }
 
+    private var cancelButton: some View {
+        Button("Cancel") {
+            if isDirty { confirmingDiscard = true } else { dismiss() }
+        }
+        .foregroundColor(BugeyeTheme.textSecondary)
+    }
+
+    private var saveButton: some View {
+        Button("Save") {
+            onSave(assembledRule())
+            dismiss()
+        }
+        .font(.body.weight(.semibold))
+        .foregroundColor(canSave ? BugeyeTheme.accent : BugeyeTheme.textSecondary)
+        .disabled(!canSave)
+    }
+
+    private var navBar: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 8) {
+                    HStack {
+                        cancelButton
+                        Spacer()
+                        saveButton
+                    }
+                    navTitle
+                }
+            } else {
+                HStack {
+                    cancelButton
+                    Spacer()
+                    navTitle
+                    Spacer()
+                    saveButton
+                }
+            }
+        }
+        .lineLimit(1)
+        .padding(16)
+        .background(BugeyeTheme.surface)
+    }
+
+    private var navTitle: some View {
+        Text("Mock Rule")
+            .font(.headline)
+            .foregroundColor(BugeyeTheme.textPrimary)
+    }
+
+    /// Segments suit short lists at normal sizes; at large sizes they crowd, so a menu takes over.
+    private func choice<Value: Hashable, Label: View>(
+        _ title: String, selection: Binding<Value>, options: [Value], @ViewBuilder label: @escaping (Value) -> Label
+    ) -> some View {
+        Group {
+            if dynamicTypeSize > .large {
+                SwiftUI.Picker(title, selection: selection) {
+                    ForEach(options, id: \.self) { label($0).tag($0) }
+                }
+                .pickerStyle(.menu)
+                .tint(BugeyeTheme.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                SwiftUI.Picker(title, selection: selection) {
+                    ForEach(options, id: \.self) { label($0).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 2)
+            }
+        }
+    }
+
     /// Edits since the editor opened; an untouched draft leaves without a question.
     private var isDirty: Bool {
         guard let baseline else { return false }
@@ -106,26 +178,7 @@ struct MockEditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button("Cancel") {
-                    if isDirty { confirmingDiscard = true } else { dismiss() }
-                }
-                .foregroundColor(BugeyeTheme.textSecondary)
-                Spacer()
-                Text("Mock Rule")
-                    .font(.headline)
-                    .foregroundColor(BugeyeTheme.textPrimary)
-                Spacer()
-                Button("Save") {
-                    onSave(assembledRule())
-                    dismiss()
-                }
-                .font(.body.weight(.semibold))
-                .foregroundColor(canSave ? BugeyeTheme.accent : BugeyeTheme.textSecondary)
-                .disabled(!canSave)
-            }
-            .padding(16)
-            .background(BugeyeTheme.surface)
+            navBar
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -133,17 +186,13 @@ struct MockEditorView: View {
                         textField("e.g. Force config failure", text: $name)
                     }
                     field("Method") {
-                        SwiftUI.Picker("Method", selection: $method) {
-                            ForEach(Self.methods, id: \.self) { Text($0).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                        choice("Method", selection: $method, options: Self.methods) { Text($0) }
                     }
                     field("URL match") {
                         VStack(alignment: .leading, spacing: 8) {
-                            SwiftUI.Picker("URL match", selection: $urlType) {
-                                ForEach(MockMatchType.allCases) { Text($0.label).tag($0) }
+                            choice("URL match", selection: $urlType, options: Array(MockMatchType.allCases)) {
+                                Text($0.label)
                             }
-                            .pickerStyle(.segmented)
                             textField("e.g. /api/v1/config", text: $pattern)
                             if urlType == .regex, original.isRegexTooSlow,
                                 pattern.trimmingCharacters(in: .whitespaces) == original.match.url.value
@@ -171,10 +220,7 @@ struct MockEditorView: View {
                             namePlaceholder: "name", valuePlaceholder: "any value")
                     }
                     field("Action") {
-                        SwiftUI.Picker("Action", selection: $actionKind) {
-                            ForEach(ActionKind.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                        choice("Action", selection: $actionKind, options: ActionKind.allCases) { Text($0.rawValue) }
                     }
                     if actionKind == .respond {
                         field("Status code") {

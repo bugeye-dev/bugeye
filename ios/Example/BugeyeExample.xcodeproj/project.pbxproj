@@ -35,7 +35,7 @@
 		63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BugeyeExampleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B898373B9F566AA537A3865 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreV2Tests.swift; sourceTree = "<group>"; };
-		0E08582BAC0390D6D87F6715 /* accent */ = {isa = PBXFileReference; lastKnownFileType = folder; name = accent; path = ../..; sourceTree = SOURCE_ROOT; };
+		A6A5B7D65C71AFC73ADF2140 /* Bugeye */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Bugeye; path = ../..; sourceTree = SOURCE_ROOT; };
 		B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugeyeExampleApp.swift; sourceTree = "<group>"; };
 		D085A6B84143C336ABFE003A /* BugeyeExample.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BugeyeExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -74,7 +74,7 @@
 		6274CBAF1425243B6023E28B /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				0E08582BAC0390D6D87F6715 /* accent */,
+				A6A5B7D65C71AFC73ADF2140 /* Bugeye */,
 			);
 			name = Packages;
 			sourceTree = "<group>";

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
@@ -45,7 +46,7 @@ internal fun GlobalPropertiesCard(count: Int, onClick: () -> Unit) {
                 SubtitleText(text = "Global properties", color = LogOnSurface)
                 VGap.H4()
                 CaptionText(
-                    text = "$count global properties merged onto every event",
+                    text = "${counted(count, "global property", "global properties")} merged onto every event",
                     color = LogOnSurfaceMuted,
                 )
             }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.export.ExportActions
 import dev.bugeye.runtime.repeats.RepeatCallsContent
 import dev.bugeye.runtime.storage.WipeDataButton
@@ -120,7 +121,7 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CaptionText(
-                text = "${filtered.size} of ${exchanges.size} calls",
+                text = "${filtered.size} of ${counted(exchanges.size, "call")}",
                 color = OnSurfaceMutedColor,
                 modifier = Modifier.weight(1f),
             )
@@ -140,20 +141,25 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
                 ) {
                     DropdownMenuItem(
                         text = {
-                            CaptionText(text = "Export ${filtered.size} filtered calls", color = OnSurfaceColor)
+                            CaptionText(
+                                text = "Export ${counted(filtered.size, "filtered call")}",
+                                color = OnSurfaceColor,
+                            )
                         },
                         onClick = { export(filtered) },
                         enabled = filtered.isNotEmpty(),
                     )
                     DropdownMenuItem(
-                        text = { CaptionText(text = "Export all ${exchanges.size} calls", color = OnSurfaceColor) },
+                        text = {
+                            CaptionText(text = "Export all ${counted(exchanges.size, "call")}", color = OnSurfaceColor)
+                        },
                         onClick = { export(exchanges) },
                     )
                 }
             }
             WipeDataButton(
                 dialogTitle = "Clear captured calls?",
-                dialogText = "Discards all ${exchanges.size} calls in the buffer. " +
+                dialogText = "Discards all ${counted(exchanges.size, "call")} in the buffer. " +
                     "Mock rules are kept.",
                 onConfirm = {
                     store.clear()

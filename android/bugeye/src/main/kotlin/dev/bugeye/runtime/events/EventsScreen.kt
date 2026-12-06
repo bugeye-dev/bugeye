@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
@@ -85,7 +86,7 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CaptionText(
-                text = "${filtered.size} of ${events.size} events",
+                text = "${filtered.size} of ${counted(events.size, "event")}",
                 color = LogOnSurfaceMuted,
                 modifier = Modifier.weight(1f),
             )
@@ -149,7 +150,7 @@ private fun EventRow(event: EventEntry, onClick: () -> Unit) {
                     val destinations = event.deliveries.joinToString(", ") { it.destination }
                     append("  →  $destinations")
                 }
-                append("  ·  ${event.properties.size} props")
+                append("  ·  ${counted(event.properties.size, "prop")}")
                 if (event.droppedKeys.isNotEmpty()) append("  ·  ${event.droppedKeys.size} dropped")
             },
             color = if (event.droppedKeys.isNotEmpty()) LogWarning else LogOnSurfaceMuted,

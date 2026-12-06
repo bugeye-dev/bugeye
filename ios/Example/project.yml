@@ -2,7 +2,7 @@ name: BugeyeExample
 options:
   bundleIdPrefix: dev.bugeye
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "16.0"
 packages:
   Bugeye:
     path: ../..

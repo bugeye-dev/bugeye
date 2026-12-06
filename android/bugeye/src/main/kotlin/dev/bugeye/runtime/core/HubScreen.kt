@@ -51,7 +51,9 @@ import dev.bugeye.runtime.events.EventsList
 import dev.bugeye.runtime.events.GlobalPropertiesScreen
 import dev.bugeye.runtime.export.ShareSessionScreen
 import dev.bugeye.runtime.flags.FlagsScreen
+import dev.bugeye.runtime.launcher.FailureTarget
 import dev.bugeye.runtime.launcher.LauncherNotification
+import dev.bugeye.runtime.launcher.PanelRequest
 import dev.bugeye.runtime.links.LinkLauncherScreen
 import dev.bugeye.runtime.mocking.MockEditorScreen
 import dev.bugeye.runtime.mocking.MockListScreen
@@ -76,13 +78,23 @@ import kotlin.coroutines.cancellation.CancellationException
 @OptIn(ExperimentalTransitionApi::class)
 @Composable
 internal fun HubScreen(identity: AppIdentity? = null) {
-    var route by rememberSaveable { mutableStateOf(ROUTE_HOME) }
-    var selectedExchangeId by rememberSaveable { mutableStateOf(-1L) }
+    // A peek on the bubble can ask for a call or crash straight away; it is taken once, as the panel is created.
+    val first = remember { PanelRequest.take() }
+    var route by rememberSaveable {
+        mutableStateOf(
+            when (first) {
+                is FailureTarget.Call -> ROUTE_NETWORK_DETAIL
+                is FailureTarget.Crash -> ROUTE_CRASH_DETAIL
+                null -> ROUTE_HOME
+            },
+        )
+    }
+    var selectedExchangeId by rememberSaveable { mutableStateOf((first as? FailureTarget.Call)?.id ?: -1L) }
     var editingRuleId by rememberSaveable { mutableStateOf<String?>(null) }
     var prefillExchangeId by rememberSaveable { mutableStateOf(-1L) }
 
     var selectedLogId by rememberSaveable { mutableStateOf(-1L) }
-    var selectedCrashId by rememberSaveable { mutableStateOf("") }
+    var selectedCrashId by rememberSaveable { mutableStateOf((first as? FailureTarget.Crash)?.id.orEmpty()) }
     var crashDetailBack by rememberSaveable { mutableStateOf(ROUTE_ACTIVITY) }
     var selectedWebVisitId by rememberSaveable { mutableStateOf("") }
     // Lives here because the Activity screen leaves composition while a detail is open.
@@ -124,6 +136,24 @@ internal fun HubScreen(identity: AppIdentity? = null) {
     LaunchedEffect(route) {
         routeState.animateTo(route)
         gestureBack = false
+    }
+    // The panel was already open when the bubble's peek asked for something.
+    val request = PanelRequest.pending
+    LaunchedEffect(request) {
+        when (val target = PanelRequest.take()) {
+            is FailureTarget.Call -> {
+                selectedExchangeId = target.id
+                route = ROUTE_NETWORK_DETAIL
+            }
+
+            is FailureTarget.Crash -> {
+                selectedCrashId = target.id
+                crashDetailBack = ROUTE_ACTIVITY
+                route = ROUTE_CRASH_DETAIL
+            }
+
+            null -> Unit
+        }
     }
     if (askDiscard) {
         BugeyeConfirmDialog(

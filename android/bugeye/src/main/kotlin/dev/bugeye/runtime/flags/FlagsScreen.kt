@@ -41,7 +41,6 @@ internal fun FlagsScreen() {
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            TitleText(text = "Flags", color = FfOnSurface)
             CaptionText(
                 text = "Switch in-progress features on for this device. Applies immediately; saved across restarts.",
                 color = FfOnSurfaceMuted,

@@ -151,11 +151,6 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        TitleText(
-            text = if (existing == null) "New mock rule" else "Edit mock rule",
-            color = MockOnSurface,
-        )
-
         Row {
             TextButton(
                 enabled = problem == null,

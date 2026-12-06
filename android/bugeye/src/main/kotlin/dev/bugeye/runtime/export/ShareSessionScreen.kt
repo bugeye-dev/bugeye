@@ -151,8 +151,6 @@ internal fun ShareSessionScreen() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        TitleText(text = "Share session", color = BugeyeTheme.textPrimary)
-        VGap.H8()
         CaptionText(
             text = "Bundles network calls, events, crashes, web history, launch timing, flags and mock rules into one .bugeye file.",
             color = BugeyeTheme.textSecondary,

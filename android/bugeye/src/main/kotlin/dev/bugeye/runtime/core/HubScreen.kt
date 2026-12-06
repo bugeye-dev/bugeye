@@ -55,6 +55,7 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HeadlineText
 import dev.bugeye.runtime.theme.PillTabRow
+import dev.bugeye.runtime.theme.ScreenTitleBar
 import dev.bugeye.runtime.theme.TitleText
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.webview.WebTrailScreen
@@ -72,7 +73,7 @@ internal fun HubScreen() {
     var selectedCrashId by rememberSaveable { mutableStateOf("") }
     var selectedWebVisitId by rememberSaveable { mutableStateOf("") }
 
-    BackHandler(enabled = route != ROUTE_HOME) {
+    val goBack = {
         route = when (route) {
             ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
             ROUTE_MOCK_EDIT -> ROUTE_MOCKS
@@ -81,6 +82,7 @@ internal fun HubScreen() {
             else -> ROUTE_HOME
         }
     }
+    BackHandler(enabled = route != ROUTE_HOME, onBack = goBack)
 
     Surface(modifier = Modifier.fillMaxSize(), color = SurfaceColor) {
         // Insets are applied once here, and the Surface stays edge-to-edge so the bars stay dark.
@@ -90,85 +92,92 @@ internal fun HubScreen() {
                 .systemBarsPadding()
                 .imePadding(),
         ) {
-            when (route) {
-                ROUTE_NETWORK -> TrafficListScreen(
-                    onSelect = { id ->
-                        selectedExchangeId = id
-                        route = ROUTE_NETWORK_DETAIL
-                    },
-                )
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (route != ROUTE_HOME) {
+                    ScreenTitleBar(title = titleFor(route, editingRuleId), onBack = goBack)
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (route) {
+                        ROUTE_NETWORK -> TrafficListScreen(
+                            onSelect = { id ->
+                                selectedExchangeId = id
+                                route = ROUTE_NETWORK_DETAIL
+                            },
+                        )
 
-                ROUTE_NETWORK_DETAIL -> ExchangeDetailScreen(
-                    exchangeId = selectedExchangeId,
-                    onMockThisCall = {
-                        editingRuleId = null
-                        prefillExchangeId = selectedExchangeId
-                        route = ROUTE_MOCK_EDIT
-                    },
-                )
+                        ROUTE_NETWORK_DETAIL -> ExchangeDetailScreen(
+                            exchangeId = selectedExchangeId,
+                            onMockThisCall = {
+                                editingRuleId = null
+                                prefillExchangeId = selectedExchangeId
+                                route = ROUTE_MOCK_EDIT
+                            },
+                        )
 
-                ROUTE_MOCKS -> MockListScreen(
-                    onEdit = { id ->
-                        editingRuleId = id
-                        prefillExchangeId = -1L
-                        route = ROUTE_MOCK_EDIT
-                    },
-                )
+                        ROUTE_MOCKS -> MockListScreen(
+                            onEdit = { id ->
+                                editingRuleId = id
+                                prefillExchangeId = -1L
+                                route = ROUTE_MOCK_EDIT
+                            },
+                        )
 
-                ROUTE_MOCK_EDIT -> MockEditorScreen(
-                    ruleId = editingRuleId,
-                    prefillFromExchangeId = prefillExchangeId,
-                    onDone = { route = ROUTE_MOCKS },
-                )
+                        ROUTE_MOCK_EDIT -> MockEditorScreen(
+                            ruleId = editingRuleId,
+                            prefillFromExchangeId = prefillExchangeId,
+                            onDone = { route = ROUTE_MOCKS },
+                        )
 
-                ROUTE_ACTIVITY -> ActivityScreen(
-                    onSelectEvent = { id ->
-                        selectedLogId = id
-                        route = ROUTE_EVENT_DETAIL
-                    },
-                    onSelectCrash = { id ->
-                        selectedCrashId = id
-                        route = ROUTE_CRASH_DETAIL
-                    },
-                    onOpenGlobalProperties = { route = ROUTE_GLOBAL_PROPERTIES },
-                )
+                        ROUTE_ACTIVITY -> ActivityScreen(
+                            onSelectEvent = { id ->
+                                selectedLogId = id
+                                route = ROUTE_EVENT_DETAIL
+                            },
+                            onSelectCrash = { id ->
+                                selectedCrashId = id
+                                route = ROUTE_CRASH_DETAIL
+                            },
+                            onOpenGlobalProperties = { route = ROUTE_GLOBAL_PROPERTIES },
+                        )
 
-                ROUTE_GLOBAL_PROPERTIES -> GlobalPropertiesScreen()
+                        ROUTE_GLOBAL_PROPERTIES -> GlobalPropertiesScreen()
 
-                ROUTE_EVENT_DETAIL -> EventDetailScreen(selectedLogId)
+                        ROUTE_EVENT_DETAIL -> EventDetailScreen(selectedLogId)
 
-                ROUTE_CRASH_DETAIL -> CrashDetailScreen(selectedCrashId)
+                        ROUTE_CRASH_DETAIL -> CrashDetailScreen(selectedCrashId)
 
-                ROUTE_WEB_TRAIL -> WebTrailScreen(
-                    onSelect = { id ->
-                        selectedWebVisitId = id
-                        route = ROUTE_WEB_DETAIL
-                    },
-                )
+                        ROUTE_WEB_TRAIL -> WebTrailScreen(
+                            onSelect = { id ->
+                                selectedWebVisitId = id
+                                route = ROUTE_WEB_DETAIL
+                            },
+                        )
 
-                ROUTE_WEB_DETAIL -> WebVisitDetailScreen(selectedWebVisitId)
+                        ROUTE_WEB_DETAIL -> WebVisitDetailScreen(selectedWebVisitId)
 
-                ROUTE_LINKS -> LinkLauncherScreen()
+                        ROUTE_LINKS -> LinkLauncherScreen()
 
-                ROUTE_LAUNCH_STATS -> LaunchStatsScreen()
+                        ROUTE_LAUNCH_STATS -> LaunchStatsScreen()
 
-                ROUTE_FLAGS -> FlagsScreen()
+                        ROUTE_FLAGS -> FlagsScreen()
 
-                ROUTE_PREFS -> PrefsEditorScreen()
+                        ROUTE_PREFS -> PrefsEditorScreen()
 
-                ROUTE_SHARE -> ShareSessionScreen()
+                        ROUTE_SHARE -> ShareSessionScreen()
 
-                else -> HomeContent(
-                    onOpenNetwork = { route = ROUTE_NETWORK },
-                    onOpenMocks = { route = ROUTE_MOCKS },
-                    onOpenActivity = { route = ROUTE_ACTIVITY },
-                    onOpenWebTrail = { route = ROUTE_WEB_TRAIL },
-                    onOpenLinks = { route = ROUTE_LINKS },
-                    onOpenLaunchStats = { route = ROUTE_LAUNCH_STATS },
-                    onOpenFlags = { route = ROUTE_FLAGS },
-                    onOpenPrefs = { route = ROUTE_PREFS },
-                    onOpenShare = { route = ROUTE_SHARE },
-                )
+                        else -> HomeContent(
+                            onOpenNetwork = { route = ROUTE_NETWORK },
+                            onOpenMocks = { route = ROUTE_MOCKS },
+                            onOpenActivity = { route = ROUTE_ACTIVITY },
+                            onOpenWebTrail = { route = ROUTE_WEB_TRAIL },
+                            onOpenLinks = { route = ROUTE_LINKS },
+                            onOpenLaunchStats = { route = ROUTE_LAUNCH_STATS },
+                            onOpenFlags = { route = ROUTE_FLAGS },
+                            onOpenPrefs = { route = ROUTE_PREFS },
+                            onOpenShare = { route = ROUTE_SHARE },
+                        )
+                    }
+                }
             }
         }
     }
@@ -333,6 +342,25 @@ private fun ToolEntry(title: String, subtitle: String, status: String?, onClick:
             }
         }
     }
+}
+
+private fun titleFor(route: String, editingRuleId: String?): String = when (route) {
+    ROUTE_NETWORK -> "Network"
+    ROUTE_NETWORK_DETAIL -> "Request"
+    ROUTE_MOCKS -> "Mock rules"
+    ROUTE_MOCK_EDIT -> if (editingRuleId == null) "New mock rule" else "Edit mock rule"
+    ROUTE_ACTIVITY -> "Activity"
+    ROUTE_EVENT_DETAIL -> "Event"
+    ROUTE_GLOBAL_PROPERTIES -> "Global properties"
+    ROUTE_CRASH_DETAIL -> "Crash"
+    ROUTE_WEB_TRAIL -> "WebView trail"
+    ROUTE_WEB_DETAIL -> "WebView"
+    ROUTE_LINKS -> "Links"
+    ROUTE_LAUNCH_STATS -> "Launch stats"
+    ROUTE_FLAGS -> "Flags"
+    ROUTE_PREFS -> "Preferences"
+    ROUTE_SHARE -> "Share session"
+    else -> "Bugeye"
 }
 
 private const val ROUTE_HOME = "home"

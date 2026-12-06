@@ -31,7 +31,7 @@ struct ExchangeDetailView: View {
             if let toast {
                 Text(toast)
                     .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(.black)
+                    .foregroundColor(BugeyeTheme.onAccent)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(BugeyeTheme.accent)

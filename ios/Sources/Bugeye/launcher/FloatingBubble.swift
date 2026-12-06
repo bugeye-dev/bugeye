@@ -36,6 +36,7 @@ final class FloatingBubble {
     func show(in host: PresentationHost) {
         guard window == nil, !hiddenForThisLaunch else { return }
         self.host = host
+        BugeyeTheme.refreshAccent(keyWindow: host.keyWindow)
 
         let bubble = makeBubble()
         let center = snappedToEdge(storedCenter(in: sceneBounds), in: sceneBounds)

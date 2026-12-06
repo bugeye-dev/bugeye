@@ -192,7 +192,7 @@ private struct Toast: ViewModifier {
             if let text {
                 Text(text)
                     .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(.black)
+                    .foregroundColor(BugeyeTheme.onAccent)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(BugeyeTheme.accent)

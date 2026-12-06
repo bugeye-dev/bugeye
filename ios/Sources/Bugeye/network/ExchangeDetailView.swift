@@ -117,9 +117,9 @@ struct ExchangeDetailView: View {
 
     private func header(_ transaction: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(transaction.method) \(transaction.path)")
+            (Text(transaction.statusText + " ").foregroundColor(BugeyeTheme.statusColor(for: transaction))
+                + Text("\(transaction.method) \(transaction.path)").foregroundColor(BugeyeTheme.textPrimary))
                 .font(.footnote.weight(.semibold).monospaced())
-                .foregroundColor(BugeyeTheme.textPrimary)
                 .lineLimit(2)
             Text(transaction.url)
                 .font(.caption2.monospaced())

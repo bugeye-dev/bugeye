@@ -171,6 +171,18 @@ struct HttpExchange: Identifiable {
         }
     }
 
+    /// 2xx succeeded, 3xx and unfinished calls are muted, 4xx warns, 5xx and transport failures are errors.
+    var statusTone: StatusTone {
+        if errorDescription != nil { return .error }
+        guard let code = statusCode else { return state == .failed ? .error : .muted }
+        switch code {
+        case 200...299: return .success
+        case 400...499: return .warning
+        case 500...: return .error
+        default: return .muted
+        }
+    }
+
     func matches(query: String) -> Bool {
         let needle = query.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return true }
@@ -181,4 +193,8 @@ struct HttpExchange: Identifiable {
     static func formatBytes(_ bytes: Int) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .binary)
     }
+}
+
+enum StatusTone: Equatable {
+    case success, muted, warning, error
 }

@@ -66,24 +66,37 @@ struct TrafficListView: View {
         .padding(.bottom, 6)
     }
 
+    private var narrowed: Bool { filtered.count != store.transactions.count }
+
+    // A choice only exists when a search narrows the list; otherwise export at once.
     @ViewBuilder
     private var exportControl: some View {
         if !store.transactions.isEmpty {
-            Menu {
-                if filtered.count != store.transactions.count {
-                    Button("Export \(filtered.count) filtered calls") { exportHAR(filtered) }
-                    Button("Export all \(store.transactions.count) calls") { exportHAR(store.transactions) }
+            Group {
+                if narrowed {
+                    Menu {
+                        Button("Export \(filtered.count) filtered calls") { exportHAR(filtered) }
+                        Button("Export all \(store.transactions.count) calls") { exportHAR(store.transactions) }
+                    } label: {
+                        exportLabel
+                    }
                 } else {
-                    Button("Export \(store.transactions.count) calls") { exportHAR(store.transactions) }
+                    Button {
+                        exportHAR(store.transactions)
+                    } label: {
+                        exportLabel
+                    }
                 }
-            } label: {
-                Text("Export HAR")
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(BugeyeTheme.accent)
             }
             .padding(.trailing, 10)
             .accessibilityIdentifier("bugeye.network.exportHar")
         }
+    }
+
+    private var exportLabel: some View {
+        Text("Export HAR")
+            .font(.caption.weight(.semibold))
+            .foregroundColor(BugeyeTheme.accent)
     }
 
     private func exportHAR(_ calls: [HttpExchange]) {

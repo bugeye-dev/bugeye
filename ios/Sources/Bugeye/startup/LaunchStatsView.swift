@@ -41,8 +41,11 @@ struct LaunchStatsView: View {
                 StatsStrip(
                     cells: [
                         .init(
-                            value: "\(latest.durationMs) ms", label: latest.prewarmed ? "Latest, prewarmed" : "Latest"),
-                        .init(value: store.average(metric).map { "\($0) ms" } ?? "—", label: "Avg over \(list.count)")
+                            value: formatDuration(ms: latest.durationMs),
+                            label: latest.prewarmed ? "Latest, prewarmed" : "Latest"),
+                        .init(
+                            value: store.average(metric).map { formatDuration(ms: $0) } ?? "—",
+                            label: "Avg over \(list.count)")
                     ], inCard: true)
                 if list.count > 1 {
                     history(metric, older: Array(list.dropFirst()))
@@ -75,7 +78,7 @@ struct LaunchStatsView: View {
                     if sample.prewarmed {
                         Text("prewarmed").foregroundColor(BugeyeTheme.warningText)
                     }
-                    Text("\(sample.durationMs) ms")
+                    Text(formatDuration(ms: sample.durationMs))
                 }
                 .font(.bugeye(.supporting).monospacedDigit())
                 .foregroundColor(BugeyeTheme.textSecondary)

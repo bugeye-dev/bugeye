@@ -289,7 +289,7 @@ struct ExchangeRow: View {
 
     private var detail: String {
         var parts = [call.method]
-        if let duration = call.durationMs { parts.append(HttpExchange.formatDuration(duration)) }
+        if let duration = call.durationMs { parts.append(formatDuration(ms: duration)) }
         if call.isRedirectHop { parts.append("redirect") }
         if call.isMocked { parts.append(call.mockReachedNetwork ? "delayed" : "mocked") }
         return parts.joined(separator: " · ")

@@ -89,7 +89,7 @@ struct RepeatCallsView: View {
                 Text(Self.timeFormatter.string(from: call.startedAt)).foregroundColor(BugeyeTheme.textPrimary)
                 if let previous {
                     let gapMs = Int(call.startedAt.timeIntervalSince(previous.startedAt) * 1000)
-                    Text("+\(gapMs) ms")
+                    Text("+" + formatDuration(ms: gapMs))
                         .foregroundColor(
                             Double(gapMs) <= RepeatCallDetector.burstWindow * 1000
                                 ? BugeyeTheme.warningText : BugeyeTheme.textSecondary)

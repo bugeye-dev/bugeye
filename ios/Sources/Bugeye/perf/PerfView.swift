@@ -173,7 +173,8 @@ struct PerfView: View {
                 Text("No freezes of 700 ms or more.").font(.bugeye(.body)).foregroundColor(BugeyeTheme.successText)
             }
             ForEach(serious.prefix(8)) { record in
-                recordRow(record, detail: record.details["duration-ms"].map { "\($0) ms" })
+                recordRow(
+                    record, detail: record.details["duration-ms"].flatMap(Int.init).map { formatDuration(ms: $0) })
             }
             if !short.isEmpty {
                 Button {
@@ -192,7 +193,9 @@ struct PerfView: View {
                 .buttonStyle(.plain)
                 if shortFreezesOpen {
                     ForEach(short.prefix(8)) { record in
-                        recordRow(record, detail: record.details["duration-ms"].map { "\($0) ms" })
+                        recordRow(
+                            record,
+                            detail: record.details["duration-ms"].flatMap(Int.init).map { formatDuration(ms: $0) })
                     }
                 }
             }

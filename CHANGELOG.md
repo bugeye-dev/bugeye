@@ -46,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: network list rows show the host under the path, as on iOS.
 - Android: the call detail actions sit in equal-width rows, so "Mock this call" is no longer left alone on a line.
 - Android: the mock banner in the call detail no longer sits against the action buttons.
 - Android: masked header values in the call detail say "Tap to reveal", as on iOS.

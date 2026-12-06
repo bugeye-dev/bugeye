@@ -229,6 +229,13 @@ private fun ExchangeRow(exchange: HttpExchange, onClick: () -> Unit) {
         }
         VGap.H4()
         CaptionText(
+            text = exchange.host,
+            color = OnSurfaceMutedColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        VGap.H2()
+        CaptionText(
             text = buildString {
                 append(timeFormat.format(Date(exchange.startedAtMillis)))
                 append("  ·  ${exchange.durationMillis} ms")

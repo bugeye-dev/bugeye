@@ -2,7 +2,6 @@ package dev.bugeye.runtime.connectivity
 
 import android.content.Intent
 import android.os.Build
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +59,7 @@ import dev.bugeye.runtime.theme.SectionHeader
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.Unfold
 import dev.bugeye.runtime.theme.copySwap
 import dev.bugeye.runtime.theme.rememberCopier
 import dev.bugeye.runtime.theme.rememberReducedMotion
@@ -373,7 +373,7 @@ private fun tallyColor(tally: Tally): Color = when {
 @Composable
 private fun FailureGroupRow(group: AttemptItem.FailureGroup) {
     var open by remember(group.key) { mutableStateOf(false) }
-    ListCard(modifier = Modifier.animateContentSize()) {
+    ListCard {
         ListRow(
             title = group.title,
             leading = { IconTile(Symbol.Error, ToneKind.Danger) },
@@ -384,14 +384,11 @@ private fun FailureGroupRow(group: AttemptItem.FailureGroup) {
             divider = open,
             onClick = { open = !open },
         )
-        if (open) {
-            group.attempts.forEachIndexed { i, a ->
-                AttemptRow(
-                    a,
-                    showError = false,
-                    divider =
-                        i < group.attempts.lastIndex,
-                )
+        Unfold(open, group.attempts.size) {
+            Column {
+                group.attempts.forEachIndexed { i, a ->
+                    AttemptRow(a, showError = false, divider = i < group.attempts.lastIndex)
+                }
             }
         }
     }

@@ -1,7 +1,6 @@
 package dev.bugeye.runtime.startup
 
 import android.app.Activity
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import dev.bugeye.runtime.theme.ReadOnlyNotice
 import dev.bugeye.runtime.theme.SectionHeader
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.Unfold
 import dev.bugeye.runtime.theme.tnum
 import dev.bugeye.startup.LaunchMetric
 import kotlin.math.roundToLong
@@ -98,7 +98,7 @@ private fun LaunchStatCard(metric: LaunchMetric, records: List<LaunchSample>) {
     val latest = records.firstOrNull()
     val history = records.drop(1)
 
-    ListCard(modifier = Modifier.animateContentSize()) {
+    ListCard {
         ListRow(
             title = metric.title(),
             subtitle = metric.subtitle(),
@@ -114,26 +114,28 @@ private fun LaunchStatCard(metric: LaunchMetric, records: List<LaunchSample>) {
             divider = expanded,
             onClick = if (history.isNotEmpty()) ({ expanded = !expanded }) else null,
         )
-        if (expanded && history.isNotEmpty()) {
-            val average = records.map { it.durationMillis }.average().roundToLong()
-            ListRow(
-                title = "Average over ${records.size}",
-                trailing = { BugeyeText(formatDuration(average), BugeyeType.bodyStrong.tnum) },
-                chevron = false,
-            )
-            history.forEachIndexed { index, record ->
+        Unfold(expanded && history.isNotEmpty(), history.size) {
+            Column {
+                val average = records.map { it.durationMillis }.average().roundToLong()
                 ListRow(
-                    title = "${counted(index + 1, "launch", "launches")} ago",
-                    trailing = {
-                        BugeyeText(
-                            formatDuration(record.durationMillis),
-                            BugeyeType.body.tnum,
-                            color = colors.textSecondary,
-                        )
-                    },
+                    title = "Average over ${records.size}",
+                    trailing = { BugeyeText(formatDuration(average), BugeyeType.bodyStrong.tnum) },
                     chevron = false,
-                    divider = index < history.lastIndex,
                 )
+                history.forEachIndexed { index, record ->
+                    ListRow(
+                        title = "${counted(index + 1, "launch", "launches")} ago",
+                        trailing = {
+                            BugeyeText(
+                                formatDuration(record.durationMillis),
+                                BugeyeType.body.tnum,
+                                color = colors.textSecondary,
+                            )
+                        },
+                        chevron = false,
+                        divider = index < history.lastIndex,
+                    )
+                }
             }
         }
         if (latest != null && history.isEmpty()) {

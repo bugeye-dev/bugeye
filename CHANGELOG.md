@@ -151,3 +151,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: a search that matches nothing no longer offers to export 0 filtered calls.
 - iOS: the whole row is the tap target in lists that stack at large text sizes, not just the text.
 - Android: a search that matches nothing no longer offers to export 0 filtered calls.
+- iOS: Connectivity buttons no longer break mid-word while a test runs; the row stacks when there is no room.

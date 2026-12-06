@@ -133,6 +133,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: Share session no longer attaches a screenshot unless you turn it on, since a screenshot is not masked. Both switches use the accent colour, and the screenshot switch is off and disabled when no screenshot is stored.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main
-- iOS: tapping anywhere on a row opens it in the network, exceptions, events and mock rule lists, not only at the left edge.
+- iOS: tapping anywhere on a row opens it in the network, exceptions, events, mock rule and web trail lists, not only at the left edge.
 - iOS: Back on call detail and other full-screen views is a chevron, like the rest of Bugeye.
 - iOS: the call detail's action chips keep equal heights and no longer wrap mid-word.

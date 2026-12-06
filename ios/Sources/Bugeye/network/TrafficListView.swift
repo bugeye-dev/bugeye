@@ -99,7 +99,9 @@ struct TrafficListView: View {
             Group {
                 if narrowed {
                     Menu {
-                        Button("Export \(counted(filtered.count, "filtered call"))") { exportHAR(filtered) }
+                        if !filtered.isEmpty {
+                            Button("Export \(counted(filtered.count, "filtered call"))") { exportHAR(filtered) }
+                        }
                         Button("Export all \(counted(store.transactions.count, "call"))") {
                             exportHAR(store.transactions)
                         }

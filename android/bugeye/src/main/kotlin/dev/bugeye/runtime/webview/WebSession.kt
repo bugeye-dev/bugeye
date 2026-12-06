@@ -70,25 +70,16 @@ internal data class WebSession(
     /** Main-frame loads, not callbacks: one plain page load fires several phases. */
     val pageLoads: Int get() = navigations.count { it.phase == WebPhase.STARTED }
 
-    /** Arrival order, except that a commit reported after its own finish is shown before it. */
+    /** Arrival order, except that each load shows committed, history, then finished, whatever order they arrived in. */
     fun navigationsForDisplay(): List<Navigation> {
         val shown = navigations.toMutableList()
-        var finishedAt = -1
-        var i = 0
-        while (i < shown.size) {
-            when (shown[i].phase) {
-                WebPhase.STARTED -> finishedAt = -1
-
-                WebPhase.FINISHED -> if (finishedAt < 0) finishedAt = i
-
-                WebPhase.COMMITTED -> if (finishedAt >= 0) {
-                    shown.add(finishedAt, shown.removeAt(i))
-                    finishedAt = -1
-                }
-
-                else -> Unit
-            }
-            i++
+        var start = 0
+        for (end in 0..shown.size) {
+            if (end < shown.size && (shown[end].phase != WebPhase.STARTED || end == start)) continue
+            val slots = (start until end).filter { shown[it].phase in SETTLING }
+            val sorted = slots.map { shown[it] }.sortedBy { SETTLING.indexOf(it.phase) }
+            slots.forEachIndexed { n, slot -> shown[slot] = sorted[n] }
+            start = end
         }
         return shown
     }
@@ -149,6 +140,8 @@ internal data class WebSession(
     }
 
     companion object {
+        private val SETTLING = listOf(WebPhase.COMMITTED, WebPhase.HISTORY_UPDATED, WebPhase.FINISHED)
+
         /** The sentinel the public API uses for a cleared storage; shown for a `clear` op. */
         const val CLEAR_LABEL = "localStorage.clear()"
 

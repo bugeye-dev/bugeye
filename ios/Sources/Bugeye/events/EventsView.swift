@@ -19,11 +19,11 @@ struct EventsView: View {
             SearchField(text: $query, placeholder: "Search name, category, destination, property")
             HStack {
                 Text("\(filtered.count) of \(store.records.count) events")
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
                 Button("Clear") { confirmingClear = true }
-                    .font(.caption.weight(.semibold))
+                    .font(.bugeye(.caption, .semibold))
                     .foregroundColor(store.records.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
                     .disabled(store.records.isEmpty)
             }
@@ -37,15 +37,15 @@ struct EventsView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Global properties")
-                                .font(.footnote.weight(.semibold))
+                                .font(.bugeye(.footnote, .semibold))
                                 .foregroundColor(BugeyeTheme.textPrimary)
                             Text("Properties merged onto every event")
-                                .font(.caption2)
+                                .font(.bugeye(.caption2))
                                 .foregroundColor(BugeyeTheme.textSecondary)
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.caption)
+                            .font(.bugeye(.caption))
                             .foregroundColor(BugeyeTheme.textSecondary)
                     }
                     .contentShape(Rectangle())
@@ -60,7 +60,7 @@ struct EventsView: View {
                             ? "No analytics events yet. Use the app and they will appear here."
                             : "Nothing matches “\(query)”."
                     )
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .listRowBackground(BugeyeTheme.background)
                 }
@@ -81,7 +81,7 @@ struct EventsView: View {
                         visibleCount += Self.pageSize
                     } label: {
                         Text("Show \(min(Self.pageSize, filtered.count - visibleCount)) more of \(filtered.count)")
-                            .font(.footnote.weight(.semibold))
+                            .font(.bugeye(.footnote, .semibold))
                             .foregroundColor(BugeyeTheme.accent)
                             .frame(maxWidth: .infinity)
                     }
@@ -129,10 +129,10 @@ struct EventRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(record.category ?? "event")
-                    .font(.caption2.weight(.bold))
+                    .font(.bugeye(.caption2, .bold))
                     .foregroundColor(BugeyeTheme.kindColor(record.category))
                 Text(record.name)
-                    .font(.footnote.weight(.medium))
+                    .font(.bugeye(.footnote, .medium))
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
             }
@@ -147,7 +147,7 @@ struct EventRow: View {
                 Text("· \(record.properties.count) props")
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
-            .font(.caption2)
+            .font(.bugeye(.caption2))
             .lineLimit(1)
         }
         .padding(.vertical, 2)
@@ -165,14 +165,14 @@ struct EventDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(event.name)
-                        .font(.headline)
+                        .font(.bugeye(.headline))
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .textSelection(.enabled)
                     Text(
                         [event.category ?? "event", EventEntry.formatter.string(from: event.timestamp)]
                             .joined(separator: "  ·  ")
                     )
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 }
 
@@ -181,7 +181,7 @@ struct EventDetailView: View {
                     showToast("Event JSON copied")
                 } label: {
                     Label("Copy JSON", systemImage: "doc.on.doc")
-                        .font(.footnote.weight(.semibold))
+                        .font(.bugeye(.footnote, .semibold))
                         .foregroundColor(BugeyeTheme.accent)
                 }
 
@@ -193,7 +193,7 @@ struct EventDetailView: View {
                 SectionTitle("Properties (\(event.properties.count))")
                 if event.properties.isEmpty {
                     Text("None")
-                        .font(.footnote)
+                        .font(.bugeye(.footnote))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 } else {
                     TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
@@ -207,7 +207,7 @@ struct EventDetailView: View {
                 Text(
                     "Global properties are merged onto events by the host after this point, so they may not be listed here — see Global properties."
                 )
-                .font(.caption)
+                .font(.bugeye(.caption))
                 .foregroundColor(BugeyeTheme.textSecondary)
             }
             .padding(16)
@@ -220,16 +220,16 @@ struct EventDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(delivery.destination)
-                    .font(.footnote.weight(.semibold))
+                    .font(.bugeye(.footnote, .semibold))
                     .foregroundColor(BugeyeTheme.textPrimary)
                 Spacer()
                 Text(Self.statusText(delivery.status))
-                    .font(.caption2.weight(.bold))
+                    .font(.bugeye(.caption2, .bold))
                     .foregroundColor(BugeyeTheme.deliveryColor(delivery.status))
             }
             ForEach(delivery.notes, id: \.self) { note in
                 Text(note)
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             if let sentName = delivery.sentName {
@@ -273,7 +273,7 @@ struct GlobalPropertiesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("The properties the host app last reported through Bugeye.setGlobalProperties(_:).")
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
 
                 HStack(spacing: 18) {
@@ -286,14 +286,14 @@ struct GlobalPropertiesView: View {
                         }
                     }
                 }
-                .font(.footnote.weight(.semibold))
+                .font(.bugeye(.footnote, .semibold))
                 .foregroundColor(BugeyeTheme.accent)
 
                 if let properties = store.values {
                     SectionTitle("Properties (\(properties.count))")
                     if properties.isEmpty {
                         Text("No global properties.")
-                            .font(.footnote)
+                            .font(.bugeye(.footnote))
                             .foregroundColor(BugeyeTheme.textSecondary)
                     } else {
                         TypedValueList(pairs: properties.sorted { $0.key < $1.key })

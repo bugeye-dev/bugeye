@@ -40,19 +40,19 @@ struct CrashListView: View {
             SearchField(text: $query, placeholder: "Search type, message, outcome")
             HStack {
                 Text("\(filtered.count) of \(store.records.count) entries · persisted")
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Button {
                     showingScope.toggle()
                 } label: {
                     Image(systemName: "info.circle")
-                        .font(.caption)
+                        .font(.bugeye(.caption))
                         .foregroundColor(BugeyeTheme.accent)
                 }
                 .accessibilityLabel("What is captured")
                 Spacer()
                 Button("Clear") { confirmingClear = true }
-                    .font(.caption.weight(.semibold))
+                    .font(.bugeye(.caption, .semibold))
                     .foregroundColor(store.records.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
                     .disabled(store.records.isEmpty)
             }
@@ -133,22 +133,22 @@ struct CrashRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
                 Text(record.kind.rawValue)
-                    .font(.caption2.weight(.bold))
+                    .font(.bugeye(.caption2, .bold))
                     .foregroundColor(BugeyeTheme.outcomeColor(record.kind))
                 Text(record.type)
-                    .font(.footnote.weight(.medium))
+                    .font(.bugeye(.footnote, .medium))
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
             }
             Text(record.message ?? "(no message)")
-                .font(.caption)
+                .font(.bugeye(.caption))
                 .foregroundColor(BugeyeTheme.textSecondary)
                 .lineLimit(2)
             Text(
                 [Self.timeFormatter.string(from: record.timestamp), record.outcome, record.threadName]
                     .compactMap { $0 }.joined(separator: "  ·  ")
             )
-            .font(.caption2)
+            .font(.bugeye(.caption2))
             .foregroundColor(BugeyeTheme.textSecondary)
         }
         .padding(.vertical, 2)
@@ -170,12 +170,12 @@ struct CrashDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(record.type)
-                        .font(.headline)
+                        .font(.bugeye(.headline))
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .textSelection(.enabled)
                     if let message = record.message {
                         Text(message)
-                            .font(.footnote)
+                            .font(.bugeye(.footnote))
                             .foregroundColor(BugeyeTheme.textSecondary)
                             .textSelection(.enabled)
                     }
@@ -202,7 +202,7 @@ struct CrashDetailView: View {
                             withAnimation { toast = "Stack trace copied" }
                         } label: {
                             Label("Copy", systemImage: "doc.on.doc")
-                                .font(.caption2.weight(.semibold))
+                                .font(.bugeye(.caption2, .semibold))
                                 .foregroundColor(BugeyeTheme.accent)
                         }
                     }

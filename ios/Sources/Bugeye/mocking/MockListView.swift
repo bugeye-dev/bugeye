@@ -20,7 +20,7 @@ struct MockListView: View {
                 )
             }) {
                 Label("Add rule", systemImage: "plus.circle.fill")
-                    .font(.footnote.weight(.semibold))
+                    .font(.bugeye(.footnote, .semibold))
                     .foregroundColor(BugeyeTheme.accent)
             }
             .listRowBackground(BugeyeTheme.background)
@@ -28,7 +28,7 @@ struct MockListView: View {
             Text(
                 "The first enabled rule that matches wins. Matching calls never reach the network, except Pass through rules, which only add latency. Rules survive restarts."
             )
-            .font(.caption)
+            .font(.bugeye(.caption))
             .foregroundColor(BugeyeTheme.textSecondary)
             .listRowBackground(BugeyeTheme.background)
 
@@ -191,18 +191,18 @@ struct MockRuleRow: View {
             Button(action: onEdit) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(rule.name.isEmpty ? "(unnamed rule)" : rule.name)
-                        .font(.footnote.weight(.semibold))
+                        .font(.bugeye(.footnote, .semibold))
                         .foregroundColor(BugeyeTheme.textPrimary)
                     HStack(spacing: 6) {
                         if let method = rule.match.method {
                             MethodBadge(method: method.uppercased())
                         } else {
                             Text("Any method")
-                                .font(.caption2)
+                                .font(.bugeye(.caption2))
                                 .foregroundColor(BugeyeTheme.textMuted)
                         }
                         Text(rule.match.url.type.rawValue)
-                            .font(.caption2)
+                            .font(.bugeye(.caption2))
                             .foregroundColor(BugeyeTheme.textSecondary)
                         Text(rule.match.url.value)
                             .font(.caption2.monospaced())
@@ -211,11 +211,11 @@ struct MockRuleRow: View {
                     }
                     HStack(spacing: 6) {
                         Text(rule.outcomeSummary)
-                            .font(.caption2.weight(.semibold))
+                            .font(.bugeye(.caption2, .semibold))
                             .foregroundColor(BugeyeTheme.mockBadge)
                         if rule.delayMs > 0 {
                             Text("+\(rule.delayMs) ms")
-                                .font(.caption2)
+                                .font(.bugeye(.caption2))
                                 .foregroundColor(BugeyeTheme.textSecondary)
                         }
                     }

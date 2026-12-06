@@ -49,7 +49,7 @@ struct RepeatCallsView: View {
             }
             Spacer()
         }
-        .font(.caption)
+        .font(.bugeye(.caption))
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
     }
@@ -66,7 +66,7 @@ struct RepeatCallsView: View {
                 MethodBadge(method: group.method)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(group.path)
-                        .font(.footnote.weight(.medium))
+                        .font(.bugeye(.footnote, .medium))
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .lineLimit(2)
                     HStack(spacing: 6) {
@@ -78,11 +78,11 @@ struct RepeatCallsView: View {
                                 .foregroundColor(BugeyeTheme.burst)
                         }
                     }
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                 }
                 Spacer(minLength: 4)
                 Image(systemName: expanded.contains(group.key) ? "chevron.up" : "chevron.down")
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             .contentShape(Rectangle())
@@ -115,7 +115,7 @@ struct RepeatCallsView: View {
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
-            .font(.caption.monospacedDigit())
+            .font(.bugeye(.caption).monospacedDigit())
             .padding(.leading, 62)
             .contentShape(Rectangle())
         }

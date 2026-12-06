@@ -9,7 +9,7 @@ struct RootView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Debug tools · \(BugeyeHub.config.badgeText)")
-                        .font(.footnote)
+                        .font(.bugeye(.footnote))
                         .foregroundColor(BugeyeTheme.textSecondary)
                         .padding(.bottom, 4)
 
@@ -145,22 +145,22 @@ struct RootView: View {
         NavigationLink(destination: destination) {
             HStack(spacing: 14) {
                 Image(systemName: card.icon)
-                    .font(.title3)
+                    .font(.bugeye(.title3))
                     .foregroundColor(BugeyeTheme.accent)
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(card.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.bugeye(.subheadline, .semibold))
                         .foregroundColor(BugeyeTheme.textPrimary)
                     Text(card.subtitle)
-                        .font(.caption)
+                        .font(.bugeye(.caption))
                         .foregroundColor(BugeyeTheme.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 8)
                 badge()
                 Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
+                    .font(.bugeye(.caption, .semibold))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             .padding(16)
@@ -234,7 +234,7 @@ struct CountBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2.weight(.bold).monospacedDigit())
+            .font(.bugeye(.caption2, .bold).monospacedDigit())
             .foregroundColor(BugeyeTheme.textPrimary)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)

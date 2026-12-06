@@ -17,11 +17,11 @@ struct WebTrailView: View {
             SearchField(text: $query, placeholder: "Search URL, title or storage")
             HStack {
                 Text("\(filtered.count) of \(store.sessions.count) sessions · last \(WebTrail.maxSessions) · persisted")
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
                 Button("Clear") { confirmingClear = true }
-                    .font(.caption.weight(.semibold))
+                    .font(.bugeye(.caption, .semibold))
                     .foregroundColor(store.sessions.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
                     .disabled(store.sessions.isEmpty)
             }
@@ -97,7 +97,7 @@ struct WebTrailRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text(session.displayTitle)
-                    .font(.footnote.weight(.semibold))
+                    .font(.bugeye(.footnote, .semibold))
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
                 if session.authToken != nil {
@@ -111,7 +111,7 @@ struct WebTrailRow: View {
             Text(
                 "\(Self.timeFormatter.string(from: session.startedAt))  ·  \(session.localStorage.count) storage writes  ·  \(session.pageLoads) page loads"
             )
-            .font(.caption2)
+            .font(.bugeye(.caption2))
             .foregroundColor(BugeyeTheme.textSecondary)
         }
         .padding(.vertical, 2)
@@ -119,7 +119,7 @@ struct WebTrailRow: View {
 
     private func badge(_ text: String, _ color: Color) -> some View {
         Text(text)
-            .font(.caption2.weight(.bold))
+            .font(.bugeye(.caption2, .bold))
             .foregroundColor(color)
             .padding(.horizontal, 4)
             .overlay(RoundedRectangle(cornerRadius: 3).stroke(color.opacity(0.6)))
@@ -166,10 +166,10 @@ struct WebVisitDetailView: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.displayTitle)
-                        .font(.headline)
+                        .font(.bugeye(.headline))
                         .foregroundColor(BugeyeTheme.textPrimary)
                     Text(Self.dateFormatter.string(from: session.startedAt))
-                        .font(.caption)
+                        .font(.bugeye(.caption))
                         .foregroundColor(BugeyeTheme.textSecondary)
                     HStack(spacing: 16) {
                         copyButton(
@@ -247,12 +247,12 @@ struct WebVisitDetailView: View {
                     .foregroundColor(write.operation == .set ? BugeyeTheme.accent : BugeyeTheme.warning)
                 if write.operation == .remove {
                     Text("removed")
-                        .font(.caption2)
+                        .font(.bugeye(.caption2))
                         .foregroundColor(BugeyeTheme.warning)
                 }
                 Spacer()
                 Text(Self.timeFormatter.string(from: write.timestamp))
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 if let value = write.value {
                     copyButton(
@@ -275,7 +275,7 @@ struct WebVisitDetailView: View {
     private func navigationRow(_ step: WebVisit.Navigation) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text(Self.label(step.phase))
-                .font(.caption2.weight(.bold))
+                .font(.bugeye(.caption2, .bold))
                 .foregroundColor(Self.color(step.phase))
                 .frame(width: 84, alignment: .leading)
             VStack(alignment: .leading, spacing: 1) {
@@ -284,7 +284,7 @@ struct WebVisitDetailView: View {
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .textSelection(.enabled)
                 Text(Self.timeFormatter.string(from: step.timestamp))
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
         }
@@ -304,7 +304,7 @@ struct WebVisitDetailView: View {
             withAnimation { toast = toastText }
         } label: {
             Label(label, systemImage: "doc.on.doc")
-                .font(.caption2.weight(.semibold))
+                .font(.bugeye(.caption2, .semibold))
                 .foregroundColor(BugeyeTheme.accent)
         }
     }
@@ -322,7 +322,7 @@ struct WebVisitDetailView: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .font(.caption)
+            .font(.bugeye(.caption))
             .foregroundColor(BugeyeTheme.textSecondary)
     }
 

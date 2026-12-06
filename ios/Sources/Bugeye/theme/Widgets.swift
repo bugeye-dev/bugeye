@@ -6,7 +6,7 @@ struct MethodBadge: View {
 
     var body: some View {
         Text(method)
-            .font(.caption2.weight(.bold))
+            .font(.bugeye(.caption2, .bold))
             .foregroundColor(BugeyeTheme.textPrimary)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)
@@ -27,13 +27,13 @@ struct EmptyState: View {
         VStack(spacing: 8) {
             Spacer()
             Image(systemName: systemImage)
-                .font(.largeTitle)
+                .font(.bugeye(.largeTitle))
                 .foregroundColor(BugeyeTheme.textSecondary)
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.bugeye(.subheadline, .semibold))
                 .foregroundColor(BugeyeTheme.textPrimary)
             Text(message)
-                .font(.footnote)
+                .font(.bugeye(.footnote))
                 .multilineTextAlignment(.center)
                 .foregroundColor(BugeyeTheme.textSecondary)
             Spacer()
@@ -49,7 +49,7 @@ struct Banner: View {
 
     var body: some View {
         Text(text)
-            .font(.footnote)
+            .font(.bugeye(.footnote))
             .foregroundColor(color)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
@@ -101,7 +101,7 @@ struct SectionTitle: View {
 
     var body: some View {
         Text(title.uppercased())
-            .font(.caption2.weight(.semibold))
+            .font(.bugeye(.caption2, .semibold))
             .foregroundColor(BugeyeTheme.textSecondary)
             .padding(.top, 4)
     }
@@ -143,7 +143,7 @@ struct TypedValueList: View {
                             .font(.caption.weight(.semibold).monospaced())
                             .foregroundColor(BugeyeTheme.accent)
                         Text(pair.value.typeName)
-                            .font(.caption2)
+                            .font(.bugeye(.caption2))
                             .foregroundColor(BugeyeTheme.textMuted)
                     }
                     Text(pair.value.displayText.isEmpty ? "\"\"" : pair.value.displayText)
@@ -172,7 +172,7 @@ struct CoverNavigation<Content: View>: View {
                     ToolbarItem(placement: .navigationBarLeading) {
                         Button(action: onBack) {
                             Image(systemName: "chevron.left")
-                                .font(.body.weight(.semibold))
+                                .font(.bugeye(.body, .semibold))
                                 .foregroundColor(BugeyeTheme.accent)
                         }
                         .accessibilityLabel("Back")
@@ -191,7 +191,7 @@ private struct Toast: ViewModifier {
         content.overlay(alignment: .bottom) {
             if let text {
                 Text(text)
-                    .font(.footnote.weight(.semibold))
+                    .font(.bugeye(.footnote, .semibold))
                     .foregroundColor(.black)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)

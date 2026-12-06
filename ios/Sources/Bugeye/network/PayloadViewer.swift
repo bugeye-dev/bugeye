@@ -25,11 +25,11 @@ struct PayloadViewer: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title.uppercased())
-                    .font(.caption2.weight(.semibold))
+                    .font(.bugeye(.caption2, .semibold))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 if case .captured(_, let bytes) = state {
                     Text(HttpExchange.formatBytes(bytes))
-                        .font(.caption2)
+                        .font(.bugeye(.caption2))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
                 Spacer()
@@ -41,7 +41,7 @@ struct PayloadViewer: View {
                             "Body copied — secrets masked")
                     }) {
                         Label("Copy", systemImage: "doc.on.doc")
-                            .font(.caption2.weight(.semibold))
+                            .font(.bugeye(.caption2, .semibold))
                             .foregroundColor(BugeyeTheme.accent)
                     }
                 }
@@ -63,7 +63,7 @@ struct PayloadViewer: View {
             if !selected { toggleRaw() }
         } label: {
             Text(title)
-                .font(.caption2.weight(.semibold))
+                .font(.bugeye(.caption2, .semibold))
                 .foregroundColor(selected ? BugeyeTheme.textPrimary : BugeyeTheme.accent)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
@@ -96,13 +96,13 @@ struct PayloadViewer: View {
     private func binaryView(bytes: Int) -> some View {
         HStack {
             Text("Binary, \(bytes) bytes")
-                .font(.footnote)
+                .font(.bugeye(.footnote))
                 .foregroundColor(BugeyeTheme.textSecondary)
             Spacer()
             if let data = state.binaryData {
                 Button(action: { shareRaw(data) }) {
                     Label("Share bytes (not masked)", systemImage: "square.and.arrow.up")
-                        .font(.caption2.weight(.semibold))
+                        .font(.bugeye(.caption2, .semibold))
                         .foregroundColor(BugeyeTheme.accent)
                 }
                 .accessibilityIdentifier("bugeye.payload.shareBinary")
@@ -128,7 +128,7 @@ struct PayloadViewer: View {
 
     private func placeholderText(_ message: String) -> some View {
         Text(message)
-            .font(.footnote)
+            .font(.bugeye(.footnote))
             .foregroundColor(BugeyeTheme.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
@@ -160,7 +160,7 @@ struct PayloadViewer: View {
                             Text(
                                 "Show more (\(HttpExchange.formatBytes(shown.count - visibleChunks * Self.chunkSize)) remaining)"
                             )
-                            .font(.caption.weight(.semibold))
+                            .font(.bugeye(.caption, .semibold))
                             .foregroundColor(BugeyeTheme.accent)
                         }
                         .padding(.top, 6)
@@ -180,11 +180,11 @@ struct PayloadViewer: View {
     private var findField: some View {
         HStack(spacing: 6) {
             Image(systemName: "text.magnifyingglass")
-                .font(.caption)
+                .font(.bugeye(.caption))
                 .foregroundColor(BugeyeTheme.textSecondary)
             TextField("", text: $find)
                 .placeholder(shown: find.isEmpty, text: "Find in body")
-                .font(.caption)
+                .font(.bugeye(.caption))
                 .foregroundColor(BugeyeTheme.textPrimary)
                 .tint(BugeyeTheme.accent)
                 .autocapitalization(.none)
@@ -192,7 +192,7 @@ struct PayloadViewer: View {
             if !find.isEmpty {
                 Button(action: { find = "" }) {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.caption)
+                        .font(.bugeye(.caption))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
@@ -212,7 +212,7 @@ struct PayloadViewer: View {
         let lines = matchingLines
         return VStack(alignment: .leading, spacing: 4) {
             Text("\(lines.count) matching line\(lines.count == 1 ? "" : "s")")
-                .font(.caption2)
+                .font(.bugeye(.caption2))
                 .foregroundColor(BugeyeTheme.textSecondary)
             Text(lines.prefix(300).joined(separator: "\n"))
                 .font(.caption.monospaced())

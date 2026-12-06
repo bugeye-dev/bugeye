@@ -8,7 +8,7 @@ struct FlagsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 ReadOnlyNotice(reason: board.readOnlyReason)
                 Text("Switch flags on for this device. Values are saved across restarts.")
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 if board.flags.isEmpty {
                     EmptyState(
@@ -21,7 +21,7 @@ struct FlagsView: View {
                 }
                 if !board.flags.isEmpty {
                     Button("Reset all to defaults") { board.reset() }
-                        .font(.footnote.weight(.semibold))
+                        .font(.bugeye(.footnote, .semibold))
                         .foregroundColor(BugeyeTheme.accent)
                 }
             }
@@ -38,18 +38,18 @@ struct FlagsView: View {
                     set: { board.set(flag.key, enabled: $0) })
             ) {
                 Text(flag.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.bugeye(.subheadline, .semibold))
                     .foregroundColor(BugeyeTheme.textPrimary)
             }
             .tint(BugeyeTheme.accent)
             if !flag.summary.isEmpty {
                 Text(flag.summary)
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             if let note = flag.appliesWhen {
                 Text(note)
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                     .foregroundColor(BugeyeTheme.warning)
             }
         }

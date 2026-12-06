@@ -102,13 +102,13 @@ struct LiveEventsView: View {
         HStack(spacing: 10) {
             LiveDot(isLive: frozen == nil)
             Text(frozen == nil ? "Live" : "Paused")
-                .font(.caption.weight(.semibold))
+                .font(.bugeye(.caption, .semibold))
                 .foregroundColor(frozen == nil ? BugeyeTheme.success : BugeyeTheme.warning)
             // Re-evaluated every second so the rate stays current with no new events.
             TimelineView(.periodic(from: Date(), by: 1)) { context in
                 let lastMinute = live.filter { context.date.timeIntervalSince($0.timestamp) <= 60 }.count
                 Text("· \(lastMinute)/min")
-                    .font(.caption.monospacedDigit())
+                    .font(.bugeye(.caption).monospacedDigit())
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
@@ -117,17 +117,17 @@ struct LiveEventsView: View {
             Spacer()
             if live.contains(where: { $0.isAutomatic }) {
                 Button(showAutomatic ? "Hide SDK" : "Show SDK") { showAutomatic.toggle() }
-                    .font(.caption.weight(.semibold))
+                    .font(.bugeye(.caption, .semibold))
                     .foregroundColor(BugeyeTheme.accent)
             }
             Button(frozen == nil ? "Pause" : "Resume") {
                 frozen = frozen == nil ? live : nil
             }
-            .font(.caption.weight(.semibold))
+            .font(.bugeye(.caption, .semibold))
             .foregroundColor(BugeyeTheme.accent)
             .accessibilityIdentifier("bugeye.live.pause")
             Button("Clear") { confirmingClear = true }
-                .font(.caption.weight(.semibold))
+                .font(.bugeye(.caption, .semibold))
                 .foregroundColor(live.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
                 .disabled(live.isEmpty)
         }
@@ -166,12 +166,12 @@ struct LiveEventRow: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text(record.name)
-                    .font(.footnote.weight(.semibold))
+                    .font(.bugeye(.footnote, .semibold))
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
                 if record.isAutomatic {
                     Text("SDK")
-                        .font(.caption2.weight(.bold))
+                        .font(.bugeye(.caption2, .bold))
                         .foregroundColor(BugeyeTheme.burst)
                 }
             }
@@ -179,7 +179,7 @@ struct LiveEventRow: View {
                 Text(Self.timeFormatter.string(from: record.timestamp))
                 Text("· \(record.properties.count) props")
             }
-            .font(.caption2.monospacedDigit())
+            .font(.bugeye(.caption2).monospacedDigit())
             .foregroundColor(BugeyeTheme.textSecondary)
         }
         .padding(.vertical, 2)
@@ -197,13 +197,13 @@ struct LiveEventDetailView: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(event.name)
-                        .font(.headline)
+                        .font(.bugeye(.headline))
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .textSelection(.enabled)
                     Text(
                         "\(event.source)\(event.isAutomatic ? " · fired by the SDK" : "") · \(EventEntry.formatter.string(from: event.timestamp))"
                     )
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 }
 
@@ -212,14 +212,14 @@ struct LiveEventDetailView: View {
                     withAnimation { toast = "Event JSON copied" }
                 } label: {
                     Label("Copy JSON", systemImage: "doc.on.doc")
-                        .font(.footnote.weight(.semibold))
+                        .font(.bugeye(.footnote, .semibold))
                         .foregroundColor(BugeyeTheme.accent)
                 }
 
                 SectionTitle("Properties (\(event.properties.count))")
                 if event.properties.isEmpty {
                     Text("None")
-                        .font(.footnote)
+                        .font(.bugeye(.footnote))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 } else {
                     TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })

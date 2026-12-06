@@ -122,6 +122,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: Export HAR exports straight away. It asks only when a search has narrowed the list.
 - Android: a launch stats card with a single sample says why it has no history to expand.
 - Android: the Performance charts fit their own data, so the memory line no longer sits flat at the top, and are taller.
+- iOS: the Performance badge counts only abnormal exits and freezes of 700 ms or more that are newer than the last time the screen was open, and says "N new since you last looked".
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main
 - iOS: tapping anywhere on a row opens it in the network, exceptions, events and mock rule lists, not only at the left edge.

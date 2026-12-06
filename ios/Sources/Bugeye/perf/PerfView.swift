@@ -40,8 +40,14 @@ struct PerfView: View {
             .padding(16)
         }
         .bugeyeScreen(title: "Performance")
-        .onAppear { monitor.acquire() }
-        .onDisappear { monitor.release() }
+        .onAppear {
+            monitor.acquire()
+            PerfAttention.shared.markSeen()
+        }
+        .onDisappear {
+            monitor.release()
+            PerfAttention.shared.markSeen()
+        }
         .confirmationDialog(
             threadForActions?.name ?? "",
             isPresented: Binding(

@@ -208,11 +208,12 @@ private struct LiveEventsBadge: View {
 
 private struct FreezeBadge: View {
     @ObservedObject private var store = CrashLog.shared
+    @ObservedObject private var attention = PerfAttention.shared
 
     var body: some View {
-        let problems = store.records.filter { [.hang, .abnormalExit, .uncaught, .handledError].contains($0.kind) }.count
-        if problems > 0 {
-            CountBadge(text: "\(problems)", color: BugeyeTheme.burst.opacity(0.8))
+        let unseen = PerfAttention.unseen(store.records, since: attention.seenAt)
+        if unseen > 0 {
+            CountBadge(text: "\(unseen) new since you last looked", color: BugeyeTheme.burst.opacity(0.8))
         }
     }
 }

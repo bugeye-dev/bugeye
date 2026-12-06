@@ -23,4 +23,10 @@ final class StatusToneTests: XCTestCase {
         failed.errorDescription = "timed out"
         XCTAssertEqual(failed.statusTone, .error)
     }
+
+    func testStatusTextMarksUnfinishedCallsWithoutCallingThemErrors() {
+        XCTAssertEqual(exchange(404).statusText, "404")
+        XCTAssertEqual(exchange(nil, state: .inFlight).statusText, "···")
+        XCTAssertEqual(exchange(nil, state: .failed).statusText, "ERR")
+    }
 }

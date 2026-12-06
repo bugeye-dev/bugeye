@@ -165,7 +165,7 @@ struct HttpExchange: Identifiable {
     var statusText: String {
         if let code = statusCode { return String(code) }
         switch state {
-        case .inFlight: return "…"
+        case .inFlight: return "···"
         case .failed: return "ERR"
         case .completed: return "—"
         }

@@ -27,6 +27,7 @@ internal class BugeyeStartup : Initializer<Bugeye> {
             EntryIo.run { AppShortcut.remove(application) }
             return Bugeye
         }
+        EarlyLifecycle.attach(application)
         val runtime = DefaultRuntime(application)
         Bugeye.attachRuntime(runtime)
         runtime.installCrashHandler()

@@ -8,6 +8,10 @@ final class OverlayPresenter {
     private weak var previousKeyWindow: UIWindow?
     private(set) var appScreenshot: UIImage?
     private var sweptExports = false
+    /// Where the bubble was when it opened the tools, so they can close back into it.
+    private var openOrigin: CGPoint?
+    private var motion: UIViewPropertyAnimator?
+    private var closing = false
 
     private let resolver: PresentationHostResolver
     private let center: NotificationCenter
@@ -63,7 +67,7 @@ final class OverlayPresenter {
     func toggle() {
         onMain {
             if self.window == nil {
-                self.presentWindow()
+                self.presentWindow(from: nil)
             } else {
                 self.dismissWindow()
             }
@@ -71,7 +75,12 @@ final class OverlayPresenter {
     }
 
     func show() {
-        onMain { self.presentWindow() }
+        onMain { self.presentWindow(from: nil) }
+    }
+
+    /// Opens the tools growing out of `origin`, the bubble's centre in the host's coordinates.
+    func show(from origin: CGPoint) {
+        onMain { self.presentWindow(from: origin) }
     }
 
     func hide() {
@@ -111,7 +120,11 @@ final class OverlayPresenter {
         onMain { self.appScreenshot = nil }
     }
 
-    private func presentWindow() {
+    private func presentWindow(from origin: CGPoint?) {
+        if window != nil, closing {
+            reopen()
+            return
+        }
         guard window == nil else { return }
         guard let host = resolver.resolve() else { return }
         sweepOldExportsOnce()
@@ -124,12 +137,42 @@ final class OverlayPresenter {
         let overlay = host.makeWindow(ToolsWindow.self)
         overlay.windowLevel = .statusBar + 1
         overlay.backgroundColor = .clear
-        overlay.rootViewController = UIHostingController(
+        let root = UIHostingController(
             rootView: RootView(onClose: { [weak self] in
                 self?.hide()
             }))
+        root.view.backgroundColor = .clear
+        overlay.rootViewController = root
+        openOrigin = origin
+        let reduce = UIAccessibility.isReduceMotionEnabled
+        root.view.alpha = 0
+        root.view.transform = PanelMotion.hidden(origin: origin, in: host.bounds.size, reduceMotion: reduce)
         overlay.makeKeyAndVisible()
         window = overlay
+        let animator =
+            origin != nil && !reduce
+            ? UIViewPropertyAnimator(
+                duration: PanelMotion.openDuration, timingParameters: UISpringTimingParameters(dampingRatio: 1))
+            : UIViewPropertyAnimator(duration: reduce ? 0.15 : PanelMotion.fadeDuration, curve: .easeOut)
+        animator.addAnimations {
+            root.view.alpha = 1
+            root.view.transform = .identity
+        }
+        motion = animator
+        animator.startAnimation()
+    }
+
+    /// The tools were asked for again while closing: bring them back from where they are.
+    private func reopen() {
+        guard let view = window?.rootViewController?.view else { return }
+        motion?.stopAnimation(true)
+        closing = false
+        let animator = UIViewPropertyAnimator(duration: 0.2, curve: .easeOut) {
+            view.alpha = 1
+            view.transform = .identity
+        }
+        motion = animator
+        animator.startAnimation()
     }
 
     /// Exports an earlier run left behind (killed mid-share) go the first time the tools open.
@@ -140,11 +183,39 @@ final class OverlayPresenter {
     }
 
     private func dismissWindow() {
+        guard let window, !closing else { return }
+        guard let view = window.rootViewController?.view else {
+            finishDismissal()
+            return
+        }
+        let reduce = UIAccessibility.isReduceMotionEnabled
+        let origin = openOrigin
+        let size = view.bounds.size
+        closing = true
+        motion?.stopAnimation(true)
+        let animator = UIViewPropertyAnimator(
+            duration: reduce ? 0.15 : PanelMotion.closeDuration, curve: .easeIn)
+        animator.addAnimations {
+            view.alpha = 0
+            view.transform = PanelMotion.hidden(origin: origin, in: size, reduceMotion: reduce)
+        }
+        animator.addCompletion { [weak self] position in
+            guard position == .end else { return }
+            self?.finishDismissal()
+        }
+        motion = animator
+        animator.startAnimation()
+    }
+
+    private func finishDismissal() {
         window?.isHidden = true
         window = nil
+        motion = nil
+        closing = false
+        openOrigin = nil
         appScreenshot = nil
         previousKeyWindow?.makeKey()
-        FloatingBubble.shared.setHiddenWhileToolsVisible(false)
+        FloatingBubble.shared.setHiddenWhileToolsVisible(false, animated: true)
     }
 
     private func onMain(_ work: @escaping () -> Void) {

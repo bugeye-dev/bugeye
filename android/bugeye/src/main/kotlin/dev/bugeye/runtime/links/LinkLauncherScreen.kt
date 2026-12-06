@@ -106,7 +106,7 @@ internal fun LinkLauncherScreen() {
                 unfocusedTextColor = DlOnSurface,
                 cursorColor = BugeyeTheme.accent,
                 focusedBorderColor = BugeyeTheme.accent,
-                unfocusedBorderColor = BugeyeTheme.accent,
+                unfocusedBorderColor = BugeyeTheme.outline,
             ),
             modifier = Modifier.fillMaxWidth(),
         )

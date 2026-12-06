@@ -103,7 +103,7 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
                 unfocusedTextColor = OnSurfaceColor,
                 cursorColor = BugeyeTheme.accent,
                 focusedBorderColor = BugeyeTheme.accent,
-                unfocusedBorderColor = BugeyeTheme.accent,
+                unfocusedBorderColor = BugeyeTheme.outline,
             ),
             modifier = Modifier
                 .fillMaxWidth()

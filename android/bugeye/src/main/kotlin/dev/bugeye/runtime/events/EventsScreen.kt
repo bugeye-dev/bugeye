@@ -246,7 +246,7 @@ internal fun LogSearchField(query: String, onChange: (String) -> Unit) {
             unfocusedTextColor = LogOnSurface,
             cursorColor = BugeyeTheme.accent,
             focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.accent,
+            unfocusedBorderColor = BugeyeTheme.outline,
         ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     )

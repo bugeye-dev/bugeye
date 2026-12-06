@@ -40,6 +40,16 @@ The compat check builds against what the first step published to Maven local, so
 xcodebuild test -scheme Bugeye -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
+**Android screenshots** render the Compose screens on the JVM with Roborazzi, with no emulator. Images are in `android/bugeye/src/test/screenshots`:
+
+```
+cd android
+./gradlew :bugeye:verifyRoborazziDebug   # fail if a screen no longer matches its image
+./gradlew :bugeye:recordRoborazziDebug   # re-record every image after an intended UI change
+```
+
+Commit the changed images with the UI change, and look at them first. A failed verify writes `*_compare.png` next to a diff under `android/bugeye/build/outputs/roborazzi`. Baselines are recorded on macOS and checked on Linux in CI, so the comparison allows faint anti-aliasing noise but not layout or colour changes. Test files extend `ScreenshotTest`.
+
 **Spec:**
 
 ```

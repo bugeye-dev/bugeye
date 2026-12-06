@@ -1,5 +1,6 @@
 package dev.bugeye.sample
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -97,6 +98,10 @@ private fun SampleScreen(lastResult: String, onFetch: (String) -> Unit) {
                     deliveries = listOf(EventDelivery("Console")),
                 )
             }
+        }
+
+        Section("Web") {
+            SampleButton("Open a tracked web view") { context.startActivity(Intent(context, WebActivity::class.java)) }
         }
 
         Section("Crashes and freezes") {

@@ -83,6 +83,7 @@ struct CrashListView: View {
                             selected = record
                         } label: {
                             CrashRow(record: record)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(BugeyeTheme.background)

@@ -214,6 +214,7 @@ struct MockRuleRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             Toggle(
                 "",

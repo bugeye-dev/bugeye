@@ -225,15 +225,16 @@ private fun HeaderList(headers: List<Pair<String, String>>) {
             withStyle(SpanStyle(color = OnSurfaceMutedColor)) { append("$name: ") }
             append(if (hidden) Redactor.MASK else value)
         }
-        CaptionText(
-            text = display,
-            color = OnSurfaceColor,
+        Column(
             modifier = if (sensitive) {
-                Modifier.clickable { revealed = if (hidden) revealed + index else revealed - index }
+                Modifier.fillMaxWidth().clickable { revealed = if (hidden) revealed + index else revealed - index }
             } else {
                 Modifier
             },
-        )
+        ) {
+            CaptionText(text = display, color = OnSurfaceColor)
+            if (hidden) CaptionText(text = "Tap to reveal", color = OnSurfaceMutedColor)
+        }
     }
 }
 

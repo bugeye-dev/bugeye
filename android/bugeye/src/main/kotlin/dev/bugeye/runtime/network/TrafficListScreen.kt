@@ -85,6 +85,11 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
         exchanges.filter { it.matchesQuery(query) }
     }
     val shown = remember(filtered, visibleCount) { filtered.take(visibleCount) }
+    fun export(calls: List<HttpExchange>) {
+        exportMenuOpen = false
+        exportError = null
+        scope.launch { exportError = ExportActions.shareHar(context, calls) }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -120,7 +125,12 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
                 modifier = Modifier.weight(1f),
             )
             Box {
-                TextButton(onClick = { exportMenuOpen = true }, enabled = exchanges.isNotEmpty()) {
+                // A choice only exists when a search narrows the list; otherwise export at once.
+                val narrowed = filtered.size != exchanges.size
+                TextButton(
+                    onClick = { if (narrowed) exportMenuOpen = true else export(exchanges) },
+                    enabled = exchanges.isNotEmpty(),
+                ) {
                     CaptionText(text = "Export HAR", color = AccentColor)
                 }
                 DropdownMenu(
@@ -128,20 +138,13 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
                     onDismissRequest = { exportMenuOpen = false },
                     containerColor = BugeyeTheme.surfaceRaised,
                 ) {
-                    fun export(calls: List<HttpExchange>) {
-                        exportMenuOpen = false
-                        exportError = null
-                        scope.launch { exportError = ExportActions.shareHar(context, calls) }
-                    }
-                    if (filtered.size != exchanges.size) {
-                        DropdownMenuItem(
-                            text = {
-                                CaptionText(text = "Export ${filtered.size} filtered calls", color = OnSurfaceColor)
-                            },
-                            onClick = { export(filtered) },
-                            enabled = filtered.isNotEmpty(),
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = {
+                            CaptionText(text = "Export ${filtered.size} filtered calls", color = OnSurfaceColor)
+                        },
+                        onClick = { export(filtered) },
+                        enabled = filtered.isNotEmpty(),
+                    )
                     DropdownMenuItem(
                         text = { CaptionText(text = "Export all ${exchanges.size} calls", color = OnSurfaceColor) },
                         onClick = { export(exchanges) },

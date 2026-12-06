@@ -111,5 +111,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: status colours follow the class of the code (2xx green, 3xx muted, 4xx amber, 5xx and transport failures red), the same in the list and the call detail.
 - Android: an empty body says "No body" instead of showing Copy and "Find in body" controls that do nothing.
 - Android: Export HAR exports straight away. It asks only when a search has narrowed the list.
+- Android: a launch stats card with a single sample says why it has no history to expand.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

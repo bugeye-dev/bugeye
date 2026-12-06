@@ -272,7 +272,7 @@ struct MockEditorView: View {
         .preferredColorScheme(.dark)
         .onAppear { if baseline == nil { baseline = assembledRule() } }
         .interactiveDismissDisabled(isDirty)
-        .confirmationDialog("Discard changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+        .alert("Discard changes?", isPresented: $confirmingDiscard) {
             Button("Discard", role: .destructive) { dismiss() }
             Button("Keep editing", role: .cancel) {}
         } message: {

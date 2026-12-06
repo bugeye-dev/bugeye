@@ -124,8 +124,13 @@ private fun LaunchStatCard(metric: LaunchMetric, records: List<LaunchSample>) {
             } else {
                 TitleText(text = "${latest.durationMillis} ms", color = BmAccent)
                 VGap.H4()
-                val average = records.map { it.durationMillis }.average().roundToLong()
-                CaptionText(text = "Avg over ${records.size}: $average ms", color = BmOnSurfaceMuted)
+                if (history.isEmpty()) {
+                    // The history list needs a second launch, which is why this card has no arrow yet.
+                    CaptionText(text = "One launch so far. History appears after the next.", color = BmOnSurfaceMuted)
+                } else {
+                    val average = records.map { it.durationMillis }.average().roundToLong()
+                    CaptionText(text = "Avg over ${records.size}: $average ms", color = BmOnSurfaceMuted)
+                }
             }
 
             if (expanded && history.isNotEmpty()) {

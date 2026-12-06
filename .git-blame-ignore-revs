@@ -2,7 +2,7 @@
 # git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 # style(ios): format Swift with swift-format
-de7a25d636af465e2ac643a946f760377fd16cd9
+113e5432e0702cb58b85bcfaaba39a3819ab9ef4
 
 # style(android): format Kotlin with ktlint
-93b250d9bf5ac45453dec3cc2e77f1d299a2e9d7
+6eb460d4de82abf1d55c5be9d36395abb5933274

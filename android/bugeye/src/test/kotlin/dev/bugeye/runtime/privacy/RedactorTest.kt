@@ -181,6 +181,31 @@ class RedactorTest {
     }
 
     @Test
+    fun standardChallengeHeadersStayReadable() {
+        val masked = Redactor.maskHeaders(
+            listOf(
+                "Access-Control-Allow-Credentials" to "true",
+                "WWW-Authenticate" to "Bearer error=\"invalid_token\"",
+                "proxy-authenticate" to "Basic",
+                "Authorization" to "Bearer abc",
+                "Proxy-Authorization" to "Basic x",
+                "Set-Cookie" to "a=1",
+            ),
+        )
+        assertEquals(
+            listOf(
+                "Access-Control-Allow-Credentials" to "true",
+                "WWW-Authenticate" to "Bearer error=\"invalid_token\"",
+                "proxy-authenticate" to "Basic",
+                "Authorization" to Redactor.MASK,
+                "Proxy-Authorization" to Redactor.MASK,
+                "Set-Cookie" to Redactor.MASK,
+            ),
+            masked,
+        )
+    }
+
+    @Test
     fun headerNamesUseTheSameRule() {
         val masked = Redactor.maskHeaders(
             listOf(

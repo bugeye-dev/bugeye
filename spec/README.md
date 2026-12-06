@@ -65,6 +65,7 @@ Exports and persisted documents never contain web auth tokens or web payloads. S
 1. Split the name into words: break on every non-alphanumeric character, on lower-to-upper camelCase boundaries (`otpCode` → `otp`, `Code`), and before the last capital of an acronym followed by a lowercase letter (`OTPCode` → `OTP`, `Code`; `IDToken` → `ID`, `Token`), then lowercase every word. A name in capitals only (`PHPSESSID`, `PINNED`) stays one word.
 2. Ignore any word in the exception list `author, authors, authored, authority`.
 3. The name is sensitive if any remaining word **equals** one of `otp, pin, cvv, pwd, ssn, sid, jwt`, **or** the concatenation of the remaining words **contains** one of `token, password, passwd, secret, apikey, auth, session, cookie, credential, signature, privatekey, sessid`.
+4. Exception to step 3: a name that equals, case-insensitively, one of `access-control-allow-credentials`, `www-authenticate`, `proxy-authenticate` is never sensitive. They are standard headers whose values (a CORS flag, server challenges such as `Bearer error="invalid_token"`) are not secrets.
 
 Examples: `PHPSESSID`, `JSESSIONID`, `X-Amz-Security-Token`, `accessToken`, `otpCode`, `OTPCode`, `PINCode`, `cardPin`, `X-Session-Id`, `Api-Key` are sensitive; `footprint`, `hotpath`, `pinned`, `sidebar`, `authorName`, `userId`, `content-type` are not.
 

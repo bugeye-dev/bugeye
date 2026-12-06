@@ -22,6 +22,9 @@ internal object Redactor {
     /** Words that mark a name as sensitive only when they stand alone (`cardPin`, but not `sidebar`). */
     private val exactWords = setOf("otp", "pin", "cvv", "pwd", "ssn", "sid", "jwt")
 
+    /** Standard headers whose values are not secrets, though their names contain `credential` or `auth`. */
+    private val plainHeaders = setOf("access-control-allow-credentials", "www-authenticate", "proxy-authenticate")
+
     private val fragments = listOf(
         "token", "password", "passwd", "secret", "apikey", "auth", "session", "sessid", "cookie",
         "credential", "signature", "privatekey",
@@ -56,6 +59,7 @@ internal object Redactor {
     }
 
     fun isSensitiveName(name: String): Boolean {
+        if (name.lowercase() in plainHeaders) return false
         val kept = wordsOf(name).filter { it !in exceptionWords }
         if (kept.any { it in exactWords }) return true
         val joined = kept.joinToString("")

@@ -286,5 +286,21 @@
  {
   "name": "XMLHttpRequest",
   "sensitive": false
+ },
+ {
+  "name": "Access-Control-Allow-Credentials",
+  "sensitive": false
+ },
+ {
+  "name": "WWW-Authenticate",
+  "sensitive": false
+ },
+ {
+  "name": "Proxy-Authenticate",
+  "sensitive": false
+ },
+ {
+  "name": "www-authenticate",
+  "sensitive": false
  }
 ]

@@ -72,7 +72,7 @@ internal fun LaunchStatsScreen() {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 CaptionText(
-                    text = "Launch timing — up to the last ${LaunchStats.MAX_SAMPLES} launches per metric, with average",
+                    text = "Launch stats — up to the last ${LaunchStats.MAX_SAMPLES} launches per metric, with average",
                     color = BmOnSurfaceMuted,
                 )
             }

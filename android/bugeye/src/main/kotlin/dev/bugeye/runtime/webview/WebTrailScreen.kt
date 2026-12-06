@@ -315,7 +315,7 @@ private fun WebSearchField(query: String, onChange: (String) -> Unit) {
             unfocusedTextColor = WebOnSurface,
             cursorColor = BugeyeTheme.accent,
             focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.accent,
+            unfocusedBorderColor = BugeyeTheme.outline,
         ),
         modifier = Modifier
             .fillMaxWidth()

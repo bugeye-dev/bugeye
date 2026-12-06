@@ -53,7 +53,7 @@ internal fun BodySearchBar(
             unfocusedTextColor = SearchOnSurface,
             cursorColor = BugeyeTheme.accent,
             focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.accent,
+            unfocusedBorderColor = BugeyeTheme.outline,
         ),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
     )

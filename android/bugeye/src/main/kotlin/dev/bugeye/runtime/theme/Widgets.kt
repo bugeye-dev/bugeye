@@ -31,7 +31,7 @@ internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.co
     unfocusedTextColor = BugeyeTheme.textPrimary,
     cursorColor = BugeyeTheme.accent,
     focusedBorderColor = BugeyeTheme.accent,
-    unfocusedBorderColor = BugeyeTheme.accent,
+    unfocusedBorderColor = BugeyeTheme.outline,
 )
 
 /** The one switch every screen uses, so colours follow the accent. */

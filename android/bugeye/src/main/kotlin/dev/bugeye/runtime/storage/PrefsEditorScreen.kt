@@ -243,7 +243,7 @@ private fun DsTextField(
             unfocusedTextColor = DsOnSurface,
             cursorColor = BugeyeTheme.accent,
             focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.accent,
+            unfocusedBorderColor = BugeyeTheme.outline,
         ),
         modifier = modifier.fillMaxWidth(),
     )

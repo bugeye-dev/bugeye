@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.connectivity.ConnectivityScreen
 import dev.bugeye.runtime.crashes.CrashDetailScreen
 import dev.bugeye.runtime.crashes.CrashesList
 import dev.bugeye.runtime.events.EventDetailScreen
@@ -176,6 +177,8 @@ internal fun HubScreen() {
 
                         ROUTE_PREFS -> PrefsEditorScreen()
 
+                        ROUTE_CONNECTIVITY -> ConnectivityScreen()
+
                         ROUTE_SHARE -> ShareSessionScreen()
 
                         else -> HomeContent(
@@ -188,6 +191,7 @@ internal fun HubScreen() {
                             onOpenPerf = { route = ROUTE_PERF },
                             onOpenFlags = { route = ROUTE_FLAGS },
                             onOpenPrefs = { route = ROUTE_PREFS },
+                            onOpenConnectivity = { route = ROUTE_CONNECTIVITY },
                             onOpenShare = { route = ROUTE_SHARE },
                         )
                     }
@@ -208,6 +212,7 @@ private fun HomeContent(
     onOpenPerf: () -> Unit,
     onOpenFlags: () -> Unit,
     onOpenPrefs: () -> Unit,
+    onOpenConnectivity: () -> Unit,
     onOpenShare: () -> Unit,
 ) {
     Column(
@@ -284,6 +289,13 @@ private fun HomeContent(
             subtitle = "View, edit or delete any stored preference",
             status = null,
             onClick = onOpenPrefs,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Connectivity",
+            subtitle = "Test the connection to a host from this device, on this network",
+            status = null,
+            onClick = onOpenConnectivity,
         )
         VGap.H12()
         ToolEntry(
@@ -382,6 +394,7 @@ private fun titleFor(route: String, editingRuleId: String?): String = when (rout
     ROUTE_PERF -> "Performance"
     ROUTE_FLAGS -> "Flags"
     ROUTE_PREFS -> "Preferences"
+    ROUTE_CONNECTIVITY -> "Connectivity"
     ROUTE_SHARE -> "Share session"
     else -> "Bugeye"
 }
@@ -402,6 +415,7 @@ private const val ROUTE_LAUNCH_STATS = "launch_stats"
 private const val ROUTE_PERF = "performance"
 private const val ROUTE_FLAGS = "flags"
 private const val ROUTE_PREFS = "prefs"
+private const val ROUTE_CONNECTIVITY = "connectivity"
 private const val ROUTE_SHARE = "share"
 
 private val SurfaceColor: Color get() = BugeyeTheme.background

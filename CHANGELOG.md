@@ -54,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the call detail header shows the status code.
 - Android: rotating the device keeps the call detail's Request or Response tab, revealed headers, body search and page.
 - `Access-Control-Allow-Credentials`, `WWW-Authenticate` and `Proxy-Authenticate` are no longer masked in the UI or in exports, on both platforms.
+- Android: the Clear all confirmation in Preferences no longer leaves empty space below its buttons.
 - Android: the launch stats note says "up to" 11 launches, since a metric with fewer launches averages over fewer.
 - Android: event details show each property's type and the event time, and the global-properties note sits apart from the header.
 - Android: the mock editor shows every method, fits header values, keeps its scroll after the body editor and uses proper radio rows.

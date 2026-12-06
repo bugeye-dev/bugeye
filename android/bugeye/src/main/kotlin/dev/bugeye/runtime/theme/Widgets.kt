@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import dev.bugeye.runtime.persist.ReadOnlyReason
 
 internal val SearchBarShape = RoundedCornerShape(16.dp)
@@ -47,6 +49,35 @@ internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.co
     focusedBorderColor = BugeyeTheme.accent,
     unfocusedBorderColor = BugeyeTheme.outline,
 )
+
+/** Sized to its content, so there is no dead space under the buttons. */
+@Composable
+internal fun BugeyeConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        RaisedCard(cornerRadius = 20) {
+            Column(modifier = Modifier.padding(start = 24.dp, top = 24.dp, end = 12.dp, bottom = 8.dp)) {
+                TitleText(text = title, color = BugeyeTheme.textPrimary)
+                VGap.H12()
+                CaptionText(text = message, color = BugeyeTheme.textSecondary, modifier = Modifier.padding(end = 12.dp))
+                VGap.H8()
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) {
+                        CaptionText(text = "Cancel", color = BugeyeTheme.textSecondary)
+                    }
+                    TextButton(onClick = onConfirm) {
+                        CaptionText(text = confirmLabel, color = BugeyeTheme.error)
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** Title and back for every screen but the home list. */
 @Composable

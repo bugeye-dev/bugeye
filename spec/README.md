@@ -97,6 +97,21 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 
 **Status tone** (UI convention, both platforms): 2xx success; 3xx and in-flight muted; 4xx warning; 5xx and transport failures error.
 
+**Accent** (UI convention, both platforms): Bugeye wears the host app's colour, so it feels like part of the app. The first match wins:
+1. `accent` in the config, as the developer set it.
+2. The host app's own accent. On Android, `colorPrimary` from the theme of the foreground activity, else the application theme; a value that only comes from the framework's default theme doesn't count. On iOS, the colour named by `NSAccentColorName` in the host's Info.plist, else the key window's `tintColor` when it isn't the system default.
+3. Teal `#2DD4BF`.
+
+A colour from step 2 is skipped for teal when:
+- it's nearly grey: OKLCH chroma under 0.04, which would read as disabled;
+- its HSL hue is within 22° of success `#6BD98D`, warning `#E8C468` or error `#E87A7A`, so the accent never looks like a status.
+
+Then, whatever the source:
+- **Legibility:** if the colour has less than 4.5:1 contrast on `surfaceRaised` `#23232E`, raise its OKLCH lightness, keeping hue and chroma, until it reaches 4.5:1.
+- **Text on the accent:** black or white, whichever has more contrast.
+
+A colour set in step 1 is the developer's explicit choice and is only adjusted for legibility.
+
 **Body capture** (`body-capture`): `{state, text?, encoding? (utf8|base64, default utf8), byteCount?, reason?}`.
 
 | state | meaning | requires | forbids |

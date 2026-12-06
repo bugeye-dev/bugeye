@@ -95,7 +95,7 @@ internal fun WebTrailScreen(onSelect: (String) -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             WipeDataButton(
-                dialogTitle = "Clear WebView trail?",
+                dialogTitle = "Clear WebView history?",
                 dialogText = "Discards all ${counted(sessions.size, "session")} and deletes the file they are " +
                     "persisted in.",
                 onConfirm = { store.clear() },

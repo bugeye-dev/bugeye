@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS `install` ignores a second call once Bugeye has started, so a new config is not applied. Android `configure` replaces the config on every call. The behaviour is unchanged on both platforms.
 - Android: the preferences screen reads all of the app's SharedPreferences files. Values stay hidden until revealed.
 - Android: a mock outcome always carries the id and name of its rule; the rule book no longer fills them in afterwards.
+- Android: the hub and screen call it "WebView history" instead of "WebView trail", and share text says "launch stats", as on iOS.
 
 ### Fixed
 

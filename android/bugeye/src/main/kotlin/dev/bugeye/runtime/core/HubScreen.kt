@@ -285,7 +285,7 @@ private fun HomeContent(
         )
         VGap.H12()
         ToolEntry(
-            title = "WebView trail",
+            title = "WebView history",
             subtitle = "Every WebView the app opened — final URL, local storage and token",
             status = null,
             onClick = onOpenWebTrail,
@@ -300,7 +300,7 @@ private fun HomeContent(
         VGap.H12()
         ToolEntry(
             title = "Launch stats",
-            subtitle = "Launch timing — cold/warm/hot start and time to fully drawn",
+            subtitle = "Launch stats — cold/warm/hot start and time to fully drawn",
             status = null,
             onClick = onOpenLaunchStats,
         )
@@ -422,7 +422,7 @@ private fun titleFor(route: String, editingRuleId: String?, crashDetailTitle: St
     ROUTE_EVENT_DETAIL -> "Event"
     ROUTE_GLOBAL_PROPERTIES -> "Global properties"
     ROUTE_CRASH_DETAIL -> crashDetailTitle
-    ROUTE_WEB_TRAIL -> "WebView trail"
+    ROUTE_WEB_TRAIL -> "WebView history"
     ROUTE_WEB_DETAIL -> "WebView"
     ROUTE_LINKS -> "Links"
     ROUTE_LAUNCH_STATS -> "Launch stats"

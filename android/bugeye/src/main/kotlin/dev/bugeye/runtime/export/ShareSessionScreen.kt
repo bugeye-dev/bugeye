@@ -153,7 +153,7 @@ internal fun ShareSessionScreen() {
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         CaptionText(
-            text = "Bundles network calls, events, crashes, web history, launch timing, flags and mock rules into one .bugeye file.",
+            text = "Bundles network calls, events, crashes, WebView history, launch stats, flags and mock rules into one .bugeye file.",
             color = BugeyeTheme.textSecondary,
         )
         VGap.H4()

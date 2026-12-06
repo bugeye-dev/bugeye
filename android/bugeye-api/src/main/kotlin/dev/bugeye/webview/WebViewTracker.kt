@@ -22,7 +22,7 @@ import dev.bugeye.Bugeye
 import org.json.JSONObject
 
 /**
- * Helpers the host calls so the WebView trail can show what was handed to each page.
+ * Helpers the host calls so WebView history can show what was handed to each page.
  * Every call is a no-op in a build without the runtime.
  */
 public object WebViewTracker {

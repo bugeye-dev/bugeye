@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.bugeye.webview.WebViewTracker
 
-/** Loads a page in a tracked WebView, so the WebView trail gets a visit. */
+/** Loads a page in a tracked WebView, so WebView history gets a visit. */
 class WebActivity : ComponentActivity() {
 
     private lateinit var webView: WebView

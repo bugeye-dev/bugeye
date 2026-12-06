@@ -22,6 +22,21 @@ final class RedactorTests: XCTestCase {
         XCTAssertEqual(value("X-Authority"), "keep")
     }
 
+    func testStandardChallengeHeadersStayReadable() {
+        let headers = [
+            "Access-Control-Allow-Credentials": "true", "WWW-Authenticate": "Bearer error=\"invalid_token\"",
+            "proxy-authenticate": "Basic", "Authorization": "Bearer abc", "Proxy-Authorization": "Basic x",
+            "Set-Cookie": "a=1"
+        ]
+        let masked = Redactor.maskHeaders(HeaderPair.pairs(from: headers))
+        XCTAssertEqual(masked.firstValue(of: "Access-Control-Allow-Credentials"), "true")
+        XCTAssertEqual(masked.firstValue(of: "WWW-Authenticate"), "Bearer error=\"invalid_token\"")
+        XCTAssertEqual(masked.firstValue(of: "proxy-authenticate"), "Basic")
+        for name in ["Authorization", "Proxy-Authorization", "Set-Cookie"] {
+            XCTAssertEqual(masked.firstValue(of: name), mask, name)
+        }
+    }
+
     func testNameRule() {
         for name in [
             "token", "refresh_Token", "PASSWORD", "passwd", "client_secret", "otp", "apikey", "x_api_key",

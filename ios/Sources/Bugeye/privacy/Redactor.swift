@@ -5,6 +5,10 @@ enum Redactor {
     static let mask = "••••"
 
     /// Words that look like `auth` but are not secrets. Dropped before matching.
+    /// Standard headers whose values are not secrets, though their names contain `credential` or `auth`.
+    private static let plainHeaders: Set<String> = [
+        "access-control-allow-credentials", "www-authenticate", "proxy-authenticate"
+    ]
     private static let exceptionWords: Set<String> = ["author", "authors", "authored", "authority"]
     /// Words that mark a name as sensitive only when they stand alone (`cardPin`, but not `sidebar`).
     private static let exactWords: Set<String> = ["otp", "pin", "cvv", "pwd", "ssn", "sid", "jwt"]
@@ -48,6 +52,7 @@ enum Redactor {
     }
 
     static func isSensitiveName(_ name: String) -> Bool {
+        if plainHeaders.contains(name.lowercased()) { return false }
         let kept = words(of: name).filter { !exceptionWords.contains($0) }
         if kept.contains(where: exactWords.contains) { return true }
         let joined = kept.joined()

@@ -46,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `Access-Control-Allow-Credentials`, `WWW-Authenticate` and `Proxy-Authenticate` are no longer masked in the UI or in exports, on both platforms.
 - Android: each tracked web view keeps its own web trail visit, so two web views no longer mix navigations and storage writes.
 - Android: streaming responses are captured without breaking the app's stream.
 - Android: secrets are masked in exports.

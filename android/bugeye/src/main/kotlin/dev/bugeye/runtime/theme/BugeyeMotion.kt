@@ -25,6 +25,16 @@ internal object BugeyeMotion {
     /** The bubble coming back after the panel has closed. */
     const val BUBBLE_RETURN_MS = 150L
 
+    /** The bubble's ring turning to the error colour. */
+    const val BUBBLE_RING_MS = 200L
+
+    /** The count badge popping in: the only other place a little bounce is allowed. */
+    const val BADGE_DAMPING = 0.6f
+    const val BADGE_STIFFNESS = 800f
+
+    /** The badge going away once the panel is open. */
+    const val BADGE_CLEAR_MS = 150L
+
     /** The bubble lifts when picked up. */
     const val BUBBLE_LIFT_MS = 120L
     const val BUBBLE_LIFT_SCALE = 1.06f

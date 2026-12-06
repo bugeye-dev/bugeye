@@ -1,5 +1,7 @@
 package dev.bugeye.runtime.launcher
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -12,6 +14,8 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -29,11 +33,19 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.FloatPropertyCompat
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
+import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeMotion
 import dev.bugeye.runtime.theme.BugeyeTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 /** Never attached to [BugeyeHostActivity], which is what hides the bubble while the tools are open. */
 internal class FloatingBubble(
@@ -45,6 +57,9 @@ internal class FloatingBubble(
 
     private val attached = LinkedHashMap<Activity, BubbleView>()
     private var hiddenUntilRestart = false
+    private val counter = FailureCounter(processStartMillis())
+    private var latest: List<Failure> = emptyList()
+    private var watcher: Job? = null
 
     init {
         // Warm the preferences file so the first show does not wait on the disk.
@@ -62,14 +77,36 @@ internal class FloatingBubble(
             hiddenUntilRestart = true
             hide()
         }
-        bubble.setOnClickListener { onOpen(activity, bubble, bubble.restingPosition) }
+        bubble.setOnClickListener {
+            counter.acknowledge(latest)
+            bubble.signal(0)
+            onOpen(activity, bubble, bubble.restingPosition)
+        }
         decor.addView(
             bubble,
             FrameLayout.LayoutParams(bubble.sizePx, bubble.sizePx, Gravity.TOP or Gravity.START),
         )
         attached[activity] = bubble
+        bubble.signal(counter.count)
+        watchFailures()
         // The panel closes first, then the bubble comes back, so the two never overlap.
         if (BubbleOrigin.returned()) bubble.reappear()
+    }
+
+    /** One collector for every bubble: a failure while the panel is closed signals once, never while it is open. */
+    private fun watchFailures() {
+        if (watcher != null) return
+        val hub = BugeyeHub.instance ?: return
+        watcher = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            combine(hub.traffic.exchanges, hub.crashLog.records, Failures::all).collect { failures ->
+                latest = failures
+                if (BugeyeHostActivity.current != null) {
+                    counter.acknowledge(failures)
+                } else if (counter.update(failures)) {
+                    attached.values.forEach { it.signal(counter.count) }
+                }
+            }
+        }
     }
 
     fun hide(activity: Activity? = null) {
@@ -93,6 +130,13 @@ internal class FloatingBubble(
     }
 
     companion object {
+        /** Failures recorded before this process started are history, not news. */
+        private fun processStartMillis(): Long = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            System.currentTimeMillis() - SystemClock.elapsedRealtime() + Process.getStartElapsedRealtime()
+        } else {
+            System.currentTimeMillis()
+        }
+
         private const val KEY_RIGHT = "bubble_on_right"
         private const val KEY_Y = "bubble_y_fraction"
     }
@@ -126,6 +170,28 @@ internal class BubbleView(
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         textSize = 16 * density
         textAlign = Paint.Align.CENTER
+    }
+
+    private val errorColor = BugeyeTheme.colors.danger.toArgb()
+    private val normalRing = BugeyeTheme.colors.accentText.toArgb()
+    private val badgeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = errorColor }
+    private val badgeEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BugeyeTheme.colors.canvas.toArgb() }
+    private val badgeLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textSize = 10 * density
+        textAlign = Paint.Align.CENTER
+    }
+    private var badgeCount = 0
+    private var badgeScale = 0f
+    private var ringAnimator: ValueAnimator? = null
+    private val badgeProperty = object : FloatPropertyCompat<BubbleView>("badge") {
+        override fun getValue(view: BubbleView) = view.badgeScale
+
+        override fun setValue(view: BubbleView, value: Float) {
+            view.badgeScale = value
+            view.invalidate()
+        }
     }
 
     private val exclusionRect = Rect()
@@ -203,11 +269,87 @@ internal class BubbleView(
         super.onDetachedFromWindow()
     }
 
+    /** Shows [count] failures: the ring eases to the error colour and the badge pops in once, then stays still. */
+    fun signal(count: Int) {
+        val before = badgeCount
+        badgeCount = count
+        contentDescription = describe(count)
+        when {
+            count == 0 && before == 0 -> Unit
+            count == 0 -> clearSignal()
+            before == 0 -> showSignal()
+            else -> invalidate()
+        }
+    }
+
+    private fun describe(count: Int) = if (count == 0) {
+        "Open Bugeye developer tools. Drag to the cross to hide until the app restarts."
+    } else {
+        "Open Bugeye developer tools, ${if (count == 1) "1 new failure" else "$count new failures"}."
+    }
+
+    private fun showSignal() {
+        ringAnimator?.cancel()
+        if (reducedMotion) {
+            ring.color = errorColor
+            badgeScale = 1f
+            invalidate()
+            return
+        }
+        ringAnimator = ValueAnimator.ofArgb(ring.color, errorColor).apply {
+            duration = BugeyeMotion.BUBBLE_RING_MS
+            addUpdateListener {
+                ring.color = it.animatedValue as Int
+                invalidate()
+            }
+            start()
+        }
+        SpringAnimation(this, badgeProperty, 1f).apply {
+            setStartValue(0f)
+            spring.dampingRatio = BugeyeMotion.BADGE_DAMPING
+            spring.stiffness = BugeyeMotion.BADGE_STIFFNESS
+            start()
+        }
+    }
+
+    private fun clearSignal() {
+        ringAnimator?.cancel()
+        if (reducedMotion) {
+            ring.color = normalRing
+            badgeScale = 0f
+            invalidate()
+            return
+        }
+        ringAnimator = ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = BugeyeMotion.BADGE_CLEAR_MS
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                badgeScale = t
+                ring.color = ArgbEvaluator().evaluate(t, normalRing, errorColor) as Int
+                invalidate()
+            }
+            start()
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         val r = width / 2f
         canvas.drawCircle(r, r, r - density, fill)
         canvas.drawCircle(r, r, r - density, ring)
         canvas.drawText("{ }", r, r - (label.descent() + label.ascent()) / 2f, label)
+        if (badgeScale > 0f) drawBadge(canvas)
+    }
+
+    private fun drawBadge(canvas: Canvas) {
+        val radius = BADGE_DP * density * badgeScale
+        val cx = width - (BADGE_DP + 1) * density
+        val cy = (BADGE_DP + 1) * density
+        canvas.drawCircle(cx, cy, radius + 2 * density * badgeScale, badgeEdge)
+        canvas.drawCircle(cx, cy, radius, badgeFill)
+        if (badgeScale > 0.6f) {
+            val text = if (badgeCount > 9) "9+" else badgeCount.toString()
+            canvas.drawText(text, cx, cy - (badgeLabel.descent() + badgeLabel.ascent()) / 2f, badgeLabel)
+        }
     }
 
     override fun performClick(): Boolean = super.performClick()
@@ -368,5 +510,6 @@ internal class BubbleView(
         const val SIZE_DP = 52
         const val MARGIN_DP = 8
         const val RAISE_DP = 6
+        const val BADGE_DP = 8
     }
 }

@@ -6,6 +6,7 @@ struct ConnectivityView: View {
     @State private var customTarget = ""
     @State private var attemptsPerProbe = 10
     @State private var copied = false
+    @State private var openGroups = Set<String>()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let customTag = "__custom__"
@@ -252,36 +253,69 @@ struct ConnectivityView: View {
             Text("Attempts")
                 .font(.bugeye(.footnote, .semibold))
                 .foregroundColor(BugeyeTheme.textPrimary)
-            ForEach(runner.attempts) { attempt in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text("#\(attempt.index)")
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                        Text(attempt.kind.short)
-                            .foregroundColor(BugeyeTheme.accent)
-                        Text(attempt.remoteIP ?? attempt.target)
-                            .foregroundColor(BugeyeTheme.textPrimary)
-                            .lineLimit(1)
-                        Spacer()
-                        Text("\(attempt.ms)ms")
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                        Image(systemName: attempt.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                            .foregroundColor(attempt.ok ? .green : .red)
-                    }
-                    .font(.system(size: 12, design: .monospaced))
-                    Text(attempt.error ?? attempt.detail)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(attempt.ok ? BugeyeTheme.textSecondary : .red)
-                        .lineLimit(3)
-                    if attempt.error != nil, !attempt.detail.isEmpty {
-                        Text(attempt.detail)
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                            .lineLimit(2)
-                    }
+            ForEach(ProbeItem.items(runner.attempts)) { item in
+                switch item {
+                case .single(let attempt):
+                    attemptRow(attempt)
+                case .failureGroup(_, _, let attempts):
+                    failureGroupRow(item, attempts)
+                }
+                Divider().background(BugeyeTheme.surfaceRaised)
+            }
+        }
+    }
+
+    private func attemptRow(_ attempt: ProbeAttempt, showError: Bool = true) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text("#\(attempt.index)")
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                Text(attempt.kind.short)
+                    .foregroundColor(BugeyeTheme.accent)
+                Text(attempt.remoteIP ?? attempt.target)
+                    .foregroundColor(BugeyeTheme.textPrimary)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(attempt.ms)ms")
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                Image(systemName: attempt.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                    .foregroundColor(attempt.ok ? .green : .red)
+            }
+            .font(.system(size: 12, design: .monospaced))
+            Text(showError ? (attempt.error ?? attempt.detail) : attempt.detail)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundColor(attempt.ok ? BugeyeTheme.textSecondary : .red)
+                .lineLimit(3)
+            if showError, attempt.error != nil, !attempt.detail.isEmpty {
+                Text(attempt.detail)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func failureGroupRow(_ item: ProbeItem, _ attempts: [ProbeAttempt]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Button {
+                if openGroups.contains(item.id) { openGroups.remove(item.id) } else { openGroups.insert(item.id) }
+            } label: {
+                HStack {
+                    Text(item.groupTitle)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundColor(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: openGroups.contains(item.id) ? "chevron.up" : "chevron.down")
+                        .font(.bugeye(.caption))
+                        .foregroundColor(BugeyeTheme.textSecondary)
                 }
                 .padding(.vertical, 4)
-                Divider().background(BugeyeTheme.surfaceRaised)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if openGroups.contains(item.id) {
+                ForEach(attempts) { attemptRow($0, showError: false).padding(.leading, 12) }
             }
         }
     }

@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Android: redesigned on the new design system. Light by default with a derived dark theme, floating cards, Material Symbols icons, an identity card on Home with adaptive top-4 tools, minute-grouped Network list with a search that morphs from its icon, and a call detail with a stat strip and one "Mock this call" action. Every screen was restyled; no feature was removed.
-- Android: motion. Copy buttons turn into a check for a moment instead of showing a toast.
+- Android: motion. Copy buttons turn into a check for a moment instead of showing a toast, and screens slide in and out with the list keeping its place.
 - Shared data spec v1 in `spec/`: JSON Schemas, valid and invalid fixtures, redaction test vectors, HAR 1.2 mapping and a validator script.
 - Android: modular build with `:bugeye-api`, `:bugeye`, `:bugeye-okhttp` and a sample app.
 - iOS: requires iOS 16 or later.

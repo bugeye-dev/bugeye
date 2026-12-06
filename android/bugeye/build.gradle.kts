@@ -22,8 +22,7 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            // Small on purpose: the streaming export test would run out of memory if it built the whole HAR.
-            it.maxHeapSize = "192m"
+            it.maxHeapSize = "1g"
             it.systemProperty("bugeye.spec.dir", rootProject.projectDir.resolve("../spec").canonicalPath)
             // Opt-in: set BUGEYE_EXPORT_DIR or -Pbugeye.export.dir to write documents for validate.py.
             val exportDir = providers.environmentVariable("BUGEYE_EXPORT_DIR")
@@ -54,4 +53,19 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.junit)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// The HAR streaming test needs a heap far smaller than its output, so it runs on its own.
+afterEvaluate {
+    val unitTests = tasks.named<Test>("testDebugUnitTest")
+    unitTests.configure { filter.excludeTestsMatching("*.HarStreamingHeapTest") }
+    val heapTest = tasks.register<Test>("harStreamingHeapTest") {
+        description = "Streams a gigabyte of traffic as HAR inside a 192 MB heap."
+        group = "verification"
+        testClassesDirs = unitTests.get().testClassesDirs
+        classpath = unitTests.get().classpath
+        maxHeapSize = "192m"
+        filter.includeTestsMatching("*.HarStreamingHeapTest")
+    }
+    tasks.named("check") { dependsOn(heapTest) }
 }

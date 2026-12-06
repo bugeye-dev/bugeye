@@ -16,7 +16,25 @@ class WebSessionDisplayTest {
     fun commitLandingAfterFinishIsShownBeforeIt() {
         val s = session(WebPhase.STARTED, WebPhase.HISTORY_UPDATED, WebPhase.FINISHED, WebPhase.COMMITTED)
         assertEquals(
-            listOf(WebPhase.STARTED, WebPhase.HISTORY_UPDATED, WebPhase.COMMITTED, WebPhase.FINISHED),
+            listOf(WebPhase.STARTED, WebPhase.COMMITTED, WebPhase.HISTORY_UPDATED, WebPhase.FINISHED),
+            s.navigationsForDisplay().map { it.phase },
+        )
+    }
+
+    @Test
+    fun historyArrivingBeforeCommitIsShownAfterIt() {
+        val s = session(WebPhase.STARTED, WebPhase.HISTORY_UPDATED, WebPhase.COMMITTED, WebPhase.FINISHED)
+        assertEquals(
+            listOf(WebPhase.STARTED, WebPhase.COMMITTED, WebPhase.HISTORY_UPDATED, WebPhase.FINISHED),
+            s.navigationsForDisplay().map { it.phase },
+        )
+    }
+
+    @Test
+    fun redirectsStayWhereTheyArrived() {
+        val s = session(WebPhase.STARTED, WebPhase.REDIRECTED, WebPhase.HISTORY_UPDATED, WebPhase.COMMITTED)
+        assertEquals(
+            listOf(WebPhase.STARTED, WebPhase.REDIRECTED, WebPhase.COMMITTED, WebPhase.HISTORY_UPDATED),
             s.navigationsForDisplay().map { it.phase },
         )
     }

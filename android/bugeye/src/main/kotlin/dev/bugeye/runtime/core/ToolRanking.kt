@@ -2,6 +2,7 @@ package dev.bugeye.runtime.core
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
 
@@ -68,7 +69,7 @@ internal class ToolUsage(private val prefs: SharedPreferences) {
     fun counts(): Map<Tool, Int> = Tool.entries.associateWith { prefs.getInt(KEY_OPEN + it.id, 0) }
 
     fun recordOpen(tool: Tool) {
-        prefs.edit().putInt(KEY_OPEN + tool.id, counts().getValue(tool) + 1).apply()
+        prefs.edit { putInt(KEY_OPEN + tool.id, counts().getValue(tool) + 1) }
     }
 
     /** Ranks and saves the result. Call once as the panel opens, never while it is showing. */
@@ -76,7 +77,7 @@ internal class ToolUsage(private val prefs: SharedPreferences) {
         val saved = prefs.getString(KEY_RANKED, null)?.split(',')?.mapNotNull(Tool::byId)
         val ranked = ToolRanking.rank(counts(), saved)
         if (counts().values.sum() >= ToolRanking.THRESHOLD) {
-            prefs.edit().putString(KEY_RANKED, ranked.joinToString(",") { it.id }).apply()
+            prefs.edit { putString(KEY_RANKED, ranked.joinToString(",") { it.id }) }
         }
         return ranked
     }

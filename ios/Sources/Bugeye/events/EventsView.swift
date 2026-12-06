@@ -18,7 +18,7 @@ struct EventsView: View {
         VStack(spacing: 0) {
             SearchField(text: $query, placeholder: "Search name, category, destination, property")
             HStack {
-                Text("\(filtered.count) of \(store.records.count) events")
+                Text("\(filtered.count) of \(counted(store.records.count, "event"))")
                     .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
@@ -96,7 +96,7 @@ struct EventsView: View {
             Button("Clear", role: .destructive) { store.clear() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Discards all \(store.records.count) captured events.")
+            Text("Discards all \(counted(store.records.count, "captured event")).")
         }
         // Covers, not NavigationLinks: events keep arriving and a rebuilt row pops a pushed screen.
         .fullScreenCover(item: $selected) { record in
@@ -144,7 +144,7 @@ struct EventRow: View {
                         .strikethrough(delivery.status == .notSent)
                         .foregroundColor(BugeyeTheme.deliveryColor(delivery.status))
                 }
-                Text("· \(record.properties.count) props")
+                Text("· \(counted(record.properties.count, "prop"))")
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             .font(.bugeye(.caption2))

@@ -41,10 +41,10 @@ struct RepeatCallsView: View {
     private func summary(_ groups: [RepeatGroup]) -> some View {
         let bursts = groups.filter(\.isBurst).count
         return HStack {
-            Text("\(groups.count) endpoint\(groups.count == 1 ? "" : "s") called more than once")
+            Text("\(counted(groups.count, "endpoint")) called more than once")
                 .foregroundColor(BugeyeTheme.textSecondary)
             if bursts > 0 {
-                Text("· \(bursts) burst\(bursts == 1 ? "" : "s")")
+                Text("· \(counted(bursts, "burst"))")
                     .foregroundColor(BugeyeTheme.burst)
             }
             Spacer()
@@ -70,7 +70,7 @@ struct RepeatCallsView: View {
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .lineLimit(2)
                     HStack(spacing: 6) {
-                        Text("\(group.calls.count) calls")
+                        Text(counted(group.calls.count, "call"))
                             .foregroundColor(BugeyeTheme.textSecondary)
                         if group.isBurst {
                             Text("BURST")

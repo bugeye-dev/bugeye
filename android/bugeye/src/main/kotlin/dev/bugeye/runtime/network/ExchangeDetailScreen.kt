@@ -324,7 +324,7 @@ private fun shareText(context: Context, text: String) {
 
 /** The status code, or a marker while there is none yet. */
 internal fun HttpExchange.statusLabel(): String = responseCode?.toString() ?: when (state) {
-    HttpExchange.State.IN_FLIGHT -> "…"
+    HttpExchange.State.IN_FLIGHT -> "···"
     HttpExchange.State.FAILED -> "ERR"
     HttpExchange.State.COMPLETED -> "—"
 }

@@ -197,7 +197,7 @@ struct WebVisitDetailView: View {
                 if session.navigations.isEmpty {
                     note("The page never reported a navigation.")
                 } else {
-                    ForEach(Array(session.navigations.enumerated()), id: \.offset) { _, step in
+                    ForEach(Array(session.navigationsForDisplay().enumerated()), id: \.offset) { _, step in
                         navigationRow(step)
                     }
                 }

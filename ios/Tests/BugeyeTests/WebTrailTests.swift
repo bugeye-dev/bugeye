@@ -34,6 +34,28 @@ final class WebTrailTests: XCTestCase {
         XCTAssertEqual(relaunched.sessions.first?.navigations.first?.phase, .finished)
     }
 
+    func testEachLoadShowsCommittedThenHistoryThenFinished() {
+        func visit(_ phases: [NavigationPhase]) -> WebVisit {
+            var visit = WebVisit(startedAt: Date(), requestedURL: "https://a.test/x")
+            visit.navigations = phases.map {
+                WebVisit.Navigation(url: "https://a.test/x", phase: $0, timestamp: Date())
+            }
+            return visit
+        }
+        let settled: [NavigationPhase] = [.started, .committed, .historyUpdated, .finished]
+        XCTAssertEqual(
+            visit([.started, .historyUpdated, .committed, .finished]).navigationsForDisplay().map(\.phase), settled)
+        XCTAssertEqual(
+            visit([.started, .finished, .historyUpdated, .committed]).navigationsForDisplay().map(\.phase), settled)
+        XCTAssertEqual(
+            visit([.started, .redirected, .historyUpdated, .committed]).navigationsForDisplay().map(\.phase),
+            [.started, .redirected, .committed, .historyUpdated])
+        XCTAssertEqual(
+            visit([.started, .finished, .committed, .started, .finished, .committed]).navigationsForDisplay()
+                .map(\.phase),
+            [.started, .committed, .finished, .started, .committed, .finished])
+    }
+
     func testOnePlainLoadCountsAsOnePageLoad() {
         let store = WebTrail(fileURL: fileURL)
         settle()

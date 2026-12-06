@@ -66,6 +66,23 @@ struct WebVisit: Identifiable, Equatable {
 
     var currentURL: String { navigations.last?.url ?? requestedURL }
 
+    /// Arrival order, except that each load shows committed, history, then finished, whatever order they arrived in.
+    func navigationsForDisplay() -> [Navigation] {
+        let settling: [NavigationPhase] = [.committed, .historyUpdated, .finished]
+        var shown = navigations
+        var start = 0
+        for end in 0...shown.count {
+            if end < shown.count, shown[end].phase != .started || end == start { continue }
+            let slots = (start..<end).filter { settling.contains(shown[$0].phase) }
+            let sorted = slots.map { shown[$0] }.sorted {
+                settling.firstIndex(of: $0.phase)! < settling.firstIndex(of: $1.phase)!
+            }
+            for (n, slot) in slots.enumerated() { shown[slot] = sorted[n] }
+            start = end
+        }
+        return shown
+    }
+
     /// Main-frame loads, not callbacks: one plain page load fires several phases.
     var pageLoads: Int { navigations.filter { $0.phase == .started }.count }
 

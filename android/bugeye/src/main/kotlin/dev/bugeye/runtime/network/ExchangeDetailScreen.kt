@@ -42,6 +42,7 @@ import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
+import dev.bugeye.runtime.theme.HGap
 import dev.bugeye.runtime.theme.PillTabRow
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
@@ -83,7 +84,15 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onMockThisCall: () -> Unit) 
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            TitleText(text = "${exchange.method} ${exchange.path}", color = OnSurfaceColor)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TitleText(text = exchange.statusLabel(), color = exchange.statusColor())
+                HGap.W8()
+                TitleText(
+                    text = "${exchange.method} ${exchange.path}",
+                    color = OnSurfaceColor,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             VGap.H4()
             CaptionText(text = exchange.url, color = OnSurfaceMutedColor)
             VGap.H8()
@@ -300,6 +309,19 @@ private fun shareText(context: Context, text: String) {
         putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(intent, "Send cURL"))
+}
+
+/** The status code, or a marker while there is none yet. */
+internal fun HttpExchange.statusLabel(): String = responseCode?.toString() ?: when (state) {
+    HttpExchange.State.IN_FLIGHT -> "…"
+    HttpExchange.State.FAILED -> "ERR"
+    HttpExchange.State.COMPLETED -> "—"
+}
+
+internal fun HttpExchange.statusColor(): Color = when {
+    error != null -> ErrorColor
+    isFailure -> WarningColor
+    else -> SuccessColor
 }
 
 internal fun HttpExchange.State.label(): String = when (this) {

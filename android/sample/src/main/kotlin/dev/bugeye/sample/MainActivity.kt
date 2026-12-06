@@ -85,8 +85,10 @@ private fun SampleScreen(lastResult: String, onFetch: (String) -> Unit) {
             SampleButton("Error: 500") { onFetch("https://httpbin.org/status/500") }
             SampleButton("Redirect twice") { onFetch("https://httpbin.org/redirect/2") }
             SampleButton("Image (binary body)") { onFetch("https://httpbin.org/image/png") }
-            // Over the 1 MiB capture limit, so the body shows as too large.
-            SampleButton("Large body (2 MB)") { onFetch("https://httpbin.org/drip?numbytes=2000000&duration=1") }
+            // A pinned 2.8 MB file, over the 1 MiB capture limit, so the body shows as too large.
+            SampleButton("Large body (2.8 MB)") {
+                onFetch("https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.5/babel.min.js")
+            }
             Text(lastResult, style = MaterialTheme.typography.bodySmall)
         }
 

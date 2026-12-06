@@ -13,6 +13,14 @@ Bugeye's own code is under Apache-2.0 (see `LICENSE`).
 
 The font is bundled unmodified and is not sold on its own.
 
+## Material Symbols Rounded (icon paths)
+
+- Used for: the icons in the Android debug UI, copied as vector path data.
+- Files: `android/bugeye/src/main/kotlin/dev/bugeye/runtime/theme/Symbols.kt`, from the `@material-symbols/svg-400` rounded set (https://github.com/marella/material-symbols)
+- Copyright: Google LLC
+- Licence: Apache-2.0
+- Licence text: `LICENSE`, the same licence as Bugeye's own code
+
 ## Adding an entry
 
 Add a section for every bundled third-party file or source copy (fonts, images, copied code). Do not list normal build or runtime dependencies; Gradle and SwiftPM declare those.

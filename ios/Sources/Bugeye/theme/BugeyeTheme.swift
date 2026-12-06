@@ -23,13 +23,11 @@ enum BugeyeTheme {
     static let editorSurface = Color(red: 0.11, green: 0.11, blue: 0.14)
 
     static func statusColor(for exchange: HttpExchange) -> Color {
-        if exchange.state == .inFlight { return .gray }
-        guard let code = exchange.statusCode else { return .red }
-        switch code {
-        case 200...299: return .green
-        case 300...399: return .yellow
-        case 400...499: return .orange
-        default: return .red
+        switch exchange.statusTone {
+        case .success: return success
+        case .muted: return textSecondary
+        case .warning: return warning
+        case .error: return error
         }
     }
 }

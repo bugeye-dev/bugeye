@@ -35,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- iOS: sizes read "119 B", "1.5 KB" and "2.0 MB", the same as on Android.
 - iOS: the tools follow a new design system. They are light by default and follow the host app's light or dark appearance, with Onest type, a top bar on every screen, and the accent kept for fills.
 - iOS: the home screen shows an info card for the host app, four large tiles and the other tools as small squares. After 20 opens, the four most-opened tools take the tiles; they re-rank only when the tools open, and a tool must beat the fourth by 20 %.
 - iOS: the network list groups calls by minute, shows the status code as a tile, filters by Failed, Slow and Mocked, and turns the search icon into a field. Export HAR, Repeats and Clear moved into the top-bar menu, and swipe-to-mock moved to the call's long-press menu.

@@ -25,6 +25,12 @@ final class ExchangeSummaryTests: XCTestCase {
         XCTAssertEqual(formatDuration(ms: 1_238), "1.24 s")
     }
 
+    func testSizesReadLikeAndroid() {
+        XCTAssertEqual(formatSize(119), "119 B")
+        XCTAssertEqual(formatSize(1_536), "1.5 KB")
+        XCTAssertEqual(formatSize(2_097_152), "2.0 MB")
+    }
+
     func testCallsGroupByMinuteNewestFirst() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

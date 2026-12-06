@@ -191,7 +191,7 @@ struct HttpExchange: Identifiable {
     }
 
     static func formatBytes(_ bytes: Int) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .binary)
+        formatSize(bytes)
     }
 }
 

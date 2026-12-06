@@ -1,16 +1,19 @@
 package dev.bugeye.runtime.theme
 
+import android.os.Build
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -18,11 +21,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import dev.bugeye.runtime.R
 
-/** Bundled Onest (SIL OFL 1.1, see `ONEST_OFL.txt`): regular for body copy, semibold for titles. */
-internal val BugeyeFont = FontFamily(
-    Font(R.font.bugeye_onest_regular, FontWeight.Normal),
-    Font(R.font.bugeye_onest_semibold, FontWeight.SemiBold),
-)
+/**
+ * Bundled Onest (SIL OFL 1.1, see `ONEST_OFL.txt`), a variable font. Below API 26 it cannot vary,
+ * so the system font is used.
+ */
+@OptIn(ExperimentalTextApi::class)
+internal val BugeyeFont: FontFamily =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        FontFamily(
+            Font(
+                R.font.bugeye_onest,
+                FontWeight.Normal,
+                variationSettings = FontVariation.Settings(FontVariation.weight(400)),
+            ),
+            Font(
+                R.font.bugeye_onest,
+                FontWeight.SemiBold,
+                variationSettings = FontVariation.Settings(FontVariation.weight(600)),
+            ),
+        )
+    } else {
+        FontFamily.Default
+    }
 
 @Composable
 internal fun HeadlineText(

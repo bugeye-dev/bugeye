@@ -16,6 +16,12 @@ internal object BugeyeTheme {
             palette = palette.copy(accent = value)
         }
 
+    /** Applies the accent convention: [config] first, then [host], then teal. */
+    fun resolveAccent(config: Int?, host: Int?) {
+        val result = AccentResolver.resolve(config, host)
+        palette = palette.copy(accent = Color(result.accent), onAccent = Color(result.onAccent))
+    }
+
     val background: Color get() = palette.background
     val surface: Color get() = palette.surface
     val surfaceRaised: Color get() = palette.surfaceRaised

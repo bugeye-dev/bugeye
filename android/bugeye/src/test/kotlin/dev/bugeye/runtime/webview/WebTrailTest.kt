@@ -130,17 +130,18 @@ class WebTrailTest {
     @Test
     fun aSelfOpenedVisitNeverCarriesTheUrlAsATitle() {
         val trail = trail()
-        val url = "https://app.test/cb?access_token=abc"
+        // Not hex: a random visit id can contain "abc" and fail the check by chance.
+        val url = "https://app.test/cb?access_token=zq-secret"
         trail.addNavigation(url, NavigationPhase.STARTED, Any())
         settle()
 
         val session = trail.sessions.value.single()
         assertEquals("", session.title)
         assertEquals("app.test", session.displayTitle)
-        assertFalse(file.readText().contains("abc"))
+        assertFalse(file.readText().contains("zq-secret"))
         assertFalse(JSONObject(file.readText()).getJSONArray("visits").getJSONObject(0).has("title"))
-        assertFalse(session.persistable().toJson().toString().contains("abc"))
-        assertFalse(session.toShareableJson(masked = true).contains("abc"))
+        assertFalse(session.persistable().toJson().toString().contains("zq-secret"))
+        assertFalse(session.toShareableJson(masked = true).contains("zq-secret"))
         assertFalse(session.toShareableJson(masked = true).contains("\"title\""))
     }
 

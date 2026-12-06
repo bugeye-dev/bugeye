@@ -84,7 +84,7 @@ struct WebTrailRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text(session.title ?? URL(string: session.requestedURL)?.host ?? "(no title)")
+                Text(session.displayTitle)
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
@@ -97,7 +97,7 @@ struct WebTrailRow: View {
                 .foregroundColor(BugeyeTheme.textSecondary)
                 .lineLimit(2)
             Text(
-                "\(Self.timeFormatter.string(from: session.startedAt))  ·  \(session.localStorage.count) storage writes  ·  \(session.navigations.count) navigations"
+                "\(Self.timeFormatter.string(from: session.startedAt))  ·  \(session.localStorage.count) storage writes  ·  \(session.pageLoads) page loads"
             )
             .font(.caption2)
             .foregroundColor(BugeyeTheme.textSecondary)
@@ -153,7 +153,7 @@ struct WebVisitDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(session.title ?? "(no title)")
+                    Text(session.displayTitle)
                         .font(.headline)
                         .foregroundColor(BugeyeTheme.textPrimary)
                     Text(Self.dateFormatter.string(from: session.startedAt))
@@ -171,16 +171,15 @@ struct WebVisitDetailView: View {
                 urlSection(session)
                 tokenSection(session)
 
-                SectionTitle("Local storage (\(session.localStorage.count))")
-                if session.localStorage.isEmpty {
-                    note("Nothing was written.")
-                } else {
+                if !session.localStorage.isEmpty {
+                    SectionTitle("Local storage (\(session.localStorage.count))")
                     ForEach(Array(session.localStorage.enumerated()), id: \.offset) { _, write in
                         storageRow(write)
                     }
                 }
+                if let line = Self.emptySectionsLine(session) { note(line) }
 
-                SectionTitle("Navigation trail (\(session.navigations.count))")
+                SectionTitle("Navigation trail (\(session.pageLoads) page loads)")
                 if session.navigations.isEmpty {
                     note("The page never reported a navigation.")
                 } else {
@@ -202,10 +201,8 @@ struct WebVisitDetailView: View {
             monospaced(session.currentURL)
         }
         let params = QueryParams.parameters(in: session.requestedURL)
-        SectionTitle("Query params (\(params.count))")
-        if params.isEmpty {
-            note("None")
-        } else {
+        if !params.isEmpty {
+            SectionTitle("Query params (\(params.count))")
             KeyValueList(pairs: params)
         }
     }
@@ -216,10 +213,18 @@ struct WebVisitDetailView: View {
             SectionTitle("Auth token")
             note("Passed by the host when the page was opened.")
             monospaced(token)
-        } else {
-            SectionTitle("Auth token")
-            note("None passed when the page was opened.")
         }
+    }
+
+    /// One calm line for the sections that have nothing to show.
+    static func emptySectionsLine(_ session: WebVisit) -> String? {
+        var empty: [String] = []
+        if QueryParams.parameters(in: session.requestedURL).isEmpty { empty.append("query params") }
+        if session.authToken == nil { empty.append("auth token") }
+        if session.localStorage.isEmpty { empty.append("local storage") }
+        guard let last = empty.last else { return nil }
+        let list = empty.count == 1 ? last : empty.dropLast().joined(separator: ", ") + " or " + last
+        return "No \(list)."
     }
 
     private func storageRow(_ write: WebVisit.StorageWrite) -> some View {

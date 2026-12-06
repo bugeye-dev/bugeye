@@ -66,6 +66,15 @@ struct WebVisit: Identifiable, Equatable {
 
     var currentURL: String { navigations.last?.url ?? requestedURL }
 
+    /// Main-frame loads, not callbacks: one plain page load fires several phases.
+    var pageLoads: Int { navigations.filter { $0.phase == .started }.count }
+
+    /// The page's title, or its host when the page never set one.
+    var displayTitle: String {
+        if let title, !title.isEmpty { return title }
+        return URL(string: requestedURL)?.host ?? "(no title)"
+    }
+
     func matches(query: String) -> Bool {
         let needle = query.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return true }

@@ -34,6 +34,34 @@ final class WebTrailTests: XCTestCase {
         XCTAssertEqual(relaunched.sessions.first?.navigations.first?.phase, .finished)
     }
 
+    func testOnePlainLoadCountsAsOnePageLoad() {
+        let store = WebTrail(fileURL: fileURL)
+        settle()
+        let id = store.startSession(requestedURL: URL(string: "https://a.test/x")!, authToken: nil)
+        for phase in [NavigationPhase.started, .committed, .finished] {
+            store.navigation("https://a.test/x", phase: phase, for: id)
+        }
+        XCTAssertEqual(store.sessions.first?.navigations.count, 3)
+        XCTAssertEqual(store.sessions.first?.pageLoads, 1)
+    }
+
+    func testAPageWithoutATitleIsNamedByItsHost() {
+        var visit = WebVisit(startedAt: Date(), requestedURL: "https://httpbin.org/forms/post")
+        XCTAssertEqual(visit.displayTitle, "httpbin.org")
+        visit.title = "Order"
+        XCTAssertEqual(visit.displayTitle, "Order")
+    }
+
+    func testEmptySectionsCollapseIntoOneLine() {
+        var visit = WebVisit(startedAt: Date(), requestedURL: "https://a.test/x")
+        XCTAssertEqual(WebVisitDetailView.emptySectionsLine(visit), "No query params, auth token or local storage.")
+        visit.authToken = "t"
+        visit.localStorage = [.init(operation: .set, key: "k", value: "v", timestamp: Date())]
+        XCTAssertEqual(WebVisitDetailView.emptySectionsLine(visit), "No query params.")
+        visit.requestedURL = "https://a.test/x?a=1"
+        XCTAssertNil(WebVisitDetailView.emptySectionsLine(visit))
+    }
+
     func testSecretsNeverReachTheDisk() throws {
         let store = WebTrail(fileURL: fileURL)
         let id = store.startSession(

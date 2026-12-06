@@ -46,6 +46,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: the body viewer shows "Formatted" and "Raw" side by side, with the current view highlighted, instead of one button named after the other state.
 - Android: the call detail header shows the status code.
 - Android: rotating the device keeps the call detail's Request or Response tab, revealed headers, body search and page.
 - `Access-Control-Allow-Credentials`, `WWW-Authenticate` and `Proxy-Authenticate` are no longer masked in the UI or in exports, on both platforms.

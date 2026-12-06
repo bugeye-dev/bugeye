@@ -107,6 +107,12 @@ internal object ScreenshotData {
             6, "GET", "/v1/products", 200, "OK", 2, 142, "?page=1&limit=20",
             responseBody = json("""{"items":[{"id":"p-101","name":"Canvas tote","price":1299}],"total":48}"""),
         ),
+        exchange(
+            7, "GET", "/v1/cart", 200, "OK", 75, 88,
+            responseBody = json("""{"items":2,"total":2598}"""),
+            mock = HttpExchange.MockRecord("r-1", "Cart", dev.bugeye.mocking.MockAction.RESPOND, 0),
+        ),
+        exchange(8, "POST", "/v1/auth/refresh", 200, "OK", 140, 214, responseBody = json("""{"ok":true}""")),
     )
 
     /** A call with headers and a body worth reading on both tabs. */

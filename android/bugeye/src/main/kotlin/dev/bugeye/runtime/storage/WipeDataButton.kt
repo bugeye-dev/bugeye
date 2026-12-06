@@ -1,52 +1,41 @@
 package dev.bugeye.runtime.storage
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.TitleText
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeConfirmDialog
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Symbol
 
 @Composable
 internal fun WipeDataButton(dialogTitle: String, dialogText: String, onConfirm: () -> Unit) {
     var confirming by remember { mutableStateOf(false) }
 
-    TextButton(onClick = { confirming = true }) {
-        CaptionText(text = "Clear", color = ClearAccent)
-    }
-
-    if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            containerColor = ClearCard,
-            title = { TitleText(text = dialogTitle, color = ClearOnSurface) },
-            text = { CaptionText(text = dialogText, color = ClearOnSurfaceMuted) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onConfirm()
-                        confirming = false
-                    },
-                ) {
-                    CaptionText(text = "Clear", color = ClearDanger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }) {
-                    CaptionText(text = "Cancel", color = ClearOnSurfaceMuted)
-                }
-            },
-        )
-    }
+    BugeyeButton(
+        label = "Clear",
+        onClick = { confirming = true },
+        style = ButtonStyle.Ghost,
+        size = ButtonSize.Small,
+        leading = Symbol.Delete,
+    )
+    if (confirming) WipeDataDialog(dialogTitle, dialogText, onConfirm = onConfirm, onDismiss = { confirming = false })
 }
 
-private val ClearCard: Color get() = BugeyeTheme.colors.surface
-private val ClearOnSurface: Color get() = BugeyeTheme.colors.textPrimary
-private val ClearOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
-private val ClearAccent: Color get() = BugeyeTheme.colors.accentText
-private val ClearDanger: Color get() = BugeyeTheme.colors.dangerText
+/** The confirmation alone, for screens that open it from a menu. */
+@Composable
+internal fun WipeDataDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    BugeyeConfirmDialog(
+        title = title,
+        message = text,
+        confirmLabel = "Clear",
+        onConfirm = {
+            onConfirm()
+            onDismiss()
+        },
+        onDismiss = onDismiss,
+    )
+}

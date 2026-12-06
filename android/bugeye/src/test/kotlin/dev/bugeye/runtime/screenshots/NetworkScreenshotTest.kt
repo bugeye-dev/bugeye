@@ -18,11 +18,11 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
     private fun list(fontScale: Float = 1f) {
         hub.traffic.clear()
         ScreenshotData.traffic().forEach(hub.traffic::add)
-        show("Network", fontScale) { TrafficListScreen(onSelect = {}) }
+        show(null, fontScale) { TrafficListScreen(onBack = {}, onSelect = {}) }
     }
 
     private fun detail(fontScale: Float = 1f) =
-        show("Request", fontScale) { ExchangeDetailScreen(exchangeId = 20, onMockThisCall = {}) }
+        show(null, fontScale) { ExchangeDetailScreen(exchangeId = 20, onBack = {}, onMockThisCall = {}) }
 
     @Test
     fun networkList() {
@@ -43,14 +43,43 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
     }
 
     @Test
+    fun networkListDark() {
+        useDark()
+        list()
+        capture("network-list")
+    }
+
+    @Test
+    fun callDetailResponseDark() {
+        useDark()
+        detail()
+        capture("call-detail-response")
+    }
+
+    @Test
+    fun callDetailResponse() {
+        detail()
+        capture("call-detail-response")
+    }
+
+    @Test
+    fun callDetailOverview() {
+        detail()
+        rule.onNodeWithText("Overview").performClick()
+        capture("call-detail-overview")
+    }
+
+    @Test
     fun callDetailRequest() {
         detail()
+        rule.onNodeWithText("Request").performClick()
         capture("call-detail-request")
     }
 
     @Test
     fun callDetailRequestBody() {
         detail()
+        rule.onNodeWithText("Request").performClick()
         scrollToEnd()
         capture("call-detail-request-body")
     }
@@ -58,7 +87,6 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
     @Test
     fun callDetailResponseFormatted() {
         detail()
-        rule.onNodeWithText("Response").performClick()
         scrollToEnd()
         capture("call-detail-response-formatted")
     }
@@ -66,7 +94,6 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
     @Test
     fun callDetailResponseRaw() {
         detail()
-        rule.onNodeWithText("Response").performClick()
         rule.onNodeWithText("Raw").performClick()
         scrollToEnd()
         capture("call-detail-response-raw")

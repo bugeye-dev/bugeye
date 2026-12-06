@@ -1,22 +1,30 @@
 package dev.bugeye.runtime.network
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,178 +35,259 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.export.ExportActions
 import dev.bugeye.runtime.repeats.RepeatCallsContent
-import dev.bugeye.runtime.storage.WipeDataButton
+import dev.bugeye.runtime.repeats.findRepeatGroups
+import dev.bugeye.runtime.storage.WipeDataDialog
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeMotion
+import dev.bugeye.runtime.theme.BugeyeRadius
+import dev.bugeye.runtime.theme.BugeyeSpace
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
-import dev.bugeye.runtime.theme.PillTabRow
-import dev.bugeye.runtime.theme.SearchBarShape
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.Chip
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.FilterChips
+import dev.bugeye.runtime.theme.Icon
+import dev.bugeye.runtime.theme.Link
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
+import dev.bugeye.runtime.theme.MenuItem
+import dev.bugeye.runtime.theme.OverflowMenu
+import dev.bugeye.runtime.theme.Screen
+import dev.bugeye.runtime.theme.StatusKind
+import dev.bugeye.runtime.theme.StatusTile
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.TopBar
+import dev.bugeye.runtime.theme.TopBarAction
+import dev.bugeye.runtime.theme.rememberReducedMotion
 import java.util.Date
 import kotlinx.coroutines.launch
 
 private const val LIST_PAGE_SIZE = 40
 
+/** A call at or past this many milliseconds counts as slow, the 1 s line from the design. */
+internal const val SLOW_MILLIS = 1_000L
+
+internal enum class CallFilter { ALL, FAILED, SLOW, MOCKED }
+
+internal fun HttpExchange.isSlow(): Boolean = durationMillis >= SLOW_MILLIS
+
+internal fun HttpExchange.matches(filter: CallFilter): Boolean = when (filter) {
+    CallFilter.ALL -> true
+    CallFilter.FAILED -> isFailure
+    CallFilter.SLOW -> isSlow()
+    CallFilter.MOCKED -> isMocked
+}
+
 @Composable
-internal fun TrafficListScreen(onSelect: (Long) -> Unit) {
+internal fun TrafficListScreen(onBack: () -> Unit, onSelect: (Long) -> Unit) {
     val store = BugeyeHub.instance?.traffic
     if (store == null) {
-        EmptyState(title = "Bugeye not running", detail = "The controller did not register.")
+        Screen(title = "Network", onBack = onBack) {
+            EmptyState(Symbol.Error, "Bugeye not running", "The controller did not register.", tone = ToneKind.Danger)
+        }
         return
     }
 
     val exchanges by store.exchanges.collectAsState()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showRepeats by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = showRepeats) { showRepeats = false }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        PillTabRow(
-            tabs = listOf("All calls", "Repeats"),
-            selectedIndex = selectedTab,
-            onSelect = { selectedTab = it },
-        )
-        when (selectedTab) {
-            0 -> TrafficContent(exchanges = exchanges, store = store, onSelect = onSelect)
-            else -> RepeatCallsContent(exchanges = exchanges, onSelect = onSelect)
+    if (showRepeats) {
+        Screen(title = "Repeats", subtitle = "Same call, more than once", onBack = { showRepeats = false }) {
+            RepeatCallsContent(exchanges = exchanges, onSelect = onSelect)
         }
+    } else {
+        TrafficContent(
+            exchanges = exchanges,
+            store = store,
+            onBack = onBack,
+            onSelect = onSelect,
+            onShowRepeats = { showRepeats = true },
+        )
     }
 }
 
 @Composable
-private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onSelect: (Long) -> Unit) {
-    var query by remember { mutableStateOf("") }
+private fun TrafficContent(
+    exchanges: List<HttpExchange>,
+    store: TrafficLog,
+    onBack: () -> Unit,
+    onSelect: (Long) -> Unit,
+    onShowRepeats: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf(CallFilter.ALL) }
     var visibleCount by remember { mutableIntStateOf(LIST_PAGE_SIZE) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var exportError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var exportMenuOpen by remember { mutableStateOf(false) }
-    var exportError by remember { mutableStateOf<String?>(null) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val colors = BugeyeTheme.colors
 
-    val filtered = remember(exchanges, query) {
-        exchanges.filter { it.matchesQuery(query) }
-    }
+    val searched = remember(exchanges, query) { exchanges.filter { it.matchesQuery(query) } }
+    val filtered = remember(searched, filter) { searched.filter { it.matches(filter) } }
     val shown = remember(filtered, visibleCount) { filtered.take(visibleCount) }
+    val repeatGroups = remember(exchanges) { exchanges.findRepeatGroups() }
     fun export(calls: List<HttpExchange>) {
-        exportMenuOpen = false
         exportError = null
         scope.launch { exportError = ExportActions.shareHar(context, calls) }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = {
+    BackHandler(enabled = searching) {
+        searching = false
+        query = ""
+    }
+    if (confirmClear) {
+        WipeDataDialog(
+            title = "Clear captured calls?",
+            text = "Discards all ${counted(exchanges.size, "call")} in the buffer. Mock rules are kept.",
+            onConfirm = {
+                store.clear()
+                visibleCount = LIST_PAGE_SIZE
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
+
+    val narrowed = filtered.size != exchanges.size
+    val menu = buildList {
+        if (narrowed && filtered.isNotEmpty()) {
+            add(MenuItem("Export ${counted(filtered.size, "filtered call")}", { export(filtered) }, Symbol.Upload))
+        }
+        add(
+            MenuItem(if (narrowed) "Export all ${exchanges.size}" else "Export HAR", {
+                export(exchanges)
+            }, Symbol.Upload, enabled = exchanges.isNotEmpty()),
+        )
+        add(MenuItem("Repeats", onShowRepeats, Symbol.Repeat))
+        add(
+            MenuItem("Clear", {
+                confirmClear = true
+            }, Symbol.Delete, destructive = true, enabled = exchanges.isNotEmpty()),
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize().background(colors.canvas)) {
+        SearchTopBar(
+            title = "Network",
+            subtitle = counted(exchanges.size, "call"),
+            searching = searching,
+            query = query,
+            onQueryChange = {
                 query = it
                 visibleCount = LIST_PAGE_SIZE
             },
-            singleLine = true,
-            shape = SearchBarShape,
-            placeholder = {
-                CaptionText(text = "Search path, method, host or status", color = OnSurfaceMutedColor)
+            onOpenSearch = { searching = true },
+            onCloseSearch = {
+                searching = false
+                query = ""
+                keyboard?.hide()
             },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = OnSurfaceColor,
-                unfocusedTextColor = OnSurfaceColor,
-                cursorColor = BugeyeTheme.colors.accentText,
-                focusedBorderColor = BugeyeTheme.colors.accentText,
-                unfocusedBorderColor = BugeyeTheme.colors.border,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            onBack = onBack,
+            menu = menu,
         )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CaptionText(
-                text = "${filtered.size} of ${counted(exchanges.size, "call")}",
-                color = OnSurfaceMutedColor,
-                modifier = Modifier.weight(1f),
-            )
-            Box {
-                // A choice only exists when a search narrows the list; otherwise export at once.
-                val narrowed = filtered.size != exchanges.size
-                TextButton(
-                    onClick = { if (narrowed) exportMenuOpen = true else export(exchanges) },
-                    enabled = exchanges.isNotEmpty(),
-                ) {
-                    CaptionText(text = "Export HAR", color = AccentColor)
-                }
-                DropdownMenu(
-                    expanded = exportMenuOpen,
-                    onDismissRequest = { exportMenuOpen = false },
-                    containerColor = BugeyeTheme.colors.surface,
-                ) {
-                    if (filtered.isNotEmpty()) {
-                        DropdownMenuItem(
-                            text = {
-                                CaptionText(
-                                    text = "Export ${counted(filtered.size, "filtered call")}",
-                                    color = OnSurfaceColor,
-                                )
-                            },
-                            onClick = { export(filtered) },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = {
-                            CaptionText(text = "Export all ${counted(exchanges.size, "call")}", color = OnSurfaceColor)
-                        },
-                        onClick = { export(exchanges) },
-                    )
-                }
-            }
-            WipeDataButton(
-                dialogTitle = "Clear captured calls?",
-                dialogText = "Discards all ${counted(exchanges.size, "call")} in the buffer. " +
-                    "Mock rules are kept.",
-                onConfirm = {
-                    store.clear()
-                    visibleCount = LIST_PAGE_SIZE
-                },
-            )
+        FilterChips(modifier = Modifier.padding(bottom = 8.dp)) {
+            Chip("All", filter == CallFilter.ALL, { filter = CallFilter.ALL })
+            Chip("Failed", filter == CallFilter.FAILED, {
+                filter = CallFilter.FAILED
+            }, count = searched.count { it.isFailure })
+            Chip("Slow", filter == CallFilter.SLOW, {
+                filter = CallFilter.SLOW
+            }, count = searched.count { it.isSlow() })
+            Chip("Mocked", filter == CallFilter.MOCKED, {
+                filter = CallFilter.MOCKED
+            }, count = searched.count { it.isMocked })
         }
-
         exportError?.let {
-            CaptionText(text = it, color = ErrorColor, modifier = Modifier.padding(horizontal = 20.dp))
+            BugeyeText(
+                it,
+                BugeyeType.supporting,
+                color = colors.dangerText,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
         }
 
         if (filtered.isEmpty()) {
+            val none = exchanges.isEmpty()
             EmptyState(
-                title = if (exchanges.isEmpty()) "No calls captured yet" else "No matches",
-                detail = if (exchanges.isEmpty()) {
-                    "Use the app and they will appear here."
-                } else {
-                    "Nothing matches \"$query\"."
+                symbol = if (none) Symbol.Language else Symbol.Search,
+                title = if (none) "No calls captured yet" else "No matches",
+                message = when {
+                    none -> "Use the app and they will appear here."
+                    query.isNotBlank() -> "Nothing matches \"$query\"."
+                    else -> "No call fits this filter."
                 },
             )
-            return
+            return@Column
         }
 
+        val groups = remember(shown) { shown.groupBy { minuteOf(it.startedAtMillis) }.toList() }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(shown, key = { it.id }) { exchange ->
-                ExchangeRow(exchange) { onSelect(exchange.id) }
+            if (repeatGroups.isNotEmpty() && filter == CallFilter.ALL && query.isBlank()) {
+                item(key = "repeats") {
+                    Callout(
+                        symbol = Symbol.Repeat,
+                        tone = ToneKind.Amber,
+                        title = "Repeated calls",
+                        message = "${counted(repeatGroups.size, "endpoint")} called more than once.",
+                        trailing = { Link("Review", onShowRepeats) },
+                    )
+                }
+            }
+            groups.forEach { (minute, calls) ->
+                item(key = "h$minute") {
+                    BugeyeText(
+                        minute,
+                        BugeyeType.supportingStrong,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                    )
+                }
+                item(key = "g$minute") {
+                    ListCard {
+                        calls.forEachIndexed { i, call ->
+                            ExchangeRow(call, divider = i < calls.lastIndex) { onSelect(call.id) }
+                        }
+                    }
+                }
             }
             if (visibleCount < filtered.size) {
                 item(key = "load_more") {
-                    TextButton(onClick = { visibleCount += LIST_PAGE_SIZE }) {
-                        CaptionText(
-                            text = "Load ${minOf(LIST_PAGE_SIZE, filtered.size - visibleCount)} more",
-                            color = AccentColor,
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        BugeyeButton(
+                            "Load ${minOf(LIST_PAGE_SIZE, filtered.size - visibleCount)} more",
+                            onClick = { visibleCount += LIST_PAGE_SIZE },
+                            style = ButtonStyle.Outline,
+                            size = ButtonSize.Small,
                         )
                     }
                 }
@@ -207,59 +296,134 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
     }
 }
 
-@Composable
-private fun ExchangeRow(exchange: HttpExchange, onClick: () -> Unit) {
-    val statusColor = exchange.statusColor()
+private fun minuteOf(millis: Long): String = minuteFormat.format(Date(millis))
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SubtitleText(
-                text = exchange.statusLabel(),
-                color = statusColor,
-            )
-            HGap.W8()
-            SubtitleText(text = exchange.method, color = OnSurfaceColor)
-            HGap.W8()
-            CaptionText(
-                text = exchange.path,
-                color = OnSurfaceColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+@Composable
+private fun ExchangeRow(exchange: HttpExchange, divider: Boolean, onClick: () -> Unit) {
+    val kind = when {
+        exchange.isFailure -> StatusKind.Failed
+        exchange.isMocked -> StatusKind.Mocked
+        else -> StatusKind.Neutral
+    }
+    val duration = if (exchange.state == HttpExchange.State.IN_FLIGHT) "In flight" else "${exchange.durationMillis} ms"
+    val note = when {
+        exchange.redirectHop -> " · Redirect"
+        else -> ""
+    }
+    ListRow(
+        title = exchange.path,
+        subtitle = "${exchange.method} · $duration$note",
+        leading = { StatusTile(exchange.statusLabel(), kind) },
+        divider = divider,
+        chevron = false,
+        onClick = onClick,
+    )
+}
+
+/**
+ * The top bar, where the search icon grows into a field and raises the keyboard in one move
+ * (about 250 ms, ease out); cancel runs it backwards.
+ */
+@Composable
+private fun SearchTopBar(
+    title: String,
+    subtitle: String,
+    searching: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit,
+    onBack: () -> Unit,
+    menu: List<MenuItem>,
+) {
+    val colors = BugeyeTheme.colors
+    val reduced = rememberReducedMotion()
+    val progress by animateFloatAsState(
+        targetValue = if (searching) 1f else 0f,
+        animationSpec = tween(if (reduced) 0 else BugeyeMotion.SEARCH_MORPH, easing = BugeyeMotion.ease),
+        label = "searchMorph",
+    )
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searching) {
+        if (searching) {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
+    val shape = RoundedCornerShape(BugeyeRadius.pill)
+
+    Box(modifier = Modifier.fillMaxWidth().height(BugeyeSpace.topBar)) {
+        Box(modifier = Modifier.alpha((1f - progress * 2f).coerceIn(0f, 1f))) {
+            TopBar(
+                title = title,
+                subtitle = subtitle,
+                onBack = onBack,
+                actions = {
+                    Box(modifier = Modifier.size(BugeyeSpace.touch))
+                    OverflowMenu(menu)
+                },
             )
         }
-        VGap.H4()
-        CaptionText(
-            text = exchange.host,
-            color = OnSurfaceMutedColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        VGap.H2()
-        CaptionText(
-            text = buildString {
-                append(timeFormat.format(Date(exchange.startedAtMillis)))
-                append("  ·  ${exchange.durationMillis} ms")
-                if (exchange.state == HttpExchange.State.IN_FLIGHT) append("  ·  IN FLIGHT")
-                if (exchange.redirectHop) append("  ·  REDIRECT")
-                exchange.mock?.let {
-                    append(
-                        if (it.action ==
-                            MockAction.PASSTHROUGH
-                        ) {
-                            "  ·  MOCK (PASSTHROUGH)"
-                        } else {
-                            "  ·  MOCKED"
-                        },
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 16.dp, top = 7.dp, bottom = 11.dp),
+        ) {
+            val full = maxWidth
+            val closed = BugeyeSpace.touch
+            val width = closed + (full - closed) * progress
+            // The icon rests where the bar's own search action would be, beside the menu.
+            val restingEnd = (BugeyeSpace.touch + BugeyeSpace.s8) * (1f - progress)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = -restingEnd)
+                    .width(width)
+                    .height(BugeyeSpace.touch)
+                    .clip(shape)
+                    .background(colors.surface.copy(alpha = progress), shape)
+                    .border(1.dp, colors.border.copy(alpha = progress), shape)
+                    .then(if (searching) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpenSearch))
+                    .semantics { if (!searching) contentDescription = "Search" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.width(BugeyeSpace.touch), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Symbol.Search,
+                        if (searching) colors.textTertiary else colors.textPrimary,
+                        size =
+                            24.dp - 6.dp * progress,
                     )
                 }
-            },
-            color = OnSurfaceMutedColor,
-        )
+                if (progress > 0.02f) {
+                    Box(modifier = Modifier.weight(1f).alpha(progress)) {
+                        if (query.isEmpty()) {
+                            BugeyeText(
+                                "Path, method, host or status",
+                                BugeyeType.search,
+                                color = colors.textTertiary,
+                                maxLines = 1,
+                            )
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = onQueryChange,
+                            singleLine = true,
+                            textStyle = BugeyeType.search.copy(color = colors.textPrimary),
+                            cursorBrush = SolidColor(colors.accentText),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(BugeyeSpace.touch)
+                            .alpha(progress)
+                            .clickable(role = Role.Button, onClick = onCloseSearch)
+                            .semantics { contentDescription = "Cancel search" },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Symbol.Close, colors.textSecondary, size = 18.dp) }
+                }
+            }
+        }
     }
 }

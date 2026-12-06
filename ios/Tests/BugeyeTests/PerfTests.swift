@@ -250,6 +250,13 @@ final class PerfTests: XCTestCase {
             .killed(marker(foreground: true)), "an exception from an earlier session doesn't count")
     }
 
+    func testADebuggerSeenOnceMarksTheWholeRun() {
+        var run = marker(foreground: true)
+        run.observe(debuggerAttached: true)
+        run.observe(debuggerAttached: false)
+        XCTAssertEqual(ExitWatch.classify(run, records: []), .stoppedByDebugger(run))
+    }
+
     func testAHandledErrorDoesNotMakeThePreviousRunACrash() {
         let handled = CrashEntry(
             kind: .handledError, type: "URLError", message: nil, stackTrace: nil,

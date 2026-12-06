@@ -15,8 +15,13 @@ struct ExitMarker: Codable, Equatable {
     var peakFootprintMB: Double?
     var availableMB: Double?
     var memoryWarnings = 0
+    /// True once a debugger was attached at any point in the run, even if it detached before the end.
     var debuggerAttached = false
     var build: String
+
+    mutating func observe(debuggerAttached attached: Bool) {
+        debuggerAttached = debuggerAttached || attached
+    }
 }
 
 enum PreviousRun: Equatable {
@@ -76,7 +81,7 @@ final class ExitWatch: ObservableObject {
         if case .killed(let lastSeen) = verdict {
             store.recordOnQueue(Self.record(forKilledSession: lastSeen))
         }
-        marker.debuggerAttached = MachStats.isDebuggerAttached()
+        marker.observe(debuggerAttached: MachStats.isDebuggerAttached())
         write()
         DispatchQueue.main.async { self.previous = verdict }
     }
@@ -198,7 +203,7 @@ final class ExitWatch: ObservableObject {
             marker.peakFootprintMB = max(marker.peakFootprintMB ?? 0, megabytes)
         }
         marker.availableMB = MachStats.availableMemory().map { Double($0) / 1_048_576 }
-        marker.debuggerAttached = MachStats.isDebuggerAttached()
+        marker.observe(debuggerAttached: MachStats.isDebuggerAttached())
         marker.lastUpdate = Date()
         write()
     }

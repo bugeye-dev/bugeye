@@ -139,16 +139,17 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
                     onDismissRequest = { exportMenuOpen = false },
                     containerColor = BugeyeTheme.surfaceRaised,
                 ) {
-                    DropdownMenuItem(
-                        text = {
-                            CaptionText(
-                                text = "Export ${counted(filtered.size, "filtered call")}",
-                                color = OnSurfaceColor,
-                            )
-                        },
-                        onClick = { export(filtered) },
-                        enabled = filtered.isNotEmpty(),
-                    )
+                    if (filtered.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = {
+                                CaptionText(
+                                    text = "Export ${counted(filtered.size, "filtered call")}",
+                                    color = OnSurfaceColor,
+                                )
+                            },
+                            onClick = { export(filtered) },
+                        )
+                    }
                     DropdownMenuItem(
                         text = {
                             CaptionText(text = "Export all ${counted(exchanges.size, "call")}", color = OnSurfaceColor)

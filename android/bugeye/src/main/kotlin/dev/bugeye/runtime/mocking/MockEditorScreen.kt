@@ -1,16 +1,16 @@
 package dev.bugeye.runtime.mocking
 
+import android.graphics.Outline
+import android.widget.Button
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,13 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,9 +38,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,31 +50,48 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import dev.bugeye.Bugeye
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.network.BodySearchBar
 import dev.bugeye.runtime.network.findOccurrences
 import dev.bugeye.runtime.network.formatJsonOrNull
 import dev.bugeye.runtime.network.highlightJson
-import dev.bugeye.runtime.network.textOrNull
 import dev.bugeye.runtime.network.withMatchesHighlighted
 import dev.bugeye.runtime.persist.SpecJson
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeField
+import dev.bugeye.runtime.theme.BugeyeRadius
 import dev.bugeye.runtime.theme.BugeyeSwitch
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
-import dev.bugeye.runtime.theme.TitleText
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.Chip
+import dev.bugeye.runtime.theme.Divider
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.FooterBar
+import dev.bugeye.runtime.theme.Icon
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.PillKind
+import dev.bugeye.runtime.theme.StatusPill
+import dev.bugeye.runtime.theme.StepCard
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.Tag
+import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
+import java.net.URL
+import kotlin.math.min
+import kotlinx.coroutines.delay
 
 private val DraftSaver = Saver<MockEditorDraft, String>(
     save = { it.copy(body = "").toSavedState() },
@@ -194,188 +211,232 @@ internal fun MockEditorScreen(
         }
     }
 
+    val colors = BugeyeTheme.colors
     Column(modifier = Modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .verticalScroll(formScroll)
-            .padding(16.dp),
-    ) {
-        complete.summary?.let {
-            CaptionText(text = it, color = MockAccent, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            VGap.H4()
-        }
-        Field("Name", draft.name) { draft = draft.copy(name = it) }
-
-        SectionLabel("Method")
-        val methods = remember(draft.method) {
-            MockEditorDraft.METHODS + draft.method.takeIf { it !in MockEditorDraft.METHODS }.let { listOfNotNull(it) }
-        }
-        ChoiceRow(methods, methods.indexOf(draft.method), { it }) { draft = draft.copy(method = methods[it]) }
-
-        SectionLabel("URL match")
-        ChoiceRow(MockMatchType.entries, draft.urlType.ordinal, { it.label }) {
-            draft =
-                draft.copy(urlType = MockMatchType.entries[it])
-        }
-        Field("URL (compared with the full URL)", draft.pattern) { draft = draft.copy(pattern = it) }
-        if (existing?.isRegexTooSlow == true && draft.urlType == MockMatchType.REGEX &&
-            draft.pattern.trim() == existing.match.url.value
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(formScroll)
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            CaptionText(text = "This pattern is too slow and is ignored.", color = MockOnSurfaceMuted)
-        }
-        if (existing?.isRegexBroken == true && draft.urlType == MockMatchType.REGEX &&
-            draft.pattern.trim() == existing.match.url.value
-        ) {
-            CaptionText(text = "This pattern failed while matching and is ignored.", color = MockOnSurfaceMuted)
-        }
-        Disclosure("Case sensitive", if (draft.caseSensitive) "On" else null, caseOpen) { caseOpen = !caseOpen }
-        if (caseOpen) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BugeyeSwitch(
-                    checked = draft.caseSensitive,
-                    onCheckedChange = { draft = draft.copy(caseSensitive = it) },
-                )
-                HGap.W8()
-                CaptionText(text = "Match the URL's letter case exactly", color = MockOnSurfaceMuted)
-            }
-        }
+            complete.summary?.let { Callout(Symbol.Rule, ToneKind.Accent, "This rule", it) }
 
-        Disclosure("Query conditions", draft.query.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(), queryOpen) {
-            queryOpen = !queryOpen
-        }
-        if (queryOpen) PairEditor(
-            rows = draft.query,
-            addLabel = "Add query condition",
-            namePlaceholder = "name",
-            valuePlaceholder = "any value",
-            onChange = { draft = draft.copy(query = it) },
-            onAdd = {
-                draft =
-                    draft.copy(query = draft.query + PairRow(draft.nextRowKey), nextRowKey = draft.nextRowKey + 1)
-            },
-        )
-
-        Disclosure(
-            "Request headers",
-            draft.headerConditions.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(),
-            headersOpen,
-        ) { headersOpen = !headersOpen }
-        if (headersOpen) PairEditor(
-            rows = draft.headerConditions,
-            addLabel = "Add header condition",
-            namePlaceholder = "name",
-            valuePlaceholder = "any value",
-            onChange = { draft = draft.copy(headerConditions = it) },
-            onAdd = {
-                draft =
-                    draft.copy(
-                        headerConditions = draft.headerConditions + PairRow(draft.nextRowKey),
-                        nextRowKey =
-                            draft.nextRowKey + 1,
-                    )
-            },
-        )
-
-        SectionLabel("Action")
-        ChoiceRow(ActionKind.entries, draft.action.ordinal, { it.label }) {
-            draft =
-                draft.copy(action = ActionKind.entries[it])
-        }
-
-        when (draft.action) {
-            ActionKind.RESPOND -> {
-                Field("Status code", draft.status) { draft = draft.copy(status = it) }
-                Disclosure(
-                    "Response headers",
-                    draft.responseHeaders.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(),
-                    responseHeadersOpen,
-                ) { responseHeadersOpen = !responseHeadersOpen }
-                if (responseHeadersOpen) PairEditor(
-                    rows = draft.responseHeaders,
-                    addLabel = "Add header",
-                    namePlaceholder = "Content-Type",
-                    valuePlaceholder = "application/json",
-                    onChange = { draft = draft.copy(responseHeaders = it) },
-                    onAdd = {
-                        draft =
-                            draft.copy(
-                                responseHeaders = draft.responseHeaders + PairRow(draft.nextRowKey),
-                                nextRowKey =
-                                    draft.nextRowKey + 1,
-                            )
-                    },
-                )
-                SectionLabel("Body is")
-                ChoiceRow(
-                    MockBodyEncoding.entries,
-                    draft.bodyEncoding.ordinal,
-                    { if (it == MockBodyEncoding.UTF8) "Text" else "Base64" },
-                ) { draft = draft.copy(bodyEncoding = MockBodyEncoding.entries[it]) }
-                VGap.H8()
-                ResponseBodyPreview(
-                    body = responseBody.text,
-                    isJson = formattedBody != null,
-                    onEdit = { editorExpanded = true },
-                )
-            }
-
-            ActionKind.FAIL -> {
-                SectionLabel("Error")
-                FailKind.entries.forEach { kind ->
-                    ChoiceLine(kind.label(), selected = draft.failure == kind) { draft = draft.copy(failure = kind) }
+            StepCard(number = 1, title = "When a call matches", hint = "The first enabled rule that matches wins.") {
+                BugeyeField(value = draft.name, onValueChange = { draft = draft.copy(name = it) }, label = "Name")
+                SectionLabel("Method")
+                val methods = remember(draft.method) {
+                    MockEditorDraft.METHODS +
+                        draft.method.takeIf { it !in MockEditorDraft.METHODS }.let { listOfNotNull(it) }
                 }
-                Field(
-                    if (draft.failure ==
-                        FailKind.CUSTOM
+                ChoiceRow(methods, methods.indexOf(draft.method), { it }) { draft = draft.copy(method = methods[it]) }
+
+                SectionLabel("URL match")
+                ChoiceRow(MockMatchType.entries, draft.urlType.ordinal, { it.label }) {
+                    draft = draft.copy(urlType = MockMatchType.entries[it])
+                }
+                VGap.H12()
+                BugeyeField(
+                    value = draft.pattern,
+                    onValueChange = { draft = draft.copy(pattern = it) },
+                    label = "URL (compared with the full URL)",
+                    mono = true,
+                )
+                if (existing?.isRegexTooSlow == true && draft.urlType == MockMatchType.REGEX &&
+                    draft.pattern.trim() == existing.match.url.value
+                ) {
+                    VGap.H4()
+                    BugeyeText(
+                        "This pattern is too slow and is ignored.",
+                        BugeyeType.supporting,
+                        color = MockOnSurfaceMuted,
+                    )
+                }
+                if (existing?.isRegexBroken == true && draft.urlType == MockMatchType.REGEX &&
+                    draft.pattern.trim() == existing.match.url.value
+                ) {
+                    VGap.H4()
+                    BugeyeText(
+                        "This pattern failed while matching and is ignored.",
+                        BugeyeType.supporting,
+                        color = MockOnSurfaceMuted,
+                    )
+                }
+                Divider(modifier = Modifier.padding(top = 12.dp))
+                Disclosure("Case sensitive", if (draft.caseSensitive) "On" else null, caseOpen) { caseOpen = !caseOpen }
+                if (caseOpen) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        "Error message (required)"
-                    } else {
-                        "Error message (blank = the usual wording)"
-                    },
-                    draft.failureMessage,
-                ) { draft = draft.copy(failureMessage = it) }
+                        BugeyeSwitch(
+                            checked = draft.caseSensitive,
+                            onCheckedChange = { draft = draft.copy(caseSensitive = it) },
+                        )
+                        BugeyeText(
+                            "Match the URL's letter case exactly",
+                            BugeyeType.supporting,
+                            color = MockOnSurfaceMuted,
+                        )
+                    }
+                }
+                Divider()
+                Disclosure(
+                    "Query conditions",
+                    draft.query.count {
+                        it.name.isNotBlank()
+                    }.takeIf { it > 0 }?.toString(),
+                    queryOpen,
+                ) {
+                    queryOpen = !queryOpen
+                }
+                if (queryOpen) {
+                    PairEditor(
+                        rows = draft.query,
+                        addLabel = "Add query condition",
+                        namePlaceholder = "name",
+                        valuePlaceholder = "any value",
+                        onChange = { draft = draft.copy(query = it) },
+                        onAdd = {
+                            draft =
+                                draft.copy(
+                                    query = draft.query + PairRow(draft.nextRowKey),
+                                    nextRowKey =
+                                        draft.nextRowKey + 1,
+                                )
+                        },
+                    )
+                }
+                Divider()
+                Disclosure(
+                    "Request headers",
+                    draft.headerConditions.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(),
+                    headersOpen,
+                ) { headersOpen = !headersOpen }
+                if (headersOpen) {
+                    PairEditor(
+                        rows = draft.headerConditions,
+                        addLabel = "Add header condition",
+                        namePlaceholder = "name",
+                        valuePlaceholder = "any value",
+                        onChange = { draft = draft.copy(headerConditions = it) },
+                        onAdd = {
+                            draft = draft.copy(
+                                headerConditions = draft.headerConditions + PairRow(draft.nextRowKey),
+                                nextRowKey = draft.nextRowKey + 1,
+                            )
+                        },
+                    )
+                }
             }
 
-            ActionKind.PASSTHROUGH -> CaptionText(
-                text = "The call goes to the network unchanged. Add a delay to simulate a slow connection.",
-                color = MockOnSurfaceMuted,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-        }
+            StepCard(number = 2, title = "Then") {
+                ChoiceRow(ActionKind.entries, draft.action.ordinal, { it.label }) {
+                    draft = draft.copy(action = ActionKind.entries[it])
+                }
+                VGap.H12()
+                when (draft.action) {
+                    ActionKind.RESPOND -> {
+                        BugeyeField(
+                            value = draft.status,
+                            onValueChange = { draft = draft.copy(status = it) },
+                            label = "Status code",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        )
+                        Divider(modifier = Modifier.padding(top = 12.dp))
+                        Disclosure(
+                            "Response headers",
+                            draft.responseHeaders.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(),
+                            responseHeadersOpen,
+                        ) { responseHeadersOpen = !responseHeadersOpen }
+                        if (responseHeadersOpen) {
+                            PairEditor(
+                                rows = draft.responseHeaders,
+                                addLabel = "Add header",
+                                namePlaceholder = "Content-Type",
+                                valuePlaceholder = "application/json",
+                                onChange = { draft = draft.copy(responseHeaders = it) },
+                                onAdd = {
+                                    draft = draft.copy(
+                                        responseHeaders = draft.responseHeaders + PairRow(draft.nextRowKey),
+                                        nextRowKey = draft.nextRowKey + 1,
+                                    )
+                                },
+                            )
+                        }
+                        Divider()
+                        SectionLabel("Body is")
+                        ChoiceRow(
+                            MockBodyEncoding.entries,
+                            draft.bodyEncoding.ordinal,
+                            { if (it == MockBodyEncoding.UTF8) "Text" else "Base64" },
+                        ) { draft = draft.copy(bodyEncoding = MockBodyEncoding.entries[it]) }
+                        VGap.H12()
+                        ResponseBodyPreview(
+                            body = responseBody.text,
+                            isJson = formattedBody != null,
+                            onEdit = { editorExpanded = true },
+                        )
+                    }
 
-        Field("Delay (ms, at most 60000)", draft.delay) { draft = draft.copy(delay = it) }
-        VGap.H24()
-    }
-    ActionBar(
-        problem = problem?.takeIf { complete.pattern.isNotBlank() },
-        canSave = problem == null,
-        onSave = save,
-        onCancel = onCancel,
-    )
-    }
-}
+                    ActionKind.FAIL -> {
+                        SectionLabel("Error")
+                        ListCard {
+                            FailKind.entries.forEachIndexed { index, kind ->
+                                ChoiceLine(
+                                    kind.label(),
+                                    selected = draft.failure == kind,
+                                    divider =
+                                        index < FailKind.entries.lastIndex,
+                                ) {
+                                    draft = draft.copy(failure = kind)
+                                }
+                            }
+                        }
+                        VGap.H12()
+                        BugeyeField(
+                            value = draft.failureMessage,
+                            onValueChange = { draft = draft.copy(failureMessage = it) },
+                            label = if (draft.failure == FailKind.CUSTOM) {
+                                "Error message (required)"
+                            } else {
+                                "Error message (blank = the usual wording)"
+                            },
+                        )
+                    }
 
-/** Pinned under the form so Save and Cancel never scroll away. */
-@Composable
-private fun ActionBar(problem: String?, canSave: Boolean, onSave: () -> Unit, onCancel: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MockEditorSurface)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (problem != null) {
-            CaptionText(text = problem, color = MockError, modifier = Modifier.weight(1f))
-        } else {
-            Spacer(Modifier.weight(1f))
+                    ActionKind.PASSTHROUGH -> BugeyeText(
+                        "The call goes to the network unchanged. Add a delay to simulate a slow connection.",
+                        BugeyeType.supporting,
+                        color = MockOnSurfaceMuted,
+                        overflow = TextOverflow.Visible,
+                    )
+                }
+                VGap.H12()
+                BugeyeField(
+                    value = draft.delay,
+                    onValueChange = { draft = draft.copy(delay = it) },
+                    label = "Delay (ms, at most 60000)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
         }
-        TextButton(onClick = onCancel) {
-            CaptionText(text = "Cancel", color = MockOnSurfaceMuted)
-        }
-        TextButton(enabled = canSave, onClick = onSave) {
-            CaptionText(text = "Save", color = if (canSave) MockAccent else MockOnSurfaceMuted)
+        FooterBar {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val shownProblem = problem?.takeIf { complete.pattern.isNotBlank() }
+                if (shownProblem != null) {
+                    BugeyeText(
+                        shownProblem,
+                        BugeyeType.supporting,
+                        color = colors.dangerText,
+                        overflow = TextOverflow.Visible,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BugeyeButton("Cancel", onCancel, style = ButtonStyle.Ghost, modifier = Modifier.weight(1f))
+                    BugeyeButton("Save", save, enabled = problem == null, modifier = Modifier.weight(2f))
+                }
+            }
         }
     }
 }
@@ -383,6 +444,7 @@ private fun ActionBar(problem: String?, canSave: Boolean, onSave: () -> Unit, on
 /** A folded section header; [badge] says how much is set inside. */
 @Composable
 private fun Disclosure(title: String, badge: String?, expanded: Boolean, onToggle: () -> Unit) {
+    val colors = BugeyeTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -390,21 +452,19 @@ private fun Disclosure(title: String, badge: String?, expanded: Boolean, onToggl
             .clickable(role = Role.Button, onClick = onToggle)
             .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CaptionText(text = title, color = MockOnSurfaceMuted, modifier = Modifier.weight(1f))
-        if (badge != null) {
-            CaptionText(text = badge, color = MockAccent)
-            HGap.W8()
-        }
-        CaptionText(text = if (expanded) "Hide" else "Show", color = MockOnSurfaceMuted)
+        BugeyeText(title, BugeyeType.bodyStrong, modifier = Modifier.weight(1f))
+        if (badge != null) Tag(badge, colors.tagAccent)
+        Icon(if (expanded) Symbol.ExpandMore else Symbol.ChevronRight, colors.textTertiary, size = 17.dp)
     }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
     VGap.H12()
-    CaptionText(text = text, color = MockOnSurfaceMuted)
-    VGap.H4()
+    BugeyeText(text, BugeyeType.supportingStrong, color = MockOnSurfaceMuted)
+    VGap.H6()
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -416,41 +476,33 @@ private fun <T> ChoiceRow(options: List<T>, selected: Int, label: (T) -> String,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEachIndexed { index, option ->
-            val isSelected = index == selected
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = if (isSelected) MockAccent.copy(alpha = 0.25f) else MockCard,
-                modifier = Modifier.clickable { onSelect(index) },
-            ) {
-                CaptionText(
-                    text = label(option),
-                    color = if (isSelected) MockAccent else MockOnSurfaceMuted,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
+            Chip(label(option), selected = index == selected, onClick = { onSelect(index) })
         }
     }
 }
 
 @Composable
-private fun ChoiceLine(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = MockAccent,
-                unselectedColor = MockOnSurfaceMuted,
-            ),
-        )
-        HGap.W8()
-        CaptionText(text = label, color = if (selected) MockOnSurface else MockOnSurfaceMuted)
+private fun ChoiceLine(label: String, selected: Boolean, divider: Boolean, onClick: () -> Unit) {
+    val colors = BugeyeTheme.colors
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BugeyeText(
+                label,
+                BugeyeType.bodyStrong,
+                color = if (selected) colors.textPrimary else colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) Icon(Symbol.Check, colors.accentText, size = 18.dp)
+        }
+        if (divider) Divider(modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -465,72 +517,83 @@ private fun PairEditor(
 ) {
     // At large font scales the name and value cannot share a line without clipping.
     val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
-    rows.forEach { row ->
-        key(row.key) {
-            val rename = { text: String -> onChange(rows.map { if (it.key == row.key) it.copy(name = text) else it }) }
-            val revalue = { text: String ->
-                onChange(
-                    rows.map {
-                        if (it.key ==
-                            row.key
-                        ) {
-                            it.copy(value = text)
-                        } else {
-                            it
-                        }
-                    },
-                )
-            }
-            val remove = { onChange(rows.filterNot { it.key == row.key }) }
-            if (stacked) {
-                // Remove sits under its own pair, so it cannot be read as belonging to a neighbour.
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    PairField(row.name, namePlaceholder, Modifier.fillMaxWidth(), rename)
-                    PairField(row.value, valuePlaceholder, Modifier.fillMaxWidth(), revalue)
-                    TextButton(onClick = remove, modifier = Modifier.align(Alignment.End)) {
-                        CaptionText(text = "Remove", color = MockError)
-                    }
+    val colors = BugeyeTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+        rows.forEach { row ->
+            key(row.key) {
+                val rename = { text: String ->
+                    onChange(
+                        rows.map {
+                            if (it.key ==
+                                row.key
+                            ) {
+                                it.copy(name = text)
+                            } else {
+                                it
+                            }
+                        },
+                    )
                 }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PairField(row.name, namePlaceholder, Modifier.weight(1f), rename)
-                    HGap.W8()
-                    PairField(row.value, valuePlaceholder, Modifier.weight(1.6f), revalue)
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clickable(role = Role.Button, onClick = remove)
-                            .semantics { contentDescription = "Remove" },
-                        contentAlignment = Alignment.Center,
+                val revalue = { text: String ->
+                    onChange(
+                        rows.map {
+                            if (it.key ==
+                                row.key
+                            ) {
+                                it.copy(value = text)
+                            } else {
+                                it
+                            }
+                        },
+                    )
+                }
+                val remove = { onChange(rows.filterNot { it.key == row.key }) }
+                if (stacked) {
+                    // Remove sits under its own pair, so it cannot be read as belonging to a neighbour.
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BugeyeField(row.name, rename, placeholder = namePlaceholder, mono = true)
+                        BugeyeField(row.value, revalue, placeholder = valuePlaceholder, mono = true)
+                        BugeyeButton(
+                            "Remove",
+                            remove,
+                            style = ButtonStyle.Ghost,
+                            size = ButtonSize.Small,
+                            destructive = true,
+                            modifier = Modifier.align(Alignment.End),
+                        )
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        CaptionText(text = "✕", color = MockError)
+                        BugeyeField(
+                            row.name,
+                            rename,
+                            modifier = Modifier.weight(1f),
+                            placeholder = namePlaceholder,
+                            mono = true,
+                        )
+                        BugeyeField(
+                            row.value,
+                            revalue,
+                            modifier = Modifier.weight(1.6f),
+                            placeholder = valuePlaceholder,
+                            mono = true,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clickable(role = Role.Button, onClick = remove)
+                                .semantics { contentDescription = "Remove" },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Symbol.Close, colors.textTertiary, size = 18.dp) }
                     }
                 }
             }
         }
+        BugeyeButton(addLabel, onAdd, style = ButtonStyle.Outline, size = ButtonSize.Small, leading = Symbol.Add)
     }
-    TextButton(onClick = onAdd) {
-        CaptionText(text = addLabel, color = MockAccent)
-    }
-}
-
-@Composable
-private fun PairField(value: String, placeholder: String, modifier: Modifier, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = TextStyle(fontSize = 13.sp),
-        placeholder = { CaptionText(text = placeholder, color = MockOnSurfaceMuted, maxLines = 1) },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = MockOnSurface,
-            unfocusedTextColor = MockOnSurface,
-            cursorColor = MockAccent,
-            focusedBorderColor = MockAccent,
-            unfocusedBorderColor = MockOnSurfaceMuted,
-        ),
-        modifier = modifier.padding(vertical = 2.dp),
-    )
 }
 
 private const val STACK_FONT_SCALE = 1.3f
@@ -539,45 +602,50 @@ private const val PREVIEW_CHARS = 1_200
 
 @Composable
 private fun ResponseBodyPreview(body: String, isJson: Boolean, onEdit: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CaptionText(text = "Response body", color = MockOnSurfaceMuted, modifier = Modifier.weight(1f))
-        if (body.isNotBlank()) {
-            CaptionText(
-                text = if (isJson) "Valid JSON" else "Not JSON",
-                color = if (isJson) MockSuccess else MockError,
-            )
-            HGap.W8()
-        }
-        TextButton(onClick = onEdit) {
-            CaptionText(text = if (body.isBlank()) "Add body" else "Edit", color = MockAccent)
-        }
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit),
-        shape = RoundedCornerShape(10.dp),
-        color = MockEditorSurface,
-    ) {
-        val preview = remember(body) {
-            if (body.isBlank()) null else highlightJson(body.take(PREVIEW_CHARS))
-        }
-        if (preview == null) {
-            CaptionText(
-                text = "No response body. Tap to add one.",
-                color = MockOnSurfaceMuted,
-                modifier = Modifier.padding(12.dp),
+    val colors = BugeyeTheme.colors
+    val preview = remember(body) {
+        if (body.isBlank()) {
+            AnnotatedString(
+                "No response body. Tap to add one.",
             )
         } else {
-            CaptionText(
-                text = preview,
-                color = MockOnSurface,
-                maxLines = 12,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(12.dp),
-            )
+            highlightJson(body.take(PREVIEW_CHARS))
         }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BugeyeText(
+            "Response body",
+            BugeyeType.supportingStrong,
+            color = MockOnSurfaceMuted,
+            modifier = Modifier.weight(1f),
+        )
+        if (body.isNotBlank()) {
+            StatusPill(if (isJson) "Valid JSON" else "Not JSON", if (isJson) PillKind.Active else PillKind.Live)
+        }
+        BugeyeButton(
+            if (body.isBlank()) "Add body" else "Edit",
+            onEdit,
+            style = ButtonStyle.Ghost,
+            size = ButtonSize.Small,
+        )
+    }
+    VGap.H8()
+    Box(
+        modifier = Modifier.fillMaxWidth().clip(
+            RoundedCornerShape(BugeyeRadius.sm),
+        ).background(colors.subtle).clickable(onClick = onEdit).padding(12.dp),
+    ) {
+        BugeyeText(
+            preview,
+            BugeyeType.mono,
+            color = if (body.isBlank()) MockOnSurfaceMuted else MockOnSurface,
+            maxLines = 12,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -597,22 +665,16 @@ private fun FullScreenBodyEditor(
     focusRequester: FocusRequester,
     onDone: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TitleText(text = "Response body", color = MockOnSurface, modifier = Modifier.weight(1f))
+    Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BugeyeText("Response body", BugeyeType.titleLarge, modifier = Modifier.weight(1f))
             if (value.text.isNotBlank()) {
-                CaptionText(
-                    text = if (isJson) "Valid JSON" else "Not JSON",
-                    color = if (isJson) MockSuccess else MockError,
-                )
-                TextButton(onClick = onFormat, enabled = isJson) {
-                    CaptionText(text = "Format", color = if (isJson) MockAccent else MockOnSurfaceMuted)
-                }
+                StatusPill(if (isJson) "Valid JSON" else "Not JSON", if (isJson) PillKind.Active else PillKind.Live)
+                BugeyeButton("Format", onFormat, style = ButtonStyle.Ghost, size = ButtonSize.Small, enabled = isJson)
             }
-            TextButton(onClick = onDone) {
-                CaptionText(text = "Done", color = MockAccent)
-            }
+            BugeyeButton("Done", onDone, size = ButtonSize.Small)
         }
+        VGap.H8()
         BodySearchBar(
             query = search,
             onQueryChange = onSearchChange,
@@ -657,23 +719,17 @@ private fun ResponseBodyField(
         VisualTransformation { TransformedText(highlighted, OffsetMapping.Identity) }
     }
 
-    OutlinedTextField(
+    val colors = BugeyeTheme.colors
+    BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        singleLine = false,
-        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp),
+        textStyle = BugeyeType.mono.copy(color = colors.textPrimary),
         visualTransformation = highlight,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = MockOnSurface,
-            unfocusedTextColor = MockOnSurface,
-            cursorColor = MockAccent,
-            focusedBorderColor = MockAccent,
-            unfocusedBorderColor = MockOnSurfaceMuted,
-            focusedContainerColor = MockEditorSurface,
-            unfocusedContainerColor = MockEditorSurface,
-        ),
+        cursorBrush = SolidColor(colors.accentText),
         modifier = modifier
-            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(BugeyeRadius.sm))
+            .background(colors.subtle)
+            .padding(12.dp)
             .focusRequester(focusRequester),
     )
 }
@@ -706,35 +762,8 @@ private fun autoIndentOnNewline(old: TextFieldValue, new: TextFieldValue): TextF
 private const val INDENT_UNIT = "  "
 
 @Composable
-private fun Field(label: String, value: String, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        label = { CaptionText(text = label, color = MockOnSurfaceMuted) },
-        // Material3 defaults give near-black text on this dark surface.
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = MockOnSurface,
-            unfocusedTextColor = MockOnSurface,
-            cursorColor = MockAccent,
-            focusedBorderColor = MockAccent,
-            unfocusedBorderColor = MockOnSurfaceMuted,
-        ),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-    )
-}
-
-@Composable
 internal fun MockEmptyState(title: String, detail: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        TitleText(text = title, color = MockOnSurface)
-        VGap.H8()
-        BodyText(text = detail, color = MockOnSurfaceMuted)
-    }
+    EmptyState(Symbol.Rule, title, detail, tone = ToneKind.Amber)
 }
 
 internal val MockCard: Color get() = BugeyeTheme.colors.surface

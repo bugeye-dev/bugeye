@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.mocking
 
+import android.widget.Button
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -8,23 +9,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,18 +33,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportActions
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeConfirmDialog
+import dev.bugeye.runtime.theme.BugeyeDialog
+import dev.bugeye.runtime.theme.BugeyeRadius
 import dev.bugeye.runtime.theme.BugeyeSwitch
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.Icon
+import dev.bugeye.runtime.theme.IconTile
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
+import dev.bugeye.runtime.theme.MenuItem
+import dev.bugeye.runtime.theme.OverflowMenu
 import dev.bugeye.runtime.theme.ReadOnlyNotice
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.ToneKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -81,45 +94,53 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
         Unit
     }
 
+    val colors = BugeyeTheme.colors
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onEdit(null) }) {
-                    CaptionText(text = "New rule", color = MockAccent)
-                }
+                BugeyeText(
+                    "The first enabled rule that matches wins.",
+                    BugeyeType.supporting,
+                    color = MockOnSurfaceMuted,
+                    modifier = Modifier.weight(1f),
+                )
+                BugeyeButton("New rule", onClick = { onEdit(null) }, size = ButtonSize.Small, leading = Symbol.Add)
                 TransferMenu(transfer, hasRules = rules.isNotEmpty())
             }
-            CaptionText(
-                text = "The first enabled rule that matches wins. A match is answered, failed or passed on as the rule says.",
-                color = MockOnSurfaceMuted,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
             ReadOnlyNotice(readOnlyReason)
-            transfer.status?.let { CaptionText(text = it, color = MockOnSurfaceMuted, modifier = Modifier.padding(horizontal = 20.dp)) }
-            VGap.H8()
+            transfer.status?.let {
+                BugeyeText(it, BugeyeType.supporting, color = MockOnSurfaceMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
 
             if (rules.isEmpty()) {
-                MockEmptyState(
+                EmptyState(
+                    Symbol.Rule,
                     "No mock rules",
                     "Create one here, or open a captured call and tap \"Mock this call\".",
+                    tone = ToneKind.Amber,
+                    action = { BugeyeButton("New rule", onClick = { onEdit(null) }, leading = Symbol.Add) },
                 )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
                 ) {
-                    items(rules, key = { it.id }) { rule ->
-                        MockRuleRow(
-                            rule = rule,
-                            onToggle = { store.setEnabled(rule.id, it) },
-                            onClick = { onEdit(rule.id) },
-                            onDelete = { onDelete(rule.id) },
-                        )
+                    item {
+                        ListCard {
+                            rules.forEachIndexed { index, rule ->
+                                MockRuleRow(
+                                    rule = rule,
+                                    divider = index < rules.lastIndex,
+                                    onToggle = { store.setEnabled(rule.id, it) },
+                                    onClick = { onEdit(rule.id) },
+                                    onDelete = { onDelete(rule.id) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -130,9 +151,10 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
         ) { data ->
             Snackbar(
                 snackbarData = data,
-                containerColor = BugeyeTheme.colors.surface,
-                contentColor = MockOnSurface,
-                actionColor = MockAccent,
+                shape = RoundedCornerShape(BugeyeRadius.md),
+                containerColor = colors.selection.fill,
+                contentColor = colors.selection.on,
+                actionColor = colors.selection.on,
             )
         }
     }
@@ -141,52 +163,45 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
 @Composable
 private fun MockRuleRow(
     rule: MockRule,
+    divider: Boolean,
     onToggle: (Boolean) -> Unit,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().alpha(if (rule.enabled) 1f else 0.5f),
-        shape = RoundedCornerShape(10.dp),
-        color = MockCard,
-    ) {
-        Column(modifier = Modifier.clickable(onClick = onClick).padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SubtitleText(
-                    text = rule.name.ifBlank { rule.match.url.value },
-                    color = MockOnSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+    val colors = BugeyeTheme.colors
+    Box(modifier = Modifier.alpha(if (rule.enabled) 1f else 0.5f)) {
+        ListRow(
+            title = rule.name.ifBlank { rule.match.url.value },
+            subtitle = buildString {
+                if (rule.cannotMatch) append("Not matching: invalid or too slow · ")
+                append(rule.match.method ?: "ANY")
+                append(" · ${rule.match.url.type.specName}: ${rule.match.url.value}")
+                if (rule.match.query.isNotEmpty()) append(" · ${rule.match.query.size} query")
+                if (rule.match.headers.isNotEmpty()) append(" · ${rule.match.headers.size} header")
+                append(" · ${rule.summary}")
+                if (rule.delayMs > 0) append(" · ${rule.delayMs} ms delay")
+            },
+            subtitleMaxLines = 2,
+            leading = {
+                IconTile(
+                    Symbol.Rule,
+                    if (rule.cannotMatch || rule.action is MockRule.Action.Fail) ToneKind.Danger else ToneKind.Amber,
                 )
-                BugeyeSwitch(checked = rule.enabled, onCheckedChange = onToggle)
-            }
-            VGap.H4()
-            CaptionText(
-                text = buildString {
-                    append(rule.match.method ?: "ANY")
-                    append("  ·  ${rule.match.url.type.specName}: ${rule.match.url.value}")
-                    if (rule.match.query.isNotEmpty()) append("  ·  ${rule.match.query.size} query")
-                    if (rule.match.headers.isNotEmpty()) append("  ·  ${rule.match.headers.size} header")
-                },
-                color = MockOnSurfaceMuted,
-            )
-            if (rule.cannotMatch) {
-                VGap.H4()
-                CaptionText(text = "Not matching: invalid or too slow", color = MockError)
-            }
-            VGap.H4()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CaptionText(
-                    text = "${rule.summary}${if (rule.delayMs > 0) "  ·  ${rule.delayMs} ms delay" else ""}",
-                    color = if (rule.action is MockRule.Action.Fail) MockError else MockSuccess,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onDelete) {
-                    CaptionText(text = "Delete", color = MockError)
+            },
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BugeyeSwitch(checked = rule.enabled, onCheckedChange = onToggle)
+                    Box(
+                        modifier = Modifier.size(40.dp).clickable(role = Role.Button, onClick = onDelete)
+                            .semantics { contentDescription = "Delete rule" },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Symbol.Delete, colors.textTertiary, size = 18.dp) }
                 }
-            }
-        }
+            },
+            chevron = false,
+            divider = divider,
+            onClick = onClick,
+        )
     }
 }
 
@@ -236,15 +251,15 @@ private fun rememberTransfer(store: MockBook): Transfer {
     }
 
     summary?.let { text ->
-        AlertDialog(
-            onDismissRequest = { summary = null },
-            containerColor = BugeyeTheme.colors.surface,
-            title = { TitleText(text = "Import mock rules", color = MockOnSurface) },
-            text = { CaptionText(text = text, color = MockOnSurfaceMuted, overflow = TextOverflow.Clip) },
-            confirmButton = {
-                TextButton(onClick = { summary = null }) { CaptionText(text = "OK", color = MockAccent) }
-            },
-        )
+        BugeyeDialog(
+            title = "Import mock rules",
+            confirmLabel = "OK",
+            dismissLabel = "Close",
+            onConfirm = { summary = null },
+            onDismiss = { summary = null },
+        ) {
+            BugeyeText(text, BugeyeType.body, color = MockOnSurfaceMuted, overflow = TextOverflow.Visible)
+        }
     }
 
     return Transfer(
@@ -272,66 +287,27 @@ private fun rememberTransfer(store: MockBook): Transfer {
 
 @Composable
 private fun TransferMenu(transfer: Transfer, hasRules: Boolean) {
-    var open by remember { mutableStateOf(false) }
     var confirmingSecrets by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) { CaptionText(text = "Share", color = MockAccent) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = BugeyeTheme.colors.surface) {
-            DropdownMenuItem(
-                text = { CaptionText(text = "Export (secrets masked)", color = MockOnSurface) },
-                enabled = hasRules,
-                onClick = {
-                    open = false
-                    transfer.exportRules(true)
-                },
-            )
-            DropdownMenuItem(
-                text = { CaptionText(text = "Export with secrets", color = MockError) },
-                enabled = hasRules,
-                onClick = {
-                    open = false
-                    confirmingSecrets = true
-                },
-            )
-            DropdownMenuItem(
-                text = { CaptionText(text = "Import from file", color = MockOnSurface) },
-                enabled = !transfer.importing,
-                onClick = {
-                    open = false
-                    transfer.openFilePicker()
-                },
-            )
-            DropdownMenuItem(
-                text = { CaptionText(text = "Paste from clipboard", color = MockOnSurface) },
-                enabled = !transfer.importing,
-                onClick = {
-                    open = false
-                    transfer.importClipboard()
-                },
-            )
-        }
-    }
+    OverflowMenu(
+        items = listOf(
+            MenuItem("Export (secrets masked)", { transfer.exportRules(true) }, Symbol.Upload, enabled = hasRules),
+            MenuItem("Export with secrets", { confirmingSecrets = true }, Symbol.Upload, destructive = true, enabled = hasRules),
+            MenuItem("Import from file", transfer.openFilePicker, Symbol.Download, enabled = !transfer.importing),
+            MenuItem("Paste from clipboard", transfer.importClipboard, Symbol.ContentCopy, enabled = !transfer.importing),
+        ),
+        symbol = Symbol.IosShare,
+        description = "Share or import rules",
+    )
     if (confirmingSecrets) {
-        AlertDialog(
-            onDismissRequest = { confirmingSecrets = false },
-            containerColor = BugeyeTheme.colors.surface,
-            title = { TitleText(text = "Export with secrets", color = MockOnSurface) },
-            text = {
-                CaptionText(
-                    text = "Tokens and passwords in the rules are NOT hidden in this file. Share it only with people who may see them.",
-                    color = MockOnSurfaceMuted,
-                    overflow = TextOverflow.Clip,
-                )
+        BugeyeConfirmDialog(
+            title = "Export with secrets",
+            message = "Tokens and passwords in the rules are NOT hidden in this file. Share it only with people who may see them.",
+            confirmLabel = "Export",
+            onConfirm = {
+                confirmingSecrets = false
+                transfer.exportRules(false)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmingSecrets = false
-                    transfer.exportRules(false)
-                }) { CaptionText(text = "Export", color = MockError) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmingSecrets = false }) { CaptionText(text = "Cancel", color = MockOnSurfaceMuted) }
-            },
+            onDismiss = { confirmingSecrets = false },
         )
     }
 }

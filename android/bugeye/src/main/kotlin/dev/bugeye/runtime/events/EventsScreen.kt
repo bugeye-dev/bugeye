@@ -1,5 +1,15 @@
 package dev.bugeye.runtime.events
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.rememberLazyListState
+import dev.bugeye.runtime.theme.NewRowsPill
+import dev.bugeye.runtime.theme.NewRowsTracker
+import dev.bugeye.runtime.theme.rememberAtTop
+import dev.bugeye.runtime.theme.ArrivalRow
+import dev.bugeye.runtime.theme.rememberArrivals
+import dev.bugeye.runtime.theme.collectCoalesced
 import android.graphics.Outline
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +83,7 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
         return
     }
 
-    val events by store.events.collectAsState()
+    val events by store.events.collectCoalesced()
     // store != null implies the controller is registered, so instance is non-null here.
     val superProperties by BugeyeHub.instance!!.globalProperties.properties.collectAsState()
     var query by remember { mutableStateOf("") }
@@ -86,6 +96,13 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
             events.filter { it.matches(query) }
         }
     }
+
+    val listState = rememberLazyListState()
+    val arrivals = rememberArrivals(events.map { it.id })
+    val atTop by rememberAtTop(listState)
+    val tracker = remember(query) { NewRowsTracker(filtered.map { it.id }) }
+    val newCount = tracker.count(filtered.map { it.id }, atTop)
+    val scope = rememberCoroutineScope()
 
     Column(modifier = Modifier.fillMaxSize()) {
         LogSearchField(query) {
@@ -112,7 +129,9 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
             )
         }
 
+        Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -127,7 +146,9 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
                     val shown = filtered.take(visibleCount)
                     ListCard {
                         shown.forEachIndexed { index, event ->
-                            EventRow(event, divider = index < shown.lastIndex) { onSelect(event.id) }
+                            ArrivalRow(event.id, arrivals) {
+                                EventRow(event, divider = index < shown.lastIndex) { onSelect(event.id) }
+                            }
                         }
                     }
                 }
@@ -142,6 +163,8 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
                     )
                 }
             }
+        }
+        NewRowsPill(newCount, onClick = { scope.launch { listState.animateScrollToItem(0) } })
         }
     }
 }

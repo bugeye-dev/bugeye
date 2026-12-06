@@ -27,6 +27,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -85,7 +86,13 @@ private val BodySaver = Saver<TextFieldValue, String>(
 )
 
 @Composable
-internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDone: () -> Unit) {
+internal fun MockEditorScreen(
+    ruleId: String?,
+    prefillFromExchangeId: Long,
+    onDone: () -> Unit,
+    onCancel: () -> Unit,
+    onDirtyChange: (Boolean) -> Unit,
+) {
     val controller = BugeyeHub.instance
     if (controller == null) {
         MockEmptyState("Bugeye not running", "The controller did not register.")
@@ -159,6 +166,11 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
     }
 
     val complete = draft.copy(body = responseBody.text)
+    val baseline = remember(ruleId, prefillFromExchangeId) { MockEditorDraft.from(existing, prefill) }
+    // The row counter only grows, so adding and removing a row must not count as an edit.
+    val dirty = complete.copy(nextRowKey = 0) != baseline.copy(nextRowKey = 0)
+    LaunchedEffect(dirty) { onDirtyChange(dirty) }
+    DisposableEffect(Unit) { onDispose { onDirtyChange(false) } }
     val problem = complete.problem
 
     val save = {
@@ -308,7 +320,7 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
         problem = problem?.takeIf { complete.pattern.isNotBlank() },
         canSave = problem == null,
         onSave = save,
-        onCancel = onDone,
+        onCancel = onCancel,
     )
     }
 }

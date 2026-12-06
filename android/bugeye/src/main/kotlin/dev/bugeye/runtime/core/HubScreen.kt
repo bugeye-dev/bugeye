@@ -54,6 +54,7 @@ import dev.bugeye.runtime.perf.rememberPerfBadge
 import dev.bugeye.runtime.startup.LaunchStatsScreen
 import dev.bugeye.runtime.storage.PrefsEditorScreen
 import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeConfirmDialog
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HeadlineText
@@ -81,17 +82,37 @@ internal fun HubScreen() {
 
     // "Mock this call" came from a call, so leaving the editor returns there.
     val mockEditorExit = if (prefillExchangeId >= 0) ROUTE_NETWORK_DETAIL else ROUTE_MOCKS
+    var mockEditorDirty by remember { mutableStateOf(false) }
+    var askDiscard by remember { mutableStateOf(false) }
     val goBack = {
-        route = when (route) {
-            ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
-            ROUTE_MOCK_EDIT -> mockEditorExit
-            ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
-            ROUTE_CRASH_DETAIL -> crashDetailBack
-            ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
-            else -> ROUTE_HOME
+        if (route == ROUTE_MOCK_EDIT && mockEditorDirty) {
+            askDiscard = true
+        } else {
+            route = when (route) {
+                ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
+                ROUTE_MOCK_EDIT -> mockEditorExit
+                ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
+                ROUTE_CRASH_DETAIL -> crashDetailBack
+                ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
+                else -> ROUTE_HOME
+            }
         }
     }
     BackHandler(enabled = route != ROUTE_HOME, onBack = goBack)
+    if (askDiscard) {
+        BugeyeConfirmDialog(
+            title = "Discard changes?",
+            message = "Your edits to this rule have not been saved.",
+            confirmLabel = "Discard",
+            dismissLabel = "Keep editing",
+            onConfirm = {
+                askDiscard = false
+                mockEditorDirty = false
+                route = mockEditorExit
+            },
+            onDismiss = { askDiscard = false },
+        )
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = SurfaceColor) {
         // Insets are applied once here, and the Surface stays edge-to-edge so the bars stay dark.
@@ -135,6 +156,8 @@ internal fun HubScreen() {
                             ruleId = editingRuleId,
                             prefillFromExchangeId = prefillExchangeId,
                             onDone = { route = mockEditorExit },
+                            onCancel = goBack,
+                            onDirtyChange = { mockEditorDirty = it },
                         )
 
                         ROUTE_ACTIVITY -> ActivityScreen(

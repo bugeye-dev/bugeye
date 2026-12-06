@@ -9,11 +9,6 @@ extension HttpExchange {
     /// One second or more, the slow line on the call's timing.
     var isSlow: Bool { (durationMs ?? 0) >= Self.slowThresholdMs }
 
-    /// "182 ms" under a second, "1.24 s" above.
-    static func formatDuration(_ ms: Int) -> String {
-        ms < 1_000 ? "\(ms) ms" : String(format: "%.2f s", Double(ms) / 1_000)
-    }
-
     /// The grouping key for the list: calls in the same minute share it.
     func minuteStart(calendar: Calendar = .current) -> Date {
         calendar.dateInterval(of: .minute, for: startedAt)?.start ?? startedAt

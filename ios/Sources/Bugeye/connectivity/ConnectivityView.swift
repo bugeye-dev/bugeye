@@ -279,7 +279,7 @@ struct ConnectivityView: View {
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
                 Spacer()
-                Text("\(attempt.ms)ms")
+                Text(formatDuration(ms: attempt.ms))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Image(systemName: attempt.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     .foregroundColor(attempt.ok ? BugeyeTheme.successText : BugeyeTheme.dangerText)

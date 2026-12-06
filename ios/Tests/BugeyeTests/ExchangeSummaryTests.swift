@@ -21,8 +21,8 @@ final class ExchangeSummaryTests: XCTestCase {
     }
 
     func testDurationReadsInMillisecondsThenSeconds() {
-        XCTAssertEqual(HttpExchange.formatDuration(182), "182 ms")
-        XCTAssertEqual(HttpExchange.formatDuration(1_238), "1.24 s")
+        XCTAssertEqual(formatDuration(ms: 182), "182 ms")
+        XCTAssertEqual(formatDuration(ms: 1_238), "1.24 s")
     }
 
     func testCallsGroupByMinuteNewestFirst() {

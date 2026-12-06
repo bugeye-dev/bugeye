@@ -45,15 +45,15 @@ struct ExchangeDetailView: View {
                     switch part {
                     case .overview: overview(call)
                     case .request:
-                        HeaderSection(title: "Request headers", headers: call.requestHeaders, onCopy: copy)
                         PayloadViewer(
                             title: "Request body", state: call.requestBody, contentType: call.requestContentType,
                             onCopy: copy)
+                        HeaderSection(title: "Request headers", headers: call.requestHeaders, onCopy: copy)
                     case .response:
-                        HeaderSection(title: "Response headers", headers: call.responseHeaders, onCopy: copy)
                         PayloadViewer(
                             title: "Response body", state: call.responseBody, contentType: call.responseContentType,
                             onCopy: copy)
+                        HeaderSection(title: "Response headers", headers: call.responseHeaders, onCopy: copy)
                     }
                 }
                 .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
@@ -87,7 +87,7 @@ struct ExchangeDetailView: View {
             StatsStrip(
                 cells: [
                     .init(
-                        value: call.durationMs.map(HttpExchange.formatDuration) ?? "—", label: "Duration",
+                        value: call.durationMs.map { formatDuration(ms: $0) } ?? "—", label: "Duration",
                         detail: call.durationMs.map { "\(Self.number($0)) ms" }),
                     .init(
                         value: HttpExchange.formatBytes(call.responseBody.byteCount), label: "Size",
@@ -199,10 +199,13 @@ struct ExchangeDetailView: View {
             rows.append(
                 InfoItem(
                     label: "Total time",
-                    value: "\(duration) ms"
-                        + (call.injectedLatencyMs > 0 ? " (injected \(call.injectedLatencyMs) ms)" : "")))
+                    value: formatDuration(ms: duration)
+                        + (call.injectedLatencyMs > 0
+                            ? " (injected \(formatDuration(ms: call.injectedLatencyMs)))" : "")))
         }
-        if let toHeaders = call.timeToHeadersMs { rows.append(InfoItem(label: "To headers", value: "\(toHeaders) ms")) }
+        if let toHeaders = call.timeToHeadersMs {
+            rows.append(InfoItem(label: "To headers", value: formatDuration(ms: toHeaders)))
+        }
         rows.append(InfoItem(label: "Auth", value: call.authTag))
         rows.append(InfoItem(label: "Request body", value: call.requestBody.summary))
         rows.append(InfoItem(label: "Response body", value: call.responseBody.summary))

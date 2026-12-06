@@ -17,6 +17,7 @@ class SampleApp : Application() {
         Bugeye.configure {
             accent(0xFF2DD4BF.toInt())
             badgeText("Sample")
+            probeHosts(listOf("httpbin.org"))
         }
 
         Bugeye.registerFlags(

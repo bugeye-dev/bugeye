@@ -59,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: rotating the device keeps the call detail's Request or Response tab, revealed headers, body search and page.
 - `Access-Control-Allow-Credentials`, `WWW-Authenticate` and `Proxy-Authenticate` are no longer masked in the UI or in exports, on both platforms.
 - Android: the bubble appears on the first screen even when Bugeye finishes starting after that screen has resumed.
+- Android: Share session no longer attaches a screenshot unless you turn it on, since a screenshot is not masked.
 - Android: the Clear all confirmation in Preferences no longer leaves empty space below its buttons.
 - Android: Connectivity shows the host once, aligns the attempt chips, dims results after the host changes, keeps Run, Copy and Share pinned, and folds each failed attempt's raw error behind Details.
 - Android: the launch stats note says "up to" 11 launches, since a metric with fewer launches averages over fewer.

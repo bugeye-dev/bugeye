@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- iOS: the network list holds together at accessibility text sizes: the method badge and status code stay on one line, and Export HAR, Clear and the search hint no longer wrap.
 - iOS: Export HAR exports straight away and offers a choice only when a search narrows the list, as on Android.
 - iOS: the keyboard closes when you scroll a searched list or press Search, so the next row tap is no longer lost.
 - iOS: the body viewer offers "Formatted" and "Raw" side by side, with the current one highlighted, as on Android.

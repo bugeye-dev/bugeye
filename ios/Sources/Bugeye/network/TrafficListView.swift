@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TrafficListView: View {
     @ObservedObject private var store = TrafficLog.shared
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var query = ""
     @State private var visibleCount = TrafficListView.pageSize
     @State private var selected: SelectedExchange?
@@ -17,7 +18,9 @@ struct TrafficListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(text: $query, placeholder: "Search URL, method, status, auth")
+            SearchField(
+                text: $query,
+                placeholder: dynamicTypeSize.isAccessibilitySize ? "Search calls" : "Search URL, method, status, auth")
             counterRow
             if filtered.isEmpty {
                 emptyState
@@ -46,24 +49,45 @@ struct TrafficListView: View {
     }
 
     private var counterRow: some View {
-        HStack {
-            Text("\(filtered.count) of \(store.transactions.count) calls")
-                .font(.caption)
-                .foregroundColor(BugeyeTheme.textSecondary)
-            if !store.transactions.isEmpty {
-                Text("· swipe left to mock")
-                    .font(.caption)
-                    .foregroundColor(BugeyeTheme.textSecondary.opacity(0.7))
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    counts
+                    HStack {
+                        exportControl
+                        Spacer()
+                        clearButton
+                    }
+                }
+            } else {
+                HStack {
+                    counts
+                    Spacer()
+                    exportControl
+                    clearButton
+                }
             }
-            Spacer()
-            exportControl
-            Button("Clear") { confirmingClear = true }
-                .font(.caption.weight(.semibold))
-                .foregroundColor(store.transactions.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
-                .disabled(store.transactions.isEmpty)
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
+    }
+
+    private var counts: some View {
+        Text(
+            "\(filtered.count) of \(store.transactions.count) calls"
+                + (store.transactions.isEmpty || dynamicTypeSize.isAccessibilitySize ? "" : " · swipe left to mock")
+        )
+        .font(.caption)
+        .foregroundColor(BugeyeTheme.textSecondary)
+    }
+
+    private var clearButton: some View {
+        Button("Clear") { confirmingClear = true }
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundColor(store.transactions.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
+            .disabled(store.transactions.isEmpty)
     }
 
     private var narrowed: Bool { filtered.count != store.transactions.count }
@@ -96,6 +120,8 @@ struct TrafficListView: View {
     private var exportLabel: some View {
         Text("Export HAR")
             .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
             .foregroundColor(BugeyeTheme.accent)
     }
 
@@ -188,61 +214,97 @@ struct ExchangeRow: View {
         return formatter
     }()
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .center, spacing: 4) {
-                MethodBadge(method: transaction.method)
-                Text(transaction.statusText)
-                    .font(.caption.weight(.bold))
-                    .foregroundColor(BugeyeTheme.statusColor(for: transaction))
-            }
-            .frame(width: 52)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(transaction.path)
-                    .font(.footnote.weight(.medium))
-                    .foregroundColor(BugeyeTheme.textPrimary)
-                    .lineLimit(2)
-                HStack(spacing: 6) {
-                    Text(transaction.host)
-                        .font(.caption2)
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                        .lineLimit(1)
-                    Text(transaction.authTag)
-                        .font(.caption2)
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                        .padding(.horizontal, 4)
-                        .background(BugeyeTheme.surface)
-                        .cornerRadius(3)
-                    if transaction.isMocked {
-                        Text(transaction.mockReachedNetwork ? "DELAYED" : "MOCK")
-                            .font(.caption2.weight(.bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 4)
-                            .background(BugeyeTheme.mockBadge)
-                            .cornerRadius(3)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        MethodBadge(method: transaction.method)
+                        status
                     }
-                    if transaction.isRedirectHop {
-                        Text("REDIRECT")
-                            .font(.caption2.weight(.bold))
-                            .foregroundColor(BugeyeTheme.textSecondary)
+                    details
+                    timing(alignment: .leading)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .center, spacing: 4) {
+                        MethodBadge(method: transaction.method)
+                        status
                     }
+                    .frame(minWidth: 52)
+                    details
+                    Spacer(minLength: 4)
+                    timing(alignment: .trailing)
                 }
-            }
-
-            Spacer(minLength: 4)
-
-            VStack(alignment: .trailing, spacing: 3) {
-                if let duration = transaction.durationMs {
-                    Text("\(duration) ms")
-                        .font(.caption2)
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                }
-                Text(Self.timeFormatter.string(from: transaction.startedAt))
-                    .font(.caption2)
-                    .foregroundColor(BugeyeTheme.textSecondary)
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var status: some View {
+        Text(transaction.statusText)
+            .font(.caption.weight(.bold))
+            .foregroundColor(BugeyeTheme.statusColor(for: transaction))
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private func timing(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 3) {
+            if let duration = transaction.durationMs {
+                Text("\(duration) ms")
+                    .font(.caption2)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+            }
+            Text(Self.timeFormatter.string(from: transaction.startedAt))
+                .font(.caption2)
+                .foregroundColor(BugeyeTheme.textSecondary)
+        }
+    }
+
+    private func tags<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) { content() }
+            } else {
+                HStack(spacing: 6) { content() }
+            }
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(transaction.path)
+                .font(.footnote.weight(.medium))
+                .foregroundColor(BugeyeTheme.textPrimary)
+                .lineLimit(2)
+            tags {
+                Text(transaction.host)
+                    .font(.caption2)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .lineLimit(1)
+                Text(transaction.authTag)
+                    .font(.caption2)
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .padding(.horizontal, 4)
+                    .background(BugeyeTheme.surface)
+                    .cornerRadius(3)
+                if transaction.isMocked {
+                    Text(transaction.mockReachedNetwork ? "DELAYED" : "MOCK")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 4)
+                        .background(BugeyeTheme.mockBadge)
+                        .cornerRadius(3)
+                }
+                if transaction.isRedirectHop {
+                    Text("REDIRECT")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                }
+            }
+        }
     }
 }

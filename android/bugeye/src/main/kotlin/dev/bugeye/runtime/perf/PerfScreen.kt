@@ -56,14 +56,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The hub card's badge text, or null when nothing new has gone wrong since the screen was last open. */
+/** How many freezes and abnormal exits are new since the screen was last open. */
 @Composable
-internal fun rememberPerfBadge(): String? {
-    val hub = BugeyeHub.instance ?: return null
+internal fun rememberPerfUnseen(): Int {
+    val hub = BugeyeHub.instance ?: return 0
     val records by hub.crashLog.records.collectAsState()
     val seenAt by hub.perfAttention.seenAt.collectAsState()
-    val unseen = remember(records, seenAt) { PerfAttention.unseen(records, seenAt) }
-    return if (unseen > 0) "$unseen new since you last looked" else null
+    return remember(records, seenAt) { PerfAttention.unseen(records, seenAt) }
 }
 
 @Composable

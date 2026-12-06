@@ -1,0 +1,225 @@
+package dev.bugeye.runtime.core
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.launcher.LauncherNotification
+import dev.bugeye.runtime.perf.rememberPerfUnseen
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeText
+import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.IdentityCard
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.Tile
+import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.ToolSquare
+import dev.bugeye.runtime.theme.VGap
+
+/** Who is being debugged: the host app's name, version (build) and build type. */
+internal class AppIdentity(val name: String, val version: String, val buildType: String) {
+    val monogram: String get() = name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "B"
+
+    companion object {
+        @Suppress("DEPRECATION")
+        fun read(context: Context): AppIdentity {
+            val pm = context.packageManager
+            val info = context.applicationInfo
+            val name = runCatching { info.loadLabel(pm).toString() }.getOrDefault(context.packageName)
+            val pkg = runCatching { pm.getPackageInfo(context.packageName, 0) }.getOrNull()
+            val build = pkg?.let {
+                if (Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.P
+                ) {
+                    it.longVersionCode
+                } else {
+                    it.versionCode.toLong()
+                }
+            }
+            val version = listOfNotNull(pkg?.versionName, build?.takeIf { it > 0 }?.let { "($it)" })
+                .joinToString(" ").ifBlank { "—" }
+            val type = if (info.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) "Debug" else "Release"
+            return AppIdentity(name, version, type)
+        }
+    }
+}
+
+/** The home: identity card, four large tiles, then the rest as small squares. */
+@Composable
+internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit) {
+    val facts = rememberToolFacts()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        IdentityCard(identity.monogram, identity.name, identity.version, identity.buildType)
+        NotificationPermissionRow()
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            tiles.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    pair.forEach { tool ->
+                        val fact = facts.of(tool)
+                        Tile(
+                            symbol = tool.symbol,
+                            tone = tool.tone,
+                            title = tool.title,
+                            subtitle = fact.line,
+                            badge = fact.attention,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onOpen(tool) },
+                        )
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BugeyeText("More tools", BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary)
+            ToolRanking.more(tiles).chunked(3).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    row.forEach { tool ->
+                        ToolSquare(tool.symbol, tool.tone, tool.title, modifier = Modifier.weight(1f), onClick = {
+                            onOpen(tool)
+                        })
+                    }
+                    repeat(3 - row.size) { Column(modifier = Modifier.weight(1f)) {} }
+                }
+            }
+        }
+    }
+}
+
+/** A tool's quiet line, and a pill only when something needs a look. */
+internal class ToolFact(val line: String, val attention: String? = null)
+
+internal class ToolFacts(private val byTool: Map<Tool, ToolFact>) {
+    fun of(tool: Tool): ToolFact = byTool[tool] ?: ToolFact("")
+}
+
+@Composable
+private fun rememberToolFacts(): ToolFacts {
+    val hub = BugeyeHub.instance
+    val perfNew = rememberPerfUnseen()
+    if (hub == null) return ToolFacts(emptyMap())
+    val calls by hub.traffic.exchanges.collectAsState()
+    val events by hub.eventLog.events.collectAsState()
+    val crashes by hub.crashLog.records.collectAsState()
+    val rules by hub.mockBook.rules.collectAsState()
+    val visits by hub.webTrail.sessions.collectAsState()
+    val links by hub.links.collectAsState()
+    val registered by hub.flagBoard.registered.collectAsState()
+    val overrides by hub.flagBoard.overrides.collectAsState()
+    val failed = calls.count { it.isFailure }
+    val rulesOn = rules.count { it.enabled }
+    val flagsOn = registered.count { overrides[it.key] ?: it.defaultEnabled }
+    return ToolFacts(
+        mapOf(
+            Tool.NETWORK to ToolFact(counted(calls.size, "call"), if (failed > 0) "$failed failed" else null),
+            Tool.MOCKS to
+                ToolFact("$rulesOn of ${counted(rules.size, "rule")}", if (rulesOn > 0) "$rulesOn on" else null),
+            Tool.ACTIVITY to
+                ToolFact(
+                    counted(events.size, "event"),
+                    if (crashes.isNotEmpty()) counted(crashes.size, "crash", "crashes") else null,
+                ),
+            Tool.WEB_TRAIL to ToolFact(counted(visits.size, "visit")),
+            Tool.LINKS to ToolFact(counted(links.size, "link")),
+            Tool.LAUNCH_STATS to ToolFact("Cold, warm, hot"),
+            Tool.PERF to ToolFact("CPU, memory, frames", if (perfNew > 0) "$perfNew new" else null),
+            Tool.FLAGS to ToolFact("$flagsOn of ${registered.size} on"),
+            Tool.PREFS to ToolFact("View and edit"),
+            Tool.CONNECTIVITY to ToolFact("Reach a host"),
+            Tool.SHARE to ToolFact("Bundle and send"),
+        ),
+    )
+}
+
+/** Android 13+ needs this grant before the entry notification can appear. */
+@Composable
+private fun NotificationPermissionRow() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(LauncherNotification.hasPermission(context)) }
+    // The grant can change in system settings while this screen waits in the background.
+    val owner = context as? LifecycleOwner
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) granted = LauncherNotification.hasPermission(context)
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
+    var denied by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        denied = !ok
+        if (ok) BugeyeHub.instance?.refreshNotification()
+    }
+    val wanted = BugeyeHub.instance?.config?.showNotification ?: false
+    if (granted || !wanted) return
+
+    Callout(
+        symbol = Symbol.Info,
+        tone = ToneKind.Accent,
+        title = "Show Bugeye in notifications",
+        message = if (denied) {
+            "Permission was declined. Open the app's notification settings to allow it."
+        } else {
+            "Allow notifications to keep a Bugeye shortcut in the shade."
+        },
+        footer = {
+            BugeyeButton(
+                label = if (denied) "Open settings" else "Allow",
+                size = ButtonSize.Small,
+                onClick = {
+                    if (denied) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                        )
+                    } else {
+                        launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
+            )
+        },
+    )
+}

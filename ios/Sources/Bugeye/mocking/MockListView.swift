@@ -33,10 +33,13 @@ struct MockListView: View {
             .listRowBackground(BugeyeTheme.background)
 
             if store.rules.isEmpty {
-                Text("No mock rules. Create one here, or open a captured call and tap “Mock this call”.")
-                    .font(.footnote)
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                    .listRowBackground(BugeyeTheme.background)
+                EmptyState(
+                    systemImage: "wand.and.stars", title: "No mock rules yet",
+                    message: "Add a rule here, or open a captured call and tap “Mock this call”."
+                )
+                .frame(height: 260)
+                .listRowBackground(BugeyeTheme.background)
+                .listRowSeparator(.hidden)
             }
 
             ForEach(store.rules) { rule in
@@ -191,9 +194,13 @@ struct MockRuleRow: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundColor(BugeyeTheme.textPrimary)
                     HStack(spacing: 6) {
-                        Text(rule.match.method?.uppercased() ?? "ANY")
-                            .font(.caption2.weight(.bold))
-                            .foregroundColor(BugeyeTheme.textSecondary)
+                        if let method = rule.match.method {
+                            MethodBadge(method: method.uppercased())
+                        } else {
+                            Text("Any method")
+                                .font(.caption2)
+                                .foregroundColor(BugeyeTheme.textMuted)
+                        }
                         Text(rule.match.url.type.rawValue)
                             .font(.caption2)
                             .foregroundColor(BugeyeTheme.textSecondary)

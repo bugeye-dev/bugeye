@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.bugeye.mocking.MockAction
@@ -258,16 +258,22 @@ private fun CallActionBar(
         shape = RoundedCornerShape(12.dp),
         color = ActionGroupColor,
     ) {
-        Column(modifier = Modifier.padding(6.dp)) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                actions.forEach { (label, onClick) -> ActionChip(text = label, onClick = onClick) }
+        Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Rows of two with equal widths, so no button is left alone on a line.
+            actions.chunked(2).forEach { rowActions ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    rowActions.forEach { (label, onClick) ->
+                        ActionChip(text = label, onClick = onClick, modifier = Modifier.weight(1f))
+                    }
+                }
             }
             primaryActions.forEach { (label, onClick) ->
-                VGap.H12()
-                ActionChip(text = label, onClick = onClick, contentColor = BugeyeTheme.accent)
+                ActionChip(
+                    text = label,
+                    onClick = onClick,
+                    contentColor = BugeyeTheme.accent,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -277,18 +283,20 @@ private fun CallActionBar(
 private fun ActionChip(
     text: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     containerColor: Color = ActionChipColor,
     contentColor: Color = AccentColor,
 ) {
     Surface(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         color = containerColor,
     ) {
         CaptionText(
             text = text,
             color = contentColor,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
 }

@@ -1,0 +1,107 @@
+package dev.bugeye.runtime.perf
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+
+/** CPU as a share of one core, so it can pass 100, from `/proc/self/stat` deltas. */
+internal class CpuMeter(
+    private val ticksPerSecond: Long,
+    private val readTicks: () -> Long?,
+    private val nanoTime: () -> Long = System::nanoTime,
+) {
+    private var lastTicks = -1L
+    private var lastAt = 0L
+
+    fun reset() {
+        lastTicks = -1L
+    }
+
+    /** Null on the first reading, which only sets the baseline. */
+    fun sample(): Float? {
+        val ticks = readTicks() ?: return null
+        val at = nanoTime()
+        val previousTicks = lastTicks
+        val seconds = (at - lastAt) / 1e9
+        lastTicks = ticks
+        lastAt = at
+        if (previousTicks < 0 || seconds <= 0) return null
+        return ((ticks - previousTicks).toDouble() / ticksPerSecond / seconds * 100).toFloat()
+    }
+
+    companion object {
+        /** utime and stime are fields 14 and 15. The name in field 2 may hold spaces, so start after its ")". */
+        fun parseTicks(stat: String): Long? {
+            val rest = stat.substringAfterLast(')', "").trim().split(' ')
+            val user = rest.getOrNull(UTIME)?.toLongOrNull() ?: return null
+            val system = rest.getOrNull(STIME)?.toLongOrNull() ?: return null
+            return user + system
+        }
+
+        // Indexes counted from field 3, the state.
+        private const val UTIME = 11
+        private const val STIME = 12
+    }
+}
+
+/** Frames per second over the time since the last reading. Fed from a Choreographer callback on main. */
+internal class FrameMeter(private val nanoTime: () -> Long = System::nanoTime) {
+    private var frames = 0
+    private var since = 0L
+
+    fun reset() {
+        frames = 0
+        since = nanoTime()
+    }
+
+    fun onFrame() {
+        frames++
+    }
+
+    /** Null when the window is too short to mean anything. */
+    fun fps(): Int? {
+        val now = nanoTime()
+        val seconds = (now - since) / 1e9
+        val count = frames
+        frames = 0
+        since = now
+        return if (seconds < MIN_WINDOW_SECONDS) null else Math.round(count / seconds).toInt()
+    }
+
+    private companion object {
+        const val MIN_WINDOW_SECONDS = 0.5
+    }
+}
+
+/**
+ * A fixed window of readings. The chart reads [version] inside its draw block, so a new reading redraws
+ * the chart and nothing else.
+ */
+internal class Series(val capacity: Int) {
+    private val values = FloatArray(capacity)
+    private var count = 0
+    private var next = 0
+
+    var version by mutableIntStateOf(0)
+        private set
+
+    var peak by mutableFloatStateOf(0f)
+        private set
+
+    val size: Int get() = count
+
+    /** Oldest first. */
+    operator fun get(index: Int): Float = values[(next - count + index + capacity) % capacity]
+
+    /** Main thread, the same one the chart draws on. */
+    fun add(value: Float) {
+        values[next] = value
+        next = (next + 1) % capacity
+        if (count < capacity) count++
+        var top = 0f
+        for (i in 0 until count) top = maxOf(top, values[i])
+        peak = top
+        version++
+    }
+}

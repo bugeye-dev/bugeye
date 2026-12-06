@@ -1,0 +1,92 @@
+package dev.bugeye.runtime.perf
+
+import dev.bugeye.runtime.crashes.CrashKind
+import dev.bugeye.runtime.crashes.CrashRecord
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PerfMetersTest {
+
+    @Test
+    fun parsesUserAndSystemTicksEvenWhenTheNameHasSpaces() {
+        val stat = "1234 (my app (x)) S 1 1 0 0 -1 4194560 100 0 0 0 150 50 0 0 20 0 30 0 1 2 3"
+        assertEquals(200L, CpuMeter.parseTicks(stat))
+        assertNull(CpuMeter.parseTicks("garbage"))
+    }
+
+    @Test
+    fun cpuIsTheTickDeltaOverWallTimeAsAShareOfOneCore() {
+        var ticks = 100L
+        var clock = 0L
+        val meter = CpuMeter(100, { ticks }, { clock })
+        assertNull(meter.sample())
+        ticks += 150
+        clock += 2_000_000_000L
+        assertEquals(75f, meter.sample()!!, 0.01f)
+        ticks += 400
+        clock += 2_000_000_000L
+        assertEquals(200f, meter.sample()!!, 0.01f)
+    }
+
+    @Test
+    fun resettingTheCpuMeterDropsTheStaleBaseline() {
+        var ticks = 0L
+        var clock = 0L
+        val meter = CpuMeter(100, { ticks }, { clock })
+        meter.sample()
+        meter.reset()
+        ticks = 5_000
+        clock = 60_000_000_000L
+        assertNull(meter.sample())
+    }
+
+    @Test
+    fun fpsCountsFramesOverTheWindowAndResets() {
+        var clock = 0L
+        val meter = FrameMeter { clock }
+        meter.reset()
+        repeat(60) { meter.onFrame() }
+        clock = 1_000_000_000L
+        assertEquals(60, meter.fps())
+        repeat(5) { meter.onFrame() }
+        clock += 100_000_000L
+        assertNull(meter.fps())
+    }
+
+    @Test
+    fun aSeriesKeepsTheNewestReadingsOldestFirstAndTracksThePeak() {
+        val series = Series(3)
+        listOf(9f, 1f, 2f, 3f).forEach(series::add)
+        assertEquals(3, series.size)
+        assertEquals(listOf(1f, 2f, 3f), (0 until series.size).map { series[it] })
+        assertEquals(3f, series.peak, 0f)
+        assertEquals(4, series.version)
+    }
+
+    @Test
+    fun theBadgeCountsOnlyFreezesAndExitsNewerThanTheLastLook() {
+        fun record(kind: CrashKind, at: Long) = CrashRecord(kind, "T", null, null, null, timestampMillis = at)
+        val records = listOf(
+            record(CrashKind.HANG, 100),
+            record(CrashKind.ABNORMAL_EXIT, 200),
+            record(CrashKind.HANDLED_ERROR, 300),
+            record(CrashKind.UNCAUGHT, 300),
+            record(CrashKind.HANG, 50),
+        )
+        assertEquals(2, PerfAttention.unseen(records, seenAt = 60))
+        assertEquals(0, PerfAttention.unseen(records, seenAt = 200))
+    }
+
+    @Test
+    fun markingSeenAdvancesOnlyForwardAndPersists() {
+        var clock = 10L
+        val saved = mutableListOf<Long>()
+        val attention = PerfAttention(5, { saved += it }, { clock })
+        attention.markSeen()
+        clock = 8
+        attention.markSeen()
+        assertEquals(10L, attention.seenAt.value)
+        assertEquals(listOf(10L), saved)
+    }
+}

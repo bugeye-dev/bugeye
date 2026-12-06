@@ -48,6 +48,8 @@ import dev.bugeye.runtime.mocking.MockEditorScreen
 import dev.bugeye.runtime.mocking.MockListScreen
 import dev.bugeye.runtime.network.ExchangeDetailScreen
 import dev.bugeye.runtime.network.TrafficListScreen
+import dev.bugeye.runtime.perf.PerfScreen
+import dev.bugeye.runtime.perf.rememberPerfBadge
 import dev.bugeye.runtime.startup.LaunchStatsScreen
 import dev.bugeye.runtime.storage.PrefsEditorScreen
 import dev.bugeye.runtime.theme.BodyText
@@ -71,13 +73,15 @@ internal fun HubScreen() {
 
     var selectedLogId by rememberSaveable { mutableStateOf(-1L) }
     var selectedCrashId by rememberSaveable { mutableStateOf("") }
+    var crashDetailBack by rememberSaveable { mutableStateOf(ROUTE_ACTIVITY) }
     var selectedWebVisitId by rememberSaveable { mutableStateOf("") }
 
     val goBack = {
         route = when (route) {
             ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
             ROUTE_MOCK_EDIT -> ROUTE_MOCKS
-            ROUTE_EVENT_DETAIL, ROUTE_CRASH_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
+            ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
+            ROUTE_CRASH_DETAIL -> crashDetailBack
             ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
             else -> ROUTE_HOME
         }
@@ -135,6 +139,7 @@ internal fun HubScreen() {
                             },
                             onSelectCrash = { id ->
                                 selectedCrashId = id
+                                crashDetailBack = ROUTE_ACTIVITY
                                 route = ROUTE_CRASH_DETAIL
                             },
                             onOpenGlobalProperties = { route = ROUTE_GLOBAL_PROPERTIES },
@@ -159,6 +164,14 @@ internal fun HubScreen() {
 
                         ROUTE_LAUNCH_STATS -> LaunchStatsScreen()
 
+                        ROUTE_PERF -> PerfScreen(
+                            onSelect = { id ->
+                                selectedCrashId = id
+                                crashDetailBack = ROUTE_PERF
+                                route = ROUTE_CRASH_DETAIL
+                            },
+                        )
+
                         ROUTE_FLAGS -> FlagsScreen()
 
                         ROUTE_PREFS -> PrefsEditorScreen()
@@ -172,6 +185,7 @@ internal fun HubScreen() {
                             onOpenWebTrail = { route = ROUTE_WEB_TRAIL },
                             onOpenLinks = { route = ROUTE_LINKS },
                             onOpenLaunchStats = { route = ROUTE_LAUNCH_STATS },
+                            onOpenPerf = { route = ROUTE_PERF },
                             onOpenFlags = { route = ROUTE_FLAGS },
                             onOpenPrefs = { route = ROUTE_PREFS },
                             onOpenShare = { route = ROUTE_SHARE },
@@ -191,6 +205,7 @@ private fun HomeContent(
     onOpenWebTrail: () -> Unit,
     onOpenLinks: () -> Unit,
     onOpenLaunchStats: () -> Unit,
+    onOpenPerf: () -> Unit,
     onOpenFlags: () -> Unit,
     onOpenPrefs: () -> Unit,
     onOpenShare: () -> Unit,
@@ -248,6 +263,13 @@ private fun HomeContent(
             subtitle = "Launch timing — cold/warm/hot start and time to fully drawn",
             status = null,
             onClick = onOpenLaunchStats,
+        )
+        VGap.H12()
+        ToolEntry(
+            title = "Performance",
+            subtitle = "Live CPU, memory and frame rate, freezes and abnormal exits",
+            status = rememberPerfBadge(),
+            onClick = onOpenPerf,
         )
         VGap.H12()
         ToolEntry(
@@ -357,6 +379,7 @@ private fun titleFor(route: String, editingRuleId: String?): String = when (rout
     ROUTE_WEB_DETAIL -> "WebView"
     ROUTE_LINKS -> "Links"
     ROUTE_LAUNCH_STATS -> "Launch stats"
+    ROUTE_PERF -> "Performance"
     ROUTE_FLAGS -> "Flags"
     ROUTE_PREFS -> "Preferences"
     ROUTE_SHARE -> "Share session"
@@ -376,6 +399,7 @@ private const val ROUTE_WEB_TRAIL = "web_trail"
 private const val ROUTE_WEB_DETAIL = "web_detail"
 private const val ROUTE_LINKS = "links"
 private const val ROUTE_LAUNCH_STATS = "launch_stats"
+private const val ROUTE_PERF = "performance"
 private const val ROUTE_FLAGS = "flags"
 private const val ROUTE_PREFS = "prefs"
 private const val ROUTE_SHARE = "share"

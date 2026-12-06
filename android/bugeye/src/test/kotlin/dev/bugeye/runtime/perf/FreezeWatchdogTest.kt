@@ -7,6 +7,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -102,5 +103,21 @@ class FreezeWatchdogTest {
     fun aFreezeInSystemCodeSaysSo() {
         val stack = arrayOf(StackTraceElement("android.os.MessageQueue", "nativePollOnce", null, -2))
         assertEquals("Freeze (main thread in system code)", FreezeRecords.of(Freeze(0, 300, stack)).type)
+    }
+
+    @Test
+    fun installedAfterTheFirstActivityResumedItStaysActiveThroughTheToolsActivity() {
+        val tracker = ForegroundTracker(started = 1, resumedOnce = true)
+        assertTrue(tracker.active)
+        assertTrue(tracker.onStarted())
+        assertTrue(tracker.onStopped())
+        assertFalse(tracker.onStopped())
+    }
+
+    @Test
+    fun beforeAnyActivityResumesItIsNotActive() {
+        val tracker = ForegroundTracker()
+        assertFalse(tracker.onStarted())
+        assertTrue(tracker.onResumed())
     }
 }

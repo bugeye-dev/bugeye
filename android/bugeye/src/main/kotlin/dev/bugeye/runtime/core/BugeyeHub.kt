@@ -17,6 +17,7 @@ import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.runtime.export.ExportLifecycle
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
+import dev.bugeye.runtime.launcher.EarlyLifecycle
 import dev.bugeye.runtime.launcher.EntryPoints
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
@@ -62,7 +63,7 @@ internal class BugeyeHub(private val application: Application, private val state
         instance = this
         config.accent?.let { BugeyeTheme.accent = Color(it) }
         entryPoints.start(config)
-        FreezeWatchdog.install(application, crashLog)
+        FreezeWatchdog.install(application, crashLog, EarlyLifecycle.snapshot())
         ExitRecorder.start(application, crashLog)
         ExportLifecycle.onStart(application)
     }

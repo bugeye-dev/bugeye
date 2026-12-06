@@ -26,11 +26,16 @@ internal class LifecycleTally<A : Any> {
         resumed.remove(activity)
     }
 
+    val startedCount: Int get() = started
+    val hasResumed: Boolean get() = resumed.isNotEmpty()
+
     fun replayInto(controller: EntryController<A>) {
         repeat(started) { controller.onStarted() }
         resumed.forEach(controller::onResumed)
     }
 }
+
+internal class EarlyState(val started: Int, val resumed: Boolean)
 
 /**
  * The runtime starts from a posted message, which can run after the first activity has resumed.
@@ -53,6 +58,9 @@ internal object EarlyLifecycle : Application.ActivityLifecycleCallbacks {
         app.unregisterActivityLifecycleCallbacks(this)
         tally.replayInto(controller)
     }
+
+    /** What was seen before the hand-over, for other late starters. Main thread only. */
+    fun snapshot() = EarlyState(tally.startedCount, tally.hasResumed)
 
     override fun onActivityStarted(activity: Activity) = tally.onStarted()
     override fun onActivityStopped(activity: Activity) = tally.onStopped()

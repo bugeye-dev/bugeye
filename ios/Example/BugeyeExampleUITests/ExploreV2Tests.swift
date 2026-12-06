@@ -48,8 +48,8 @@ final class ExploreV2Tests: ExampleUITestCase {
         for (index, name) in [(0, "200"), (1, "302"), (3, "500")] where index < calls.count {
             tapRow(calls.element(boundBy: index))
             shot("detail-\(name)")
-            if app.segmentedControls.buttons["Response"].exists {
-                app.segmentedControls.buttons["Response"].tap()
+            if app.buttons["Response"].exists {
+                app.buttons["Response"].tap()
                 shot("detail-\(name)-response")
                 if app.buttons["Raw"].exists { app.buttons["Raw"].tap(); shot("detail-\(name)-raw") }
             }
@@ -114,11 +114,11 @@ final class ExploreV2Tests: ExampleUITestCase {
         shot("list")
         let calls = app.buttons.matching(identifier: "bugeye.network.call")
         tapRow(calls.firstMatch)
-        note("XL middle tap opened detail: \(app.segmentedControls.buttons["Response"].exists)")
-        if !app.segmentedControls.buttons["Response"].exists {
+        note("XL middle tap opened detail: \(app.buttons["Response"].exists)")
+        if !app.buttons["Response"].exists {
             calls.firstMatch.tap()
             note(
-                "XL direct tap opened detail: \(app.segmentedControls.buttons["Response"].waitForExistence(timeout: 2))"
+                "XL direct tap opened detail: \(app.buttons["Response"].waitForExistence(timeout: 2))"
             )
         }
         shot("detail")
@@ -368,7 +368,7 @@ final class ExploreV2Tests: ExampleUITestCase {
         openBugeye()
         openCard("network")
         tapRow(app.buttons["bugeye.network.call"].firstMatch, dx: 0.85)
-        note("default size, tap at 85%: detail opened = \(app.segmentedControls.buttons["Response"].exists)")
+        note("default size, tap at 85%: detail opened = \(app.buttons["Response"].exists)")
         shot("default-85")
     }
 
@@ -381,7 +381,7 @@ final class ExploreV2Tests: ExampleUITestCase {
         openCard("network")
         shot("list")
         tapRow(app.buttons["bugeye.network.call"].firstMatch, dx: 0.85)
-        note("XL, tap at 85%: detail opened = \(app.segmentedControls.buttons["Response"].exists)")
+        note("XL, tap at 85%: detail opened = \(app.buttons["Response"].exists)")
         shot("xl-85")
     }
 

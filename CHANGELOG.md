@@ -54,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the call detail header shows the status code.
 - Android: rotating the device keeps the call detail's Request or Response tab, revealed headers, body search and page.
 - `Access-Control-Allow-Credentials`, `WWW-Authenticate` and `Proxy-Authenticate` are no longer masked in the UI or in exports, on both platforms.
+- Android: every switch uses the accent colour, and a disabled mock rule looks dimmed.
 - Android: each tracked web view keeps its own web trail visit, so two web views no longer mix navigations and storage writes.
 - Android: streaming responses are captured without breaking the app's stream.
 - Android: secrets are masked in exports.

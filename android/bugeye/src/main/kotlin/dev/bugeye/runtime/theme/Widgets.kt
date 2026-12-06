@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,6 +33,36 @@ internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.co
     focusedBorderColor = BugeyeTheme.accent,
     unfocusedBorderColor = BugeyeTheme.accent,
 )
+
+/** The one switch every screen uses, so colours follow the accent. */
+@Composable
+internal fun BugeyeSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = BugeyeTheme.onAccent,
+            checkedTrackColor = BugeyeTheme.accent,
+            checkedBorderColor = BugeyeTheme.accent,
+            uncheckedThumbColor = BugeyeTheme.textSecondary,
+            uncheckedTrackColor = BugeyeTheme.surfaceChip,
+            uncheckedBorderColor = BugeyeTheme.outline,
+            disabledCheckedThumbColor = BugeyeTheme.onAccent.copy(alpha = 0.6f),
+            disabledCheckedTrackColor = BugeyeTheme.accent.copy(alpha = 0.3f),
+            disabledCheckedBorderColor = Color.Transparent,
+            disabledUncheckedThumbColor = BugeyeTheme.textSecondary.copy(alpha = 0.4f),
+            disabledUncheckedTrackColor = BugeyeTheme.surfaceChip.copy(alpha = 0.5f),
+            disabledUncheckedBorderColor = BugeyeTheme.outline.copy(alpha = 0.5f),
+        ),
+    )
+}
 
 @Composable
 internal fun PillTabRow(

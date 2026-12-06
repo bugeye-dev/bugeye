@@ -13,7 +13,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +30,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeSwitch
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
@@ -240,6 +240,6 @@ private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean, onChang
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SubtitleText(text = title, color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        BugeyeSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }

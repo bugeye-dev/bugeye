@@ -11,6 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.persist.Base64Codec
@@ -96,7 +99,8 @@ internal fun PayloadViewer(
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (formatted != null) {
-            ActionButton(if (prettyPrint) "Raw" else "Format JSON") { prettyPrint = !prettyPrint }
+            ViewChoice("Formatted", selected = prettyPrint) { prettyPrint = true }
+            ViewChoice("Raw", selected = !prettyPrint) { prettyPrint = false }
         }
         ActionButton("Copy") { copy(label, Redactor.maskBody(shownText, contentType)) }
     }
@@ -136,6 +140,14 @@ internal fun PayloadViewer(
             )
             ActionButton("Next", enabled = pageIndex < pages.lastIndex) { pageIndex++ }
         }
+    }
+}
+
+/** One of two side-by-side views: the one on show is accented, the other is muted. */
+@Composable
+private fun ViewChoice(text: String, selected: Boolean, onSelect: () -> Unit) {
+    TextButton(onClick = onSelect, modifier = Modifier.semantics { this.selected = selected }) {
+        CaptionText(text = text, color = if (selected) AccentColor else OnSurfaceMutedColor)
     }
 }
 

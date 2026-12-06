@@ -108,6 +108,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onMockThisCall: () -> Unit) 
             )
 
             exchange.mock?.let { mock ->
+                VGap.H12()
                 val rule = mock.ruleName.ifBlank { "unnamed" }
                 CaptionText(
                     text = when (mock.action) {
@@ -119,6 +120,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onMockThisCall: () -> Unit) 
                 )
             }
             if (exchange.redirectHop) {
+                VGap.H8()
                 CaptionText(text = "Redirect hop — the response that sent the call on.", color = OnSurfaceMutedColor)
             }
         }

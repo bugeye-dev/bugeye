@@ -76,6 +76,8 @@ internal fun HubScreen() {
     var selectedCrashId by rememberSaveable { mutableStateOf("") }
     var crashDetailBack by rememberSaveable { mutableStateOf(ROUTE_ACTIVITY) }
     var selectedWebVisitId by rememberSaveable { mutableStateOf("") }
+    // Lives here because the Activity screen leaves composition while a detail is open.
+    var activityTab by rememberSaveable { mutableIntStateOf(0) }
 
     val goBack = {
         route = when (route) {
@@ -134,6 +136,8 @@ internal fun HubScreen() {
                         )
 
                         ROUTE_ACTIVITY -> ActivityScreen(
+                            tab = activityTab,
+                            onTabChange = { activityTab = it },
                             onSelectEvent = { id ->
                                 selectedLogId = id
                                 route = ROUTE_EVENT_DETAIL
@@ -426,18 +430,17 @@ private val PendingColor: Color get() = BugeyeTheme.accent
 
 @Composable
 private fun ActivityScreen(
+    tab: Int,
+    onTabChange: (Int) -> Unit,
     onSelectEvent: (Long) -> Unit,
     onSelectCrash: (String) -> Unit,
     onOpenGlobalProperties: () -> Unit,
 ) {
-    // Saveable so returning from a detail screen lands on the same tab.
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-
     Column(modifier = Modifier.fillMaxSize()) {
         PillTabRow(
             tabs = listOf("Events", "Crashes"),
             selectedIndex = tab,
-            onSelect = { tab = it },
+            onSelect = onTabChange,
         )
         if (tab == 0) {
             EventsList(onSelect = onSelectEvent, onOpenGlobalProperties = onOpenGlobalProperties)

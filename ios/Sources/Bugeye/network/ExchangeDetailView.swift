@@ -4,6 +4,7 @@ struct ExchangeDetailView: View {
     let transactionId: UUID
     @ObservedObject private var store = TrafficLog.shared
     @ObservedObject private var mockStore = MockBook.shared
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var segment = 0
     @State private var toast: String?
     @State private var mockDraft: MockRule?
@@ -143,17 +144,21 @@ struct ExchangeDetailView: View {
 
     private func actionBar(_ transaction: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                chip("Copy URL") { copyToPasteboard(transaction.maskedURL, toastText: "URL copied — secrets masked") }
-                chip("Copy cURL") {
-                    copyToPasteboard(transaction.curlCommand, toastText: "cURL copied — secrets masked")
-                }
-                chip("Share cURL") { OverlayPresenter.shared.share(text: transaction.curlCommand) }
-                chip("Copy unmasked") {
-                    copyToPasteboard(
-                        transaction.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
-                }
-            }
+            chipGrid([
+                ("Copy URL", { copyToPasteboard(transaction.maskedURL, toastText: "URL copied — secrets masked") }),
+                (
+                    "Copy cURL",
+                    { copyToPasteboard(transaction.curlCommand, toastText: "cURL copied — secrets masked") }
+                ),
+                ("Share cURL", { OverlayPresenter.shared.share(text: transaction.curlCommand) }),
+                (
+                    "Copy unmasked",
+                    {
+                        copyToPasteboard(
+                            transaction.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
+                    }
+                )
+            ])
             primaryAction("Mock this call", icon: "wand.and.stars", identifier: "bugeye.call.mock") {
                 mockDraft = MockRule.prefilled(from: transaction)
             }
@@ -174,15 +179,34 @@ struct ExchangeDetailView: View {
         .cornerRadius(12)
     }
 
+    /// One row of four, two rows of two at larger sizes, a column at accessibility sizes; chips in a row match heights.
+    private func chipGrid(_ chips: [(title: String, action: () -> Void)]) -> some View {
+        let perRow = dynamicTypeSize.isAccessibilitySize ? 1 : (dynamicTypeSize > .large ? 2 : 4)
+        let rows = stride(from: 0, to: chips.count, by: perRow).map { Array(chips[$0..<min($0 + perRow, chips.count)]) }
+        return VStack(spacing: 6) {
+            ForEach(rows.indices, id: \.self) { index in
+                HStack(spacing: 6) {
+                    ForEach(rows[index].indices, id: \.self) { column in
+                        chip(rows[index][column].title, action: rows[index][column].action)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private func chip(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .foregroundColor(BugeyeTheme.accent)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(BugeyeTheme.surfaceRaised)
                 .cornerRadius(8)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

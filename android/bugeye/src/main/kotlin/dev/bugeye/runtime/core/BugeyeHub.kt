@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import androidx.compose.ui.graphics.Color
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
@@ -29,6 +28,7 @@ import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.storage.PrefsSource
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.HostAccent
 import dev.bugeye.runtime.webview.WebTrail
 import dev.bugeye.runtime.webview.WebVisit
 import dev.bugeye.webview.NavigationPhase
@@ -61,7 +61,7 @@ internal class BugeyeHub(private val application: Application, private val state
 
     override fun start() {
         instance = this
-        config.accent?.let { BugeyeTheme.accent = Color(it) }
+        refreshAccent(entryPoints.hostActivity)
         entryPoints.start(config)
         FreezeWatchdog.install(application, crashLog, EarlyLifecycle.snapshot())
         ExitRecorder.start(application, crashLog)
@@ -70,8 +70,20 @@ internal class BugeyeHub(private val application: Application, private val state
 
     override fun applyConfig() {
         val current = config
-        current.accent?.let { BugeyeTheme.accent = Color(it) }
+        refreshAccent(entryPoints.hostActivity)
         entryPoints.apply(current)
+    }
+
+    /** Resolves the accent for the screen about to show; the tools' own activity has no host theme. */
+    fun refreshAccent(front: Activity?) {
+        val host = if (config.accent ==
+            null
+        ) {
+            HostAccent.read(front?.takeUnless { it is BugeyeHostActivity }, application)
+        } else {
+            null
+        }
+        BugeyeTheme.resolveAccent(config.accent, host)
     }
 
     fun refreshNotification() = entryPoints.refreshNotification()
@@ -85,6 +97,7 @@ internal class BugeyeHub(private val application: Application, private val state
 
     private fun openNow(context: Context?) {
         val host = context ?: application
+        refreshAccent(host as? Activity ?: entryPoints.hostActivity)
         ExportLifecycle.onToolsOpening(application, host as? Activity ?: entryPoints.hostActivity)
         host.startActivity(
             Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

@@ -31,7 +31,11 @@ import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeTheme
 
 /** Never attached to [BugeyeHostActivity], which is what hides the bubble while the tools are open. */
-internal class FloatingBubble(private val context: Context, private val onOpen: (Activity) -> Unit) {
+internal class FloatingBubble(
+    private val context: Context,
+    private val onOpen: (Activity) -> Unit,
+    private val onShow: (Activity) -> Unit = {},
+) {
     private val preferences = BugeyeStorage.uiPreferences(context)
 
     private val attached = LinkedHashMap<Activity, BubbleView>()
@@ -47,6 +51,7 @@ internal class FloatingBubble(private val context: Context, private val onOpen: 
         if (hiddenUntilRestart || activity is BugeyeHostActivity) return
         if (attached[activity]?.isAttachedToWindow == true) return
         detach(activity)
+        onShow(activity)
         val decor = activity.window?.decorView as? ViewGroup ?: return
         val bubble = BubbleView(activity, loadPosition(), ::savePosition) {
             hiddenUntilRestart = true

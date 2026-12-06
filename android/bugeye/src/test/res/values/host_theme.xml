@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="colorPrimary" format="color" />
+    <style name="HostThemed" parent="android:Theme.Material.Light">
+        <item name="colorPrimary">#6200EE</item>
+    </style>
+    <style name="HostFrameworkAttr" parent="android:Theme.Material.Light">
+        <item name="android:colorPrimary">#008577</item>
+    </style>
+</resources>

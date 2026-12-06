@@ -153,3 +153,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: a search that matches nothing no longer offers to export 0 filtered calls.
 - iOS: Connectivity buttons no longer break mid-word while a test runs; the row stacks when there is no room.
 - iOS: identical Connectivity failures fold into one expandable row, such as "IPv6 · 3 addresses · 12 attempts", like Android.
+- iOS: Connectivity shows "Run a test to see how this device reaches the host." and dims Copy and Share before the first run, and reads "Last run: <host>, <status>" once the host field has moved on.

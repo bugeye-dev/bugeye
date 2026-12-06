@@ -83,6 +83,7 @@ struct CrashListView: View {
                             selected = record
                         } label: {
                             CrashRow(record: record)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

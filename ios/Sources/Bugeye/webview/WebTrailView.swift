@@ -46,6 +46,8 @@ struct WebTrailView: View {
                             selected = SelectedVisit(id: session.id)
                         } label: {
                             WebTrailRow(session: session)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .contentShape(Rectangle())

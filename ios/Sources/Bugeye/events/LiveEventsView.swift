@@ -67,6 +67,7 @@ struct LiveEventsView: View {
                             selected = record
                         } label: {
                             LiveEventRow(record: record)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

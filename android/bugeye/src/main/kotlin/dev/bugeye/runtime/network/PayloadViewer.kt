@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.AnnotatedString
@@ -78,15 +79,15 @@ internal fun PayloadViewer(
     }
 
     val formatted = remember(raw) { formatJsonOrNull(raw) }
-    var prettyPrint by remember(raw) { mutableStateOf(formatted != null) }
+    var prettyPrint by rememberSaveable(raw) { mutableStateOf(formatted != null) }
     val shownText = if (prettyPrint && formatted != null) formatted else raw
 
     val pages = remember(shownText) { paginate(shownText) }
-    var pageIndex by remember(pages) { mutableIntStateOf(0) }
+    var pageIndex by rememberSaveable(pages) { mutableIntStateOf(0) }
 
-    var search by remember(raw) { mutableStateOf("") }
+    var search by rememberSaveable(raw) { mutableStateOf("") }
     val matches = remember(shownText, search) { findOccurrences(shownText, search.trim()) }
-    var matchIndex by remember(matches) { mutableIntStateOf(0) }
+    var matchIndex by rememberSaveable(matches) { mutableIntStateOf(0) }
 
     // Offsets index the whole body, so the page must follow the match.
     LaunchedEffect(matches, matchIndex) {

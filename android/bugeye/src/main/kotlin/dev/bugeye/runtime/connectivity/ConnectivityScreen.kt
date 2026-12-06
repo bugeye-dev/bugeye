@@ -40,6 +40,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.core.formatDuration
 import dev.bugeye.runtime.theme.BugeyeButton
 import dev.bugeye.runtime.theme.BugeyeField
 import dev.bugeye.runtime.theme.BugeyeSelect
@@ -402,7 +403,7 @@ private fun AttemptRow(attempt: ProbeAttempt, showError: Boolean = true, divider
             subtitle = if (showError) attempt.error ?: attempt.detail else null,
             trailing = {
                 Column(horizontalAlignment = Alignment.End) {
-                    BugeyeText("${attempt.millis} ms", BugeyeType.supporting.tnum, color = colors.textSecondary)
+                    BugeyeText(formatDuration(attempt.millis), BugeyeType.supporting.tnum, color = colors.textSecondary)
                     BugeyeText(
                         if (attempt.ok) "ok" else "failed",
                         BugeyeType.supportingStrong,

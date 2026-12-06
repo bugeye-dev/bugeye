@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.core.formatDuration
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
@@ -80,7 +81,7 @@ private fun RepeatGroupCard(group: RepeatCallGroup, onSelect: (Long) -> Unit) {
                     title = timeFormat.format(Date(call.startedAtMillis)),
                     trailing = {
                         BugeyeText(
-                            "${call.durationMillis} ms",
+                            formatDuration(call.durationMillis),
                             BugeyeType.supporting.tnum,
                             color = colors.textSecondary,
                         )

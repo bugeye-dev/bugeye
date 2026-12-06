@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.core.formatDuration
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
@@ -106,7 +107,7 @@ private fun LaunchStatCard(metric: LaunchMetric, records: List<LaunchSample>) {
                 if (latest == null) {
                     BugeyeText("No samples", BugeyeType.supporting, color = colors.textSecondary, maxLines = 1)
                 } else {
-                    BugeyeText("${latest.durationMillis} ms", BugeyeType.titleLarge.tnum, maxLines = 1)
+                    BugeyeText(formatDuration(latest.durationMillis), BugeyeType.titleLarge.tnum, maxLines = 1)
                 }
             },
             chevron = history.isNotEmpty(),
@@ -117,14 +118,18 @@ private fun LaunchStatCard(metric: LaunchMetric, records: List<LaunchSample>) {
             val average = records.map { it.durationMillis }.average().roundToLong()
             ListRow(
                 title = "Average over ${records.size}",
-                trailing = { BugeyeText("$average ms", BugeyeType.bodyStrong.tnum) },
+                trailing = { BugeyeText(formatDuration(average), BugeyeType.bodyStrong.tnum) },
                 chevron = false,
             )
             history.forEachIndexed { index, record ->
                 ListRow(
                     title = "${counted(index + 1, "launch", "launches")} ago",
                     trailing = {
-                        BugeyeText("${record.durationMillis} ms", BugeyeType.body.tnum, color = colors.textSecondary)
+                        BugeyeText(
+                            formatDuration(record.durationMillis),
+                            BugeyeType.body.tnum,
+                            color = colors.textSecondary,
+                        )
                     },
                     chevron = false,
                     divider = index < history.lastIndex,

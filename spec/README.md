@@ -279,6 +279,28 @@ Not stored data, but both platforms show the same badge on the Performance card 
 ### session bundle
 A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale?, timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked. Writers always write it explicitly. `false` means secrets were included in `network.har` and `events.json`; the web trail is masked regardless, and web auth tokens and payloads are never exported. `files` lists the entries present. `crashes.jsonl` holds the stored lines as they are on disk (already within the field caps), not re-serialised. The bundle is named `<app-name>-<yyyyMMdd-HHmmss>.bugeye`; a HAR exported on its own is `<app-name>-<yyyyMMdd-HHmmss>.har`, and exported rules are `mock-rules.json`. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `screenshot.png`. Exports are **masked by default** with the redaction rule above. In a masked export, mock rules are masked too: `respond` bodies through the body rule (by the rule's `Content-Type`), the values of sensitive headers in `respond.headers` and `match.headers`, the values of sensitive names in `match.query`, and `match.url.value` with the URL rule when it is an absolute URL. The rule on the device stays unmasked. `masked` covers text data only: `screenshot.png` is the screen as it was shown (never captured from a window marked secure, such as Android `FLAG_SECURE`), and crash messages and stack traces are the host's own text; the share screen says so.
 
+## Motion
+
+Behaviour both platforms share. Springs and easings follow each platform's own idiom; these rules do not.
+
+**Reduce Motion.** When the system asks for reduced motion (Android: animator duration scale 0; iOS: Reduce Motion), nothing slides, scales, rolls or flies. State changes are instant or a short cross-fade, the bubble jumps to its resting place, and haptics stay. Idle screens never animate, and every animation can be interrupted by the next touch.
+
+**Failures.** A failure is a call that threw or came back 5xx, or a crash, freeze, abnormal exit or handled error. Mocked calls, suppressed records, 4xx responses and breadcrumbs are not failures. Peek and the new-failure signal both use this definition.
+
+**Bubble peek.** Press and hold the bubble for the long-press time without moving: a card opens beside it with the last 3 failures, newest first, merged across calls and crashes by time. Each row is one line: `500 POST /cart` or `Crash: IllegalStateException`. With no failures the card says "No failures yet". One light haptic when the card opens. Keeping the finger down and sliding onto a row highlights it; lifting on a row opens that item's detail in the panel. Lifting anywhere else, or cancelling the touch, closes the card and does nothing. A plain tap still opens the panel at Home.
+
+**Drag to hide.** Long press no longer hides the bubble. After 300 ms of dragging, a circular x target fades in at the bottom centre. Within 64 dp (pt) of it the bubble snaps onto the target with one tick haptic and leaving that range releases it. Dropping on the target hides the bubble until the app restarts; dropping anywhere else lands it on the nearest edge as usual. The target is never shown while the bubble rests. The bubble comes back on the next app launch; hiding is never saved. Assistive technology gets a "Hide until restart" action instead of the drag.
+
+**Landing edge.** On release the bubble keeps the fling velocity and settles on the side nearest to the projected landing point, `x + 0.2 s * velocity`, not the release point. The height is kept and clamped inside the safe area.
+
+**Bubble colour and signal.** The bubble uses the host app's resolved accent. When a failure is recorded while the panel is closed, the ring eases to the error colour and a count badge ("9+" past 9) pops in once; nothing loops, no haptic. Opening the panel clears it. 4xx responses never signal.
+
+**New rows.** When rows arrive on a live list (Network, Events) and the list is at the top, they appear in place. When the user has scrolled down, the list holds still and a pill "↑ n new" shows, where n counts rows that arrived since the user left the top. Tapping the pill scrolls to the top and clears it, as does scrolling back to the top. Bursts update the list at most about 4 times a second.
+
+**Copy.** Every Copy control turns into a check with "Copied" in place for 1.2 s, then reverts. A control with no visible label (a share menu) shows the check on its icon. One light confirm haptic, announced as "Copied" to screen readers. No toast.
+
+**Transitions.** Going deeper slides the next screen in from the trailing edge with a fade; going back reverses it, and the list below keeps its scroll position. Segmented controls and filter chips glide their selection. A disclosure rotates its chevron and unfolds its children, and past 50 children it opens instantly. A call's status roll happens only when that row's state changes, never on scroll.
+
 ## Versioning policy
 
 - **Additive changes keep v1**: new optional fields, new enum values for readers that already treat unknown values defensively, new files in a bundle. Readers ignore what they do not know. A reader meeting an unknown enum value treats the record as unreadable only if it cannot ignore it (skip the record, rule 3).

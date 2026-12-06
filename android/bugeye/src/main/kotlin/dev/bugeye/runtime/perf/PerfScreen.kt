@@ -1,0 +1,287 @@
+package dev.bugeye.runtime.perf
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.crashes.CrashKind
+import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
+import dev.bugeye.runtime.theme.EmptyPane
+import dev.bugeye.runtime.theme.HGap
+import dev.bugeye.runtime.theme.RaisedCard
+import dev.bugeye.runtime.theme.SubtitleText
+import dev.bugeye.runtime.theme.TitleText
+import dev.bugeye.runtime.theme.VGap
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** The hub card's badge text, or null when nothing new has gone wrong since the screen was last open. */
+@Composable
+internal fun rememberPerfBadge(): String? {
+    val hub = BugeyeHub.instance ?: return null
+    val records by hub.crashLog.records.collectAsState()
+    val seenAt by hub.perfAttention.seenAt.collectAsState()
+    val unseen = remember(records, seenAt) { PerfAttention.unseen(records, seenAt) }
+    return if (unseen > 0) "$unseen new since you last looked" else null
+}
+
+@Composable
+internal fun PerfScreen(onSelect: (String) -> Unit) {
+    val hub = BugeyeHub.instance
+    if (hub == null) {
+        EmptyPane("Bugeye not running", "The controller did not register.")
+        return
+    }
+    val monitor = hub.perf
+    val attention = hub.perfAttention
+
+    SampleWhileResumed(monitor)
+    DisposableEffect(attention) {
+        attention.markSeen()
+        onDispose { attention.markSeen() }
+    }
+
+    val records by hub.crashLog.records.collectAsState()
+    val freezes = remember(records) { records.filter { it.kind == CrashKind.HANG } }
+    val exits = remember(records) {
+        records.filter {
+            it.kind == CrashKind.UNCAUGHT || it.kind == CrashKind.CRASH ||
+                it.kind == CrashKind.ABNORMAL_EXIT
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        CaptionText(
+            text = "Live while this screen is open, once a second",
+            color = BugeyeTheme.textSecondary,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        Gauges(monitor)
+        VGap.H12()
+        Charts(monitor)
+        VGap.H20()
+        RecordSection(
+            title = "Freezes (${freezes.size})",
+            note = "Any main-thread freeze of ${FreezeWatchdog.DEFAULT_THRESHOLD_MS} ms or more is recorded " +
+                "with the stack at that moment. The top app frame is what blocked it.",
+            empty = "No freezes recorded.",
+            records = freezes,
+            detail = { it.details["duration-ms"]?.let { ms -> "$ms ms" } },
+            onSelect = onSelect,
+        )
+        VGap.H20()
+        RecordSection(
+            title = "Crashes and kills (${exits.size})",
+            note = "Abnormal exits are read from the system on the next launch (Android 11 and newer).",
+            empty = "Nothing recorded.",
+            records = exits,
+            detail = { null },
+            onSelect = onSelect,
+        )
+        VGap.H24()
+    }
+}
+
+/** Sampling is paid for only while the screen is on top. */
+@Composable
+private fun SampleWhileResumed(monitor: PerfMonitor) {
+    val owner = LocalContext.current as? LifecycleOwner
+    DisposableEffect(owner, monitor) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> monitor.start()
+                Lifecycle.Event.ON_PAUSE -> monitor.stop()
+                else -> Unit
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose {
+            owner?.lifecycle?.removeObserver(observer)
+            monitor.stop()
+        }
+    }
+}
+
+@Composable
+private fun Gauges(monitor: PerfMonitor) {
+    Row(
+        modifier = Modifier.padding(horizontal = 20.dp).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Gauge(
+            "CPU",
+            value = { monitor.now?.cpuPercent?.let { "%.0f%%".format(it) } ?: "-" },
+            caption = { "of one core" },
+            warn = { (monitor.now?.cpuPercent ?: 0f) > CPU_WARN },
+        )
+        Gauge(
+            "Memory",
+            value = { monitor.now?.let { "%.0f MB".format(it.memoryMb) } ?: "-" },
+            caption = { monitor.now?.let { "heap %.0f of %.0f MB".format(it.heapUsedMb, it.heapMaxMb) } ?: "" },
+            warn = { monitor.now?.let { it.heapUsedMb > it.heapMaxMb * HEAP_WARN } ?: false },
+        )
+        Gauge(
+            "Frame rate",
+            value = { monitor.now?.fps?.let { "$it fps" } ?: "-" },
+            caption = { "smooth is 60 or more" },
+            warn = { (monitor.now?.fps ?: Int.MAX_VALUE) < FPS_WARN },
+        )
+    }
+}
+
+/** Each lambda is read inside this card only, so a new reading recomposes three small cards. */
+@Composable
+private fun RowScope.Gauge(title: String, value: () -> String, caption: () -> String, warn: () -> Boolean) {
+    RaisedCard(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            CaptionText(text = title.uppercase(), color = BugeyeTheme.textSecondary)
+            VGap.H4()
+            TitleText(
+                text = value(),
+                color = if (warn()) BugeyeTheme.warning else BugeyeTheme.textPrimary,
+                maxLines = 1,
+            )
+            VGap.H2()
+            CaptionText(text = caption(), color = BugeyeTheme.textSecondary, maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun Charts(monitor: PerfMonitor) {
+    RaisedCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Sparkline("CPU %", monitor.cpu, BugeyeTheme.accent)
+            VGap.H12()
+            Sparkline("Memory MB", monitor.memory, BugeyeTheme.success)
+            VGap.H4()
+            CaptionText(text = "Last 2 minutes watched", color = BugeyeTheme.textSecondary)
+        }
+    }
+}
+
+@Composable
+private fun Sparkline(label: String, series: Series, color: Color) {
+    Column {
+        Row {
+            CaptionText(text = label, color = BugeyeTheme.textSecondary, modifier = Modifier.weight(1f))
+            PeakLabel(series)
+        }
+        VGap.H4()
+        // Reading `version` in the draw block redraws only this canvas.
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(BugeyeTheme.surface),
+        ) {
+            series.version
+            if (series.size < 2) return@Canvas
+            val top = maxOf(series.peak, 1f)
+            val step = size.width / (series.capacity - 1)
+            val offset = (series.capacity - series.size) * step
+            val path = Path()
+            for (i in 0 until series.size) {
+                val x = offset + i * step
+                val y = size.height * (1 - series[i] / top)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+private fun PeakLabel(series: Series) {
+    CaptionText(text = "max %.0f".format(series.peak), color = BugeyeTheme.textSecondary)
+}
+
+@Composable
+private fun RecordSection(
+    title: String,
+    note: String,
+    empty: String,
+    records: List<CrashRecord>,
+    detail: (CrashRecord) -> String?,
+    onSelect: (String) -> Unit,
+) {
+    val dateFormat = remember { SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault()) }
+    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        SubtitleText(text = title, color = BugeyeTheme.textPrimary)
+        VGap.H4()
+        CaptionText(text = note, color = BugeyeTheme.textSecondary)
+        VGap.H8()
+        if (records.isEmpty()) {
+            CaptionText(text = empty, color = BugeyeTheme.success)
+            return@Column
+        }
+        records.take(MAX_ROWS).forEach { record ->
+            Column(
+                modifier = Modifier.fillMaxWidth().clickable { onSelect(record.id) }.padding(vertical = 6.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CaptionText(text = record.kind.specName, color = record.tint())
+                    HGap.W8()
+                    CaptionText(
+                        text = record.type,
+                        color = BugeyeTheme.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    detail(record)?.let { CaptionText(text = it, color = BugeyeTheme.warning) }
+                }
+                CaptionText(text = dateFormat.format(Date(record.timestampMillis)), color = BugeyeTheme.textSecondary)
+            }
+        }
+        if (records.size > MAX_ROWS) {
+            VGap.H4()
+            CaptionText(
+                text = "Latest $MAX_ROWS of ${records.size}. The rest are under Activity, Crashes.",
+                color = BugeyeTheme.textSecondary,
+            )
+        }
+    }
+}
+
+private fun CrashRecord.tint(): Color = if (isFatal) BugeyeTheme.error else BugeyeTheme.warning
+
+private const val CPU_WARN = 90f
+private const val HEAP_WARN = 0.85f
+private const val FPS_WARN = 45
+private const val MAX_ROWS = 8

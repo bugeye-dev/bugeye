@@ -6,12 +6,12 @@ Bugeye's own code is under Apache-2.0 (see `LICENSE`).
 ## Onest (font)
 
 - Used for: text in the Android debug UI.
-- Files: `android/bugeye/src/main/res/font/bugeye_onest_regular.ttf`, `android/bugeye/src/main/res/font/bugeye_onest_semibold.ttf`
-- Copyright: 2021 The Onest Project Authors (https://github.com/simpals/onest)
-- Licence: SIL Open Font License 1.1
+- Files: `android/bugeye/src/main/res/font/bugeye_onest.ttf`, the variable font `Onest[wght].ttf` from the Google Fonts repository (https://github.com/google/fonts/tree/main/ofl/onest)
+- Copyright: 2021 The Onest Project Authors (https://github.com/googlefonts/onest)
+- Licence: SIL Open Font License 1.1, no Reserved Font Name
 - Licence text: `android/bugeye/src/main/resources/ONEST_OFL.txt`, which ships inside the Android artifact. If the font files move, the licence text moves with them.
 
-The fonts are bundled unmodified and are not sold on their own.
+The font is bundled unmodified and is not sold on its own.
 
 ## Adding an entry
 

@@ -36,6 +36,8 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Bugeye example")
+            // The first screen is on screen, so launch timing can stop its clock.
+            .onAppear { Bugeye.markFullyDrawn() }
             .sheet(isPresented: $showsWeb) { WebScreen() }
         }
         .navigationViewStyle(.stack)

@@ -1,24 +1,32 @@
 package dev.bugeye.sample
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.bugeye.Bugeye
+import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.okhttp.BugeyeInterceptor
-import dev.bugeye.startup.LaunchTimer
 import kotlin.concurrent.thread
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -29,54 +37,95 @@ class MainActivity : ComponentActivity() {
         .addInterceptor(BugeyeInterceptor())
         .build()
 
+    private var lastResult by mutableStateOf("No request yet")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                SampleScreen(onFireRequest = ::fireRequest)
+                SampleScreen(lastResult = lastResult, onFetch = ::fetch)
             }
         }
+        // Tells Bugeye, and Play Console, the first screen is ready.
         Bugeye.markFullyDrawn(this)
     }
 
-    private fun fireRequest() {
+    private fun fetch(url: String) {
+        Bugeye.leaveBreadcrumb("fetch $url")
         thread {
             runCatching {
-                client.newCall(Request.Builder().url("https://httpbin.org/get").build())
-                    .execute()
-                    .use { it.body.string() }
-            }.onFailure { Bugeye.logError(it) }
+                client.newCall(Request.Builder().url(url).build()).execute().use { it.code }
+            }.onSuccess { code ->
+                runOnUiThread { lastResult = "$url answered $code" }
+            }.onFailure { error ->
+                Bugeye.logError(error, ErrorOutcome.SUPPRESSED)
+                runOnUiThread { lastResult = "Failed: ${error.message}" }
+            }
         }
     }
 }
 
 @Composable
-private fun SampleScreen(onFireRequest: () -> Unit) {
+private fun SampleScreen(lastResult: String, onFetch: (String) -> Unit) {
     val context = LocalContext.current
     Column(
-        modifier = Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
+        modifier = Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Bugeye sample", style = MaterialTheme.typography.headlineSmall)
-        Button(onClick = onFireRequest) { Text("Fire request") }
-        Button(
-            onClick = {
+
+        Section("Bugeye") {
+            SampleButton("Open Bugeye") { Bugeye.open(context) }
+            Text("Shake the device to open it too.", style = MaterialTheme.typography.bodySmall)
+        }
+
+        Section("Network") {
+            SampleButton("Fire request") { onFetch("https://httpbin.org/get") }
+            Text(lastResult, style = MaterialTheme.typography.bodySmall)
+        }
+
+        Section("Analytics") {
+            SampleButton("Log event") {
                 Bugeye.logEvent(
                     name = "button_tapped",
                     properties = mapOf("screen" to "sample", "count" to 1),
                     deliveries = listOf(EventDelivery("Console")),
                 )
-            },
-        ) { Text("Log event") }
-        Button(
-            onClick = {
-                try {
-                    error("Sample failure")
-                } catch (e: IllegalStateException) {
-                    Bugeye.logError(e)
+            }
+        }
+
+        Section("Crashes and freezes") {
+            SampleButton("Leave breadcrumb") { Bugeye.leaveBreadcrumb("tapped the breadcrumb button") }
+            SampleButton("Log error (reported)") {
+                Bugeye.logError(IllegalStateException("Sample failure"), ErrorOutcome.REPORTED, "Sample failure")
+            }
+            SampleButton("Log error (suppressed)") {
+                Bugeye.logError(
+                    IllegalStateException("Sample failure"),
+                    ErrorOutcome.SUPPRESSED,
+                    "Swallowed on purpose",
+                )
+            }
+            SampleButton("Freeze the main thread for 3 s") { Thread.sleep(3_000) }
+            SampleButton("Crash the app (uncaught)") {
+                // Reopen the app afterwards: the crash shows up as uncaught.
+                Handler(Looper.getMainLooper()).post {
+                    throw IllegalStateException("Sample uncaught crash")
                 }
-            },
-        ) { Text("Throw & log crash") }
-        Button(onClick = { Bugeye.open(context) }) { Text("Open Bugeye") }
+            }
+        }
     }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+
+@Composable
+private fun SampleButton(label: String, onClick: () -> Unit) {
+    Button(onClick = onClick) { Text(label) }
 }

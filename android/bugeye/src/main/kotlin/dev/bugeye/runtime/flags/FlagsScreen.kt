@@ -90,6 +90,6 @@ private fun FlagRow(flag: Flag, isEnabled: Boolean, onToggle: (Boolean) -> Unit)
     }
 }
 
-private val FfCard: Color get() = BugeyeTheme.surfaceRaised
-private val FfOnSurface: Color get() = BugeyeTheme.textPrimary
-private val FfOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
+private val FfCard: Color get() = BugeyeTheme.colors.surface
+private val FfOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val FfOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary

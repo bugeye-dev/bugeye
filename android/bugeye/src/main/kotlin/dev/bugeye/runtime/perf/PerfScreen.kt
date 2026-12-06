@@ -102,7 +102,7 @@ internal fun PerfContent(monitor: PerfMonitor, records: List<CrashRecord>, onSel
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         CaptionText(
             text = "Live while this screen is open, once a second",
-            color = BugeyeTheme.textSecondary,
+            color = BugeyeTheme.colors.textSecondary,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
         )
         Gauges(monitor)
@@ -185,15 +185,15 @@ private fun Gauges(monitor: PerfMonitor) {
 private fun RowScope.Gauge(title: String, value: () -> String, caption: () -> String, warn: () -> Boolean) {
     RaisedCard(modifier = Modifier.weight(1f).fillMaxHeight()) {
         Column(modifier = Modifier.padding(12.dp)) {
-            CaptionText(text = title.uppercase(), color = BugeyeTheme.textSecondary)
+            CaptionText(text = title.uppercase(), color = BugeyeTheme.colors.textSecondary)
             VGap.H4()
             TitleText(
                 text = value(),
-                color = if (warn()) BugeyeTheme.warning else BugeyeTheme.textPrimary,
+                color = if (warn()) BugeyeTheme.colors.warningText else BugeyeTheme.colors.textPrimary,
                 maxLines = 1,
             )
             VGap.H2()
-            CaptionText(text = caption(), color = BugeyeTheme.textSecondary, maxLines = 2)
+            CaptionText(text = caption(), color = BugeyeTheme.colors.textSecondary, maxLines = 2)
         }
     }
 }
@@ -202,11 +202,17 @@ private fun RowScope.Gauge(title: String, value: () -> String, caption: () -> St
 private fun Charts(monitor: PerfMonitor) {
     RaisedCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Sparkline("CPU %", monitor.cpu, BugeyeTheme.accent, zeroBased = true, minSpan = CPU_MIN_SPAN)
+            Sparkline("CPU %", monitor.cpu, BugeyeTheme.colors.accentText, zeroBased = true, minSpan = CPU_MIN_SPAN)
             VGap.H12()
-            Sparkline("Memory MB", monitor.memory, BugeyeTheme.success, zeroBased = false, minSpan = MEMORY_MIN_SPAN)
+            Sparkline(
+                "Memory MB",
+                monitor.memory,
+                BugeyeTheme.colors.successText,
+                zeroBased = false,
+                minSpan = MEMORY_MIN_SPAN,
+            )
             VGap.H4()
-            CaptionText(text = "Last 2 minutes watched", color = BugeyeTheme.textSecondary)
+            CaptionText(text = "Last 2 minutes watched", color = BugeyeTheme.colors.textSecondary)
         }
     }
 }
@@ -215,7 +221,7 @@ private fun Charts(monitor: PerfMonitor) {
 private fun Sparkline(label: String, series: Series, color: Color, zeroBased: Boolean, minSpan: Float) {
     Column {
         Row {
-            CaptionText(text = label, color = BugeyeTheme.textSecondary, modifier = Modifier.weight(1f))
+            CaptionText(text = label, color = BugeyeTheme.colors.textSecondary, modifier = Modifier.weight(1f))
             PeakLabel(series)
         }
         VGap.H4()
@@ -225,7 +231,7 @@ private fun Sparkline(label: String, series: Series, color: Color, zeroBased: Bo
                 .fillMaxWidth()
                 .height(CHART_HEIGHT)
                 .clip(RoundedCornerShape(4.dp))
-                .background(BugeyeTheme.surface),
+                .background(BugeyeTheme.colors.surface),
         ) {
             series.version
             if (series.size < 2) return@Canvas
@@ -245,7 +251,7 @@ private fun Sparkline(label: String, series: Series, color: Color, zeroBased: Bo
 
 @Composable
 private fun PeakLabel(series: Series) {
-    CaptionText(text = "max %.0f".format(series.peak), color = BugeyeTheme.textSecondary)
+    CaptionText(text = "max %.0f".format(series.peak), color = BugeyeTheme.colors.textSecondary)
 }
 
 @Composable
@@ -262,12 +268,12 @@ private fun RecordSection(
     val dateFormat = remember { SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault()) }
     var foldedOpen by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-        SubtitleText(text = title, color = BugeyeTheme.textPrimary)
+        SubtitleText(text = title, color = BugeyeTheme.colors.textPrimary)
         VGap.H4()
-        CaptionText(text = note, color = BugeyeTheme.textSecondary)
+        CaptionText(text = note, color = BugeyeTheme.colors.textSecondary)
         VGap.H8()
         if (records.isEmpty()) {
-            CaptionText(text = empty, color = BugeyeTheme.success)
+            CaptionText(text = empty, color = BugeyeTheme.colors.successText)
         }
         RecordRows(records, detail, dateFormat, muted = false, onSelect)
         if (folded.isNotEmpty()) {
@@ -281,10 +287,10 @@ private fun RecordSection(
             ) {
                 CaptionText(
                     text = "$foldedTitle (${folded.size})",
-                    color = BugeyeTheme.textSecondary,
+                    color = BugeyeTheme.colors.textSecondary,
                     modifier = Modifier.weight(1f),
                 )
-                CaptionText(text = if (foldedOpen) "Hide" else "Show", color = BugeyeTheme.textSecondary)
+                CaptionText(text = if (foldedOpen) "Hide" else "Show", color = BugeyeTheme.colors.textSecondary)
             }
             if (foldedOpen) RecordRows(folded, detail, dateFormat, muted = true, onSelect)
         }
@@ -308,28 +314,34 @@ private fun RecordRows(
                 HGap.W8()
                 CaptionText(
                     text = record.type,
-                    color = BugeyeTheme.textPrimary,
+                    color = BugeyeTheme.colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 detail(record)?.let {
-                    CaptionText(text = it, color = if (muted) BugeyeTheme.textSecondary else BugeyeTheme.warning)
+                    CaptionText(
+                        text = it,
+                        color = if (muted) BugeyeTheme.colors.textSecondary else BugeyeTheme.colors.warningText,
+                    )
                 }
             }
-            CaptionText(text = dateFormat.format(Date(record.timestampMillis)), color = BugeyeTheme.textSecondary)
+            CaptionText(
+                text = dateFormat.format(Date(record.timestampMillis)),
+                color = BugeyeTheme.colors.textSecondary,
+            )
         }
     }
     if (records.size > MAX_ROWS) {
         VGap.H4()
         CaptionText(
             text = "Latest $MAX_ROWS of ${records.size}. The rest are under Activity, Crashes.",
-            color = BugeyeTheme.textSecondary,
+            color = BugeyeTheme.colors.textSecondary,
         )
     }
 }
 
-private fun CrashRecord.tint(): Color = if (isFatal) BugeyeTheme.error else BugeyeTheme.warning
+private fun CrashRecord.tint(): Color = if (isFatal) BugeyeTheme.colors.dangerText else BugeyeTheme.colors.warningText
 
 private val CHART_HEIGHT = 64.dp
 private const val CPU_MIN_SPAN = 10f

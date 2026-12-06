@@ -134,7 +134,7 @@ internal fun ConnectivityContent(
             item {
                 CaptionText(
                     text = "Test the connection to a host from this device, on this network",
-                    color = BugeyeTheme.textSecondary,
+                    color = BugeyeTheme.colors.textSecondary,
                 )
                 VGap.H16()
                 NetworkCard(network)
@@ -144,7 +144,7 @@ internal fun ConnectivityContent(
                 if (host == null || host != typed) {
                     CaptionText(
                         text = host ?: "Enter a host such as example.com",
-                        color = if (host == null) BugeyeTheme.error else BugeyeTheme.textSecondary,
+                        color = if (host == null) BugeyeTheme.colors.dangerText else BugeyeTheme.colors.textSecondary,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -157,7 +157,7 @@ internal fun ConnectivityContent(
                 if (stale) {
                     CaptionText(
                         text = "These results are for ${state.host}. Run again for ${host ?: "the new host"}.",
-                        color = BugeyeTheme.warning,
+                        color = BugeyeTheme.colors.warningText,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -168,7 +168,7 @@ internal fun ConnectivityContent(
                 if (state.attempts.isEmpty() && !state.running) {
                     CaptionText(
                         text = "Run a test to see how this device reaches the host.",
-                        color = BugeyeTheme.textSecondary,
+                        color = BugeyeTheme.colors.textSecondary,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -178,7 +178,7 @@ internal fun ConnectivityContent(
                     VGap.H16()
                     SubtitleText(
                         text = "Attempts",
-                        color = BugeyeTheme.textPrimary,
+                        color = BugeyeTheme.colors.textPrimary,
                         modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f),
                     )
                     VGap.H8()
@@ -196,7 +196,7 @@ internal fun ConnectivityContent(
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
             CaptionText(
                 text = if (stale) "Last run: ${state.host}, ${state.status}" else state.status,
-                color = BugeyeTheme.textSecondary,
+                color = BugeyeTheme.colors.textSecondary,
             )
             Controls(
                 running = state.running,
@@ -231,19 +231,19 @@ private fun TargetField(value: String, hosts: List<String>, enabled: Boolean, on
             enabled = enabled,
             singleLine = true,
             shape = SearchBarShape,
-            placeholder = { CaptionText(text = "Paste a URL or a host", color = BugeyeTheme.textSecondary) },
+            placeholder = { CaptionText(text = "Paste a URL or a host", color = BugeyeTheme.colors.textSecondary) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             colors = searchFieldColors(),
             modifier = Modifier.weight(1f),
         )
         if (hosts.isNotEmpty()) {
             TextButton(onClick = { menuOpen = true }, enabled = enabled) {
-                CaptionText(text = "Hosts", color = BugeyeTheme.accent)
+                CaptionText(text = "Hosts", color = BugeyeTheme.colors.accentText)
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 hosts.forEach { item ->
                     DropdownMenuItem(
-                        text = { CaptionText(text = item, color = BugeyeTheme.textPrimary) },
+                        text = { CaptionText(text = item, color = BugeyeTheme.colors.textPrimary) },
                         onClick = {
                             menuOpen = false
                             onChange(item)
@@ -274,17 +274,20 @@ private fun Controls(
         if (running) {
             Button(
                 onClick = onCancel,
-                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.error),
-            ) { LabelText(text = "Cancel", color = BugeyeTheme.textPrimary) }
+                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.colors.dangerText),
+            ) { LabelText(text = "Cancel", color = BugeyeTheme.colors.textPrimary) }
         } else {
             Button(
                 onClick = onRun,
                 enabled = canRun,
-                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.accent),
-            ) { LabelText(text = "Run", color = BugeyeTheme.onAccent) }
+                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.colors.accentText),
+            ) { LabelText(text = "Run", color = BugeyeTheme.colors.onAccent) }
         }
         TextButton(onClick = { clipboard.setText(AnnotatedString(reportText())) }, enabled = canShare) {
-            CaptionText(text = "Copy", color = if (canShare) BugeyeTheme.accent else BugeyeTheme.textSecondary)
+            CaptionText(
+                text = "Copy",
+                color = if (canShare) BugeyeTheme.colors.accentText else BugeyeTheme.colors.textSecondary,
+            )
         }
         TextButton(
             onClick = {
@@ -292,7 +295,12 @@ private fun Controls(
                 context.startActivity(Intent.createChooser(send, null))
             },
             enabled = canShare,
-        ) { CaptionText(text = "Share", color = if (canShare) BugeyeTheme.accent else BugeyeTheme.textSecondary) }
+        ) {
+            CaptionText(
+                text = "Share",
+                color = if (canShare) BugeyeTheme.colors.accentText else BugeyeTheme.colors.textSecondary,
+            )
+        }
     }
 }
 
@@ -300,11 +308,11 @@ private fun Controls(
 private fun SummaryCard(state: ProbeState) {
     RaisedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            SubtitleText(text = "Summary", color = BugeyeTheme.textPrimary)
+            SubtitleText(text = "Summary", color = BugeyeTheme.colors.textPrimary)
             VGap.H8()
             CaptionText(
                 text = "Resolved ${counted(state.resolvedIps.size, "address", "addresses")}",
-                color = BugeyeTheme.textSecondary,
+                color = BugeyeTheme.colors.textSecondary,
             )
             VGap.H8()
             ProbeReport.tallyByKind(state.attempts).forEach { TallyRow(it.label, it) }
@@ -313,14 +321,18 @@ private fun SummaryCard(state: ProbeState) {
                 VGap.H12()
                 CaptionText(
                     text = "Direct to each address: default TLS, then TLS 1.2",
-                    color = BugeyeTheme.textSecondary,
+                    color = BugeyeTheme.colors.textSecondary,
                 )
                 VGap.H4()
                 rows.forEach { row ->
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        CaptionText(text = row.address, color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f))
+                        CaptionText(
+                            text = row.address,
+                            color = BugeyeTheme.colors.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
                         CaptionText(text = row.default.text, color = tallyColor(row.default))
-                        CaptionText(text = "  ", color = BugeyeTheme.textPrimary)
+                        CaptionText(text = "  ", color = BugeyeTheme.colors.textPrimary)
                         CaptionText(text = row.tls12.text, color = tallyColor(row.tls12))
                     }
                 }
@@ -332,15 +344,15 @@ private fun SummaryCard(state: ProbeState) {
 @Composable
 private fun TallyRow(label: String, tally: Tally) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        CaptionText(text = label, color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f))
+        CaptionText(text = label, color = BugeyeTheme.colors.textPrimary, modifier = Modifier.weight(1f))
         CaptionText(text = tally.text, color = tallyColor(tally))
     }
 }
 
 private fun tallyColor(tally: Tally): Color = when {
-    tally.allGood -> BugeyeTheme.success
-    tally.ok == 0 -> BugeyeTheme.error
-    else -> BugeyeTheme.warning
+    tally.allGood -> BugeyeTheme.colors.successText
+    tally.ok == 0 -> BugeyeTheme.colors.dangerText
+    else -> BugeyeTheme.colors.warningText
 }
 
 @Composable
@@ -351,8 +363,8 @@ private fun FailureGroupRow(group: AttemptItem.FailureGroup) {
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CaptionText(text = group.title, color = BugeyeTheme.error, modifier = Modifier.weight(1f))
-            CaptionText(text = if (open) "Hide" else "Show", color = BugeyeTheme.accent)
+            CaptionText(text = group.title, color = BugeyeTheme.colors.dangerText, modifier = Modifier.weight(1f))
+            CaptionText(text = if (open) "Hide" else "Show", color = BugeyeTheme.colors.accentText)
         }
         if (open) {
             Column(modifier = Modifier.padding(start = 12.dp)) {
@@ -368,30 +380,30 @@ private fun AttemptRow(attempt: ProbeAttempt, showError: Boolean = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CaptionText(
                 text = "#${attempt.index}  ${attempt.kind.short}  ${attempt.remoteIp ?: attempt.target}",
-                color = BugeyeTheme.textPrimary,
+                color = BugeyeTheme.colors.textPrimary,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
             )
-            CaptionText(text = "${attempt.millis} ms  ", color = BugeyeTheme.textSecondary)
+            CaptionText(text = "${attempt.millis} ms  ", color = BugeyeTheme.colors.textSecondary)
             CaptionText(
                 text = if (attempt.ok) "ok" else "failed",
-                color = if (attempt.ok) BugeyeTheme.success else BugeyeTheme.error,
+                color = if (attempt.ok) BugeyeTheme.colors.successText else BugeyeTheme.colors.dangerText,
             )
         }
         if (showError) {
             CaptionText(
                 text = attempt.error ?: attempt.detail,
-                color = if (attempt.ok) BugeyeTheme.textSecondary else BugeyeTheme.error,
+                color = if (attempt.ok) BugeyeTheme.colors.textSecondary else BugeyeTheme.colors.dangerText,
             )
         }
         if (attempt.error != null && attempt.detail.isNotEmpty()) {
             var open by remember(attempt.index) { mutableStateOf(false) }
             CaptionText(
                 text = if (open) "Hide details" else "Details",
-                color = BugeyeTheme.accent,
+                color = BugeyeTheme.colors.accentText,
                 modifier = Modifier.clickable { open = !open }.padding(vertical = 2.dp),
             )
-            if (open) CaptionText(text = attempt.detail, color = BugeyeTheme.textSecondary)
+            if (open) CaptionText(text = attempt.detail, color = BugeyeTheme.colors.textSecondary)
         }
     }
 }

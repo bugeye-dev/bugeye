@@ -102,9 +102,9 @@ internal fun LinkLauncherScreen() {
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = DlOnSurface,
                 unfocusedTextColor = DlOnSurface,
-                cursorColor = BugeyeTheme.accent,
-                focusedBorderColor = BugeyeTheme.accent,
-                unfocusedBorderColor = BugeyeTheme.outline,
+                cursorColor = BugeyeTheme.colors.accentText,
+                focusedBorderColor = BugeyeTheme.colors.accentText,
+                unfocusedBorderColor = BugeyeTheme.colors.border,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -198,18 +198,18 @@ private fun TriggerButton(onClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = BugeyeTheme.accent,
+        color = BugeyeTheme.colors.accentText,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
-            SubtitleText(text = "Trigger", color = BugeyeTheme.onAccent)
+            SubtitleText(text = "Trigger", color = BugeyeTheme.colors.onAccent)
         }
     }
 }
 
-private val DlCard: Color get() = BugeyeTheme.surfaceRaised
-private val DlOnSurface: Color get() = BugeyeTheme.textPrimary
-private val DlOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val DlAccent: Color get() = BugeyeTheme.accent
+private val DlCard: Color get() = BugeyeTheme.colors.surface
+private val DlOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val DlOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+private val DlAccent: Color get() = BugeyeTheme.colors.accentText

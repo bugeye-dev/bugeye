@@ -12,15 +12,29 @@ import androidx.core.graphics.drawable.toBitmap
 import dev.bugeye.runtime.R
 import dev.bugeye.runtime.core.HubScreen
 import dev.bugeye.runtime.export.ExportLifecycle
+import dev.bugeye.runtime.theme.BugeyeTheme
 
 internal class BugeyeHostActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         current = this
-        // Edge-to-edge is mandatory at recent target SDKs. Bar icons stay light, as this UI is always dark.
+        // Edge-to-edge is mandatory at recent target SDKs. Bar icons follow the theme: dark icons on light.
+        val night = BugeyeTheme.colors.night
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = if (night) {
+                SystemBarStyle.dark(
+                    Color.TRANSPARENT,
+                )
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            },
+            navigationBarStyle = if (night) {
+                SystemBarStyle.dark(
+                    Color.TRANSPARENT,
+                )
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            },
         )
         super.onCreate(savedInstanceState)
         labelTaskCard()

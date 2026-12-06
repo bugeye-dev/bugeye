@@ -31,7 +31,6 @@ import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.Palette
 import dev.bugeye.runtime.theme.ScreenTitleBar
 import java.util.Locale
 import java.util.TimeZone
@@ -71,7 +70,8 @@ internal abstract class ScreenshotTest {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         Locale.setDefault(Locale.US)
         // The accent is set here, not read from any host theme, so the images stay the same everywhere.
-        BugeyeTheme.palette = Palette(accent = Palette.DEFAULT_ACCENT)
+        BugeyeTheme.resolveAccent(config = null, host = null)
+        BugeyeTheme.setNight(false)
         val state = RuntimeState(FlagBoard(application), MockBook(application), CrashLog(application))
         hub = BugeyeHub(application, state)
         setInstance(hub)
@@ -98,7 +98,7 @@ internal abstract class ScreenshotTest {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.background) {
+                Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.colors.canvas) {
                     // The hub pads for the status bar; Robolectric reports none.
                     Column(modifier = Modifier.fillMaxSize().padding(top = STATUS_BAR)) {
                         if (title != null) ScreenTitleBar(title = title, onBack = {})

@@ -44,11 +44,11 @@ internal val SearchBarShape = RoundedCornerShape(16.dp)
 /** Pinned to the palette, as Material defaults resolve to near-black here. */
 @Composable
 internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = BugeyeTheme.textPrimary,
-    unfocusedTextColor = BugeyeTheme.textPrimary,
-    cursorColor = BugeyeTheme.accent,
-    focusedBorderColor = BugeyeTheme.accent,
-    unfocusedBorderColor = BugeyeTheme.outline,
+    focusedTextColor = BugeyeTheme.colors.textPrimary,
+    unfocusedTextColor = BugeyeTheme.colors.textPrimary,
+    cursorColor = BugeyeTheme.colors.accentText,
+    focusedBorderColor = BugeyeTheme.colors.accentText,
+    unfocusedBorderColor = BugeyeTheme.colors.border,
 )
 
 /** Sized to its content, so there is no dead space under the buttons. */
@@ -64,16 +64,20 @@ internal fun BugeyeConfirmDialog(
     Dialog(onDismissRequest = onDismiss) {
         RaisedCard(cornerRadius = 20) {
             Column(modifier = Modifier.padding(start = 24.dp, top = 24.dp, end = 12.dp, bottom = 8.dp)) {
-                TitleText(text = title, color = BugeyeTheme.textPrimary)
+                TitleText(text = title, color = BugeyeTheme.colors.textPrimary)
                 VGap.H12()
-                CaptionText(text = message, color = BugeyeTheme.textSecondary, modifier = Modifier.padding(end = 12.dp))
+                CaptionText(
+                    text = message,
+                    color = BugeyeTheme.colors.textSecondary,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
                 VGap.H8()
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) {
-                        CaptionText(text = dismissLabel, color = BugeyeTheme.textSecondary)
+                        CaptionText(text = dismissLabel, color = BugeyeTheme.colors.textSecondary)
                     }
                     TextButton(onClick = onConfirm) {
-                        CaptionText(text = confirmLabel, color = BugeyeTheme.error)
+                        CaptionText(text = confirmLabel, color = BugeyeTheme.colors.dangerText)
                     }
                 }
             }
@@ -98,11 +102,11 @@ internal fun ScreenTitleBar(title: String, onBack: () -> Unit) {
             Image(
                 imageVector = BackChevron,
                 contentDescription = null,
-                colorFilter = ColorFilter.tint(BugeyeTheme.textPrimary),
+                colorFilter = ColorFilter.tint(BugeyeTheme.colors.textPrimary),
                 modifier = Modifier.size(24.dp),
             )
         }
-        TitleText(text = title, color = BugeyeTheme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TitleText(text = title, color = BugeyeTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -137,18 +141,18 @@ internal fun BugeyeSwitch(
         modifier = modifier,
         enabled = enabled,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = BugeyeTheme.onAccent,
-            checkedTrackColor = BugeyeTheme.accent,
-            checkedBorderColor = BugeyeTheme.accent,
-            uncheckedThumbColor = BugeyeTheme.textSecondary,
-            uncheckedTrackColor = BugeyeTheme.surfaceChip,
-            uncheckedBorderColor = BugeyeTheme.outline,
-            disabledCheckedThumbColor = BugeyeTheme.onAccent.copy(alpha = 0.6f),
-            disabledCheckedTrackColor = BugeyeTheme.accent.copy(alpha = 0.3f),
+            checkedThumbColor = BugeyeTheme.colors.onAccent,
+            checkedTrackColor = BugeyeTheme.colors.accentText,
+            checkedBorderColor = BugeyeTheme.colors.accentText,
+            uncheckedThumbColor = BugeyeTheme.colors.textSecondary,
+            uncheckedTrackColor = BugeyeTheme.colors.subtle,
+            uncheckedBorderColor = BugeyeTheme.colors.border,
+            disabledCheckedThumbColor = BugeyeTheme.colors.onAccent.copy(alpha = 0.6f),
+            disabledCheckedTrackColor = BugeyeTheme.colors.accentText.copy(alpha = 0.3f),
             disabledCheckedBorderColor = Color.Transparent,
-            disabledUncheckedThumbColor = BugeyeTheme.textSecondary.copy(alpha = 0.4f),
-            disabledUncheckedTrackColor = BugeyeTheme.surfaceChip.copy(alpha = 0.5f),
-            disabledUncheckedBorderColor = BugeyeTheme.outline.copy(alpha = 0.5f),
+            disabledUncheckedThumbColor = BugeyeTheme.colors.textSecondary.copy(alpha = 0.4f),
+            disabledUncheckedTrackColor = BugeyeTheme.colors.subtle.copy(alpha = 0.5f),
+            disabledUncheckedBorderColor = BugeyeTheme.colors.border.copy(alpha = 0.5f),
         ),
     )
 }
@@ -179,15 +183,15 @@ private fun Pill(title: String, isSelected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
-            .background(if (isSelected) BugeyeTheme.accent else Color.Transparent, shape)
-            .border(1.dp, if (isSelected) BugeyeTheme.accent else BugeyeTheme.outline, shape)
+            .background(if (isSelected) BugeyeTheme.colors.accentText else Color.Transparent, shape)
+            .border(1.dp, if (isSelected) BugeyeTheme.colors.accentText else BugeyeTheme.colors.border, shape)
             .clickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LabelText(
             text = title,
-            color = if (isSelected) BugeyeTheme.onAccent else BugeyeTheme.textPrimary,
+            color = if (isSelected) BugeyeTheme.colors.onAccent else BugeyeTheme.colors.textPrimary,
         )
     }
 }
@@ -199,9 +203,9 @@ internal fun EmptyPane(title: String, detail: String) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        TitleText(text = title, color = BugeyeTheme.textPrimary)
+        TitleText(text = title, color = BugeyeTheme.colors.textPrimary)
         VGap.H8()
-        BodyText(text = detail, color = BugeyeTheme.textSecondary)
+        BodyText(text = detail, color = BugeyeTheme.colors.textSecondary)
     }
 }
 
@@ -210,7 +214,7 @@ internal fun RaisedCard(modifier: Modifier = Modifier, cornerRadius: Int = 12, c
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(cornerRadius.dp),
-        color = BugeyeTheme.surfaceRaised,
+        color = BugeyeTheme.colors.surface,
         content = content,
     )
 }
@@ -218,8 +222,8 @@ internal fun RaisedCard(modifier: Modifier = Modifier, cornerRadius: Int = 12, c
 @Composable
 internal fun KeyValueRow(key: String, value: String, keyWeight: Float = 0.4f) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        CaptionText(text = key, color = BugeyeTheme.textSecondary, modifier = Modifier.weight(keyWeight))
-        CaptionText(text = value, color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f - keyWeight))
+        CaptionText(text = key, color = BugeyeTheme.colors.textSecondary, modifier = Modifier.weight(keyWeight))
+        CaptionText(text = value, color = BugeyeTheme.colors.textPrimary, modifier = Modifier.weight(1f - keyWeight))
     }
 }
 
@@ -236,7 +240,7 @@ internal fun ReadOnlyNotice(reason: ReadOnlyReason?, modifier: Modifier = Modifi
     if (reason == null) return
     CaptionText(
         text = reason.notice,
-        color = BugeyeTheme.warning,
+        color = BugeyeTheme.colors.warningText,
         modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
     )
 }

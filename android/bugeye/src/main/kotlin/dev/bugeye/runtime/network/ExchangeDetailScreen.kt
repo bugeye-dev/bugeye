@@ -271,7 +271,7 @@ private fun CallActionBar(
                 ActionChip(
                     text = label,
                     onClick = onClick,
-                    contentColor = BugeyeTheme.accent,
+                    contentColor = BugeyeTheme.colors.accentText,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -360,12 +360,12 @@ internal fun HttpExchange.State.label(): String = when (this) {
 
 internal val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 
-internal val CardColor: Color get() = BugeyeTheme.surfaceRaised
-private val ActionGroupColor: Color get() = BugeyeTheme.surfaceRaised
-private val ActionChipColor: Color get() = BugeyeTheme.surfaceChip
-internal val OnSurfaceColor: Color get() = BugeyeTheme.textPrimary
-internal val OnSurfaceMutedColor: Color get() = BugeyeTheme.textSecondary
-internal val AccentColor: Color get() = BugeyeTheme.accent
-internal val SuccessColor: Color get() = BugeyeTheme.success
-internal val WarningColor: Color get() = BugeyeTheme.warning
-internal val ErrorColor: Color get() = BugeyeTheme.error
+internal val CardColor: Color get() = BugeyeTheme.colors.surface
+private val ActionGroupColor: Color get() = BugeyeTheme.colors.surface
+private val ActionChipColor: Color get() = BugeyeTheme.colors.subtle
+internal val OnSurfaceColor: Color get() = BugeyeTheme.colors.textPrimary
+internal val OnSurfaceMutedColor: Color get() = BugeyeTheme.colors.textSecondary
+internal val AccentColor: Color get() = BugeyeTheme.colors.accentText
+internal val SuccessColor: Color get() = BugeyeTheme.colors.successText
+internal val WarningColor: Color get() = BugeyeTheme.colors.warningText
+internal val ErrorColor: Color get() = BugeyeTheme.colors.dangerText

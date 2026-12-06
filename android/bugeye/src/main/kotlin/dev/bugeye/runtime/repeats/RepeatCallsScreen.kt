@@ -126,7 +126,7 @@ private fun RepeatGroupCard(group: RepeatCallGroup, onSelect: (Long) -> Unit) {
 
 private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
-private val DcCard: Color get() = BugeyeTheme.surfaceRaised
-private val DcOnSurface: Color get() = BugeyeTheme.textPrimary
-private val DcOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val DcWarning: Color get() = BugeyeTheme.warning
+private val DcCard: Color get() = BugeyeTheme.colors.surface
+private val DcOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val DcOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+private val DcWarning: Color get() = BugeyeTheme.colors.warningText

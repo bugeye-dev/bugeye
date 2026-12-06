@@ -453,11 +453,11 @@ private const val ROUTE_PREFS = "prefs"
 private const val ROUTE_CONNECTIVITY = "connectivity"
 private const val ROUTE_SHARE = "share"
 
-private val SurfaceColor: Color get() = BugeyeTheme.background
-private val CardColor: Color get() = BugeyeTheme.surfaceRaised
-private val OnSurfaceColor: Color get() = BugeyeTheme.textPrimary
-private val OnSurfaceMutedColor: Color get() = BugeyeTheme.textSecondary
-private val PendingColor: Color get() = BugeyeTheme.accent
+private val SurfaceColor: Color get() = BugeyeTheme.colors.canvas
+private val CardColor: Color get() = BugeyeTheme.colors.surface
+private val OnSurfaceColor: Color get() = BugeyeTheme.colors.textPrimary
+private val OnSurfaceMutedColor: Color get() = BugeyeTheme.colors.textSecondary
+private val PendingColor: Color get() = BugeyeTheme.colors.accentText
 
 @Composable
 private fun ActivityScreen(

@@ -248,9 +248,9 @@ internal fun LogSearchField(query: String, onChange: (String) -> Unit) {
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = LogOnSurface,
             unfocusedTextColor = LogOnSurface,
-            cursorColor = BugeyeTheme.accent,
-            focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.outline,
+            cursorColor = BugeyeTheme.colors.accentText,
+            focusedBorderColor = BugeyeTheme.colors.accentText,
+            unfocusedBorderColor = BugeyeTheme.colors.border,
         ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     )
@@ -323,10 +323,10 @@ internal fun Map<String, JsonValue>.toShareableJson(): String = JSONObject().als
 internal val logTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 internal val logDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
-internal val LogCard: Color get() = BugeyeTheme.surfaceRaised
-internal val LogOnSurface: Color get() = BugeyeTheme.textPrimary
-internal val LogOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-internal val LogAccent: Color get() = BugeyeTheme.accent
-internal val LogSuccess: Color get() = BugeyeTheme.success
-internal val LogWarning: Color get() = BugeyeTheme.warning
-internal val LogError: Color get() = BugeyeTheme.error
+internal val LogCard: Color get() = BugeyeTheme.colors.surface
+internal val LogOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+internal val LogOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+internal val LogAccent: Color get() = BugeyeTheme.colors.accentText
+internal val LogSuccess: Color get() = BugeyeTheme.colors.successText
+internal val LogWarning: Color get() = BugeyeTheme.colors.warningText
+internal val LogError: Color get() = BugeyeTheme.colors.dangerText

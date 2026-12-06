@@ -84,6 +84,7 @@ internal class BugeyeHub(private val application: Application, private val state
             null
         }
         BugeyeTheme.resolveAccent(config.accent, host)
+        BugeyeTheme.resolveNight(front?.takeUnless { it is BugeyeHostActivity } ?: application)
     }
 
     fun refreshNotification() = entryPoints.refreshNotification()

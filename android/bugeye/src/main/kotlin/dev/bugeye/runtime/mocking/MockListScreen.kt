@@ -130,7 +130,7 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
         ) { data ->
             Snackbar(
                 snackbarData = data,
-                containerColor = BugeyeTheme.surfaceRaised,
+                containerColor = BugeyeTheme.colors.surface,
                 contentColor = MockOnSurface,
                 actionColor = MockAccent,
             )
@@ -238,7 +238,7 @@ private fun rememberTransfer(store: MockBook): Transfer {
     summary?.let { text ->
         AlertDialog(
             onDismissRequest = { summary = null },
-            containerColor = BugeyeTheme.surfaceRaised,
+            containerColor = BugeyeTheme.colors.surface,
             title = { TitleText(text = "Import mock rules", color = MockOnSurface) },
             text = { CaptionText(text = text, color = MockOnSurfaceMuted, overflow = TextOverflow.Clip) },
             confirmButton = {
@@ -276,7 +276,7 @@ private fun TransferMenu(transfer: Transfer, hasRules: Boolean) {
     var confirmingSecrets by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }) { CaptionText(text = "Share", color = MockAccent) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = BugeyeTheme.surfaceRaised) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = BugeyeTheme.colors.surface) {
             DropdownMenuItem(
                 text = { CaptionText(text = "Export (secrets masked)", color = MockOnSurface) },
                 enabled = hasRules,
@@ -314,7 +314,7 @@ private fun TransferMenu(transfer: Transfer, hasRules: Boolean) {
     if (confirmingSecrets) {
         AlertDialog(
             onDismissRequest = { confirmingSecrets = false },
-            containerColor = BugeyeTheme.surfaceRaised,
+            containerColor = BugeyeTheme.colors.surface,
             title = { TitleText(text = "Export with secrets", color = MockOnSurface) },
             text = {
                 CaptionText(

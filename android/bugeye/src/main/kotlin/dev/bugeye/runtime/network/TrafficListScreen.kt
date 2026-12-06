@@ -107,9 +107,9 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = OnSurfaceColor,
                 unfocusedTextColor = OnSurfaceColor,
-                cursorColor = BugeyeTheme.accent,
-                focusedBorderColor = BugeyeTheme.accent,
-                unfocusedBorderColor = BugeyeTheme.outline,
+                cursorColor = BugeyeTheme.colors.accentText,
+                focusedBorderColor = BugeyeTheme.colors.accentText,
+                unfocusedBorderColor = BugeyeTheme.colors.border,
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -137,7 +137,7 @@ private fun TrafficContent(exchanges: List<HttpExchange>, store: TrafficLog, onS
                 DropdownMenu(
                     expanded = exportMenuOpen,
                     onDismissRequest = { exportMenuOpen = false },
-                    containerColor = BugeyeTheme.surfaceRaised,
+                    containerColor = BugeyeTheme.colors.surface,
                 ) {
                     if (filtered.isNotEmpty()) {
                         DropdownMenuItem(

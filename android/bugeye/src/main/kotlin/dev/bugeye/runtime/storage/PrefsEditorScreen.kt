@@ -63,7 +63,6 @@ private fun PrefsEditorContent(source: PrefsSource) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                TitleText(text = "Preferences", color = DsOnSurface)
                 CaptionText(
                     text = "${state.filtered.size} of ${state.entries.size} entries · live",
                     color = DsOnSurfaceMuted,

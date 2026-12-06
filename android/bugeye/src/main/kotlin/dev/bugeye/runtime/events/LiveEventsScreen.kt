@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,11 +70,7 @@ internal fun GlobalPropertiesScreen() {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TitleText(
-                text = "Global properties",
-                color = LogOnSurface,
-                modifier = Modifier.weight(1f),
-            )
+            Spacer(Modifier.weight(1f))
             LogActionButton("Copy JSON") {
                 clipboard.setText(AnnotatedString(properties.toShareableJson()))
                 Toast.makeText(context, "Global properties JSON copied", Toast.LENGTH_SHORT).show()

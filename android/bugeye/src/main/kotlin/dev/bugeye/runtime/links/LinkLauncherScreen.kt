@@ -76,8 +76,6 @@ internal fun LinkLauncherScreen() {
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        TitleText(text = "Links", color = DlOnSurface)
-        VGap.H4()
         CaptionText(
             text = "Pick a link and hit Trigger — it opens exactly as a real link would.",
             color = DlOnSurfaceMuted,

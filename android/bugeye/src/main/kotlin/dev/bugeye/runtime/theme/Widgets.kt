@@ -1,14 +1,17 @@
 package dev.bugeye.runtime.theme
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -19,6 +22,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.persist.ReadOnlyReason
 
@@ -33,6 +47,48 @@ internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.co
     focusedBorderColor = BugeyeTheme.accent,
     unfocusedBorderColor = BugeyeTheme.outline,
 )
+
+/** Title and back for every screen but the home list. */
+@Composable
+internal fun ScreenTitleBar(title: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = "Back" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                imageVector = BackChevron,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(BugeyeTheme.textPrimary),
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        TitleText(text = title, color = BugeyeTheme.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private val BackChevron: ImageVector = ImageVector.Builder(
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = 24f,
+    viewportHeight = 24f,
+).path(
+    stroke = SolidColor(Color.Black),
+    strokeLineWidth = 2f,
+    strokeLineCap = StrokeCap.Round,
+    strokeLineJoin = StrokeJoin.Round,
+    pathFillType = PathFillType.NonZero,
+) {
+    moveTo(15f, 5f)
+    lineTo(8f, 12f)
+    lineTo(15f, 19f)
+}.build()
 
 /** The one switch every screen uses, so colours follow the accent. */
 @Composable

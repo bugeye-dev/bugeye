@@ -70,7 +70,6 @@ internal fun LaunchStatsScreen() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                TitleText(text = "Launch stats", color = BmOnSurface)
                 CaptionText(
                     text = "Launch timing — last 11 launches per metric, with average",
                     color = BmOnSurfaceMuted,

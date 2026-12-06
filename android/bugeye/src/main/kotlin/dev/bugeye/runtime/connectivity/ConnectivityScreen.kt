@@ -1,0 +1,301 @@
+package dev.bugeye.runtime.connectivity
+
+import android.content.Intent
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.CaptionText
+import dev.bugeye.runtime.theme.KeyValueRow
+import dev.bugeye.runtime.theme.LabelText
+import dev.bugeye.runtime.theme.PillTabRow
+import dev.bugeye.runtime.theme.RaisedCard
+import dev.bugeye.runtime.theme.SearchBarShape
+import dev.bugeye.runtime.theme.SubtitleText
+import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.searchFieldColors
+
+private val ATTEMPT_CHOICES = listOf(5, 10, 20)
+
+/** Probes run only after a tap, and stop when the screen or the app leaves the foreground. */
+@Composable
+internal fun ConnectivityScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val hosts = remember { BugeyeHub.instance?.config?.probeHosts.orEmpty() }
+    val runner = remember { ProbeRunner(AndroidDialer(), scope) }
+    val watcher = remember { NetworkWatcher(context) }
+    val state by runner.state.collectAsState()
+    val network by watcher.snapshot.collectAsState()
+
+    var target by rememberSaveable { mutableStateOf(hosts.firstOrNull().orEmpty()) }
+    var attemptChoice by rememberSaveable { mutableStateOf(1) }
+    val host = ProbeTarget.hostFrom(target)
+
+    val owner = LocalContext.current as? LifecycleOwner
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> watcher.start()
+
+                Lifecycle.Event.ON_STOP -> {
+                    watcher.stop()
+                    runner.cancel()
+                }
+
+                else -> Unit
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        if (owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true) watcher.start()
+        onDispose {
+            owner?.lifecycle?.removeObserver(observer)
+            watcher.stop()
+            runner.cancel()
+        }
+    }
+
+    val finished = state.attempts.isNotEmpty() && !state.running
+    val environment = remember(network) { listOf(deviceLine()) + network.reportLines() }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        item {
+            CaptionText(
+                text = "Test the connection to a host from this device, on this network",
+                color = BugeyeTheme.textSecondary,
+            )
+            VGap.H16()
+            NetworkCard(network)
+            VGap.H16()
+            TargetField(target, hosts, enabled = !state.running) { target = it }
+            CaptionText(
+                text = host ?: "Enter a host such as example.com",
+                color = if (host == null) BugeyeTheme.error else BugeyeTheme.textSecondary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            PillTabRow(
+                tabs = ATTEMPT_CHOICES.map { "$it per test" },
+                selectedIndex = attemptChoice,
+                onSelect = { if (!state.running) attemptChoice = it },
+            )
+            Controls(
+                running = state.running,
+                canRun = host != null,
+                canShare = finished,
+                onRun = { host?.let { runner.start(it, ATTEMPT_CHOICES[attemptChoice]) } },
+                onCancel = runner::cancel,
+                reportText = { ProbeReport.text(state, environment) },
+            )
+            VGap.H8()
+            CaptionText(text = state.status, color = BugeyeTheme.textSecondary)
+            VGap.H12()
+            if (state.attempts.isNotEmpty()) SummaryCard(state)
+        }
+        if (state.attempts.isNotEmpty()) {
+            item {
+                VGap.H16()
+                SubtitleText(text = "Attempts", color = BugeyeTheme.textPrimary)
+                VGap.H8()
+            }
+            items(state.attempts, key = { it.index }) { AttemptRow(it) }
+            item { VGap.H24() }
+        }
+    }
+}
+
+@Composable
+private fun NetworkCard(network: NetworkSnapshot) {
+    RaisedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            network.rows().forEach { (key, value) -> KeyValueRow(key, value) }
+        }
+    }
+}
+
+@Composable
+private fun TargetField(value: String, hosts: List<String>, enabled: Boolean, onChange: (String) -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            enabled = enabled,
+            singleLine = true,
+            shape = SearchBarShape,
+            placeholder = { CaptionText(text = "Paste a URL or a host", color = BugeyeTheme.textSecondary) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            colors = searchFieldColors(),
+            modifier = Modifier.weight(1f),
+        )
+        if (hosts.isNotEmpty()) {
+            TextButton(onClick = { menuOpen = true }, enabled = enabled) {
+                CaptionText(text = "Hosts", color = BugeyeTheme.accent)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                hosts.forEach { item ->
+                    DropdownMenuItem(
+                        text = { CaptionText(text = item, color = BugeyeTheme.textPrimary) },
+                        onClick = {
+                            menuOpen = false
+                            onChange(item)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Controls(
+    running: Boolean,
+    canRun: Boolean,
+    canShare: Boolean,
+    onRun: () -> Unit,
+    onCancel: () -> Unit,
+    reportText: () -> String,
+) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (running) {
+            Button(
+                onClick = onCancel,
+                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.error),
+            ) { LabelText(text = "Cancel", color = BugeyeTheme.textPrimary) }
+        } else {
+            Button(
+                onClick = onRun,
+                enabled = canRun,
+                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.accent),
+            ) { LabelText(text = "Run", color = BugeyeTheme.onAccent) }
+        }
+        TextButton(onClick = { clipboard.setText(AnnotatedString(reportText())) }, enabled = canShare) {
+            CaptionText(text = "Copy", color = BugeyeTheme.accent)
+        }
+        TextButton(
+            onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, reportText())
+                context.startActivity(Intent.createChooser(send, null))
+            },
+            enabled = canShare,
+        ) { CaptionText(text = "Share", color = BugeyeTheme.accent) }
+    }
+}
+
+@Composable
+private fun SummaryCard(state: ProbeState) {
+    RaisedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            SubtitleText(text = "Summary", color = BugeyeTheme.textPrimary)
+            VGap.H8()
+            CaptionText(
+                text = "Resolved ${state.resolvedIps.size} address${if (state.resolvedIps.size == 1) "" else "es"}",
+                color = BugeyeTheme.textSecondary,
+            )
+            VGap.H8()
+            ProbeReport.tallyByKind(state.attempts).forEach { TallyRow(it.label, it) }
+            val rows = ProbeReport.byAddress(state.attempts)
+            if (rows.size > 1 || rows.any { !it.default.allGood || !it.tls12.allGood }) {
+                VGap.H12()
+                CaptionText(
+                    text = "Direct to each address: default TLS, then TLS 1.2",
+                    color = BugeyeTheme.textSecondary,
+                )
+                VGap.H4()
+                rows.forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        CaptionText(text = row.address, color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f))
+                        CaptionText(text = row.default.text, color = tallyColor(row.default))
+                        CaptionText(text = "  ", color = BugeyeTheme.textPrimary)
+                        CaptionText(text = row.tls12.text, color = tallyColor(row.tls12))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TallyRow(label: String, tally: Tally) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        CaptionText(text = label, color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f))
+        CaptionText(text = tally.text, color = tallyColor(tally))
+    }
+}
+
+private fun tallyColor(tally: Tally): Color = when {
+    tally.allGood -> BugeyeTheme.success
+    tally.ok == 0 -> BugeyeTheme.error
+    else -> BugeyeTheme.warning
+}
+
+@Composable
+private fun AttemptRow(attempt: ProbeAttempt) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CaptionText(
+                text = "#${attempt.index}  ${attempt.kind.short}  ${attempt.remoteIp ?: attempt.target}",
+                color = BugeyeTheme.textPrimary,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+            )
+            CaptionText(text = "${attempt.millis} ms  ", color = BugeyeTheme.textSecondary)
+            CaptionText(
+                text = if (attempt.ok) "ok" else "failed",
+                color = if (attempt.ok) BugeyeTheme.success else BugeyeTheme.error,
+            )
+        }
+        CaptionText(
+            text = attempt.error ?: attempt.detail,
+            color = if (attempt.ok) BugeyeTheme.textSecondary else BugeyeTheme.error,
+        )
+        if (attempt.error != null && attempt.detail.isNotEmpty()) {
+            CaptionText(text = attempt.detail, color = BugeyeTheme.textSecondary)
+        }
+    }
+}
+
+private fun deviceLine(): String =
+    "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"

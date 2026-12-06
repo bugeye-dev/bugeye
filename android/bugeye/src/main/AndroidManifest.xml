@@ -6,6 +6,9 @@
          runtime is added with debugImplementation. Without the grant the notification is skipped. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- A normal permission: lets the Connectivity screen read the current network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application>
 
         <activity

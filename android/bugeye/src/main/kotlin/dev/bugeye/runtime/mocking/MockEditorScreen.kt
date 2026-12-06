@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -379,15 +380,34 @@ private fun PairEditor(
     onChange: (List<PairRow>) -> Unit,
     onAdd: () -> Unit,
 ) {
+    // At large font scales the name and value cannot share a line without clipping.
+    val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
     rows.forEach { row ->
         key(row.key) {
+            val rename = { text: String -> onChange(rows.map { if (it.key == row.key) it.copy(name = text) else it }) }
+            val revalue = { text: String ->
+                onChange(
+                    rows.map {
+                        if (it.key ==
+                            row.key
+                        ) {
+                            it.copy(value = text)
+                        } else {
+                            it
+                        }
+                    },
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PairField(row.name, namePlaceholder, Modifier.weight(1f)) { text ->
-                    onChange(rows.map { if (it.key == row.key) it.copy(name = text) else it })
-                }
-                HGap.W8()
-                PairField(row.value, valuePlaceholder, Modifier.weight(1.6f)) { text ->
-                    onChange(rows.map { if (it.key == row.key) it.copy(value = text) else it })
+                if (stacked) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        PairField(row.name, namePlaceholder, Modifier.fillMaxWidth(), rename)
+                        PairField(row.value, valuePlaceholder, Modifier.fillMaxWidth(), revalue)
+                    }
+                } else {
+                    PairField(row.name, namePlaceholder, Modifier.weight(1f), rename)
+                    HGap.W8()
+                    PairField(row.value, valuePlaceholder, Modifier.weight(1.6f), revalue)
                 }
                 Box(
                     modifier = Modifier
@@ -424,6 +444,8 @@ private fun PairField(value: String, placeholder: String, modifier: Modifier, on
         modifier = modifier.padding(vertical = 2.dp),
     )
 }
+
+private const val STACK_FONT_SCALE = 1.3f
 
 private const val PREVIEW_CHARS = 1_200
 

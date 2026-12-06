@@ -1,19 +1,16 @@
 package dev.bugeye.runtime.export
 
+import android.net.Network
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -28,17 +25,23 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.mocking.masked
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeField
 import dev.bugeye.runtime.theme.BugeyeSwitch
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
-import dev.bugeye.runtime.theme.SearchBarShape
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
-import dev.bugeye.runtime.theme.VGap
-import dev.bugeye.runtime.theme.searchFieldColors
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.ToneKind
 import java.io.File
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -57,7 +60,7 @@ internal fun ShareSessionScreen() {
     val context = LocalContext.current
     val hub = BugeyeHub.instance
     if (hub == null) {
-        CaptionText(text = "Bugeye not running", color = BugeyeTheme.colors.textSecondary, modifier = Modifier.padding(20.dp))
+        EmptyState(Symbol.Error, "Bugeye not running", "The controller did not register.", tone = ToneKind.Danger)
         return
     }
     val scope = rememberCoroutineScope()
@@ -77,7 +80,11 @@ internal fun ShareSessionScreen() {
     DisposableEffect(owner) {
         // Back on screen with a file waiting: the notice no longer applies, and Share sends it.
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START && waiting != null && errorText == OPEN_TO_FINISH_TEXT) errorText = null
+            if (event == Lifecycle.Event.ON_START && waiting != null &&
+                errorText == OPEN_TO_FINISH_TEXT
+            ) {
+                errorText = null
+            }
         }
         owner?.lifecycle?.addObserver(observer)
         onDispose { owner?.lifecycle?.removeObserver(observer) }
@@ -86,15 +93,21 @@ internal fun ShareSessionScreen() {
 
     // The screenshot is dropped only once the chooser has really started.
     fun finish(file: File) {
-        when (val result = finishSharing(visible()) { ExportSharing.start(context, file, "application/octet-stream") }) {
+        when (
+            val result = finishSharing(visible()) {
+                ExportSharing.start(context, file, "application/octet-stream")
+            }
+        ) {
             FinishResult.Launched -> {
                 waiting = null
                 AppSnapshot.discard()
             }
+
             FinishResult.WaitingForScreen -> {
                 waiting = file
                 errorText = OPEN_TO_FINISH_TEXT
             }
+
             is FinishResult.Failed -> {
                 waiting = null
                 errorText = result.text
@@ -146,99 +159,108 @@ internal fun ShareSessionScreen() {
         }
     }
 
+    val colors = BugeyeTheme.colors
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(
+            rememberScrollState(),
+        ).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CaptionText(
-            text = "Bundles network calls, events, crashes, WebView history, launch stats, flags and mock rules into one .bugeye file.",
-            color = BugeyeTheme.colors.textSecondary,
+        Callout(
+            symbol = Symbol.IosShare,
+            tone = ToneKind.Accent,
+            title = "One .bugeye file",
+            message = "Network calls, events, crashes, WebView history, launch stats, flags and mock rules. " +
+                "Crash messages and stack traces are the app’s own text and are not masked.",
         )
-        VGap.H4()
-        CaptionText(
-            text = "Crash messages and stack traces are the app’s own text and are not masked.",
-            color = BugeyeTheme.colors.textSecondary,
-        )
-        VGap.H16()
 
-        SubtitleText(text = "Note", color = BugeyeTheme.colors.textPrimary)
-        VGap.H6()
-        OutlinedTextField(
+        BugeyeField(
             value = note,
             onValueChange = { note = it },
-            shape = SearchBarShape,
-            colors = searchFieldColors(),
-            placeholder = { CaptionText(text = "What were you doing? (optional)", color = BugeyeTheme.colors.textSecondary) },
-            modifier = Modifier.fillMaxWidth(),
+            label = "Note",
+            placeholder = "What were you doing? (optional)",
+            singleLine = false,
+            minLines = 2,
         )
-        VGap.H16()
 
-        SwitchRow(
-            title = "Attach screenshot",
-            checked = attachScreenshot && hasScreenshot,
-            enabled = hasScreenshot && !working,
-            onChange = { attachScreenshot = it },
-        )
-        CaptionText(
-            text = when (availability) {
-                ScreenshotAvailability.AVAILABLE -> "Shows the screen as it was. Not masked."
-                ScreenshotAvailability.BLOCKED_BY_SECURE_WINDOW -> "This screen blocks screenshots."
-                ScreenshotAvailability.NONE ->
-                    "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
-            },
-            color = BugeyeTheme.colors.textSecondary,
-        )
-        VGap.H12()
-
-        SwitchRow(title = "Include secrets", checked = includeSecrets, enabled = !working, onChange = { includeSecrets = it })
-        if (includeSecrets) {
-            CaptionText(
-                text = "Tokens, cookies and passwords are NOT hidden in this file. Share it only with people who may see them.",
-                color = BugeyeTheme.colors.warningText,
+        ListCard {
+            SwitchRow(
+                title = "Attach screenshot",
+                subtitle = when (availability) {
+                    ScreenshotAvailability.AVAILABLE -> "Shows the screen as it was. Not masked."
+                    ScreenshotAvailability.BLOCKED_BY_SECURE_WINDOW -> "This screen blocks screenshots."
+                    ScreenshotAvailability.NONE -> "None available: taken when the tools open, dropped after an export."
+                },
+                checked = attachScreenshot && hasScreenshot,
+                enabled = hasScreenshot && !working,
+                onChange = { attachScreenshot = it },
+                divider = true,
+            )
+            SwitchRow(
+                title = "Include secrets",
+                subtitle = "Tokens, cookies and passwords stay visible in the file.",
+                checked = includeSecrets,
+                enabled = !working,
+                onChange = { includeSecrets = it },
+                divider = false,
             )
         }
-        VGap.H16()
+        if (includeSecrets) {
+            Callout(
+                symbol = Symbol.Warning,
+                tone = ToneKind.Amber,
+                title = "Secrets are NOT hidden",
+                message = "Share this file only with people who may see them.",
+            )
+        }
 
         errorText?.let {
-            CaptionText(text = it, color = BugeyeTheme.colors.dangerText)
-            VGap.H12()
+            Callout(Symbol.Error, ToneKind.Danger, "Couldn't share", it)
         }
 
         if (working) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                CircularProgressIndicator(color = BugeyeTheme.colors.accentText, modifier = Modifier.padding(4.dp))
-                HGap.W12()
-                BodyText(text = "Preparing…", color = BugeyeTheme.colors.textPrimary, modifier = Modifier.weight(1f))
-                TextButton(onClick = {
-                    job?.cancel()
-                    working = false
-                }) {
-                    CaptionText(text = "Cancel", color = BugeyeTheme.colors.accentText)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(
+                    color = colors.accentText,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(24.dp),
+                )
+                BugeyeText("Preparing…", BugeyeType.body, modifier = Modifier.weight(1f))
+                BugeyeButton(
+                    "Cancel",
+                    onClick = {
+                        job?.cancel()
+                        working = false
+                    },
+                    style = ButtonStyle.Ghost,
+                    size = ButtonSize.Small,
+                )
             }
         } else {
-            Button(
+            BugeyeButton(
+                label = if (waiting != null) "Share now" else "Share",
                 onClick = ::share,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.colors.accentText, contentColor = BugeyeTheme.colors.onAccent),
+                leading = Symbol.IosShare,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                SubtitleText(text = if (waiting != null) "Share now" else "Share", color = BugeyeTheme.colors.onAccent)
-            }
+            )
         }
     }
 }
 
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SubtitleText(text = title, color = BugeyeTheme.colors.textPrimary, modifier = Modifier.weight(1f))
-        BugeyeSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-    }
+private fun SwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+    divider: Boolean,
+) {
+    ListRow(
+        title = title,
+        subtitle = subtitle,
+        trailing = { BugeyeSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled) },
+        chevron = false,
+        divider = divider,
+    )
 }

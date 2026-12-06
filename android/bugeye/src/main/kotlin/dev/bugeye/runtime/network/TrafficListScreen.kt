@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -56,6 +57,7 @@ import dev.bugeye.runtime.export.ExportActions
 import dev.bugeye.runtime.repeats.RepeatCallsContent
 import dev.bugeye.runtime.repeats.findRepeatGroups
 import dev.bugeye.runtime.storage.WipeDataDialog
+import dev.bugeye.runtime.theme.ArrivalRow
 import dev.bugeye.runtime.theme.BugeyeButton
 import dev.bugeye.runtime.theme.BugeyeMotion
 import dev.bugeye.runtime.theme.BugeyeRadius
@@ -74,6 +76,8 @@ import dev.bugeye.runtime.theme.Link
 import dev.bugeye.runtime.theme.ListCard
 import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.MenuItem
+import dev.bugeye.runtime.theme.NewRowsPill
+import dev.bugeye.runtime.theme.NewRowsTracker
 import dev.bugeye.runtime.theme.OverflowMenu
 import dev.bugeye.runtime.theme.Screen
 import dev.bugeye.runtime.theme.StatusKind
@@ -82,6 +86,9 @@ import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.TopBar
 import dev.bugeye.runtime.theme.TopBarAction
+import dev.bugeye.runtime.theme.collectCoalesced
+import dev.bugeye.runtime.theme.rememberArrivals
+import dev.bugeye.runtime.theme.rememberAtTop
 import dev.bugeye.runtime.theme.rememberReducedMotion
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -112,7 +119,7 @@ internal fun TrafficListScreen(onBack: () -> Unit, onSelect: (Long) -> Unit) {
         return
     }
 
-    val exchanges by store.exchanges.collectAsState()
+    val exchanges by store.exchanges.collectCoalesced()
     var showRepeats by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = showRepeats) { showRepeats = false }
 
@@ -154,6 +161,11 @@ private fun TrafficContent(
     val filtered = remember(searched, filter) { searched.filter { it.matches(filter) } }
     val shown = remember(filtered, visibleCount) { filtered.take(visibleCount) }
     val repeatGroups = remember(exchanges) { exchanges.findRepeatGroups() }
+    val listState = rememberLazyListState()
+    val arrivals = rememberArrivals(exchanges.map { it.id })
+    val atTop by rememberAtTop(listState)
+    val tracker = remember(filter, query) { NewRowsTracker(filtered.map { it.id }) }
+    val newCount = tracker.count(filtered.map { it.id }, atTop)
     fun export(calls: List<HttpExchange>) {
         exportError = null
         scope.launch { exportError = ExportActions.shareHar(context, calls) }
@@ -248,51 +260,57 @@ private fun TrafficContent(
         }
 
         val groups = remember(shown) { shown.groupBy { minuteOf(it.startedAtMillis) }.toList() }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (repeatGroups.isNotEmpty() && filter == CallFilter.ALL && query.isBlank()) {
-                item(key = "repeats") {
-                    Callout(
-                        symbol = Symbol.Repeat,
-                        tone = ToneKind.Amber,
-                        title = "Repeated calls",
-                        message = "${counted(repeatGroups.size, "endpoint")} called more than once.",
-                        trailing = { Link("Review", onShowRepeats) },
-                    )
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (repeatGroups.isNotEmpty() && filter == CallFilter.ALL && query.isBlank()) {
+                    item(key = "repeats") {
+                        Callout(
+                            symbol = Symbol.Repeat,
+                            tone = ToneKind.Amber,
+                            title = "Repeated calls",
+                            message = "${counted(repeatGroups.size, "endpoint")} called more than once.",
+                            trailing = { Link("Review", onShowRepeats) },
+                        )
+                    }
                 }
-            }
-            groups.forEach { (minute, calls) ->
-                item(key = "h$minute") {
-                    BugeyeText(
-                        minute,
-                        BugeyeType.supportingStrong,
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                    )
+                groups.forEach { (minute, calls) ->
+                    item(key = "h$minute") {
+                        BugeyeText(
+                            minute,
+                            BugeyeType.supportingStrong,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                        )
+                    }
+                    item(key = "g$minute") {
+                        ListCard {
+                            calls.forEachIndexed { i, call ->
+                                ArrivalRow(call.id, arrivals) {
+                                    ExchangeRow(call, divider = i < calls.lastIndex) { onSelect(call.id) }
+                                }
+                            }
+                        }
+                    }
                 }
-                item(key = "g$minute") {
-                    ListCard {
-                        calls.forEachIndexed { i, call ->
-                            ExchangeRow(call, divider = i < calls.lastIndex) { onSelect(call.id) }
+                if (visibleCount < filtered.size) {
+                    item(key = "load_more") {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            BugeyeButton(
+                                "Load ${minOf(LIST_PAGE_SIZE, filtered.size - visibleCount)} more",
+                                onClick = { visibleCount += LIST_PAGE_SIZE },
+                                style = ButtonStyle.Outline,
+                                size = ButtonSize.Small,
+                            )
                         }
                     }
                 }
             }
-            if (visibleCount < filtered.size) {
-                item(key = "load_more") {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        BugeyeButton(
-                            "Load ${minOf(LIST_PAGE_SIZE, filtered.size - visibleCount)} more",
-                            onClick = { visibleCount += LIST_PAGE_SIZE },
-                            style = ButtonStyle.Outline,
-                            size = ButtonSize.Small,
-                        )
-                    }
-                }
-            }
+            NewRowsPill(newCount, onClick = { scope.launch { listState.animateScrollToItem(0) } })
         }
     }
 }

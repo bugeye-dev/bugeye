@@ -19,6 +19,9 @@ internal object BugeyeMotion {
     const val FADE_OUT = 100
     const val COPIED_HOLD_MS = 1200L
 
+    /** A live list takes new rows at most this often, about four times a second. */
+    const val LIVE_BATCH_MS = 250L
+
     val ease = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     val easeInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 

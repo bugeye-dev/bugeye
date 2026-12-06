@@ -155,6 +155,13 @@ internal class ForegroundTracker(private var started: Int = 0, private var resum
 }
 
 internal object FreezeRecords {
+    /** Android vitals' "frozen frame" line. Shorter freezes are kept but do not raise the hub badge. */
+    const val BADGE_THRESHOLD_MS = 700L
+
+    /** A record with no readable duration counts as serious. */
+    fun isShort(record: CrashRecord): Boolean =
+        record.details["duration-ms"]?.toLongOrNull()?.let { it < BADGE_THRESHOLD_MS } ?: false
+
     private val SYSTEM_PREFIXES = listOf(
         "java.", "javax.", "android.", "androidx.", "com.android.", "com.google.android.",
         "dalvik.", "libcore.", "kotlin.", "kotlinx.", "sun.",

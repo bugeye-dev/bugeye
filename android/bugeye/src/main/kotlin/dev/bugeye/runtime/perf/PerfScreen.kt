@@ -97,10 +97,12 @@ internal fun PerfScreen(onSelect: (String) -> Unit) {
         RecordSection(
             title = "Freezes (${freezes.size})",
             note = "Any main-thread freeze of ${FreezeWatchdog.DEFAULT_THRESHOLD_MS} ms or more is recorded " +
-                "with the stack at that moment. The top app frame is what blocked it.",
+                "with the stack at that moment. The top app frame is what blocked it. " +
+                "Only freezes of ${FreezeRecords.BADGE_THRESHOLD_MS} ms or more raise the badge.",
             empty = "No freezes recorded.",
             records = freezes,
             detail = { it.details["duration-ms"]?.let { ms -> "$ms ms" } },
+            shortLabel = { FreezeRecords.isShort(it) },
             onSelect = onSelect,
         )
         VGap.H20()
@@ -239,6 +241,7 @@ private fun RecordSection(
     records: List<CrashRecord>,
     detail: (CrashRecord) -> String?,
     onSelect: (String) -> Unit,
+    shortLabel: (CrashRecord) -> Boolean = { false },
 ) {
     val dateFormat = remember { SimpleDateFormat("MMM d, HH:mm:ss", Locale.getDefault()) }
     Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -264,7 +267,14 @@ private fun RecordSection(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    detail(record)?.let { CaptionText(text = it, color = BugeyeTheme.warning) }
+                    val short = shortLabel(record)
+                    if (short) {
+                        CaptionText(text = "short", color = BugeyeTheme.textSecondary)
+                        HGap.W8()
+                    }
+                    detail(record)?.let {
+                        CaptionText(text = it, color = if (short) BugeyeTheme.textSecondary else BugeyeTheme.warning)
+                    }
                 }
                 CaptionText(text = dateFormat.format(Date(record.timestampMillis)), color = BugeyeTheme.textSecondary)
             }

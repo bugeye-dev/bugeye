@@ -100,6 +100,49 @@ class FreezeWatchdogTest {
     }
 
     @Test
+    fun aComposeLambdaFrameIsSkippedForABetterAppFrame() {
+        val stack = arrayOf(
+            StackTraceElement("java.lang.Thread", "sleep", "Thread.java", -2),
+            StackTraceElement(
+                "com.example.sample.ComposableSingletons\$MainActivityKt",
+                "lambda_1222349417\$lambda\$3",
+                "MainActivity.kt",
+                88,
+            ),
+            StackTraceElement("com.example.sample.MainActivityKt", "FreezeButton\$lambda\$1", "MainActivity.kt", 60),
+            StackTraceElement("com.example.sample.MainActivityKt", "runBusyWork", "MainActivity.kt", 71),
+            StackTraceElement("android.os.Handler", "dispatchMessage", "Handler.java", 2),
+        )
+        assertEquals("runBusyWork", FreezeRecords.topAppFrame(stack)!!.methodName)
+        assertEquals("Freeze in MainActivityKt.runBusyWork", FreezeRecords.of(Freeze(0, 800, stack)).type)
+    }
+
+    @Test
+    fun whenOnlyLambdaFramesRemainTheNameLosesTheCompilerNoise() {
+        val stack = arrayOf(
+            StackTraceElement(
+                "com.example.sample.ComposableSingletons\$MainActivityKt",
+                "lambda_1222349417\$lambda\$3",
+                "MainActivity.kt",
+                88,
+            ),
+        )
+        assertEquals("Freeze in MainActivityKt:88", FreezeRecords.of(Freeze(0, 800, stack)).type)
+    }
+
+    @Test
+    fun describeDropsSyntheticSuffixes() {
+        fun d(cls: String, method: String, line: Int = -1) =
+            FreezeRecords.describe(StackTraceElement(cls, method, null, line))
+        assertEquals("MainActivityKt.render", d("a.b.MainActivityKt", "render\$lambda\$7"))
+        assertEquals("FeedFragment.onClick", d("a.b.FeedFragment\$onViewCreated\$1", "onClick"))
+        assertEquals("Row.draw", d("a.b.Row", "draw\$default"))
+        assertEquals("Feed.load", d("a.b.Feed", "load"))
+        assertEquals("Main:12", d("a.b.ComposableSingletons\$Main", "lambda_55", 12))
+        assertEquals("Click", d("a.b.Click\$\$ExternalSyntheticLambda0", "lambda_1"))
+    }
+
+    @Test
     fun aFreezeInSystemCodeSaysSo() {
         val stack = arrayOf(StackTraceElement("android.os.MessageQueue", "nativePollOnce", null, -2))
         assertEquals("Freeze (main thread in system code)", FreezeRecords.of(Freeze(0, 300, stack)).type)

@@ -37,6 +37,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.bugeye.runtime.connectivity.ConnectivityScreen
 import dev.bugeye.runtime.crashes.CrashDetailScreen
+import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashesList
 import dev.bugeye.runtime.events.EventDetailScreen
 import dev.bugeye.runtime.events.EventsList
@@ -84,6 +85,11 @@ internal fun HubScreen() {
     val mockEditorExit = if (prefillExchangeId >= 0) ROUTE_NETWORK_DETAIL else ROUTE_MOCKS
     var mockEditorDirty by remember { mutableStateOf(false) }
     var askDiscard by remember { mutableStateOf(false) }
+    val crashDetailTitle = when (BugeyeHub.instance?.crashLog?.findById(selectedCrashId)?.kind) {
+        CrashKind.HANG -> "Freeze"
+        CrashKind.ABNORMAL_EXIT -> "Abnormal exit"
+        else -> "Crash"
+    }
     val goBack = {
         if (route == ROUTE_MOCK_EDIT && mockEditorDirty) {
             askDiscard = true
@@ -124,7 +130,7 @@ internal fun HubScreen() {
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (route != ROUTE_HOME) {
-                    ScreenTitleBar(title = titleFor(route, editingRuleId), onBack = goBack)
+                    ScreenTitleBar(title = titleFor(route, editingRuleId, crashDetailTitle), onBack = goBack)
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     when (route) {
@@ -407,7 +413,7 @@ private fun ToolEntry(title: String, subtitle: String, status: String?, onClick:
     }
 }
 
-private fun titleFor(route: String, editingRuleId: String?): String = when (route) {
+private fun titleFor(route: String, editingRuleId: String?, crashDetailTitle: String): String = when (route) {
     ROUTE_NETWORK -> "Network"
     ROUTE_NETWORK_DETAIL -> "Request"
     ROUTE_MOCKS -> "Mock rules"
@@ -415,7 +421,7 @@ private fun titleFor(route: String, editingRuleId: String?): String = when (rout
     ROUTE_ACTIVITY -> "Activity"
     ROUTE_EVENT_DETAIL -> "Event"
     ROUTE_GLOBAL_PROPERTIES -> "Global properties"
-    ROUTE_CRASH_DETAIL -> "Crash"
+    ROUTE_CRASH_DETAIL -> crashDetailTitle
     ROUTE_WEB_TRAIL -> "WebView trail"
     ROUTE_WEB_DETAIL -> "WebView"
     ROUTE_LINKS -> "Links"

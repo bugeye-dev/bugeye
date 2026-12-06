@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.mocking
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -159,36 +161,23 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
     val complete = draft.copy(body = responseBody.text)
     val problem = complete.problem
 
+    val save = {
+        val id = existing?.id ?: SpecJson.newId()
+        val enabled = controller.mockBook.findById(id)?.enabled ?: existing?.enabled ?: true
+        val rule = complete.toRule(id = id, enabled = enabled)
+        if (rule != null) {
+            controller.mockBook.upsert(rule)
+            onDone()
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .weight(1f)
             .verticalScroll(formScroll)
             .padding(16.dp),
     ) {
-        Row {
-            TextButton(
-                enabled = problem == null,
-                onClick = {
-                    val id = existing?.id ?: SpecJson.newId()
-                    val enabled = controller.mockBook.findById(id)?.enabled ?: existing?.enabled ?: true
-                    val rule = complete.toRule(id = id, enabled = enabled)
-                    if (rule != null) {
-                        controller.mockBook.upsert(rule)
-                        onDone()
-                    }
-                },
-            ) {
-                CaptionText(text = "Save", color = if (problem == null) MockAccent else MockOnSurfaceMuted)
-            }
-            TextButton(onClick = onDone) {
-                CaptionText(text = "Cancel", color = MockOnSurfaceMuted)
-            }
-        }
-        if (problem != null && complete.pattern.isNotBlank()) {
-            CaptionText(text = problem, color = MockError, modifier = Modifier.padding(horizontal = 12.dp))
-        }
-        VGap.H8()
-
         Field("Name", draft.name) { draft = draft.copy(name = it) }
 
         SectionLabel("Method")
@@ -314,6 +303,37 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
 
         Field("Delay (ms, at most 60000)", draft.delay) { draft = draft.copy(delay = it) }
         VGap.H24()
+    }
+    ActionBar(
+        problem = problem?.takeIf { complete.pattern.isNotBlank() },
+        canSave = problem == null,
+        onSave = save,
+        onCancel = onDone,
+    )
+    }
+}
+
+/** Pinned under the form so Save and Cancel never scroll away. */
+@Composable
+private fun ActionBar(problem: String?, canSave: Boolean, onSave: () -> Unit, onCancel: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MockEditorSurface)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (problem != null) {
+            CaptionText(text = problem, color = MockError, modifier = Modifier.weight(1f))
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        TextButton(onClick = onCancel) {
+            CaptionText(text = "Cancel", color = MockOnSurfaceMuted)
+        }
+        TextButton(enabled = canSave, onClick = onSave) {
+            CaptionText(text = "Save", color = if (canSave) MockAccent else MockOnSurfaceMuted)
+        }
     }
 }
 

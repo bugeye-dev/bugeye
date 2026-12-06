@@ -79,10 +79,12 @@ internal fun HubScreen() {
     // Lives here because the Activity screen leaves composition while a detail is open.
     var activityTab by rememberSaveable { mutableIntStateOf(0) }
 
+    // "Mock this call" came from a call, so leaving the editor returns there.
+    val mockEditorExit = if (prefillExchangeId >= 0) ROUTE_NETWORK_DETAIL else ROUTE_MOCKS
     val goBack = {
         route = when (route) {
             ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
-            ROUTE_MOCK_EDIT -> ROUTE_MOCKS
+            ROUTE_MOCK_EDIT -> mockEditorExit
             ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
             ROUTE_CRASH_DETAIL -> crashDetailBack
             ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
@@ -132,7 +134,7 @@ internal fun HubScreen() {
                         ROUTE_MOCK_EDIT -> MockEditorScreen(
                             ruleId = editingRuleId,
                             prefillFromExchangeId = prefillExchangeId,
-                            onDone = { route = ROUTE_MOCKS },
+                            onDone = { route = mockEditorExit },
                         )
 
                         ROUTE_ACTIVITY -> ActivityScreen(

@@ -103,5 +103,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: the app's own session decides each redirect, so a delegate that refuses one gets the 3xx, and each hop is recorded as its own leg, oldest first.
 - Android: going back from a crash or freeze detail returns to the Crashes tab, not Events.
 - Android: the mock editor's header name field no longer clips at large font sizes.
+- Android: the mock editor's Save and Cancel stay pinned at the bottom instead of scrolling away.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

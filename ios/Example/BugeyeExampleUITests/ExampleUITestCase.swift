@@ -58,10 +58,6 @@ class ExampleUITestCase: XCTestCase {
         field.typeText(text)
     }
 
-    func tapRow(_ row: XCUIElement) {
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
-    }
-
     func back() {
         let button = app.buttons["BackButton"].firstMatch
         if button.waitForExistence(timeout: 3) { button.tap() }

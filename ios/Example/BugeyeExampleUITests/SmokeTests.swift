@@ -8,8 +8,7 @@ final class SmokeTests: ExampleUITestCase {
         app.buttons["bugeye.card.network"].tap()
         let call = app.buttons["bugeye.network.call"].firstMatch
         XCTAssertTrue(call.waitForExistence(timeout: 30), "no captured call appeared")
-        // The middle of a row does nothing today, so tap near the left edge.
-        tapRow(call)
+        call.tap()
         XCTAssertTrue(app.segmentedControls.buttons["Response"].waitForExistence(timeout: 5))
         back()
         XCTAssertTrue(app.buttons["bugeye.network.call"].firstMatch.waitForExistence(timeout: 5))

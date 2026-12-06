@@ -104,5 +104,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: going back from a crash or freeze detail returns to the Crashes tab, not Events.
 - Android: the mock editor's header name field no longer clips at large font sizes.
 - Android: the mock editor's Save and Cancel stay pinned at the bottom instead of scrolling away.
+- Android: leaving the mock editor after "Mock this call" returns to that call, not the Mock rules list.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

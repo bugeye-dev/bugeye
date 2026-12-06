@@ -3,242 +3,270 @@ import SwiftUI
 struct RootView: View {
     let onClose: () -> Void
     @State private var sharingSession = false
+    @StateObject private var rankings = ToolRankingStore.openingPanel()
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Debug tools · \(BugeyeHub.config.badgeText)")
-                        .font(.bugeye(.footnote))
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                        .padding(.bottom, 4)
-
-                    card(
-                        Card(
-                            id: "network", title: "Network", icon: "network",
-                            subtitle: "Inspect API calls, find duplicates, mock and tweak responses"),
-                        destination: TrafficView()
-                    ) {
-                        TrafficBadge()
+                VStack(alignment: .leading, spacing: Space.s24) {
+                    IdentityCard(name: appName, version: appVersion, buildType: buildType)
+                    VStack(spacing: Space.s12) {
+                        ForEach(rows(of: rankings.ranking.top, size: 2), id: \.first) { row in
+                            HStack(spacing: Space.s12) {
+                                ForEach(row, id: \.self) { tool in tile(tool) }
+                                if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    card(
-                        Card(
-                            id: "mocks", title: "Mock rules", icon: "wand.and.stars",
-                            subtitle: "Serve canned responses, errors and latency without a backend"),
-                        destination: MockListView().bugeyeScreen(title: "Mock rules")
-                    ) {
-                        MockBadge()
-                    }
-                    card(
-                        Card(
-                            id: "logs", title: "Logs", icon: "list.bullet.rectangle",
-                            subtitle: "Reported events, crashes and exceptions"),
-                        destination: LogsHubView()
-                    ) {
-                        EventsBadge()
-                    }
-                    card(
-                        Card(
-                            id: "liveEvents", title: "Live events", icon: "dot.radiowaves.left.and.right",
-                            subtitle: "Every SDK event the moment it is queued, with the final properties sent"),
-                        destination: LiveEventsView()
-                    ) {
-                        LiveEventsBadge()
-                    }
-                    card(
-                        Card(
-                            id: "performance", title: "Performance", icon: "gauge",
-                            subtitle:
-                                "Live CPU, memory and fps; what is using the CPU; freezes with their stack; crashes and silent kills"
-                        ),
-                        destination: PerfView()
-                    ) {
-                        FreezeBadge()
-                    }
-                    card(
-                        Card(
-                            id: "webviews", title: "WebView history", icon: "safari",
-                            subtitle: "Every web screen the app opened: URL, local storage and navigations"),
-                        destination: WebTrailView()
-                    ) {
-                        WebTrailBadge()
-                    }
-                    card(
-                        Card(
-                            id: "links", title: "Links", icon: "link",
-                            subtitle: "Open any link the host app registered"),
-                        destination: LinkLauncherView()
-                    ) {
-                        EmptyView()
-                    }
-                    card(
-                        Card(
-                            id: "launch", title: "Launch stats", icon: "speedometer",
-                            subtitle: "Cold start, hot start and time to fully drawn"),
-                        destination: LaunchStatsView()
-                    ) {
-                        EmptyView()
-                    }
-                    card(
-                        Card(
-                            id: "flags", title: "Flags", icon: "flag",
-                            subtitle: "Switch registered flags on for this device"),
-                        destination: FlagsView()
-                    ) {
-                        EmptyView()
-                    }
-
-                    card(
-                        Card(
-                            id: "connectivity", title: "Connectivity", icon: "antenna.radiowaves.left.and.right",
-                            subtitle: "Run TLS handshake probes against hosts from this device, on this network"),
-                        destination: ConnectivityView().bugeyeScreen(title: "Connectivity")
-                    ) {
-                        EmptyView()
+                    VStack(alignment: .leading, spacing: Space.s12) {
+                        SectionLabel("More tools")
+                        VStack(spacing: Space.s12) {
+                            ForEach(rows(of: rankings.ranking.others, size: 3), id: \.first) { row in
+                                HStack(spacing: Space.s12) {
+                                    ForEach(row, id: \.self) { tool in square(tool) }
+                                    ForEach(0..<(3 - row.count), id: \.self) { _ in
+                                        Color.clear.frame(maxWidth: .infinity)
+                                    }
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.s32)
             }
-            .background(BugeyeTheme.background.ignoresSafeArea())
-            .navigationTitle("Bugeye")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                    }
-                    .accessibilityLabel("Close Bugeye")
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        sharingSession = true
-                    } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .foregroundColor(BugeyeTheme.accent)
-                    }
-                    .accessibilityLabel("Share session")
-                    .accessibilityIdentifier("bugeye.shareSession")
-                }
-            }
+            .safeAreaInset(edge: .top, spacing: 0) { topRow }
+            .background(BugeyeTheme.canvas.ignoresSafeArea())
+            .bugeyeChrome()
             .sheet(isPresented: $sharingSession) {
                 ShareSessionView { sharingSession = false }
             }
         }
-        .navigationViewStyle(.stack)
-        .preferredColorScheme(.dark)
-        .accentColor(BugeyeTheme.accent)
+        .tint(BugeyeTheme.accentText)
     }
 
-    private struct Card {
-        let id: String
-        let title: String
-        let icon: String
-        let subtitle: String
-    }
-
-    private func card<Destination: View, Badge: View>(
-        _ card: Card,
-        destination: Destination,
-        @ViewBuilder badge: () -> Badge
-    ) -> some View {
-        NavigationLink(destination: destination) {
-            HStack(spacing: 14) {
-                Image(systemName: card.icon)
-                    .font(.bugeye(.title3))
-                    .foregroundColor(BugeyeTheme.accent)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(card.title)
-                        .font(.bugeye(.subheadline, .semibold))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                    Text(card.subtitle)
-                        .font(.bugeye(.caption))
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 8)
-                badge()
-                Image(systemName: "chevron.right")
-                    .font(.bugeye(.caption, .semibold))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-            }
-            .padding(16)
-            .background(BugeyeTheme.surface)
-            .cornerRadius(12)
+    private var topRow: some View {
+        HStack {
+            IconButton(symbol: "xmark", label: "Close Bugeye", action: onClose)
+            Spacer()
+            IconButton(
+                symbol: "square.and.arrow.up", label: "Share session", identifier: "bugeye.shareSession"
+            ) { sharingSession = true }
         }
-        .accessibilityIdentifier("bugeye.card.\(card.id)")
+        .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)
+        .background(BugeyeTheme.canvas)
+    }
+
+    // MARK: Identity
+
+    private var app: SessionManifest.App { SessionManifest.App.current() }
+    private var appName: String { app.name ?? "Bugeye" }
+
+    private var appVersion: String {
+        switch (app.version, app.build) {
+        case (let version?, let build?): return "\(version) (\(build))"
+        case (let version?, nil): return version
+        case (nil, let build?): return "build \(build)"
+        default: return BugeyeHub.config.badgeText
+        }
+    }
+
+    private var buildType: String {
+        #if DEBUG
+            return "Debug"
+        #else
+            return BuildEnvironment.current.isTestFlight ? "TestFlight" : "Release"
+        #endif
+    }
+
+    // MARK: Tiles
+
+    private func rows(of tools: [HubTool], size: Int) -> [[HubTool]] {
+        stride(from: 0, to: tools.count, by: size).map { Array(tools[$0..<min($0 + size, tools.count)]) }
+    }
+
+    private func tile(_ tool: HubTool) -> some View {
+        link(tool) {
+            switch tool {
+            case .network: NetworkTile()
+            case .mocks: MocksTile()
+            case .activity: ActivityTile()
+            case .links: PlainTile(tool: tool, subtitle: counted(LinkBook.links.count, "link"))
+            case .flags: FlagsTile()
+            case .performance: PerformanceTile()
+            case .webviews: WebViewsTile()
+            case .launch: PlainTile(tool: tool, subtitle: "Cold and hot start")
+            case .connectivity: PlainTile(tool: tool, subtitle: "TLS probes")
+            case .liveEvents: LiveEventsTile()
+            }
+        }
+    }
+
+    private func square(_ tool: HubTool) -> some View {
+        link(tool) { ToolSquare(symbol: tool.symbol, title: tool.title) }
+    }
+
+    private func link<Label: View>(_ tool: HubTool, @ViewBuilder label: () -> Label) -> some View {
+        NavigationLink(destination: destination(tool)) { label() }
+            .buttonStyle(PressableStyle())
+            .simultaneousGesture(TapGesture().onEnded { rankings.recordOpen(tool) })
+            .accessibilityIdentifier("bugeye.card.\(tool.accessibilityId)")
+    }
+
+    @ViewBuilder
+    private func destination(_ tool: HubTool) -> some View {
+        switch tool {
+        case .network: TrafficView()
+        case .mocks: MockListView()
+        case .activity: LogsHubView()
+        case .liveEvents: LiveEventsView()
+        case .performance: PerfView()
+        case .webviews: WebTrailView()
+        case .links: LinkLauncherView()
+        case .launch: LaunchStatsView()
+        case .flags: FlagsView()
+        case .connectivity: ConnectivityView()
+        }
     }
 }
 
-private struct TrafficBadge: View {
+extension HubTool {
+    var title: String {
+        switch self {
+        case .network: return "Network"
+        case .mocks: return "Mock rules"
+        case .activity: return "Activity"
+        case .liveEvents: return "Live events"
+        case .performance: return "Performance"
+        case .webviews: return "WebView history"
+        case .links: return "Links"
+        case .launch: return "Launch stats"
+        case .flags: return "Flags"
+        case .connectivity: return "Connectivity"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .network: return "globe"
+        case .mocks: return "checklist"
+        case .activity: return "chart.bar.xaxis"
+        case .liveEvents: return "dot.radiowaves.left.and.right"
+        case .performance: return "memorychip"
+        case .webviews: return "macwindow"
+        case .links: return "link"
+        case .launch: return "gauge.with.needle"
+        case .flags: return "flag"
+        case .connectivity: return "antenna.radiowaves.left.and.right"
+        }
+    }
+
+    var tone: BugeyeTheme.Tone {
+        switch self {
+        case .network, .links, .flags: return .accent
+        case .mocks, .liveEvents: return .violet
+        case .activity, .webviews: return .blue
+        case .performance, .launch: return .amber
+        case .connectivity: return .green
+        }
+    }
+
+    /// Kept from the earlier card identifiers, which UI tests use.
+    var accessibilityId: String {
+        switch self {
+        case .activity: return "logs"
+        default: return rawValue
+        }
+    }
+}
+
+private struct PlainTile: View {
+    let tool: HubTool
+    let subtitle: String
+
+    var body: some View {
+        ToolTile(symbol: tool.symbol, title: tool.title, subtitle: subtitle, tone: tool.tone) { EmptyView() }
+    }
+}
+
+private struct NetworkTile: View {
     @ObservedObject private var store = TrafficLog.shared
 
     var body: some View {
-        CountBadge(text: "\(store.transactions.count)")
+        let failed = store.transactions.filter { $0.statusTone == .error || $0.state == .failed }.count
+        ToolTile(
+            symbol: HubTool.network.symbol, title: "Network",
+            subtitle: counted(store.transactions.count, "call"), tone: HubTool.network.tone
+        ) {
+            if failed > 0 { CountBadge(text: "\(failed) failed", tone: .danger) }
+        }
     }
 }
 
-private struct MockBadge: View {
+private struct MocksTile: View {
     @ObservedObject private var store = MockBook.shared
 
     var body: some View {
         let active = store.rules.filter(\.enabled).count
-        if active > 0 {
-            CountBadge(text: "\(active) on", color: BugeyeTheme.mockBadge)
+        ToolTile(
+            symbol: HubTool.mocks.symbol, title: "Mock rules",
+            subtitle: "\(active) of \(counted(store.rules.count, "rule"))", tone: HubTool.mocks.tone
+        ) {
+            if active > 0 { CountBadge(text: "\(active) on") }
         }
     }
 }
 
-private struct EventsBadge: View {
-    @ObservedObject private var store = EventLog.shared
+private struct ActivityTile: View {
+    @ObservedObject private var events = EventLog.shared
+    @ObservedObject private var crashes = CrashLog.shared
 
     var body: some View {
-        CountBadge(text: "\(store.records.count)")
+        ToolTile(
+            symbol: HubTool.activity.symbol, title: "Activity",
+            subtitle: counted(events.records.count, "event"), tone: HubTool.activity.tone
+        ) {
+            if !crashes.records.isEmpty { CountBadge(text: "\(crashes.records.count) crashed", tone: .danger) }
+        }
     }
 }
 
-private struct LiveEventsBadge: View {
-    @ObservedObject private var store = SdkEventLog.shared
+private struct FlagsTile: View {
+    @ObservedObject private var board = FlagBoard.shared
 
     var body: some View {
-        CountBadge(text: "\(store.totalCount)")
+        PlainTile(tool: .flags, subtitle: counted(board.flags.count, "flag"))
     }
 }
 
-private struct FreezeBadge: View {
+private struct PerformanceTile: View {
     @ObservedObject private var store = CrashLog.shared
     @ObservedObject private var attention = PerfAttention.shared
 
     var body: some View {
         let unseen = PerfAttention.unseen(store.records, since: attention.seenAt)
-        if unseen > 0 {
-            CountBadge(text: "\(unseen) new since you last looked", color: BugeyeTheme.burst.opacity(0.8))
+        ToolTile(
+            symbol: HubTool.performance.symbol, title: "Performance", subtitle: "CPU, memory, fps",
+            tone: HubTool.performance.tone
+        ) {
+            if unseen > 0 { CountBadge(text: "\(unseen) new", tone: .danger) }
         }
     }
 }
 
-private struct WebTrailBadge: View {
+private struct WebViewsTile: View {
     @ObservedObject private var store = WebTrail.shared
 
     var body: some View {
-        if !store.sessions.isEmpty {
-            CountBadge(text: "\(store.sessions.count)")
-        }
+        PlainTile(tool: .webviews, subtitle: counted(store.sessions.count, "screen"))
     }
 }
 
-struct CountBadge: View {
-    let text: String
-    var color: Color = BugeyeTheme.surfaceRaised
+private struct LiveEventsTile: View {
+    @ObservedObject private var store = SdkEventLog.shared
 
     var body: some View {
-        Text(text)
-            .font(.bugeye(.caption2, .bold).monospacedDigit())
-            .foregroundColor(BugeyeTheme.textPrimary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(color)
-            .cornerRadius(8)
+        PlainTile(tool: .liveEvents, subtitle: counted(store.totalCount, "event"))
     }
 }

@@ -1,26 +1,27 @@
 import SwiftUI
 
+/// Activity: analytics events and crashes behind two pills.
 struct LogsHubView: View {
-    private enum Tab: Hashable { case analytics, exceptions }
+    private enum Tab: Hashable { case events, crashes }
 
-    @State private var tab = Tab.analytics
+    @State private var tab = Tab.events
 
     var body: some View {
-        VStack(spacing: 0) {
-            SwiftUI.Picker("Log", selection: $tab) {
-                Text("Analytics").tag(Tab.analytics)
-                Text("Exceptions").tag(Tab.exceptions)
+        VStack(spacing: Space.s12) {
+            HStack {
+                Pills(
+                    items: [.init(value: .events, title: "Events"), .init(value: .crashes, title: "Crashes")],
+                    selection: $tab, fill: false)
+                Spacer(minLength: 0)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Space.gutter)
 
             switch tab {
-            case .analytics: EventsView()
-            case .exceptions: CrashListView()
+            case .events: EventsView()
+            case .crashes: CrashListView()
             }
         }
-        .bugeyeScreen(title: "Logs")
+        .bugeyeScreen(title: "Activity")
     }
 }
 
@@ -37,65 +38,57 @@ struct CrashListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(text: $query, placeholder: "Search type, message, outcome")
-            HStack {
-                Text("\(filtered.count) of \(counted(store.records.count, "entry", many: "entries")) · persisted")
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+            SearchField(text: $query, placeholder: "Search type, message, outcome").padding(.horizontal, Space.gutter)
+            HStack(spacing: Space.s8) {
+                Text("\(filtered.count) of \(counted(store.records.count, "entry", many: "entries"))")
+                    .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
                 Button {
                     showingScope.toggle()
                 } label: {
-                    Image(systemName: "info.circle")
-                        .font(.bugeye(.caption))
-                        .foregroundColor(BugeyeTheme.accent)
+                    Image(systemName: "info.circle").font(.system(size: 16)).foregroundColor(BugeyeTheme.accentText)
+                        .frame(width: 32, height: 32)
                 }
                 .accessibilityLabel("What is captured")
                 Spacer()
-                Button("Clear") { confirmingClear = true }
-                    .font(.bugeye(.caption, .semibold))
-                    .foregroundColor(store.records.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
+                BugeyeButton(title: "Clear", symbol: "trash", kind: .ghost, small: true) { confirmingClear = true }
                     .disabled(store.records.isEmpty)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
+            .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)
 
-            ReadOnlyNotice(reason: store.readOnlyReason)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
-
-            if showingScope || store.records.isEmpty {
-                Banner(text: Self.scopeNote, color: BugeyeTheme.textSecondary)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 6)
-            }
-
-            if filtered.isEmpty {
-                EmptyState(
-                    systemImage: "checkmark.shield",
-                    title: query.isEmpty ? "No exceptions recorded" : "No matches",
-                    message: query.isEmpty
-                        ? "Crashes, hangs and failed calls land here and survive restarts."
-                        : "Nothing matches “\(query)”.")
-            } else {
-                List {
-                    ForEach(filtered) { record in
-                        Button {
-                            selected = record
-                        } label: {
-                            CrashRow(record: record)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.s16) {
+                    ReadOnlyNotice(reason: store.readOnlyReason)
+                    if showingScope || store.records.isEmpty {
+                        Callout(
+                            symbol: "info.circle", tone: .violet, title: "What is captured", message: Self.scopeNote)
+                    }
+                    if filtered.isEmpty {
+                        EmptyState(
+                            systemImage: "checkmark.shield",
+                            title: query.isEmpty ? "No crashes recorded" : "No matches",
+                            message: query.isEmpty
+                                ? "Crashes, hangs and failed calls land here and survive restarts."
+                                : "Nothing matches “\(query)”."
+                        )
+                        .frame(minHeight: 260)
+                    } else {
+                        ListCard {
+                            DividedRows(data: filtered, inset: 60) { record in
+                                Button {
+                                    selected = record
+                                } label: {
+                                    CrashRow(record: record).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .listRowBackground(BugeyeTheme.background)
-                        .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
                     }
                 }
-                .listStyle(.plain)
-                .dismissesKeyboardOnScroll()
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
             }
+            .dismissesKeyboardOnScroll()
         }
-        .alert("Clear exceptions?", isPresented: $confirmingClear) {
+        .alert("Clear crashes?", isPresented: $confirmingClear) {
             Button("Clear", role: .destructive) { store.clear() }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -131,28 +124,37 @@ struct CrashRow: View {
     }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
-                Text(record.kind.rawValue)
-                    .font(.bugeye(.caption2, .bold))
-                    .foregroundColor(BugeyeTheme.outcomeColor(record.kind))
-                Text(record.type)
-                    .font(.bugeye(.footnote, .medium))
-                    .foregroundColor(BugeyeTheme.textPrimary)
+        HStack(spacing: Space.s12) {
+            IconTile(symbol: record.kind.symbol, tone: record.kind.tone, radius: Radius.tile)
+            VStack(alignment: .leading, spacing: Space.s2) {
+                Text(record.type).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
+                Text("\(record.kind.rawValue.capitalized) · \(Self.timeFormatter.string(from: record.timestamp))")
+                    .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
                     .lineLimit(1)
             }
-            Text(record.message ?? "(no message)")
-                .font(.bugeye(.caption))
-                .foregroundColor(BugeyeTheme.textSecondary)
-                .lineLimit(2)
-            Text(
-                [Self.timeFormatter.string(from: record.timestamp), record.outcome, record.threadName]
-                    .compactMap { $0 }.joined(separator: "  ·  ")
-            )
-            .font(.bugeye(.caption2))
-            .foregroundColor(BugeyeTheme.textSecondary)
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, Space.s12).padding(.vertical, Space.s10).frame(minHeight: 58)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension CrashEntry.Kind {
+    var tone: BugeyeTheme.Tone {
+        switch self {
+        case .uncaught, .crash, .abnormalExit: return .danger
+        case .hang, .handledError, .diagnostic: return .amber
+        case .breadcrumb: return .neutral
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .uncaught, .crash, .abnormalExit: return "exclamationmark.triangle"
+        case .hang: return "hourglass"
+        case .handledError, .diagnostic: return "exclamationmark.circle"
+        case .breadcrumb: return "arrow.turn.down.right"
+        }
     }
 }
 
@@ -167,59 +169,32 @@ struct CrashDetailView: View {
     }()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(record.type)
-                        .font(.bugeye(.headline))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                        .textSelection(.enabled)
-                    if let message = record.message {
-                        Text(message)
-                            .font(.bugeye(.footnote))
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                            .textSelection(.enabled)
-                    }
-                }
+        ScreenScroll {
+            if let message = record.message {
+                Text(message).font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary).textSelection(.enabled)
+            }
 
-                if record.kind == .crash {
-                    Banner(
-                        text: """
-                            Reported by MetricKit on a later launch. The time is the end of MetricKit's reporting window, \
-                            not the exact moment of the crash. Frames are unsymbolicated (binary + offset); see \
-                            Scripts/symbolicate_metrickit.py.
-                            """)
-                }
+            if record.kind == .crash {
+                Callout(
+                    symbol: "info.circle", tone: .amber, title: "Reported by MetricKit",
+                    message: """
+                        It arrived on a later launch. The time is the end of MetricKit's reporting window, not the \
+                        exact moment of the crash. Frames are unsymbolicated (binary + offset); see \
+                        Scripts/symbolicate_metrickit.py.
+                        """)
+            }
 
-                SectionTitle("Summary")
-                KeyValueList(pairs: summary)
+            SectionHeader(title: "Summary")
+            KeyValueList(pairs: summary)
 
-                if let stack = record.stackTrace, !stack.isEmpty {
-                    HStack {
-                        SectionTitle("Stack trace")
-                        Spacer()
-                        Button {
-                            UIPasteboard.general.string = stack
-                            withAnimation { toast = "Stack trace copied" }
-                        } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
-                                .font(.bugeye(.caption2, .semibold))
-                                .foregroundColor(BugeyeTheme.accent)
-                        }
-                    }
-                    Text(stack)
-                        .font(.caption2.monospaced())
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .background(BugeyeTheme.surface)
-                        .cornerRadius(8)
+            if let stack = record.stackTrace, !stack.isEmpty {
+                CodeBlock(title: "Stack trace", text: AttributedString(stack)) {
+                    UIPasteboard.general.string = stack
+                    toast = "Stack trace copied"
                 }
             }
-            .padding(16)
         }
-        .bugeyeScreen(title: record.kind.detailTitle)
+        .bugeyeScreen(title: record.type, subtitle: record.kind.detailTitle)
         .bugeyeToast($toast)
     }
 
@@ -236,12 +211,5 @@ struct CrashDetailView: View {
 }
 
 extension BugeyeTheme {
-    static func outcomeColor(_ kind: CrashEntry.Kind) -> Color {
-        switch kind {
-        case .uncaught, .crash, .abnormalExit: return error
-        case .hang: return burst
-        case .handledError, .diagnostic: return warning
-        case .breadcrumb: return textSecondary
-        }
-    }
+    static func outcomeColor(_ kind: CrashEntry.Kind) -> Color { kind.tone.ink }
 }

@@ -140,11 +140,10 @@ struct CodeEditor: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
-        view.backgroundColor = UIColor(BugeyeTheme.editorSurface)
+        view.backgroundColor = UIColor(BugeyeTheme.subtle)
         view.font = Self.font
-        view.textColor = .white
-        view.tintColor = .systemCyan
-        view.keyboardAppearance = .dark
+        view.textColor = UIColor(BugeyeTheme.textPrimary)
+        view.tintColor = UIColor(BugeyeTheme.accentText)
         view.autocorrectionType = .no
         view.autocapitalizationType = .none
         view.spellCheckingType = .no
@@ -207,7 +206,9 @@ struct CodeEditor: UIViewRepresentable {
 
         func restyle(_ textView: UITextView) {
             let storage = textView.textStorage
-            let base: [NSAttributedString.Key: Any] = [.font: CodeEditor.font, .foregroundColor: UIColor.white]
+            let base: [NSAttributedString.Key: Any] = [
+                .font: CodeEditor.font, .foregroundColor: UIColor(BugeyeTheme.textPrimary)
+            ]
             storage.beginEditing()
             storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
             if storage.length <= CodeText.highlightLimit {
@@ -217,7 +218,7 @@ struct CodeEditor: UIViewRepresentable {
             }
             for range in parent.matches where NSMaxRange(range) <= storage.length {
                 storage.addAttribute(
-                    .backgroundColor, value: UIColor.systemYellow.withAlphaComponent(0.35), range: range)
+                    .backgroundColor, value: UIColor(BugeyeTheme.codeMatch), range: range)
             }
             storage.endEditing()
             textView.typingAttributes = base
@@ -226,10 +227,10 @@ struct CodeEditor: UIViewRepresentable {
 
         private static func color(_ token: CodeText.Token) -> UIColor {
             switch token {
-            case .key: return UIColor(red: 0.54, green: 0.77, blue: 1.0, alpha: 1)
-            case .string: return UIColor(red: 0.61, green: 0.89, blue: 0.66, alpha: 1)
-            case .number: return UIColor(red: 0.91, green: 0.77, blue: 0.41, alpha: 1)
-            case .keyword: return UIColor(red: 0.83, green: 0.55, blue: 1.0, alpha: 1)
+            case .key: return UIColor(BugeyeTheme.codeKey)
+            case .string: return UIColor(BugeyeTheme.codeString)
+            case .number: return UIColor(BugeyeTheme.codeNumber)
+            case .keyword: return UIColor(BugeyeTheme.accentText)
             }
         }
     }
@@ -245,67 +246,60 @@ struct PayloadEditorView: View {
         let matches = CodeText.matches(of: query, in: text as NSString)
         let isBlank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let formatted = isBlank ? nil : JsonColorizer.prettyPrintedIfJSON(text)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Text("Response body")
-                    .font(.bugeye(.headline))
-                    .foregroundColor(BugeyeTheme.textPrimary)
-                Spacer()
+        VStack(alignment: .leading, spacing: Space.s12) {
+            HStack(spacing: Space.s12) {
                 if !isBlank {
-                    Text(formatted == nil ? "Not JSON" : "Valid JSON")
-                        .font(.bugeye(.caption2, .bold))
-                        .foregroundColor(formatted == nil ? BugeyeTheme.error : BugeyeTheme.success)
-                    Button("Format") { if let formatted { text = formatted } }
+                    Tag(text: formatted == nil ? "Not JSON" : "Valid JSON", kind: formatted == nil ? .yellow : .accent)
+                    BugeyeButton(title: "Format", kind: .ghost, small: true) { if let formatted { text = formatted } }
                         .disabled(formatted == nil)
-                        .foregroundColor(formatted == nil ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
                 }
-                Button("Done", action: onDone)
-                    .font(.bugeye(.body, .semibold))
-                    .foregroundColor(BugeyeTheme.accent)
+                Spacer()
             }
             searchBar(matches)
             CodeEditor(text: $text, matches: matches, activeMatch: activeIndex)
-                .cornerRadius(10)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
         }
-        .padding(16)
-        .background(BugeyeTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
+        .padding(.horizontal, Space.gutter).padding(.bottom, Space.s16)
+        .bugeyeScreen(title: "Response body", back: false) {
+            BugeyeButton(title: "Done", small: true, action: onDone)
+        }
         .onChange(of: query) { _ in activeIndex = CodeText.matches(of: query, in: text as NSString).isEmpty ? nil : 0 }
     }
 
     private func searchBar(_ matches: [NSRange]) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "text.magnifyingglass")
-                .foregroundColor(BugeyeTheme.textSecondary)
+        HStack(spacing: Space.s8) {
+            Image(systemName: "text.magnifyingglass").foregroundColor(BugeyeTheme.textTertiary)
             TextField("", text: $query)
                 .placeholder(shown: query.isEmpty, text: "Find in response body")
-                .font(.bugeye(.footnote))
+                .font(.bugeye(.search))
                 .foregroundColor(BugeyeTheme.textPrimary)
-                .tint(BugeyeTheme.accent)
+                .tint(BugeyeTheme.accentText)
                 .autocapitalization(.none)
                 .disableAutocorrection(true)
             if !query.isEmpty {
                 Text(counter(matches))
-                    .font(.bugeye(.caption).monospacedDigit())
-                    .foregroundColor(matches.isEmpty ? BugeyeTheme.warning : BugeyeTheme.textSecondary)
+                    .font(.bugeye(.supporting).monospacedDigit())
+                    .foregroundColor(matches.isEmpty ? BugeyeTheme.warningText : BugeyeTheme.textSecondary)
                 Button {
                     step(-1, matches.count)
                 } label: {
                     Image(systemName: "chevron.up")
                 }
                 .disabled(matches.isEmpty)
+                .accessibilityLabel("Previous match")
                 Button {
                     step(1, matches.count)
                 } label: {
                     Image(systemName: "chevron.down")
                 }
                 .disabled(matches.isEmpty)
+                .accessibilityLabel("Next match")
             }
         }
-        .foregroundColor(BugeyeTheme.accent)
-        .padding(8)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(8)
+        .foregroundColor(BugeyeTheme.accentText)
+        .padding(.horizontal, Space.s16).frame(minHeight: 44)
+        .background(BugeyeTheme.surface, in: Capsule())
+        .overlay(Capsule().stroke(BugeyeTheme.border, lineWidth: 1))
     }
 
     private func counter(_ matches: [NSRange]) -> String {

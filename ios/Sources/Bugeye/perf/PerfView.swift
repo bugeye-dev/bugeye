@@ -14,7 +14,7 @@ struct PerfView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.s16) {
                 GaugesSection(
                     sample: monitor.latest, peakMB: monitor.peakFootprintMB,
                     thermal: monitor.thermalState, history: monitor.history)
@@ -26,10 +26,11 @@ struct PerfView: View {
                         })
                 ) {
                     Text("Show live CPU / MB / fps over the app")
-                        .font(.bugeye(.footnote))
+                        .font(.bugeye(.body))
                         .foregroundColor(BugeyeTheme.textPrimary)
                 }
-                .tint(BugeyeTheme.accent)
+                .toggleStyle(BugeyeToggleStyle())
+                .bugeyeCard(padding: Space.s12)
                 .accessibilityIdentifier("bugeye.performance.hud")
 
                 threadsSection
@@ -38,9 +39,9 @@ struct PerfView: View {
                 crashesSection
                 memorySection
             }
-            .padding(16)
+            .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
         }
-        .bugeyeScreen(title: "Performance")
+        .bugeyeScreen(title: "Performance", subtitle: "Live while open")
         .onAppear {
             monitor.acquire()
             PerfAttention.shared.markSeen()
@@ -89,38 +90,37 @@ struct PerfView: View {
     // MARK: - Sections
 
     private var threadsSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("What is using the CPU — threads, busiest first")
+        VStack(alignment: .leading, spacing: Space.s8) {
+            SectionHeader("Threads, busiest first")
             Text(
                 "Tap a thread to see what it is running right now, or profile it to find the functions eating its time."
             )
-            .font(.bugeye(.caption))
+            .font(.bugeye(.supporting))
             .foregroundColor(BugeyeTheme.textSecondary)
             ForEach(visibleThreads) { thread in
                 Button {
                     threadForActions = thread
                 } label: {
                     HStack {
-                        Text(thread.name)
-                            .font(.caption.monospaced())
-                            .foregroundColor(thread.isMain ? BugeyeTheme.accent : BugeyeTheme.textPrimary)
-                            .lineLimit(1)
+                        VStack(alignment: .leading, spacing: Space.s2) {
+                            Text(thread.name)
+                                .font(.bugeye(.mono))
+                                .foregroundColor(thread.isMain ? BugeyeTheme.accentText : BugeyeTheme.textPrimary)
+                                .lineLimit(1)
+                            Text(thread.state).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                        }
                         Spacer()
-                        Text(thread.state)
-                            .font(.bugeye(.caption2))
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                        Text(String(format: "%5.1f%%", thread.cpuPercent))
-                            .font(.bugeye(.caption, .semibold).monospacedDigit())
-                            .foregroundColor(thread.cpuPercent > 50 ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
-                            .frame(width: 56, alignment: .trailing)
+                        Text(String(format: "%.1f%%", thread.cpuPercent))
+                            .font(.bugeye(.bodyStrong).monospacedDigit())
+                            .foregroundColor(thread.cpuPercent > 50 ? BugeyeTheme.warningText : BugeyeTheme.textPrimary)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, Space.s4)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
             if monitor.threads.isEmpty {
-                Text("Sampling…").font(.bugeye(.caption)).foregroundColor(BugeyeTheme.textSecondary)
+                Text("Sampling…").font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
             }
         }
         .bugeyeCard()
@@ -135,27 +135,27 @@ struct PerfView: View {
     }
 
     private var profilerSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle("Profiler")
+        VStack(alignment: .leading, spacing: Space.s8) {
+            SectionHeader("Profiler")
             Text(
                 "Samples a thread's stack 100× a second and ranks the functions it spent time in. Start it, then do the slow thing in the app."
             )
-            .font(.bugeye(.caption))
+            .font(.bugeye(.supporting))
             .foregroundColor(BugeyeTheme.textSecondary)
-            HStack(spacing: 16) {
-                Button(profiler.isRunning ? "Profiling… \(Int(profiler.progress * 100))%" : "Profile main thread (5 s)")
-                {
+            HStack(spacing: Space.s12) {
+                BugeyeButton(
+                    title: profiler.isRunning
+                        ? "Profiling… \(Int(profiler.progress * 100))%" : "Profile main thread (5 s)",
+                    small: true, identifier: "bugeye.performance.profileMain"
+                ) {
                     profiler.profile(threadId: MachStats.mainThreadId, name: "main")
                     showingProfile = true
                 }
                 .disabled(profiler.isRunning)
-                .accessibilityIdentifier("bugeye.performance.profileMain")
                 if profiler.result != nil {
-                    Button("Last result") { showingProfile = true }
+                    BugeyeButton(title: "Last result", kind: .ghost, small: true) { showingProfile = true }
                 }
             }
-            .font(.bugeye(.footnote, .semibold))
-            .foregroundColor(BugeyeTheme.accent)
         }
         .bugeyeCard()
     }
@@ -165,12 +165,12 @@ struct PerfView: View {
         let short = freezes.filter(PerfAttention.isShortFreeze)
         let serious = freezes.filter { !PerfAttention.isShortFreeze($0) }
         return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Freezes (\(serious.count))")
+            SectionHeader("Freezes (\(serious.count))")
             Text("700 ms or more raises the badge. The top frame is what blocked the main thread.")
-                .font(.bugeye(.caption))
+                .font(.bugeye(.supporting))
                 .foregroundColor(BugeyeTheme.textSecondary)
             if serious.isEmpty {
-                Text("No freezes of 700 ms or more.").font(.bugeye(.footnote)).foregroundColor(BugeyeTheme.success)
+                Text("No freezes of 700 ms or more.").font(.bugeye(.body)).foregroundColor(BugeyeTheme.successText)
             }
             ForEach(serious.prefix(8)) { record in
                 recordRow(record, detail: record.details["duration-ms"].map { "\($0) ms" })
@@ -184,7 +184,7 @@ struct PerfView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(shortFreezesOpen ? "Hide" : "Show")
                     }
-                    .font(.bugeye(.footnote, .semibold))
+                    .font(.bugeye(.bodyStrong))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
@@ -203,9 +203,9 @@ struct PerfView: View {
     private var crashesSection: some View {
         let crashes = exceptions.records.filter { [.uncaught, .crash, .abnormalExit].contains($0.kind) }
         return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Crashes & kills (\(crashes.count))")
+            SectionHeader("Crashes & kills (\(crashes.count))")
             Text(previousSessionText)
-                .font(.bugeye(.footnote))
+                .font(.bugeye(.body))
                 .foregroundColor(previousSessionColor)
             ForEach(crashes.prefix(8)) { record in
                 recordRow(record, detail: nil)
@@ -229,12 +229,12 @@ struct PerfView: View {
             pairs.append(("Last warning", ExitWatch.dateFormatter.string(from: last)))
         }
         return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Memory")
+            SectionHeader("Memory")
             KeyValueList(pairs: pairs)
             Text(
                 "This is the footprint iOS counts against the app's limit. Running out of headroom ends in a silent kill — it shows up above as \"Died in the foreground\" on the next launch."
             )
-            .font(.bugeye(.caption))
+            .font(.bugeye(.supporting))
             .foregroundColor(BugeyeTheme.textSecondary)
         }
         .bugeyeCard()
@@ -244,25 +244,20 @@ struct PerfView: View {
         Button {
             openRecord = record
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(record.kind.rawValue)
-                        .font(.bugeye(.caption2, .bold))
-                        .foregroundColor(BugeyeTheme.outcomeColor(record.kind))
-                    Text(record.type)
-                        .font(.bugeye(.caption, .medium))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                        .lineLimit(1)
-                    Spacer()
-                    if let detail {
-                        Text(detail).font(.bugeye(.caption2).monospacedDigit()).foregroundColor(BugeyeTheme.burst)
-                    }
+            HStack(spacing: Space.s12) {
+                IconTile(symbol: record.kind.symbol, tone: record.kind.tone, radius: Radius.tile)
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    Text(record.type).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
+                    Text(ExitWatch.dateFormatter.string(from: record.timestamp)).font(.bugeye(.supporting))
+                        .foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
                 }
-                Text(ExitWatch.dateFormatter.string(from: record.timestamp))
-                    .font(.bugeye(.caption2))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                Spacer()
+                if let detail {
+                    Text(detail).font(.bugeye(.supportingStrong).monospacedDigit()).foregroundColor(
+                        BugeyeTheme.warningText)
+                }
             }
-            .padding(.vertical, 3)
+            .padding(.vertical, Space.s4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -282,8 +277,8 @@ struct PerfView: View {
 
     private var previousSessionColor: Color {
         switch session.previous {
-        case .crashed, .killed: return BugeyeTheme.error
-        case .clean: return BugeyeTheme.success
+        case .crashed, .killed: return BugeyeTheme.dangerText
+        case .clean: return BugeyeTheme.successText
         default: return BugeyeTheme.textSecondary
         }
     }
@@ -333,41 +328,36 @@ private struct GaugesSection: View {
             .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text("Thermal: \(Self.thermalText(thermal))")
-                    .font(.bugeye(.caption2, .semibold))
+                    .font(.bugeye(.supportingStrong))
                     .foregroundColor(
-                        thermal == .serious || thermal == .critical ? BugeyeTheme.error : BugeyeTheme.textSecondary)
+                        thermal == .serious || thermal == .critical ? BugeyeTheme.dangerText : BugeyeTheme.textSecondary
+                    )
                 Spacer()
-                Text("last 2 min").font(.bugeye(.caption2)).foregroundColor(BugeyeTheme.textSecondary)
+                Text("last 2 min").font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
             }
             Sparkline(
-                label: "CPU %", values: history.map(\.cpu), color: BugeyeTheme.accent, zeroBased: true, minSpan: 10
+                label: "CPU %", values: history.map(\.cpu), color: BugeyeTheme.accentText, zeroBased: true, minSpan: 10
             )
             .equatable()
-            Sparkline(label: "Memory MB", values: history.map(\.footprintMB), color: BugeyeTheme.success, minSpan: 20)
-                .equatable()
+            Sparkline(
+                label: "Memory MB", values: history.map(\.footprintMB), color: BugeyeTheme.successText, minSpan: 20
+            )
+            .equatable()
         }
         .bugeyeCard()
     }
 
     private func gauge(_ title: String, _ value: String, _ caption: String, warn: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title.uppercased())
-                .font(.bugeye(.caption2, .semibold))
-                .foregroundColor(BugeyeTheme.textSecondary)
-            Text(value)
-                .font(.bugeye(.title3, .bold).monospacedDigit())
-                .foregroundColor(warn ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(caption)
-                .font(.bugeye(.caption2))
-                .foregroundColor(BugeyeTheme.textSecondary)
-                .lineLimit(2)
+        VStack(alignment: .leading, spacing: Space.s2) {
+            Text(value).font(.bugeye(.sectionTitle).monospacedDigit())
+                .foregroundColor(warn ? BugeyeTheme.warningText : BugeyeTheme.textPrimary)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.bugeye(.supportingStrong)).foregroundColor(BugeyeTheme.textSecondary)
+            Text(caption).font(.bugeye(.caption)).foregroundColor(BugeyeTheme.textSecondary).lineLimit(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(10)
-        .background(BugeyeTheme.surfaceRaised)
-        .cornerRadius(10)
+        .padding(Space.s12)
+        .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
     }
 
     static func thermalText(_ state: ProcessInfo.ThermalState) -> String {
@@ -393,10 +383,10 @@ struct Sparkline: View, Equatable {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(label).font(.bugeye(.caption2)).foregroundColor(BugeyeTheme.textSecondary)
+                Text(label).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
                 Text(String(format: "max %.0f", values.max() ?? 0))
-                    .font(.bugeye(.caption2).monospacedDigit())
+                    .font(.bugeye(.supporting).monospacedDigit())
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             // One canvas, one path: the chart redraws without rebuilding a view per point.
@@ -418,8 +408,8 @@ struct Sparkline: View, Equatable {
                 context.stroke(path, with: .color(color), lineWidth: 1.5)
             }
             .frame(height: Self.height)
-            .background(BugeyeTheme.surfaceRaised.opacity(0.4))
-            .cornerRadius(4)
+            .background(BugeyeTheme.subtle.opacity(0.4))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
         }
     }
 }

@@ -4,58 +4,46 @@ struct FlagsView: View {
     @ObservedObject private var board = FlagBoard.shared
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ReadOnlyNotice(reason: board.readOnlyReason)
+        ScreenScroll {
+            ReadOnlyNotice(reason: board.readOnlyReason)
+            if board.flags.isEmpty {
+                EmptyState(
+                    systemImage: "flag", title: "No flags registered",
+                    message: "Register flags with Bugeye.registerFlags(_:) and they appear here.")
+            } else {
                 Text("Switch flags on for this device. Values are saved across restarts.")
-                    .font(.bugeye(.footnote))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                if board.flags.isEmpty {
-                    EmptyState(
-                        systemImage: "flag",
-                        title: "No flags registered",
-                        message: "Register flags with Bugeye.registerFlags(_:) and they appear here.")
-                }
+                    .font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
                 ForEach(board.flags) { flag in
                     flagCard(flag)
                 }
-                if !board.flags.isEmpty {
-                    Button("Reset all to defaults") { board.reset() }
-                        .font(.bugeye(.footnote, .semibold))
-                        .foregroundColor(BugeyeTheme.accent)
-                }
+                BugeyeButton(title: "Reset all to defaults", kind: .outline, small: true) { board.reset() }
+                    .frame(maxWidth: .infinity)
             }
-            .padding(16)
         }
-        .bugeyeScreen(title: "Flags")
+        .bugeyeScreen(
+            title: "Flags",
+            subtitle:
+                "\(board.flags.filter { board.isEnabled($0.key) }.count) of \(counted(board.flags.count, "flag")) on")
     }
 
     private func flagCard(_ flag: Flag) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s6) {
             Toggle(
                 isOn: Binding(
                     get: { board.isEnabled(flag.key) },
                     set: { board.set(flag.key, enabled: $0) })
             ) {
-                Text(flag.title)
-                    .font(.bugeye(.subheadline, .semibold))
-                    .foregroundColor(BugeyeTheme.textPrimary)
+                Text(flag.title).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)
             }
-            .tint(BugeyeTheme.accent)
+            .toggleStyle(BugeyeToggleStyle())
             if !flag.summary.isEmpty {
-                Text(flag.summary)
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                Text(flag.summary).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
             }
             if let note = flag.appliesWhen {
-                Text(note)
-                    .font(.bugeye(.caption2))
-                    .foregroundColor(BugeyeTheme.warning)
+                Text(note).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.warningText)
             }
         }
-        .padding(16)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(12)
+        .bugeyeCard()
         .accessibilityIdentifier("bugeye.flag.\(flag.key)")
     }
 }

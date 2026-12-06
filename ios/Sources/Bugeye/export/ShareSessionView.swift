@@ -32,90 +32,84 @@ struct ShareSessionView: View {
     private var hasScreenshot: Bool { OverlayPresenter.shared.appScreenshot != nil }
 
     var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScreenScroll {
                     Text(
                         "Bundles network calls, events, crashes, WebView history, launch stats, flags and mock rules into one .bugeye file."
                     )
-                    .font(.bugeye(.footnote))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
                     Text("Crash messages and stack traces are the app’s own text and are not masked.")
-                        .font(.bugeye(.caption))
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                        .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
                         .accessibilityIdentifier("bugeye.share.crashNote")
 
-                    SectionTitle("Note")
-                    TextField("", text: $note)
-                        .placeholder(shown: note.isEmpty, text: "What were you doing? (optional)")
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                        .tint(BugeyeTheme.accent)
-                        .padding(10)
-                        .background(BugeyeTheme.surface)
-                        .cornerRadius(10)
-                        .accessibilityIdentifier("bugeye.share.note")
-
-                    Toggle(
-                        "Attach screenshot",
-                        isOn: Binding(get: { attachScreenshot && hasScreenshot }, set: { attachScreenshot = $0 })
-                    )
-                    .tint(BugeyeTheme.accent)
-                    .disabled(!hasScreenshot)
-                    .accessibilityIdentifier("bugeye.share.screenshot")
-                    Text(
-                        hasScreenshot
-                            ? "Shows the screen as it was. Not masked."
-                            : "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
-                    )
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                    .accessibilityIdentifier("bugeye.share.screenshotNote")
-
-                    Toggle("Include secrets", isOn: $includeSecrets)
-                        .tint(BugeyeTheme.accent)
+                    VStack(alignment: .leading, spacing: Space.s16) {
+                        FieldGroup(label: "Note", accessory: { EmptyView() }) {
+                            TextField("", text: $note)
+                                .placeholder(shown: note.isEmpty, text: "What were you doing? (optional)")
+                                .font(.bugeye(.search)).foregroundColor(BugeyeTheme.textPrimary)
+                                .tint(BugeyeTheme.accentText)
+                                .padding(.horizontal, Space.s16).frame(minHeight: 44)
+                                .background(BugeyeTheme.canvas, in: Capsule())
+                                .overlay(Capsule().stroke(BugeyeTheme.border, lineWidth: 1))
+                                .accessibilityIdentifier("bugeye.share.note")
+                        }
+                        VStack(alignment: .leading, spacing: Space.s4) {
+                            Toggle(
+                                isOn: Binding(
+                                    get: { attachScreenshot && hasScreenshot }, set: { attachScreenshot = $0 })
+                            ) {
+                                Text("Attach screenshot").font(.bugeye(.bodyStrong))
+                                    .foregroundColor(BugeyeTheme.textPrimary)
+                            }
+                            .toggleStyle(BugeyeToggleStyle())
+                            .disabled(!hasScreenshot)
+                            .accessibilityIdentifier("bugeye.share.screenshot")
+                            Text(
+                                hasScreenshot
+                                    ? "Shows the screen as it was. Not masked."
+                                    : "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
+                            )
+                            .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                            .accessibilityIdentifier("bugeye.share.screenshotNote")
+                        }
+                        Toggle(isOn: $includeSecrets) {
+                            Text("Include secrets").font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)
+                        }
+                        .toggleStyle(BugeyeToggleStyle())
                         .accessibilityIdentifier("bugeye.share.secrets")
+                    }
+                    .bugeyeCard()
+
                     if includeSecrets {
-                        Banner(
-                            text:
+                        Callout(
+                            symbol: "exclamationmark.triangle", tone: .danger, title: "Secrets are not hidden",
+                            message:
                                 "Tokens, cookies and passwords are NOT hidden in this file. Share it only with people who may see them."
                         )
                     }
 
                     if let errorText {
-                        Banner(text: errorText, color: BugeyeTheme.error)
+                        Callout(symbol: "exclamationmark.circle", tone: .danger, title: errorText)
                     }
-
-                    Button(action: share) {
-                        Text(isWorking ? "Preparing…" : "Share")
-                            .font(.bugeye(.subheadline, .semibold))
-                            .foregroundColor(BugeyeTheme.onAccent)
-                            .frame(maxWidth: .infinity)
-                            .padding(12)
-                            .background(BugeyeTheme.accent)
-                            .cornerRadius(10)
-                    }
-                    .disabled(isWorking)
-                    .accessibilityIdentifier("bugeye.share.go")
                 }
-                .padding(16)
+                FooterBar {
+                    BugeyeButton(
+                        title: isWorking ? "Preparing…" : "Share", symbol: "square.and.arrow.up",
+                        identifier: "bugeye.share.go", action: share
+                    )
+                    .disabled(isWorking)
+                }
             }
-            .background(BugeyeTheme.background.ignoresSafeArea())
-            .navigationTitle("Share session")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel") {
-                        job?.cancel()
-                        onDone()
-                    }
-                    .foregroundColor(BugeyeTheme.accent)
+            .bugeyeScreen(title: "Share session", back: false) {
+                BarButton(symbol: "xmark", label: "Cancel") {
+                    job?.cancel()
+                    onDone()
                 }
             }
         }
-        .navigationViewStyle(.stack)
         .onDisappear { job?.cancel() }
-        .preferredColorScheme(.dark)
-        .accentColor(BugeyeTheme.accent)
+        .tint(BugeyeTheme.accentText)
     }
 
     private func share() {

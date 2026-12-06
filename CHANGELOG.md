@@ -34,6 +34,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- iOS: the tools follow a new design system. They are light by default and follow the host app's light or dark appearance, with Onest type, a top bar on every screen, and the accent kept for fills.
+- iOS: the home screen shows an info card for the host app, four large tiles and the other tools as small squares. After 20 opens, the four most-opened tools take the tiles; they re-rank only when the tools open, and a tool must beat the fourth by 20 %.
+- iOS: the network list groups calls by minute, shows the status code as a tile, filters by Failed, Slow and Mocked, and turns the search icon into a field. Export HAR, Repeats and Clear moved into the top-bar menu, and swipe-to-mock moved to the call's long-press menu.
+- iOS: a call opens on its response, with a header card, Duration, Size and Time (tap one for the exact value), and one "Mock this call" button. Copy cURL, Copy URL, Copy response and Share call are in the share menu.
 - The fallback accent is now cyan `#22D3EE` (was teal `#2DD4BF`), on both platforms and in the spec.
 - iOS and Android now share one redaction rule, so secrets are masked the same way in copies and exports.
 - Masking never fails open: one linear scanner on both platforms, strict JSON detection, and JSON is masked whatever its content type, including text inside binary bodies in exports.

@@ -24,33 +24,29 @@ struct LiveEventsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: Space.s8) {
             if store.sdks.count > 1 {
-                SwiftUI.Picker("SDK", selection: Binding(get: { currentSdk }, set: { sdk = $0 })) {
-                    ForEach(store.sdks, id: \.self) { name in
-                        Text("\(name) (\(store.records(for: name).count))").tag(name)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .onChange(of: sdk) { _ in frozen = nil }
+                FilterChips(
+                    items: store.sdks.map { .init(value: $0, title: $0, count: store.records(for: $0).count) },
+                    selection: Binding(
+                        get: { currentSdk },
+                        set: {
+                            sdk = $0; frozen = nil
+                        }))
             }
-
             statusBar
-            SearchField(text: $query, placeholder: "Search event or property")
+            SearchField(text: $query, placeholder: "Search event or property").padding(.horizontal, Space.gutter)
 
             if frozen != nil, arrivedWhilePaused > 0 {
                 Button {
                     frozen = nil
                 } label: {
-                    Banner(
-                        text: "\(counted(arrivedWhilePaused, "new event")) — tap to resume",
-                        color: BugeyeTheme.accent)
+                    Callout(
+                        symbol: "arrow.clockwise", tone: .accent, title: "\(counted(arrivedWhilePaused, "new event"))",
+                        message: "Tap to resume")
                 }
                 .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
+                .padding(.horizontal, Space.gutter)
             }
 
             if shown.isEmpty {
@@ -61,26 +57,24 @@ struct LiveEventsView: View {
                         ? "Events logged with another source than app land here the moment they are queued."
                         : "Nothing matches “\(query)”.")
             } else {
-                List {
-                    ForEach(shown) { record in
-                        Button {
-                            selected = record
-                        } label: {
-                            LiveEventRow(record: record)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
+                ScrollView {
+                    ListCard {
+                        DividedRows(data: shown, inset: Space.s16) { record in
+                            Button {
+                                selected = record
+                            } label: {
+                                LiveEventRow(record: record).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("bugeye.live.event")
                         }
-                        .buttonStyle(.plain)
-                        .listRowBackground(BugeyeTheme.background)
-                        .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
-                        .accessibilityIdentifier("bugeye.live.event")
                     }
+                    .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
                 }
-                .listStyle(.plain)
                 .dismissesKeyboardOnScroll()
             }
         }
-        .bugeyeScreen(title: "Live events")
+        .bugeyeScreen(title: "Live events", subtitle: counted(live.count, "event"))
         .alert("Clear \(currentSdk) events?", isPresented: $confirmingClear) {
             Button("Clear", role: .destructive) {
                 store.clear(currentSdk)
@@ -100,16 +94,16 @@ struct LiveEventsView: View {
     }
 
     private var statusBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s8) {
             LiveDot(isLive: frozen == nil)
             Text(frozen == nil ? "Live" : "Paused")
-                .font(.bugeye(.caption, .semibold))
-                .foregroundColor(frozen == nil ? BugeyeTheme.success : BugeyeTheme.warning)
+                .font(.bugeye(.supportingStrong))
+                .foregroundColor(frozen == nil ? BugeyeTheme.successText : BugeyeTheme.warningText)
             // Re-evaluated every second so the rate stays current with no new events.
             TimelineView(.periodic(from: Date(), by: 1)) { context in
                 let lastMinute = live.filter { context.date.timeIntervalSince($0.timestamp) <= 60 }.count
                 Text("· \(lastMinute)/min")
-                    .font(.bugeye(.caption).monospacedDigit())
+                    .font(.bugeye(.supporting).monospacedDigit())
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
@@ -117,23 +111,19 @@ struct LiveEventsView: View {
             }
             Spacer()
             if live.contains(where: { $0.isAutomatic }) {
-                Button(showAutomatic ? "Hide SDK" : "Show SDK") { showAutomatic.toggle() }
-                    .font(.bugeye(.caption, .semibold))
-                    .foregroundColor(BugeyeTheme.accent)
+                BugeyeButton(title: showAutomatic ? "Hide SDK" : "Show SDK", kind: .ghost, small: true) {
+                    showAutomatic.toggle()
+                }
             }
-            Button(frozen == nil ? "Pause" : "Resume") {
+            BugeyeButton(
+                title: frozen == nil ? "Pause" : "Resume", kind: .ghost, small: true, identifier: "bugeye.live.pause"
+            ) {
                 frozen = frozen == nil ? live : nil
             }
-            .font(.bugeye(.caption, .semibold))
-            .foregroundColor(BugeyeTheme.accent)
-            .accessibilityIdentifier("bugeye.live.pause")
-            Button("Clear") { confirmingClear = true }
-                .font(.bugeye(.caption, .semibold))
-                .foregroundColor(live.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
+            BugeyeButton(title: "Clear", kind: .ghost, small: true) { confirmingClear = true }
                 .disabled(live.isEmpty)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, Space.gutter)
     }
 }
 
@@ -164,26 +154,20 @@ struct LiveEventRow: View {
     }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(record.name)
-                    .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(BugeyeTheme.textPrimary)
-                    .lineLimit(1)
-                if record.isAutomatic {
-                    Text("SDK")
-                        .font(.bugeye(.caption2, .bold))
-                        .foregroundColor(BugeyeTheme.burst)
-                }
+        HStack(spacing: Space.s8) {
+            VStack(alignment: .leading, spacing: Space.s2) {
+                Text(record.name).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
+                Text(
+                    "\(Self.timeFormatter.string(from: record.timestamp)) · \(counted(record.properties.count, "prop"))"
+                )
+                .font(.bugeye(.supporting)).monospacedDigit().foregroundColor(BugeyeTheme.textSecondary)
             }
-            HStack(spacing: 6) {
-                Text(Self.timeFormatter.string(from: record.timestamp))
-                Text("· \(counted(record.properties.count, "prop"))")
-            }
-            .font(.bugeye(.caption2).monospacedDigit())
-            .foregroundColor(BugeyeTheme.textSecondary)
+            Spacer(minLength: Space.s4)
+            if record.isAutomatic { Tag(text: "SDK", kind: .neutral) }
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, Space.s16).padding(.vertical, Space.s10).frame(minHeight: 58)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -194,46 +178,35 @@ struct LiveEventDetailView: View {
     private var event: EventEntry { record }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(event.name)
-                        .font(.bugeye(.headline))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                        .textSelection(.enabled)
-                    Text(
-                        "\(event.source)\(event.isAutomatic ? " · fired by the SDK" : "") · \(EventEntry.formatter.string(from: event.timestamp))"
-                    )
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                }
-
-                Button {
-                    UIPasteboard.general.string = record.json
-                    withAnimation { toast = "Event JSON copied" }
-                } label: {
-                    Label("Copy JSON", systemImage: "doc.on.doc")
-                        .font(.bugeye(.footnote, .semibold))
-                        .foregroundColor(BugeyeTheme.accent)
-                }
-
-                SectionTitle("Properties (\(event.properties.count))")
-                if event.properties.isEmpty {
-                    Text("None")
-                        .font(.bugeye(.footnote))
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                } else {
-                    TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
-                }
-
-                if !event.meta.isEmpty {
-                    SectionTitle("Meta (\(event.meta.count))")
-                    TypedValueList(pairs: event.meta.sorted { $0.key < $1.key })
-                }
+        ScreenScroll {
+            InfoCard(
+                rows: [
+                    InfoItem(label: "Name", value: event.name, mono: true),
+                    InfoItem(label: "Source", value: event.source + (event.isAutomatic ? " · fired by the SDK" : "")),
+                    InfoItem(label: "Time", value: EventEntry.formatter.string(from: event.timestamp))
+                ]
+            ) {
+                UIPasteboard.general.string = $0; toast = "Copied"
             }
-            .padding(16)
+
+            BugeyeButton(title: "Copy JSON", symbol: "doc.on.doc", kind: .outline, small: true) {
+                UIPasteboard.general.string = record.json
+                toast = "Event JSON copied"
+            }
+
+            SectionHeader(title: "Properties") { Text("\(event.properties.count)").monospacedDigit() }
+            if event.properties.isEmpty {
+                Text("None").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
+            } else {
+                TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
+            }
+
+            if !event.meta.isEmpty {
+                SectionHeader(title: "Meta") { Text("\(event.meta.count)").monospacedDigit() }
+                TypedValueList(pairs: event.meta.sorted { $0.key < $1.key })
+            }
         }
-        .bugeyeScreen(title: event.source)
+        .bugeyeScreen(title: event.name, subtitle: event.source)
         .bugeyeToast($toast)
     }
 }

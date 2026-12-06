@@ -22,7 +22,7 @@ struct ConnectivityView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.s16) {
                 targetSection
                 controls
                 if stale { staleNote }
@@ -30,7 +30,7 @@ struct ConnectivityView: View {
                 if !runner.environment.isEmpty { environmentCard }
                 if runner.attempts.isEmpty && !runner.isRunning {
                     Text("Run a test to see how this device reaches the host.")
-                        .font(.bugeye(.footnote))
+                        .font(.bugeye(.body))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
                 if !runner.attempts.isEmpty {
@@ -38,9 +38,11 @@ struct ConnectivityView: View {
                     attemptsList
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
         }
-        .background(BugeyeTheme.background)
+        .bugeyeScreen(title: "Connectivity", subtitle: "TLS probes") {
+            reportRow
+        }
     }
 
     private var targetSection: some View {
@@ -53,8 +55,8 @@ struct ConnectivityView: View {
                     }
                 } label: {
                     Label(selection == Self.customTag ? "Custom" : "Host list", systemImage: "list.bullet")
-                        .font(.bugeye(.footnote, .semibold))
-                        .foregroundColor(BugeyeTheme.accent)
+                        .font(.bugeye(.labelSmall))
+                        .foregroundColor(BugeyeTheme.accentText)
                 }
                 .disabled(runner.isRunning)
             }
@@ -62,66 +64,41 @@ struct ConnectivityView: View {
                 TextField("", text: $customTarget)
                     .placeholder(shown: customTarget.isEmpty, text: "Paste a URL or a host")
                     .foregroundColor(BugeyeTheme.textPrimary)
-                    .tint(BugeyeTheme.accent)
+                    .tint(BugeyeTheme.accentText)
                     .autocapitalization(.none)
                     .disableAutocorrection(true)
                     .keyboardType(.URL)
-                    .padding(10)
-                    .background(BugeyeTheme.surface)
-                    .cornerRadius(10)
+                    .font(.bugeye(.mono))
+                    .padding(.horizontal, Space.s16).frame(minHeight: 44)
+                    .background(BugeyeTheme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(BugeyeTheme.border, lineWidth: 1))
             }
             Text(targetHost ?? "No valid host")
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundColor(targetHost == nil ? .red : BugeyeTheme.textSecondary)
+                .font(.bugeye(.mono))
+                .foregroundColor(targetHost == nil ? BugeyeTheme.dangerText : BugeyeTheme.textSecondary)
                 .lineLimit(2)
         }
     }
 
-    private var controls: some View {
-        // Labels never break mid-word: they stay on one line and the row stacks when there is no room.
-        Group {
-            if dynamicTypeSize >= .xxLarge {
-                VStack(alignment: .leading, spacing: 10) {
-                    runRow
-                    reportRow
-                }
-            } else {
-                HStack(spacing: 10) {
-                    runRow
-                    Spacer(minLength: 0)
-                    reportRow
-                }
-            }
-        }
-        .foregroundColor(BugeyeTheme.textPrimary)
-    }
+    private var controls: some View { runRow }
 
     private var runRow: some View {
-        HStack(spacing: 10) {
-            SwiftUI.Picker("Attempts", selection: $attemptsPerProbe) {
-                Text("5").tag(5)
-                Text("10").tag(10)
-                Text("20").tag(20)
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 130)
+        HStack(spacing: Space.s10) {
+            Pills(
+                items: [.init(value: 5, title: "5"), .init(value: 10, title: "10"), .init(value: 20, title: "20")],
+                selection: $attemptsPerProbe, fill: false
+            )
             .disabled(runner.isRunning)
+            .fixedSize()
 
             if runner.isRunning {
-                Button("Cancel") { runner.cancel() }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .lineLimit(1)
-                    .fixedSize()
+                BugeyeButton(title: "Cancel", kind: .outline, small: true) { runner.cancel() }.fixedSize()
             } else {
-                Button("Run") {
+                BugeyeButton(title: "Run", symbol: "play.fill", small: true, identifier: "bugeye.connectivity.run") {
                     guard let host = targetHost else { return }
                     copied = false
                     Task { await runner.run(host: host, attemptsPerProbe: attemptsPerProbe) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(BugeyeTheme.accent)
-                .lineLimit(1)
                 .fixedSize()
                 .disabled(targetHost == nil)
             }
@@ -129,23 +106,16 @@ struct ConnectivityView: View {
     }
 
     private var reportRow: some View {
-        HStack(spacing: 10) {
-            Button(action: copyReport) {
-                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+        HStack(spacing: Space.s8) {
+            BarButton(
+                symbol: copied ? "checkmark" : "doc.on.doc", label: copied ? "Copied" : "Copy report",
+                action: copyReport
+            )
+            .disabled(!canShare).opacity(canShare ? 1 : 0.4)
+            BarButton(symbol: "square.and.arrow.up", label: "Share report") {
+                OverlayPresenter.shared.share(text: runner.report())
             }
-            .buttonStyle(.bordered)
-            .lineLimit(1)
-            .fixedSize()
-            .disabled(!canShare)
-            .opacity(canShare ? 1 : 0.4)
-
-            Button(action: { OverlayPresenter.shared.share(text: runner.report()) }) {
-                Image(systemName: "square.and.arrow.up")
-            }
-            .buttonStyle(.bordered)
-            .fixedSize()
-            .disabled(!canShare)
-            .opacity(canShare ? 1 : 0.4)
+            .disabled(!canShare).opacity(canShare ? 1 : 0.4)
         }
     }
 
@@ -156,17 +126,17 @@ struct ConnectivityView: View {
 
     private var staleNote: some View {
         Text("These results are for \(runner.host). Run again for \(targetHost ?? "the new host").")
-            .font(.bugeye(.caption))
-            .foregroundColor(BugeyeTheme.burst)
+            .font(.bugeye(.supporting))
+            .foregroundColor(BugeyeTheme.warningText)
     }
 
     private var statusRow: some View {
         HStack(spacing: 8) {
             if runner.isRunning {
-                ProgressView().tint(BugeyeTheme.accent)
+                ProgressView().tint(BugeyeTheme.accentText)
             }
             Text(stale ? "Last run: \(runner.host), \(runner.status)" : runner.status)
-                .font(.bugeye(.footnote))
+                .font(.bugeye(.body))
                 .foregroundColor(BugeyeTheme.textSecondary)
         }
     }
@@ -175,11 +145,11 @@ struct ConnectivityView: View {
         card {
             ForEach(runner.environment, id: \.self) { line in
                 Text(line)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.bugeye(.mono))
                     .foregroundColor(BugeyeTheme.textPrimary)
             }
             Text("Resolved IPs (\(runner.resolvedIPs.count)): \(runner.resolvedIPs.joined(separator: ", "))")
-                .font(.system(size: 12, design: .monospaced))
+                .font(.bugeye(.mono))
                 .foregroundColor(BugeyeTheme.textSecondary)
         }
     }
@@ -187,7 +157,7 @@ struct ConnectivityView: View {
     private var summaryCard: some View {
         card {
             Text("Summary")
-                .font(.bugeye(.footnote, .semibold))
+                .font(.bugeye(.bodyStrong))
                 .foregroundColor(BugeyeTheme.textPrimary)
             ForEach(runner.tallyByKind()) { tally in
                 tallyRow(tally.id, tally)
@@ -195,7 +165,7 @@ struct ConnectivityView: View {
             let appIPs = runner.tallyByIP(kind: .realPath)
             if !appIPs.isEmpty {
                 Text("URLSession path — by IP it landed on")
-                    .font(.bugeye(.caption))
+                    .font(.bugeye(.supporting))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(appIPs) { tallyRow($0.id, $0) }
@@ -203,7 +173,7 @@ struct ConnectivityView: View {
             let appIPs12 = runner.tallyByIP(kind: .realPathTLS12)
             if !appIPs12.isEmpty {
                 Text("URLSession path, TLS 1.2 cap — by IP it landed on")
-                    .font(.bugeye(.caption))
+                    .font(.bugeye(.supporting))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(appIPs12) { tallyRow($0.id, $0) }
@@ -211,43 +181,55 @@ struct ConnectivityView: View {
             let byBlock = runner.perPrefixComparison()
             if byBlock.count > 1 {
                 Text("Direct dial — by address block")
-                    .font(.bugeye(.caption))
+                    .font(.bugeye(.supporting))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(byBlock) { row in
                     HStack {
                         Text(row.id)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.bugeye(.mono))
                             .foregroundColor(BugeyeTheme.textPrimary)
                         Spacer()
                         Text("1.3 " + row.tls13.text)
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundColor(row.tls13.allGood ? .green : (row.tls13.ok == 0 ? .red : .orange))
+                            .font(.bugeye(.mono, .semibold))
+                            .foregroundColor(
+                                row.tls13.allGood
+                                    ? BugeyeTheme.successText
+                                    : (row.tls13.ok == 0 ? BugeyeTheme.dangerText : BugeyeTheme.warningText))
                         Text("1.2 " + row.tls12.text)
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundColor(row.tls12.allGood ? .green : (row.tls12.ok == 0 ? .red : .orange))
+                            .font(.bugeye(.mono, .semibold))
+                            .foregroundColor(
+                                row.tls12.allGood
+                                    ? BugeyeTheme.successText
+                                    : (row.tls12.ok == 0 ? BugeyeTheme.dangerText : BugeyeTheme.warningText))
                     }
                 }
             }
             let comparison = runner.perIPComparison()
             if !comparison.isEmpty {
                 Text("Direct dial — same IP, TLS 1.3 vs TLS 1.2")
-                    .font(.bugeye(.caption))
+                    .font(.bugeye(.supporting))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(comparison) { row in
                     HStack {
                         Text(row.id)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.bugeye(.mono))
                             .foregroundColor(BugeyeTheme.textPrimary)
                             .lineLimit(1)
                         Spacer()
                         Text("1.3 " + row.tls13.text)
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundColor(row.tls13.allGood ? .green : (row.tls13.ok == 0 ? .red : .orange))
+                            .font(.bugeye(.mono, .semibold))
+                            .foregroundColor(
+                                row.tls13.allGood
+                                    ? BugeyeTheme.successText
+                                    : (row.tls13.ok == 0 ? BugeyeTheme.dangerText : BugeyeTheme.warningText))
                         Text("1.2 " + row.tls12.text)
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundColor(row.tls12.allGood ? .green : (row.tls12.ok == 0 ? .red : .orange))
+                            .font(.bugeye(.mono, .semibold))
+                            .foregroundColor(
+                                row.tls12.allGood
+                                    ? BugeyeTheme.successText
+                                    : (row.tls12.ok == 0 ? BugeyeTheme.dangerText : BugeyeTheme.warningText))
                     }
                 }
             }
@@ -257,20 +239,22 @@ struct ConnectivityView: View {
     private func tallyRow(_ label: String, _ tally: ConnectivityRunner.Tally) -> some View {
         HStack {
             Text(label)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.bugeye(.mono))
                 .foregroundColor(BugeyeTheme.textPrimary)
                 .lineLimit(1)
             Spacer()
             Text(tally.text)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundColor(tally.allGood ? .green : (tally.ok == 0 ? .red : .orange))
+                .font(.bugeye(.mono, .semibold))
+                .foregroundColor(
+                    tally.allGood
+                        ? BugeyeTheme.successText : (tally.ok == 0 ? BugeyeTheme.dangerText : BugeyeTheme.warningText))
         }
     }
 
     private var attemptsList: some View {
         card {
             Text("Attempts")
-                .font(.bugeye(.footnote, .semibold))
+                .font(.bugeye(.bodyStrong))
                 .foregroundColor(BugeyeTheme.textPrimary)
             ForEach(ProbeItem.items(runner.attempts)) { item in
                 switch item {
@@ -279,7 +263,7 @@ struct ConnectivityView: View {
                 case .failureGroup(_, _, let attempts):
                     failureGroupRow(item, attempts)
                 }
-                Divider().background(BugeyeTheme.surfaceRaised)
+                Divider().background(BugeyeTheme.subtle)
             }
         }
     }
@@ -290,7 +274,7 @@ struct ConnectivityView: View {
                 Text("#\(attempt.index)")
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Text(attempt.kind.short)
-                    .foregroundColor(BugeyeTheme.accent)
+                    .foregroundColor(BugeyeTheme.accentText)
                 Text(attempt.remoteIP ?? attempt.target)
                     .foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
@@ -298,16 +282,16 @@ struct ConnectivityView: View {
                 Text("\(attempt.ms)ms")
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Image(systemName: attempt.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                    .foregroundColor(attempt.ok ? .green : .red)
+                    .foregroundColor(attempt.ok ? BugeyeTheme.successText : BugeyeTheme.dangerText)
             }
-            .font(.system(size: 12, design: .monospaced))
+            .font(.bugeye(.mono))
             Text(showError ? (attempt.error ?? attempt.detail) : attempt.detail)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundColor(attempt.ok ? BugeyeTheme.textSecondary : .red)
+                .font(.bugeye(.mono))
+                .foregroundColor(attempt.ok ? BugeyeTheme.textSecondary : BugeyeTheme.dangerText)
                 .lineLimit(3)
             if showError, attempt.error != nil, !attempt.detail.isEmpty {
                 Text(attempt.detail)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.bugeye(.mono))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .lineLimit(2)
             }
@@ -322,11 +306,11 @@ struct ConnectivityView: View {
             } label: {
                 HStack {
                     Text(item.groupTitle)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundColor(.red)
+                        .font(.bugeye(.mono))
+                        .foregroundColor(BugeyeTheme.dangerText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: openGroups.contains(item.id) ? "chevron.up" : "chevron.down")
-                        .font(.bugeye(.caption))
+                        .font(.bugeye(.supporting))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
                 .padding(.vertical, 4)
@@ -340,11 +324,8 @@ struct ConnectivityView: View {
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) { content() }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .background(BugeyeTheme.surface)
-            .cornerRadius(10)
+        VStack(alignment: .leading, spacing: Space.s8) { content() }
+            .bugeyeCard(padding: Space.s12)
     }
 
     private func copyReport() {

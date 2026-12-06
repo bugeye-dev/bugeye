@@ -17,62 +17,57 @@ struct PayloadViewer: View {
     @State private var find = ""
     @State private var isPreparing = true
 
+    /// Small bodies are formatted at once, so they never flash a spinner.
+    init(title: String, state: PayloadState, contentType: String? = nil, onCopy: @escaping (String, String) -> Void) {
+        self.title = title
+        self.state = state
+        self.contentType = contentType
+        self.onCopy = onCopy
+        if case .captured(let text, _) = state, text.utf8.count <= Self.instantBytes {
+            let formatted = JsonColorizer.prettyPrintedIfJSON(text)
+            let prettyText = formatted ?? text
+            _raw = State(initialValue: text)
+            _pretty = State(initialValue: prettyText)
+            _isJSON = State(initialValue: formatted != nil)
+            _blocks = State(initialValue: [JsonColorizer.highlighted(Self.chunk(0, of: prettyText))])
+            _isPreparing = State(initialValue: false)
+        }
+    }
+
     private var shown: String { showRaw ? raw : pretty }
+
+    private static let instantBytes = 16_384
 
     private static let chunkSize = 8_192
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title.uppercased())
-                    .font(.bugeye(.caption2, .semibold))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+        VStack(alignment: .leading, spacing: Space.s12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.bugeye(.titleLarge)).foregroundColor(BugeyeTheme.textPrimary)
                 if case .captured(_, let bytes) = state {
-                    Text(HttpExchange.formatBytes(bytes))
-                        .font(.bugeye(.caption2))
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                    Text(HttpExchange.formatBytes(bytes)).font(.bugeye(.supporting))
+                        .foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
                 }
                 Spacer()
                 if state.capturedText != nil {
-                    Button(action: {
+                    BugeyeButton(title: "Copy", symbol: "doc.on.doc", kind: .ghost, small: true) {
                         onCopy(
                             Redactor.maskBody(
                                 shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
                             "Body copied — secrets masked")
-                    }) {
-                        Label("Copy", systemImage: "doc.on.doc")
-                            .font(.bugeye(.caption2, .semibold))
-                            .foregroundColor(BugeyeTheme.accent)
                     }
                 }
             }
             if isJSON { formatChoice }
             contentView
         }
+        .bugeyeCard()
     }
 
     private var formatChoice: some View {
-        HStack(spacing: 6) {
-            formatOption("Formatted", selected: !showRaw)
-            formatOption("Raw", selected: showRaw)
-        }
-    }
-
-    private func formatOption(_ title: String, selected: Bool) -> some View {
-        Button {
-            if !selected { toggleRaw() }
-        } label: {
-            Text(title)
-                .font(.bugeye(.caption2, .semibold))
-                .foregroundColor(selected ? BugeyeTheme.textPrimary : BugeyeTheme.accent)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(selected ? BugeyeTheme.surfaceRaised : Color.clear)
-                .cornerRadius(6)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        Pills(
+            items: [.init(value: false, title: "Formatted"), .init(value: true, title: "Raw")],
+            selection: Binding(get: { showRaw }, set: { if $0 != showRaw { toggleRaw() } }), fill: false)
     }
 
     @ViewBuilder
@@ -94,23 +89,15 @@ struct PayloadViewer: View {
     }
 
     private func binaryView(bytes: Int) -> some View {
-        HStack {
-            Text("Binary, \(bytes) bytes")
-                .font(.bugeye(.footnote))
-                .foregroundColor(BugeyeTheme.textSecondary)
-            Spacer()
+        VStack(alignment: .leading, spacing: Space.s12) {
+            Text("Binary, \(bytes) bytes").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
             if let data = state.binaryData {
-                Button(action: { shareRaw(data) }) {
-                    Label("Share bytes (not masked)", systemImage: "square.and.arrow.up")
-                        .font(.bugeye(.caption2, .semibold))
-                        .foregroundColor(BugeyeTheme.accent)
-                }
-                .accessibilityIdentifier("bugeye.payload.shareBinary")
+                BugeyeButton(
+                    title: "Share bytes (not masked)", symbol: "square.and.arrow.up", kind: .outline, small: true,
+                    identifier: "bugeye.payload.shareBinary"
+                ) { shareRaw(data) }
             }
         }
-        .padding(10)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(8)
     }
 
     private func shareRaw(_ data: Data) {
@@ -128,12 +115,8 @@ struct PayloadViewer: View {
 
     private func placeholderText(_ message: String) -> some View {
         Text(message)
-            .font(.bugeye(.footnote))
+            .font(.bugeye(.body))
             .foregroundColor(BugeyeTheme.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(BugeyeTheme.surface)
-            .cornerRadius(8)
     }
 
     private func capturedView(text: String) -> some View {
@@ -141,7 +124,7 @@ struct PayloadViewer: View {
             findField
             Group {
                 if isPreparing {
-                    ProgressView().tint(BugeyeTheme.accent)
+                    ProgressView().tint(BugeyeTheme.accentText)
                         .frame(maxWidth: .infinity)
                         .padding()
                 } else if find.isEmpty {
@@ -149,7 +132,7 @@ struct PayloadViewer: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(blocks.indices, id: \.self) { index in
                             Text(blocks[index])
-                                .font(.caption.monospaced())
+                                .font(.bugeye(.mono))
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,8 +143,8 @@ struct PayloadViewer: View {
                             Text(
                                 "Show more (\(HttpExchange.formatBytes(shown.count - visibleChunks * Self.chunkSize)) remaining)"
                             )
-                            .font(.bugeye(.caption, .semibold))
-                            .foregroundColor(BugeyeTheme.accent)
+                            .font(.bugeye(.supportingStrong))
+                            .foregroundColor(BugeyeTheme.accentText)
                         }
                         .padding(.top, 6)
                     }
@@ -170,36 +153,33 @@ struct PayloadViewer: View {
                 }
             }
         }
+        .padding(Space.s12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(8)
+        .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
         .onAppear { prepare(text: text) }
     }
 
     private var findField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "text.magnifyingglass")
-                .font(.bugeye(.caption))
-                .foregroundColor(BugeyeTheme.textSecondary)
+        HStack(spacing: Space.s6) {
+            Image(systemName: "text.magnifyingglass").font(.bugeye(.supporting))
+                .foregroundColor(BugeyeTheme.textTertiary)
             TextField("", text: $find)
                 .placeholder(shown: find.isEmpty, text: "Find in body")
-                .font(.bugeye(.caption))
+                .font(.bugeye(.supporting))
                 .foregroundColor(BugeyeTheme.textPrimary)
-                .tint(BugeyeTheme.accent)
+                .tint(BugeyeTheme.accentText)
                 .autocapitalization(.none)
                 .disableAutocorrection(true)
             if !find.isEmpty {
                 Button(action: { find = "" }) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.bugeye(.caption))
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                    Image(systemName: "xmark.circle.fill").font(.bugeye(.supporting))
+                        .foregroundColor(BugeyeTheme.textTertiary)
                 }
+                .accessibilityLabel("Clear")
             }
         }
-        .padding(6)
-        .background(BugeyeTheme.surfaceRaised)
-        .cornerRadius(6)
+        .padding(Space.s8)
+        .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
     }
 
     private var matchingLines: [String] {
@@ -212,10 +192,10 @@ struct PayloadViewer: View {
         let lines = matchingLines
         return VStack(alignment: .leading, spacing: 4) {
             Text(counted(lines.count, "matching line"))
-                .font(.bugeye(.caption2))
+                .font(.bugeye(.supporting))
                 .foregroundColor(BugeyeTheme.textSecondary)
             Text(lines.prefix(300).joined(separator: "\n"))
-                .font(.caption.monospaced())
+                .font(.bugeye(.mono))
                 .foregroundColor(BugeyeTheme.textPrimary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)

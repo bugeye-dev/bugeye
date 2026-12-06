@@ -12,27 +12,35 @@ struct RepeatCallsView: View {
     }()
 
     var body: some View {
-        // Over the whole buffer, not the All Calls search, since a filter would hide half a burst.
+        // Over the whole buffer, not a search, since a filter would hide half a burst.
         let groups = RepeatCallDetector.groups(in: store.transactions)
-        VStack(spacing: 0) {
+        Group {
             if groups.isEmpty {
                 EmptyState(
-                    systemImage: "checkmark.seal",
-                    title: "No duplicates detected",
+                    systemImage: "checkmark.seal", title: "No duplicates detected",
                     message: "Every captured call so far hit a distinct endpoint.")
             } else {
-                summary(groups)
-                List {
-                    ForEach(groups) { group in
-                        groupRow(group)
-                        if expanded.contains(group.key) {
-                            ForEach(Array(group.calls.enumerated()), id: \.element.id) { index, call in
-                                callRow(call, previous: index > 0 ? group.calls[index - 1] : nil)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.s16) {
+                        summary(groups)
+                        ListCard {
+                            DividedRows(data: groups, inset: 0) { group in
+                                VStack(spacing: 0) {
+                                    groupRow(group)
+                                    if expanded.contains(group.key) {
+                                        VStack(spacing: 0) {
+                                            ForEach(Array(group.calls.enumerated()), id: \.element.id) { index, call in
+                                                callRow(call, previous: index > 0 ? group.calls[index - 1] : nil)
+                                            }
+                                        }
+                                        .padding(.bottom, Space.s8)
+                                    }
+                                }
                             }
                         }
                     }
+                    .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
                 }
-                .listStyle(.plain)
             }
         }
         .exchangeDetail($selected)
@@ -40,87 +48,60 @@ struct RepeatCallsView: View {
 
     private func summary(_ groups: [RepeatGroup]) -> some View {
         let bursts = groups.filter(\.isBurst).count
-        return HStack {
-            Text("\(counted(groups.count, "endpoint")) called more than once")
-                .foregroundColor(BugeyeTheme.textSecondary)
-            if bursts > 0 {
-                Text("· \(counted(bursts, "burst"))")
-                    .foregroundColor(BugeyeTheme.burst)
-            }
-            Spacer()
-        }
-        .font(.bugeye(.caption))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 6)
+        return Callout(
+            symbol: "repeat", tone: bursts > 0 ? .amber : .violet,
+            title: "\(counted(groups.count, "endpoint")) called more than once",
+            message: bursts > 0 ? counted(bursts, "burst") + " within a second" : nil)
     }
 
     private func groupRow(_ group: RepeatGroup) -> some View {
         Button {
-            if expanded.contains(group.key) {
-                expanded.remove(group.key)
-            } else {
-                expanded.insert(group.key)
+            withAnimation(Motion.ease()) {
+                if expanded.contains(group.key) {
+                    expanded.remove(group.key)
+                } else {
+                    expanded.insert(group.key)
+                }
             }
         } label: {
-            HStack(alignment: .top, spacing: 10) {
-                MethodBadge(method: group.method)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(group.path)
-                        .font(.bugeye(.footnote, .medium))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                        .lineLimit(2)
-                    HStack(spacing: 6) {
-                        Text(counted(group.calls.count, "call"))
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                        if group.isBurst {
-                            Text("BURST")
-                                .fontWeight(.bold)
-                                .foregroundColor(BugeyeTheme.burst)
-                        }
-                    }
-                    .font(.bugeye(.caption2))
+            HStack(spacing: Space.s12) {
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    Text(group.path).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(2)
+                    Text("\(group.method) · \(counted(group.calls.count, "call"))" + (group.isBurst ? " · burst" : ""))
+                        .font(.bugeye(.supporting)).foregroundColor(
+                            group.isBurst ? BugeyeTheme.warningText : BugeyeTheme.textSecondary)
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: Space.s4)
                 Image(systemName: expanded.contains(group.key) ? "chevron.up" : "chevron.down")
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .font(.system(size: 14, weight: .semibold)).foregroundColor(BugeyeTheme.textTertiary)
             }
+            .padding(.horizontal, Space.s16).padding(.vertical, Space.s12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(BugeyeTheme.background)
-        .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
     }
 
     private func callRow(_ call: HttpExchange, previous: HttpExchange?) -> some View {
         Button {
             selected = SelectedExchange(id: call.id)
         } label: {
-            HStack(spacing: 10) {
-                Text(Self.timeFormatter.string(from: call.startedAt))
-                    .foregroundColor(BugeyeTheme.textPrimary)
+            HStack(spacing: Space.s12) {
+                Text(Self.timeFormatter.string(from: call.startedAt)).foregroundColor(BugeyeTheme.textPrimary)
                 if let previous {
                     let gapMs = Int(call.startedAt.timeIntervalSince(previous.startedAt) * 1000)
                     Text("+\(gapMs) ms")
                         .foregroundColor(
                             Double(gapMs) <= RepeatCallDetector.burstWindow * 1000
-                                ? BugeyeTheme.burst : BugeyeTheme.textSecondary)
+                                ? BugeyeTheme.warningText : BugeyeTheme.textSecondary)
                 }
                 Spacer()
-                Text(call.statusText)
-                    .fontWeight(.bold)
-                    .foregroundColor(BugeyeTheme.statusColor(for: call))
-                if let duration = call.durationMs {
-                    Text("\(duration) ms")
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                }
+                Text(call.statusText).fontWeight(.bold).foregroundColor(BugeyeTheme.statusColor(for: call))
             }
-            .font(.bugeye(.caption).monospacedDigit())
-            .padding(.leading, 62)
+            .font(.bugeye(.supporting)).monospacedDigit()
+            .padding(.horizontal, Space.s16).padding(.vertical, Space.s6)
+            .background(BugeyeTheme.subtle.opacity(0.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(BugeyeTheme.surface)
-        .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
     }
 }

@@ -9,21 +9,21 @@ struct StackView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
-                    .font(.bugeye(.footnote, .semibold))
+                    .font(.bugeye(.bodyStrong))
                     .foregroundColor(BugeyeTheme.textPrimary)
                 if frames.isEmpty {
                     Banner(text: "Could not capture this thread — it may have exited.")
                 } else {
                     if let culprit = frames.first(where: \.isInformativeAppFrame) {
-                        Banner(text: "Topmost app frame: \(culprit.symbol ?? culprit.line)", color: BugeyeTheme.accent)
+                        Banner(text: "Topmost app frame: \(culprit.symbol ?? culprit.line)", tone: .accent)
                     }
                     Button {
                         UIPasteboard.general.string = frames.map(\.line).joined(separator: "\n")
                         withAnimation { toast = "Stack copied" }
                     } label: {
                         Label("Copy stack", systemImage: "doc.on.doc")
-                            .font(.bugeye(.footnote, .semibold))
-                            .foregroundColor(BugeyeTheme.accent)
+                            .font(.bugeye(.bodyStrong))
+                            .foregroundColor(BugeyeTheme.accentText)
                     }
                     ForEach(frames, id: \.index) { frame in
                         FrameRow(frame: frame)
@@ -31,7 +31,7 @@ struct StackView: View {
                     Text(
                         "Symbols come from the binary's own tables. In a stripped (Release) build they may be approximate — the image offset (0x…) is exact and can be symbolicated with the dSYM."
                     )
-                    .font(.bugeye(.caption2))
+                    .font(.bugeye(.supporting))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
@@ -48,16 +48,16 @@ struct FrameRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Text("\(frame.index)")
-                .font(.bugeye(.caption2).monospacedDigit())
+                .font(.bugeye(.supporting).monospacedDigit())
                 .foregroundColor(BugeyeTheme.textSecondary)
                 .frame(width: 22, alignment: .trailing)
             VStack(alignment: .leading, spacing: 1) {
                 Text(frame.symbol ?? String(format: "0x%llx", UInt64(frame.imageOffset)))
                     .font(.caption.monospaced().weight(frame.isAppCode ? .semibold : .regular))
-                    .foregroundColor(frame.isAppCode ? BugeyeTheme.accent : BugeyeTheme.textPrimary)
+                    .foregroundColor(frame.isAppCode ? BugeyeTheme.accentText : BugeyeTheme.textPrimary)
                     .textSelection(.enabled)
                 Text(frame.image)
-                    .font(.bugeye(.caption2))
+                    .font(.bugeye(.supporting))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
         }
@@ -75,14 +75,14 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if profiler.isRunning {
                     ProgressView(value: profiler.progress)
-                        .tint(BugeyeTheme.accent)
+                        .tint(BugeyeTheme.accentText)
                     Text("Profiling… do the slow thing in the app now.")
-                        .font(.bugeye(.footnote))
+                        .font(.bugeye(.body))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 } else if let result = profiler.result {
                     resultView(result)
                 } else {
-                    Text("No profile yet.").font(.bugeye(.footnote)).foregroundColor(BugeyeTheme.textSecondary)
+                    Text("No profile yet.").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
             .padding(16)
@@ -94,15 +94,15 @@ struct ProfileView: View {
     @ViewBuilder
     private func resultView(_ result: ProfileResult) -> some View {
         Text("\(result.threadName) · \(result.sampleCount) samples over \(String(format: "%.1f", result.duration)) s")
-            .font(.bugeye(.footnote, .semibold))
+            .font(.bugeye(.bodyStrong))
             .foregroundColor(BugeyeTheme.textPrimary)
         if result.sampleCount == 0 {
             Banner(text: "No samples — the thread exited before profiling started.")
         } else {
             Text(result.summary)
-                .font(.bugeye(.caption, .semibold))
+                .font(.bugeye(.supportingStrong))
                 .foregroundColor(
-                    result.percent(result.blockedSamples) > 10 ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
+                    result.percent(result.blockedSamples) > 10 ? BugeyeTheme.warningText : BugeyeTheme.textPrimary)
             if result.threadName == "main", result.percent(result.blockedSamples) > 10 {
                 Banner(
                     text: """
@@ -117,23 +117,23 @@ struct ProfileView: View {
         }
         .pickerStyle(.segmented)
         Toggle("App code only", isOn: $appOnly)
-            .font(.bugeye(.footnote))
+            .font(.bugeye(.body))
             .foregroundColor(BugeyeTheme.textPrimary)
-            .tint(BugeyeTheme.accent)
+            .tint(BugeyeTheme.accentText)
         Text(
             bySelf
                 ? "Self: the function was on top of the stack — doing the work itself. Waiting in the kernel is left out."
                 : "Total: it was anywhere in the stack — it, or something it called, was doing the work."
         )
-        .font(.bugeye(.caption))
+        .font(.bugeye(.supporting))
         .foregroundColor(BugeyeTheme.textSecondary)
         Button {
             UIPasteboard.general.string = result.report
             withAnimation { toast = "Profile copied" }
         } label: {
             Label("Copy report", systemImage: "doc.on.doc")
-                .font(.bugeye(.footnote, .semibold))
-                .foregroundColor(BugeyeTheme.accent)
+                .font(.bugeye(.bodyStrong))
+                .foregroundColor(BugeyeTheme.accentText)
         }
         let rows = (bySelf ? result.bySelf : result.entries).filter { !appOnly || $0.isAppCode }.prefix(40)
         ForEach(Array(rows)) { entry in
@@ -145,22 +145,22 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .top) {
                 Text(String(format: "%5.1f%%", percent))
-                    .font(.bugeye(.caption, .semibold).monospacedDigit())
-                    .foregroundColor(percent > 20 ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
+                    .font(.bugeye(.supportingStrong).monospacedDigit())
+                    .foregroundColor(percent > 20 ? BugeyeTheme.warningText : BugeyeTheme.textPrimary)
                     .frame(width: 54, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.function)
-                        .font(.caption.monospaced())
-                        .foregroundColor(entry.isAppCode ? BugeyeTheme.accent : BugeyeTheme.textPrimary)
+                        .font(.bugeye(.mono))
+                        .foregroundColor(entry.isAppCode ? BugeyeTheme.accentText : BugeyeTheme.textPrimary)
                         .lineLimit(3)
                     Text(entry.image)
-                        .font(.bugeye(.caption2))
+                        .font(.bugeye(.supporting))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
             GeometryReader { proxy in
                 Rectangle()
-                    .fill(entry.isAppCode ? BugeyeTheme.accent : BugeyeTheme.textSecondary)
+                    .fill(entry.isAppCode ? BugeyeTheme.accentText : BugeyeTheme.textSecondary)
                     .frame(width: proxy.size.width * CGFloat(min(percent, 100) / 100))
             }
             .frame(height: 3)

@@ -43,17 +43,17 @@ enum JsonColorizer {
                 if let closing = closingQuote(in: text, after: index) {
                     let stringRange = index..<text.index(after: closing)
                     let isKey = nextNonWhitespace(in: text, after: stringRange.upperBound) == ":"
-                    append(stringRange, color: isKey ? BugeyeTheme.accent : .green)
+                    append(stringRange, color: isKey ? BugeyeTheme.codeKey : BugeyeTheme.codeString)
                     index = stringRange.upperBound
                     continue
                 }
             } else if character.isNumber || (character == "-" && isDigitAfter(text, index)) {
                 let end = numberEnd(in: text, from: index)
-                append(index..<end, color: .orange)
+                append(index..<end, color: BugeyeTheme.codeNumber)
                 index = end
                 continue
             } else if let keywordEnd = keywordEnd(in: text, from: index) {
-                append(index..<keywordEnd, color: .purple)
+                append(index..<keywordEnd, color: BugeyeTheme.accentText)
                 index = keywordEnd
                 continue
             }

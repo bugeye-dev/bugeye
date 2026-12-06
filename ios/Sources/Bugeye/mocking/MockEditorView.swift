@@ -99,73 +99,23 @@ struct MockEditorView: View {
         return true
     }
 
-    private var cancelButton: some View {
-        Button("Cancel") {
-            if isDirty { confirmingDiscard = true } else { dismiss() }
-        }
-        .foregroundColor(BugeyeTheme.textSecondary)
-    }
-
-    private var saveButton: some View {
-        Button("Save") {
-            onSave(assembledRule())
-            dismiss()
-        }
-        .font(.bugeye(.body, .semibold))
-        .foregroundColor(canSave ? BugeyeTheme.accent : BugeyeTheme.textSecondary)
-        .disabled(!canSave)
-    }
-
-    private var navBar: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: 8) {
-                    HStack {
-                        cancelButton
-                        Spacer()
-                        saveButton
-                    }
-                    navTitle
-                }
-            } else {
-                HStack {
-                    cancelButton
-                    Spacer()
-                    navTitle
-                    Spacer()
-                    saveButton
-                }
-            }
-        }
-        .lineLimit(1)
-        .padding(16)
-        .background(BugeyeTheme.surface)
-    }
-
-    private var navTitle: some View {
-        Text("Mock Rule")
-            .font(.bugeye(.headline))
-            .foregroundColor(BugeyeTheme.textPrimary)
-    }
-
-    /// Segments suit short lists at normal sizes; at large sizes they crowd, so a menu takes over.
-    private func choice<Value: Hashable, Label: View>(
-        _ title: String, selection: Binding<Value>, options: [Value], @ViewBuilder label: @escaping (Value) -> Label
+    /// Short lists are pills, long ones scroll as chips, and large text sizes get a menu.
+    private func choice<Value: Hashable>(
+        _ title: String, selection: Binding<Value>, options: [Value], label: @escaping (Value) -> String
     ) -> some View {
         Group {
             if dynamicTypeSize > .large {
                 SwiftUI.Picker(title, selection: selection) {
-                    ForEach(options, id: \.self) { label($0).tag($0) }
+                    ForEach(options, id: \.self) { Text(label($0)).tag($0) }
                 }
                 .pickerStyle(.menu)
-                .tint(BugeyeTheme.accent)
+                .tint(BugeyeTheme.accentText)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            } else if options.count > 3 {
+                FilterChips(items: options.map { .init(value: $0, title: label($0)) }, selection: selection)
+                    .padding(.horizontal, -Space.gutter)
             } else {
-                SwiftUI.Picker(title, selection: selection) {
-                    ForEach(options, id: \.self) { label($0).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 2)
+                Pills(items: options.map { .init(value: $0, title: label($0)) }, selection: selection)
             }
         }
     }
@@ -178,98 +128,103 @@ struct MockEditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            navBar
-
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    field("Name") {
-                        textField("e.g. Force config failure", text: $name)
-                    }
-                    field("Method") {
-                        choice("Method", selection: $method, options: Self.methods) { Text($0) }
-                    }
-                    field("URL match") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            choice("URL match", selection: $urlType, options: Array(MockMatchType.allCases)) {
-                                Text($0.label)
-                            }
-                            textField("e.g. /api/v1/config", text: $pattern)
-                            if urlType == .regex, original.isRegexTooSlow,
-                                pattern.trimmingCharacters(in: .whitespaces) == original.match.url.value
-                            {
-                                Text("This pattern is too slow and is ignored.")
-                                    .font(.bugeye(.footnote))
-                                    .foregroundColor(BugeyeTheme.textSecondary)
-                            }
-                            Toggle(isOn: $caseSensitive) {
-                                Text("Case sensitive")
-                                    .font(.bugeye(.footnote))
-                                    .foregroundColor(BugeyeTheme.textPrimary)
-                            }
-                            .tint(BugeyeTheme.accent)
+                VStack(alignment: .leading, spacing: Space.s16) {
+                    StepCard(number: 1, title: "Match", hint: "Which calls this rule answers") {
+                        FieldGroup(label: "Name", accessory: { EmptyView() }) {
+                            textField("e.g. Force config failure", text: $name)
                         }
-                    }
-                    field("Query must include") {
-                        pairEditor(
-                            $queryRows, addLabel: "Add query condition",
-                            namePlaceholder: "name", valuePlaceholder: "any value")
-                    }
-                    field("Request headers must include") {
-                        pairEditor(
-                            $headerConditionRows, addLabel: "Add header condition",
-                            namePlaceholder: "name", valuePlaceholder: "any value")
-                    }
-                    field("Action") {
-                        choice("Action", selection: $actionKind, options: ActionKind.allCases) { Text($0.rawValue) }
-                    }
-                    if actionKind == .respond {
-                        field("Status code") {
-                            textField("200", text: $statusCode)
-                                .keyboardType(.numberPad)
+                        FieldGroup(label: "Method", accessory: { EmptyView() }) {
+                            choice("Method", selection: $method, options: Self.methods) { $0 }
                         }
-                        field("Response headers") {
+                        FieldGroup(label: "URL", accessory: { EmptyView() }) {
+                            VStack(alignment: .leading, spacing: Space.s8) {
+                                choice("URL match", selection: $urlType, options: Array(MockMatchType.allCases)) {
+                                    $0.label
+                                }
+                                textField("e.g. /api/v1/config", text: $pattern)
+                                if urlType == .regex, original.isRegexTooSlow,
+                                    pattern.trimmingCharacters(in: .whitespaces) == original.match.url.value
+                                {
+                                    Text("This pattern is too slow and is ignored.")
+                                        .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.dangerText)
+                                }
+                                Toggle(isOn: $caseSensitive) {
+                                    Text("Case sensitive").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textPrimary)
+                                }
+                                .toggleStyle(BugeyeToggleStyle())
+                            }
+                        }
+                        FieldGroup(label: "Query must include", accessory: { EmptyView() }) {
                             pairEditor(
-                                $responseHeaders, addLabel: "Add header",
-                                namePlaceholder: "Content-Type", valuePlaceholder: "application/json")
+                                $queryRows, addLabel: "Add query condition",
+                                namePlaceholder: "name", valuePlaceholder: "any value")
                         }
-                        field(
-                            "Response body", accessory: { bodyTools },
-                            content: {
+                        FieldGroup(label: "Request headers must include", accessory: { EmptyView() }) {
+                            pairEditor(
+                                $headerConditionRows, addLabel: "Add header condition",
+                                namePlaceholder: "name", valuePlaceholder: "any value")
+                        }
+                    }
+                    StepCard(number: 2, title: "Answer", hint: "What the app gets back") {
+                        choice("Action", selection: $actionKind, options: ActionKind.allCases) { $0.rawValue }
+                        if actionKind == .respond {
+                            FieldGroup(label: "Status code", accessory: { EmptyView() }) {
+                                textField("200", text: $statusCode).keyboardType(.numberPad)
+                            }
+                            FieldGroup(label: "Response headers", accessory: { EmptyView() }) {
+                                pairEditor(
+                                    $responseHeaders, addLabel: "Add header",
+                                    namePlaceholder: "Content-Type", valuePlaceholder: "application/json")
+                            }
+                            FieldGroup(label: "Response body", accessory: { bodyTools }) {
                                 bodyPreview
                                 if !bodyIsValid {
                                     Text("The body is not valid base64. Fix it to save.")
-                                        .font(.bugeye(.caption))
-                                        .foregroundColor(BugeyeTheme.error)
+                                        .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.dangerText)
                                         .accessibilityIdentifier("bugeye.mock.base64Error")
                                 }
-                            })
-                    }
-                    if actionKind == .fail {
-                        field("Error") {
-                            SwiftUI.Picker("Error", selection: $failure) {
-                                ForEach(MockFailure.allCases) { Text($0.label).tag($0) }
                             }
-                            .pickerStyle(.menu)
-                            .tint(BugeyeTheme.accent)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        field(failure == .custom ? "Error message (required)" : "Error message") {
-                            textField(
-                                failure == .custom
-                                    ? "shown as the error’s description"
-                                    : "blank = the system’s wording", text: $failureMessage)
+                        if actionKind == .fail {
+                            FieldGroup(label: "Error", accessory: { EmptyView() }) {
+                                SwiftUI.Picker("Error", selection: $failure) {
+                                    ForEach(MockFailure.allCases) { Text($0.label).tag($0) }
+                                }
+                                .pickerStyle(.menu)
+                                .tint(BugeyeTheme.accentText)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            FieldGroup(
+                                label: failure == .custom ? "Error message (required)" : "Error message",
+                                accessory: { EmptyView() }
+                            ) {
+                                textField(
+                                    failure == .custom
+                                        ? "shown as the error’s description"
+                                        : "blank = the system’s wording", text: $failureMessage)
+                            }
                         }
                     }
-                    field("Delay (ms, up to \(MockRule.maxDelayMs))") {
-                        textField("0", text: $delayMs)
-                            .keyboardType(.numberPad)
+                    StepCard(number: 3, title: "Delay", hint: "Up to \(MockRule.maxDelayMs) ms") {
+                        textField("0", text: $delayMs).keyboardType(.numberPad)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
+            }
+            FooterBar {
+                BugeyeButton(title: "Save", identifier: "bugeye.mock.save") {
+                    onSave(assembledRule())
+                    dismiss()
+                }
+                .disabled(!canSave)
             }
         }
-        .background(BugeyeTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
+        .bugeyeScreen(title: "Mock rule", back: false) {
+            BarButton(symbol: "xmark", label: "Cancel", identifier: "bugeye.mock.cancel") {
+                if isDirty { confirmingDiscard = true } else { dismiss() }
+            }
+        }
         .onAppear { if baseline == nil { baseline = assembledRule() } }
         .interactiveDismissDisabled(isDirty)
         .alert("Discard changes?", isPresented: $confirmingDiscard) {
@@ -283,39 +238,18 @@ struct MockEditorView: View {
         }
     }
 
-    private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        field(label, accessory: { EmptyView() }, content: content)
-    }
-
-    private func field<Accessory: View, Content: View>(
-        _ label: String,
-        @ViewBuilder accessory: () -> Accessory,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(label.uppercased())
-                    .font(.bugeye(.caption2, .semibold))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                Spacer()
-                accessory()
-            }
-            content()
-        }
-    }
-
     @ViewBuilder
     private var bodyTools: some View {
         let isBlank = mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if !isBlank {
             let isJSON = JsonColorizer.prettyPrintedIfJSON(mockBody) != nil
             Text(isJSON ? "Valid JSON" : "Not JSON")
-                .font(.bugeye(.caption2, .bold))
-                .foregroundColor(isJSON ? BugeyeTheme.success : BugeyeTheme.error)
+                .font(.bugeye(.supportingStrong))
+                .foregroundColor(isJSON ? BugeyeTheme.successText : BugeyeTheme.dangerText)
         }
         Button(isBlank ? "Add body" : "Edit") { editingBody = true }
-            .font(.bugeye(.caption2, .semibold))
-            .foregroundColor(BugeyeTheme.accent)
+            .font(.bugeye(.labelSmall))
+            .foregroundColor(BugeyeTheme.accentText)
             .accessibilityIdentifier("bugeye.mock.editBody")
     }
 
@@ -343,21 +277,20 @@ struct MockEditorView: View {
                         .lineLimit(bodyExpanded ? nil : Self.previewLines)
                     }
                 }
-                .font(.caption.monospaced())
+                .font(.bugeye(.mono))
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(BugeyeTheme.editorSurface)
-                .cornerRadius(8)
+                .padding(Space.s12)
+                .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
             }
             .buttonStyle(.plain)
             if bodyIsLong {
                 Button(bodyExpanded ? "Show less" : "Show more") { bodyExpanded.toggle() }
-                    .font(.bugeye(.caption2, .semibold))
-                    .foregroundColor(BugeyeTheme.accent)
+                    .font(.bugeye(.supportingStrong))
+                    .foregroundColor(BugeyeTheme.accentText)
                     .accessibilityIdentifier("bugeye.mock.expandBody")
                 if bodyExpanded, mockBody.count > Self.expandedCharacters {
                     Text("Showing the first \(Self.expandedCharacters) characters. Edit to see the rest.")
-                        .font(.bugeye(.caption2))
+                        .font(.bugeye(.supporting))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
@@ -390,9 +323,9 @@ struct MockEditorView: View {
             Button {
                 rows.wrappedValue.append(PairRow())
             } label: {
-                Label(addLabel, systemImage: "plus.circle")
-                    .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(BugeyeTheme.accent)
+                Label(addLabel, systemImage: "plus")
+                    .font(.bugeye(.labelSmall))
+                    .foregroundColor(BugeyeTheme.accentText)
             }
         }
     }
@@ -400,14 +333,13 @@ struct MockEditorView: View {
     private func textField(_ placeholderText: String, text: Binding<String>) -> some View {
         TextField("", text: text)
             .placeholder(shown: text.wrappedValue.isEmpty, text: placeholderText)
-            .font(.footnote.monospaced())
+            .font(.bugeye(.mono))
             .foregroundColor(BugeyeTheme.textPrimary)
-            .tint(BugeyeTheme.accent)
+            .tint(BugeyeTheme.accentText)
             .autocapitalization(.none)
             .disableAutocorrection(true)
-            .padding(10)
-            .background(BugeyeTheme.surfaceRaised)
-            .cornerRadius(8)
+            .padding(.horizontal, Space.s12).frame(minHeight: 44)
+            .background(BugeyeTheme.canvas, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
     }
 
     private func assembledRule() -> MockRule {

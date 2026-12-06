@@ -17,79 +17,70 @@ struct EventsView: View {
     var body: some View {
         VStack(spacing: 0) {
             SearchField(text: $query, placeholder: "Search name, category, destination, property")
+                .padding(.horizontal, Space.gutter)
             HStack {
                 Text("\(filtered.count) of \(counted(store.records.count, "event"))")
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
                 Spacer()
-                Button("Clear") { confirmingClear = true }
-                    .font(.bugeye(.caption, .semibold))
-                    .foregroundColor(store.records.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
+                BugeyeButton(title: "Clear", symbol: "trash", kind: .ghost, small: true) { confirmingClear = true }
                     .disabled(store.records.isEmpty)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
+            .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)
 
-            List {
-                Button {
-                    showingGlobalProperties = true
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Global properties")
-                                .font(.bugeye(.footnote, .semibold))
-                                .foregroundColor(BugeyeTheme.textPrimary)
-                            Text("Properties merged onto every event")
-                                .font(.bugeye(.caption2))
-                                .foregroundColor(BugeyeTheme.textSecondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.s16) {
+                    Button {
+                        showingGlobalProperties = true
+                    } label: {
+                        HStack(spacing: Space.s12) {
+                            IconTile(symbol: "globe", tone: .violet, radius: Radius.tile)
+                            VStack(alignment: .leading, spacing: Space.s2) {
+                                Text("Global properties").font(.bugeye(.bodyStrong))
+                                    .foregroundColor(BugeyeTheme.textPrimary)
+                                Text("Merged onto every event").font(.bugeye(.supporting))
+                                    .foregroundColor(BugeyeTheme.textSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(BugeyeTheme.textTertiary)
                         }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.bugeye(.caption))
-                            .foregroundColor(BugeyeTheme.textSecondary)
+                        .padding(Space.s12).frame(maxWidth: .infinity).cardBackground().contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(BugeyeTheme.surface)
-                .accessibilityIdentifier("bugeye.analytics.globalProperties")
+                    .buttonStyle(PressableStyle())
+                    .accessibilityIdentifier("bugeye.analytics.globalProperties")
 
-                if filtered.isEmpty {
-                    Text(
-                        query.isEmpty
-                            ? "No analytics events yet. Use the app and they will appear here."
-                            : "Nothing matches “\(query)”."
-                    )
-                    .font(.bugeye(.footnote))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                    .listRowBackground(BugeyeTheme.background)
-                }
-                ForEach(filtered.prefix(visibleCount)) { record in
-                    Button {
-                        selected = record
-                    } label: {
-                        EventRow(record: record)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                    if filtered.isEmpty {
+                        EmptyState(
+                            systemImage: "chart.bar.xaxis", title: query.isEmpty ? "No events yet" : "No matches",
+                            message: query.isEmpty
+                                ? "Use the app and its analytics events will appear here."
+                                : "Nothing matches “\(query)”."
+                        )
+                        .frame(minHeight: 280)
+                    } else {
+                        ListCard {
+                            DividedRows(data: Array(filtered.prefix(visibleCount)), inset: 60) { record in
+                                Button {
+                                    selected = record
+                                } label: {
+                                    EventRow(record: record).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("bugeye.analytics.event")
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("bugeye.analytics.event")
-                    .listRowBackground(BugeyeTheme.background)
-                    .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
-                }
-                if filtered.count > visibleCount {
-                    Button {
-                        visibleCount += Self.pageSize
-                    } label: {
-                        Text("Show \(min(Self.pageSize, filtered.count - visibleCount)) more of \(filtered.count)")
-                            .font(.bugeye(.footnote, .semibold))
-                            .foregroundColor(BugeyeTheme.accent)
-                            .frame(maxWidth: .infinity)
+                    if filtered.count > visibleCount {
+                        BugeyeButton(
+                            title:
+                                "Show \(min(Self.pageSize, filtered.count - visibleCount)) more of \(filtered.count)",
+                            kind: .outline, small: true
+                        ) { visibleCount += Self.pageSize }
+                        .frame(maxWidth: .infinity)
                     }
-                    .listRowBackground(BugeyeTheme.background)
                 }
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
             }
-            .listStyle(.plain)
             .dismissesKeyboardOnScroll()
         }
         .onChange(of: query) { _ in visibleCount = Self.pageSize }
@@ -127,31 +118,24 @@ struct EventRow: View {
     }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(record.category ?? "event")
-                    .font(.bugeye(.caption2, .bold))
-                    .foregroundColor(BugeyeTheme.kindColor(record.category))
-                Text(record.name)
-                    .font(.bugeye(.footnote, .medium))
-                    .foregroundColor(BugeyeTheme.textPrimary)
-                    .lineLimit(1)
+        HStack(spacing: Space.s12) {
+            IconTile(
+                symbol: record.category == "screen" ? "rectangle.on.rectangle" : "bolt",
+                tone: record.category == "screen" ? .blue : .green, radius: Radius.tile)
+            VStack(alignment: .leading, spacing: Space.s2) {
+                Text(record.name).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
+                Text(
+                    "\(record.category ?? "event") · \(Self.timeFormatter.string(from: record.timestamp)) · \(counted(record.properties.count, "prop"))"
+                )
+                .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit().lineLimit(1)
             }
-            HStack(spacing: 6) {
-                Text(Self.timeFormatter.string(from: record.timestamp))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                ForEach(record.deliveries, id: \.destination) { delivery in
-                    Text(delivery.destination)
-                        .strikethrough(delivery.status == .notSent)
-                        .foregroundColor(BugeyeTheme.deliveryColor(delivery.status))
-                }
-                Text("· \(counted(record.properties.count, "prop"))")
-                    .foregroundColor(BugeyeTheme.textSecondary)
+            Spacer(minLength: Space.s4)
+            if record.deliveries.contains(where: { $0.status == .notSent }) {
+                Tag(text: "Not sent", kind: .accent)
             }
-            .font(.bugeye(.caption2))
-            .lineLimit(1)
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, Space.s12).padding(.vertical, Space.s10).frame(minHeight: 58)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -162,107 +146,79 @@ struct EventDetailView: View {
     private var event: EventEntry { record }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(event.name)
-                        .font(.bugeye(.headline))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                        .textSelection(.enabled)
-                    Text(
-                        [event.category ?? "event", EventEntry.formatter.string(from: event.timestamp)]
-                            .joined(separator: "  ·  ")
-                    )
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                }
+        ScreenScroll {
+            InfoCard(
+                rows: [
+                    InfoItem(label: "Name", value: event.name, mono: true),
+                    InfoItem(label: "Category", value: event.category ?? "event"),
+                    InfoItem(label: "Time", value: EventEntry.formatter.string(from: event.timestamp))
+                ]
+            ) { copy($0, "Copied") }
 
-                Button {
-                    UIPasteboard.general.string = record.json
-                    showToast("Event JSON copied")
-                } label: {
-                    Label("Copy JSON", systemImage: "doc.on.doc")
-                        .font(.bugeye(.footnote, .semibold))
-                        .foregroundColor(BugeyeTheme.accent)
-                }
-
-                SectionTitle("Delivery (\(event.deliveries.count))")
-                ForEach(event.deliveries, id: \.destination) { delivery in
-                    deliveryCard(delivery)
-                }
-
-                SectionTitle("Properties (\(event.properties.count))")
-                if event.properties.isEmpty {
-                    Text("None")
-                        .font(.bugeye(.footnote))
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                } else {
-                    TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
-                }
-
-                if !event.meta.isEmpty {
-                    SectionTitle("Meta (\(event.meta.count))")
-                    TypedValueList(pairs: event.meta.sorted { $0.key < $1.key })
-                }
-
-                Text(
-                    "Global properties are merged onto events by the host after this point, so they may not be listed here — see Global properties."
-                )
-                .font(.bugeye(.caption))
-                .foregroundColor(BugeyeTheme.textSecondary)
+            BugeyeButton(title: "Copy JSON", symbol: "doc.on.doc", kind: .outline, small: true) {
+                copy(record.json, "Event JSON copied")
             }
-            .padding(16)
+
+            SectionHeader(title: "Delivery") { Text("\(event.deliveries.count)").monospacedDigit() }
+            ForEach(event.deliveries, id: \.destination) { delivery in
+                deliveryCard(delivery)
+            }
+
+            SectionHeader(title: "Properties") { Text("\(event.properties.count)").monospacedDigit() }
+            if event.properties.isEmpty {
+                Text("None").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
+            } else {
+                TypedValueList(pairs: event.properties.sorted { $0.key < $1.key })
+            }
+
+            if !event.meta.isEmpty {
+                SectionHeader(title: "Meta") { Text("\(event.meta.count)").monospacedDigit() }
+                TypedValueList(pairs: event.meta.sorted { $0.key < $1.key })
+            }
+
+            Callout(
+                symbol: "info.circle", tone: .violet, title: "Global properties",
+                message: "The host merges them onto events after this point, so they may not be listed here.")
         }
-        .bugeyeScreen(title: "Event")
+        .bugeyeScreen(title: event.name, subtitle: event.category ?? "event")
         .bugeyeToast($toast)
     }
 
+    private func copy(_ value: String, _ text: String) {
+        UIPasteboard.general.string = value
+        toast = text
+    }
+
     private func deliveryCard(_ delivery: EventDelivery) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s12) {
             HStack {
-                Text(delivery.destination)
-                    .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(BugeyeTheme.textPrimary)
+                Text(delivery.destination).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)
                 Spacer()
-                Text(Self.statusText(delivery.status))
-                    .font(.bugeye(.caption2, .bold))
-                    .foregroundColor(BugeyeTheme.deliveryColor(delivery.status))
+                StatusPill(text: Self.statusText(delivery.status), kind: delivery.status == .notSent ? .live : .active)
             }
             ForEach(delivery.notes, id: \.self) { note in
-                Text(note)
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                Text(note).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
             }
             if let sentName = delivery.sentName {
-                Text("Sent as \(sentName)")
-                    .font(.caption.monospaced())
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                Text("Sent as \(sentName)").font(.bugeye(.mono)).foregroundColor(BugeyeTheme.textSecondary)
             }
             if let sent = delivery.sentProperties {
                 TypedValueList(pairs: sent.sorted { $0.key < $1.key })
             }
             if !delivery.droppedKeys.isEmpty {
                 Text("Not received: \(delivery.droppedKeys.joined(separator: ", "))")
-                    .font(.caption.monospaced())
-                    .foregroundColor(BugeyeTheme.warning)
+                    .font(.bugeye(.mono)).foregroundColor(BugeyeTheme.dangerText)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(8)
+        .bugeyeCard()
     }
 
     private static func statusText(_ status: EventDelivery.Status) -> String {
         switch status {
-        case .sent: return "SENT"
-        case .sentWithChanges: return "SENT, CHANGED"
-        case .notSent: return "NOT SENT"
+        case .sent: return "Sent"
+        case .sentWithChanges: return "Sent, changed"
+        case .notSent: return "Not sent"
         }
-    }
-
-    private func showToast(_ text: String) {
-        withAnimation { toast = text }
     }
 }
 
@@ -271,39 +227,27 @@ struct GlobalPropertiesView: View {
     @State private var toast: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("The properties the host app last reported through Bugeye.setGlobalProperties(_:).")
-                    .font(.bugeye(.footnote))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+        ScreenScroll {
+            Text("The properties the host app last reported through Bugeye.setGlobalProperties(_:).")
+                .font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
 
-                HStack(spacing: 18) {
-                    if let properties = store.values, !properties.isEmpty {
-                        Button {
-                            UIPasteboard.general.string = Self.json(properties)
-                            withAnimation { toast = "Global properties JSON copied" }
-                        } label: {
-                            Label("Copy JSON", systemImage: "doc.on.doc")
-                        }
-                    }
-                }
-                .font(.bugeye(.footnote, .semibold))
-                .foregroundColor(BugeyeTheme.accent)
-
-                if let properties = store.values {
-                    SectionTitle("Properties (\(properties.count))")
-                    if properties.isEmpty {
-                        Text("No global properties.")
-                            .font(.bugeye(.footnote))
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                    } else {
-                        TypedValueList(pairs: properties.sorted { $0.key < $1.key })
-                    }
-                } else {
-                    Banner(text: "The host app has not reported any global properties yet.")
+            if let properties = store.values, !properties.isEmpty {
+                BugeyeButton(title: "Copy JSON", symbol: "doc.on.doc", kind: .outline, small: true) {
+                    UIPasteboard.general.string = Self.json(properties)
+                    toast = "Global properties JSON copied"
                 }
             }
-            .padding(16)
+
+            if let properties = store.values {
+                SectionHeader(title: "Properties") { Text("\(properties.count)").monospacedDigit() }
+                if properties.isEmpty {
+                    Text("No global properties.").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
+                } else {
+                    TypedValueList(pairs: properties.sorted { $0.key < $1.key })
+                }
+            } else {
+                Banner(text: "The host app has not reported any global properties yet.", tone: .violet)
+            }
         }
         .bugeyeScreen(title: "Global properties")
         .bugeyeToast($toast)
@@ -311,22 +255,5 @@ struct GlobalPropertiesView: View {
 
     private static func json(_ properties: [String: EventValue]) -> String {
         EventsExporter(masked: true).json(properties: properties)
-    }
-}
-
-extension BugeyeTheme {
-    static func kindColor(_ category: String?) -> Color {
-        switch category {
-        case "screen": return Color.mint
-        default: return success
-        }
-    }
-
-    static func deliveryColor(_ status: EventDelivery.Status) -> Color {
-        switch status {
-        case .sent: return success
-        case .sentWithChanges: return warning
-        case .notSent: return error
-        }
     }
 }

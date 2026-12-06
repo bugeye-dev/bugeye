@@ -25,28 +25,72 @@ enum BugeyeFont {
         default: return "Onest-Regular"
         }
     }
+}
 
-    static func baseSize(_ style: Font.TextStyle) -> CGFloat {
-        switch style {
-        case .largeTitle: return 34
-        case .title: return 28
-        case .title2: return 22
-        case .title3: return 20
-        case .callout: return 16
-        case .subheadline: return 15
-        case .footnote: return 13
-        case .caption: return 12
-        case .caption2: return 11
-        default: return 17
+/// The type roles of the design system: size, weight, the Dynamic Type style it scales with.
+enum TypeRole: CaseIterable {
+    case pageTitle, topBarTitle, sectionTitle, titleLarge, body, bodyStrong, button, search
+    case supporting, topBarSubtitle, supportingStrong, labelSmall, link, mono, overline, tab, badge, caption
+
+    var size: CGFloat {
+        switch self {
+        case .pageTitle: return 24
+        case .topBarTitle, .sectionTitle: return 20
+        case .titleLarge: return 16
+        case .body, .bodyStrong, .button: return 14
+        case .search: return 13
+        case .supporting, .topBarSubtitle, .supportingStrong, .labelSmall, .link, .mono: return 12
+        case .overline, .tab: return 11
+        case .badge: return 10
+        case .caption: return 9
         }
     }
+
+    var weight: Font.Weight {
+        switch self {
+        case .pageTitle, .topBarTitle, .sectionTitle, .titleLarge, .button, .labelSmall, .link, .overline: return .bold
+        case .bodyStrong, .supportingStrong, .badge, .caption: return .semibold
+        case .tab: return .medium
+        default: return .regular
+        }
+    }
+
+    var style: Font.TextStyle {
+        switch self {
+        case .pageTitle: return .title
+        case .topBarTitle, .sectionTitle: return .title3
+        case .titleLarge: return .headline
+        case .body, .bodyStrong, .button, .search: return .subheadline
+        case .supporting, .topBarSubtitle, .supportingStrong, .labelSmall, .link, .mono: return .footnote
+        case .overline, .tab, .badge, .caption: return .caption2
+        }
+    }
+
+    var tracking: CGFloat {
+        switch self {
+        case .body, .search: return -0.25
+        case .overline: return 2
+        case .badge: return 0.6
+        default: return 0
+        }
+    }
+
+    var uppercased: Bool { self == .overline || self == .badge }
 }
 
 extension Font {
-    /// Onest at a text style's size. It scales with Dynamic Type, and falls back to the system font.
-    static func bugeye(_ style: Font.TextStyle, _ weight: Font.Weight? = nil) -> Font {
-        let weight = weight ?? (style == .headline ? .semibold : .regular)
-        guard BugeyeFont.isAvailable else { return .system(style).weight(weight) }
-        return .custom(BugeyeFont.postScriptName(weight), size: BugeyeFont.baseSize(style), relativeTo: style)
+    /// Onest at a design-system role. It scales with Dynamic Type, and falls back to the system font.
+    static func bugeye(_ role: TypeRole, _ weight: Font.Weight? = nil) -> Font {
+        let weight = weight ?? role.weight
+        if role == .mono { return .system(size: role.size, weight: weight, design: .monospaced).leading(.standard) }
+        guard BugeyeFont.isAvailable else { return .system(role.style).weight(weight) }
+        return .custom(BugeyeFont.postScriptName(weight), size: role.size, relativeTo: role.style)
+    }
+}
+
+extension View {
+    /// The role's font and tracking. Numbers use tabular figures.
+    func bugeyeType(_ role: TypeRole, _ weight: Font.Weight? = nil) -> some View {
+        font(.bugeye(role, weight)).tracking(role.tracking)
     }
 }

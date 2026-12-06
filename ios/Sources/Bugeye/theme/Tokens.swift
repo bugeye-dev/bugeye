@@ -1,0 +1,74 @@
+import SwiftUI
+
+enum Space {
+    static let s2: CGFloat = 2
+    static let s4: CGFloat = 4
+    static let s6: CGFloat = 6
+    static let s8: CGFloat = 8
+    static let s10: CGFloat = 10
+    static let s12: CGFloat = 12
+    static let s16: CGFloat = 16
+    static let s20: CGFloat = 20
+    static let s24: CGFloat = 24
+    static let s32: CGFloat = 32
+    static let s40: CGFloat = 40
+    static let s48: CGFloat = 48
+    static let gutter: CGFloat = 16
+    static let touch: CGFloat = 44
+}
+
+enum Radius {
+    static let xs: CGFloat = 4
+    static let sm: CGFloat = 8
+    static let tile: CGFloat = 12
+    static let md: CGFloat = 16
+    static let panel: CGFloat = 20
+    static let lg: CGFloat = 24
+    static let pill: CGFloat = 999
+}
+
+enum Motion {
+    static let fast = 0.18
+    static let base = 0.28
+    static let slow = 0.62
+
+    /// cubic-bezier(0.16, 1, 0.3, 1)
+    static func ease(_ duration: Double = fast) -> Animation { .timingCurve(0.16, 1, 0.3, 1, duration: duration) }
+
+    /// cubic-bezier(0.65, 0, 0.35, 1)
+    static func easeInOut(_ duration: Double = base) -> Animation { .timingCurve(0.65, 0, 0.35, 1, duration: duration) }
+
+    static let snappy = Animation.spring(response: 0.237, dampingFraction: 0.8)
+    static let gentle = Animation.spring(response: 0.322, dampingFraction: 0.9)
+    static let pop = Animation.spring(response: 0.281, dampingFraction: 0.55)
+}
+
+/// Elevation: cards sit flat; the raised footer and the soft card shadow are the only shadows. Dark has none.
+enum Elevation {
+    case soft, raised, e1
+}
+
+extension View {
+    func bugeyeShadow(_ level: Elevation) -> some View { modifier(ShadowModifier(level: level)) }
+}
+
+private struct ShadowModifier: ViewModifier {
+    let level: Elevation
+    @Environment(\.colorScheme) private var scheme
+
+    private static let ink = Color(rgb: 0x01073C)
+
+    func body(content: Content) -> some View {
+        if scheme == .dark {
+            content
+        } else {
+            switch level {
+            case .soft: content.shadow(color: Self.ink.opacity(0.06), radius: 6, x: 0, y: 1)
+            case .raised: content.shadow(color: Color(rgb: 0x070D37).opacity(0.18), radius: 4, x: 0, y: -2)
+            case .e1:
+                content.shadow(color: Self.ink.opacity(0.05), radius: 1, x: 0, y: 1)
+                    .shadow(color: Self.ink.opacity(0.04), radius: 4, x: 0, y: -2)
+            }
+        }
+    }
+}

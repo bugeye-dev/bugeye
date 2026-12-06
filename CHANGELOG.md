@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- iOS: the mock rules screen shows a proper empty state, and rules for any method read "Any method" instead of a capitalised "ANY".
 - iOS: the mock editor fits large text sizes: Cancel and Save no longer crowd the title, and Method, URL match and Action become menus.
 - iOS: the mock editor's body preview expands with "Show more" instead of cutting off at a few lines.
 - iOS: leaving the mock editor with unsaved edits asks "Discard changes?"; an untouched draft closes at once.

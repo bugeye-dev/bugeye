@@ -46,6 +46,35 @@ final class MotionSnapshotTests: SnapshotTestCase {
         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.85))
         assertScreen(view, named: "bubbleFailures", wrapped: false)
     }
+
+    func testPeekOpen() {
+        let failures = [
+            BugeyeFailure(source: .call(UUID()), timestamp: SnapshotFixtures.base, title: "500 POST /v1/checkout"),
+            BugeyeFailure(
+                source: .crash(UUID()), timestamp: SnapshotFixtures.base, title: "Crash: IllegalStateException"),
+            BugeyeFailure(source: .call(UUID()), timestamp: SnapshotFixtures.base, title: "ERR PUT /v1/profile/avatar")
+        ]
+        let filled = PeekCardView(failures: failures)
+        filled.highlight(1)
+        let view = VStack(spacing: Space.s24) {
+            Hosted(view: filled)
+            Hosted(view: PeekCardView(failures: []))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.85))
+        assertScreen(view, named: "peekOpen", wrapped: false)
+    }
+
+    func testHideTarget() {
+        let resting = HideTargetView(frame: .zero)
+        let snapped = HideTargetView(frame: .zero)
+        snapped.setSnapped(true, animated: false)
+        let view = HStack(spacing: Space.s32) {
+            Hosted(view: resting)
+            Hosted(view: snapped)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.85))
+        assertScreen(view, named: "hideTarget", wrapped: false)
+    }
 }
 
 /// A UIKit view placed in SwiftUI at its own size.
@@ -54,14 +83,16 @@ struct Hosted: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UIView {
         let box = UIView()
+        let size = view.bounds.size
+        box.frame = CGRect(x: 0, y: 0, width: size.width + 20, height: size.height + 20)
         box.addSubview(view)
-        box.frame = CGRect(x: 0, y: 0, width: 68, height: 68)
-        view.center = CGPoint(x: 34, y: 34)
+        view.center = CGPoint(x: box.bounds.midX, y: box.bounds.midY)
         return box
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {}
+
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? {
-        CGSize(width: 68, height: 68)
+        CGSize(width: view.bounds.width + 20, height: view.bounds.height + 20)
     }
 }

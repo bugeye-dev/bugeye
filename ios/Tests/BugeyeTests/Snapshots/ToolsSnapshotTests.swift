@@ -6,7 +6,7 @@ final class ToolsSnapshotTests: SnapshotTestCase {
     func testHub() {
         TrafficLog.shared.insert(SnapshotFixtures.detailCall())
         MockBook.shared.append(SnapshotFixtures.rules())
-        assertScreen(RootView(onClose: {}), named: "hub", wrapped: false)
+        assertScreen(RootView(onClose: {}), named: "hub", wrapped: false, styles: [.light, .dark])
     }
 
     func testLaunchStats() {
@@ -15,7 +15,7 @@ final class ToolsSnapshotTests: SnapshotTestCase {
     }
 
     func testConnectivityBeforeARun() {
-        assertScreen(ConnectivityView().bugeyeScreen(title: "Connectivity"), named: "connectivity")
+        assertScreen(ConnectivityView(), named: "connectivity")
     }
 
     func testShareSession() {

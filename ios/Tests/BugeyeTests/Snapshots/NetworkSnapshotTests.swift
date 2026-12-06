@@ -5,13 +5,13 @@ import XCTest
 final class NetworkSnapshotTests: SnapshotTestCase {
     func testNetworkList() {
         SnapshotFixtures.traffic().forEach { TrafficLog.shared.insert($0) }
-        assertScreen(TrafficView(), named: "networkList")
+        assertScreen(TrafficView(), named: "networkList", styles: [.light, .dark])
     }
 
     func testCallDetail() {
         let call = SnapshotFixtures.detailCall()
         TrafficLog.shared.insert(call)
-        assertScreen(ExchangeDetailView(transactionId: call.id), named: "callDetail")
+        assertScreen(ExchangeDetailView(transactionId: call.id), named: "callDetail", styles: [.light, .dark])
     }
 
     func testFailedCallDetail() {

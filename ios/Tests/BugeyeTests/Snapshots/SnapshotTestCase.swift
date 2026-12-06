@@ -13,18 +13,20 @@ class SnapshotTestCase: XCTestCase {
 
     private static let recording = ProcessInfo.processInfo.environment["SNAPSHOT_RECORD"] == "1"
 
-    private static let config = ViewImageConfig(
-        safeArea: UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0),
-        size: CGSize(width: 390, height: 844),
-        traits: UITraitCollection(traitsFrom: [
-            UITraitCollection(userInterfaceIdiom: .phone),
-            UITraitCollection(userInterfaceStyle: .dark),
-            UITraitCollection(displayScale: 3),
-            UITraitCollection(horizontalSizeClass: .compact),
-            UITraitCollection(verticalSizeClass: .regular),
-            UITraitCollection(preferredContentSizeCategory: .large),
-            UITraitCollection(layoutDirection: .leftToRight)
-        ]))
+    private static func config(_ style: UIUserInterfaceStyle) -> ViewImageConfig {
+        ViewImageConfig(
+            safeArea: UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0),
+            size: CGSize(width: 390, height: 844),
+            traits: UITraitCollection(traitsFrom: [
+                UITraitCollection(userInterfaceIdiom: .phone),
+                UITraitCollection(userInterfaceStyle: style),
+                UITraitCollection(displayScale: 3),
+                UITraitCollection(horizontalSizeClass: .compact),
+                UITraitCollection(verticalSizeClass: .regular),
+                UITraitCollection(preferredContentSizeCategory: .large),
+                UITraitCollection(layoutDirection: .leftToRight)
+            ]))
+    }
 
     override func setUp() {
         super.setUp()
@@ -34,6 +36,7 @@ class SnapshotTestCase: XCTestCase {
         XCTAssertEqual(Locale.current.identifier.prefix(2), "en", "Snapshots are recorded in an English locale.")
         XCTAssertTrue(BugeyeFont.isAvailable, "Snapshots need the bundled font.")
         // The accent comes from the resolver's fallback, not from any host app colour.
+        EmptyState.animatesEntrance = false
         BugeyeHub.config.accentOverride = nil
         BugeyeTheme.refreshAccent(
             keyWindow: nil, hostAccent: HostAccent(accentColorName: { nil }, namedColor: { _ in nil }))
@@ -59,23 +62,27 @@ class SnapshotTestCase: XCTestCase {
         settle()
     }
 
-    /// Hosts [view] in a dark navigation stack, the way the tools show their screens.
+    /// Hosts [view] in a navigation stack, the way the tools show their screens. Light is the default;
+    /// pass `.dark` as well for the screens that keep a dark baseline.
     func assertScreen<V: View>(
-        _ view: V, named name: String, wrapped: Bool = true, file: StaticString = #filePath, line: UInt = #line
+        _ view: V, named name: String, wrapped: Bool = true, styles: [UIUserInterfaceStyle] = [.light],
+        file: StaticString = #filePath, line: UInt = #line
     ) {
         settle()
-        let root: AnyView =
-            wrapped
-            ? AnyView(NavigationView { view }.navigationViewStyle(.stack)) : AnyView(view)
-        let host = UIHostingController(rootView: root.environment(\.locale, Locale(identifier: "en_US")))
-        host.overrideUserInterfaceStyle = .dark
-        withSnapshotTesting(record: Self.recording ? .all : .never) {
-            assertSnapshot(
-                of: host,
-                as: .wait(
-                    for: 0.3,
-                    on: .image(on: Self.config, precision: 1, perceptualPrecision: 0.98, size: Self.config.size)),
-                named: "dark", file: file, testName: name, line: line)
+        for style in styles {
+            let root: AnyView =
+                wrapped ? AnyView(NavigationStack { view }) : AnyView(view)
+            let host = UIHostingController(rootView: root.environment(\.locale, Locale(identifier: "en_US")))
+            host.overrideUserInterfaceStyle = style
+            let config = Self.config(style)
+            withSnapshotTesting(record: Self.recording ? .all : .never) {
+                assertSnapshot(
+                    of: host,
+                    as: .wait(
+                        for: 0.8,
+                        on: .image(on: config, precision: 1, perceptualPrecision: 0.98, size: config.size)),
+                    named: style == .dark ? "dark" : "light", file: file, testName: name, line: line)
+            }
         }
     }
 }

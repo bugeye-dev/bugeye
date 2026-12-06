@@ -20,6 +20,7 @@ import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.launcher.EntryPoints
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
+import dev.bugeye.runtime.perf.FreezeWatchdog
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.storage.PrefsSource
@@ -56,6 +57,7 @@ internal class BugeyeHub(private val application: Application, private val state
         instance = this
         config.accent?.let { BugeyeTheme.accent = Color(it) }
         entryPoints.start(config)
+        FreezeWatchdog.install(application, crashLog)
         ExportLifecycle.onStart(application)
     }
 

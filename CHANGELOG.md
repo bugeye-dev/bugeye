@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A notice when changes could not be saved.
 - `setFlag`, `close`, `isInstalled` and `version` on Android, and `addFlagsListener`, `isInstalled` and `version` on iOS.
 - iOS: `WebViewTracker.track(_:navigationDelegate:)` records page starts, redirects, commits, loads and blocked navigations, and forwards every call to the app's own delegate.
+- Android: main-thread freezes of 250 ms or more are recorded in the crash log with the main thread's stack, as on iOS.
 
 ### Changed
 

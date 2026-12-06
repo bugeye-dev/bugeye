@@ -76,6 +76,7 @@ struct LiveEventsView: View {
                     }
                 }
                 .listStyle(.plain)
+                .dismissesKeyboardOnScroll()
             }
         }
         .bugeyeScreen(title: "Live events")

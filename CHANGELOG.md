@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- iOS: the keyboard closes when you scroll a searched list or press Search, so the next row tap is no longer lost.
 - iOS: the body viewer offers "Formatted" and "Raw" side by side, with the current one highlighted, as on Android.
 - iOS: status colours match Android: 2xx green, 3xx and unfinished calls muted, 4xx amber, 5xx and failed calls red.
 - Android: network list rows show the host under the path, as on iOS.

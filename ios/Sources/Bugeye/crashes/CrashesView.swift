@@ -91,6 +91,7 @@ struct CrashListView: View {
                     }
                 }
                 .listStyle(.plain)
+                .dismissesKeyboardOnScroll()
             }
         }
         .alert("Clear exceptions?", isPresented: $confirmingClear) {

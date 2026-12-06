@@ -266,6 +266,7 @@ struct TrafficView: View {
 /// The status code as a tile, the path, then "METHOD · duration".
 struct ExchangeRow: View {
     let call: HttpExchange
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: Space.s12) {
@@ -273,7 +274,8 @@ struct ExchangeRow: View {
             VStack(alignment: .leading, spacing: Space.s2) {
                 Text(call.path).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(2)
                 Text(detail).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
-                    .lineLimit(1)
+                    .contentTransition(reduceMotion ? .opacity : .numericText()).lineLimit(1)
+                    .animation(Motion.respecting(reduceMotion, Motion.spatial), value: detail)
             }
             Spacer(minLength: 0)
         }

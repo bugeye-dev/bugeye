@@ -25,6 +25,15 @@ final class ExchangeSummaryTests: XCTestCase {
         XCTAssertEqual(formatDuration(ms: 1_238), "1.24 s")
     }
 
+    func testAPendingCallShowsDotsUntilItHasACode() {
+        var pending = call("/a", at: 0, code: nil, ms: nil)
+        pending.state = .inFlight
+        XCTAssertEqual(pending.statusText, "···")
+        pending.state = .completed
+        pending.statusCode = 200
+        XCTAssertEqual(pending.statusText, "200")
+    }
+
     func testSizesReadLikeAndroid() {
         XCTAssertEqual(formatSize(119), "119 B")
         XCTAssertEqual(formatSize(1_536), "1.5 KB")

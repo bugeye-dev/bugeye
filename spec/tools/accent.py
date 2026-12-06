@@ -131,6 +131,42 @@ def on_accent(rgb):
     return black if contrast(rgb, black) >= contrast(rgb, white) else white
 
 
+LIGHT_BACKGROUNDS = ["#FAF8F5", "#FFFFFF", "#ECE7F8", "#F1E5FF", "#FDE68A", "#DDF6EC", "#FBEAE9"]
+DARK_BACKGROUNDS = ["#111017", "#1B1A23", "#262431", "#1F1C33"]
+LIGHT_SURFACE = "#FFFFFF"
+DARK_SURFACE = "#1B1A23"
+SUBTLE_LIGHT_ALPHA = 0.12
+SUBTLE_DARK_ALPHA = 0.16
+
+
+def over(color, base, alpha):
+    """color at the given opacity over base."""
+    return tuple(round(c * alpha + b * (1 - alpha)) for c, b in zip(color, base))
+
+
+def accent_text(rgb, dark):
+    """Text and stroke colour for the accent: darkened (light) or lifted (dark) in OKLCH until 4.5:1 on every background it sits on."""
+    if dark:
+        backs = [parse(b) for b in DARK_BACKGROUNDS] + [over(rgb, parse(DARK_SURFACE), SUBTLE_DARK_ALPHA)]
+    else:
+        backs = [parse(b) for b in LIGHT_BACKGROUNDS] + [over(rgb, parse(LIGHT_SURFACE), SUBTLE_LIGHT_ALPHA)]
+    sign = 1 if dark else -1
+
+    def ok(c):
+        return all(contrast(c, b) >= MIN_CONTRAST for b in backs)
+
+    if ok(rgb):
+        return rgb
+    L, C, h = srgb_to_oklch(rgb)
+    steps = 0
+    while True:
+        steps += 1
+        target = L + sign * LIFT_STEP * steps
+        cand = oklch_to_rgb(min(1.0, max(0.0, target)), C, h)
+        if ok(cand) or target >= 1.0 or target <= 0.0:
+            return cand
+
+
 def resolve(source, color):
     """source is config, host or none; color is a #RRGGBB string or None. Returns (accent, onAccent, usedFallback)."""
     rgb = parse(color) if color else None
@@ -141,6 +177,12 @@ def resolve(source, color):
         rgb, fallback = parse(CYAN), True
     rgb = lift(rgb)
     return to_hex(rgb), to_hex(on_accent(rgb)), fallback
+
+
+def resolve_text(source, color):
+    """Returns (accentTextLight, accentTextDark) for the resolved accent."""
+    rgb = parse(resolve(source, color)[0])
+    return to_hex(accent_text(rgb, False)), to_hex(accent_text(rgb, True))
 
 
 if __name__ == "__main__":

@@ -179,9 +179,13 @@ JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-
 | | `CRASH` | `crash` |
 | `HANDLED` | `HANDLED` | `handledError` |
 | `BREADCRUMB` | `BREADCRUMB` | `breadcrumb` |
-| | `FREEZE` | `hang` |
-| | `KILLED` | `abnormalExit` |
+| `FREEZE` | `FREEZE` | `hang` |
+| `KILLED` | `KILLED` | `abnormalExit` |
 | | `DIAGNOSTIC` | `diagnostic` |
+
+`hang`: the main thread did not answer for 250 ms or more. `message` is "Main thread unresponsive for N ms", `stackTrace` is the main thread's stack at detection and `thread` is `main`. `details`: `duration-ms`, `top-app-frame`. Android records none while a debugger is attached; iOS records it and flags it in `details`.
+
+`abnormalExit`: a previous run that ended in a way that points at a problem, recorded once on a later launch, with `timestamp` the time of death. iOS: the app was on screen with no clean exit and no exception. Android 11+: the system's exit history says ANR, native crash, low memory, excessive resource use or initialization failure, with the reason in `details.reason`; user stops, the app exiting itself, debugger kills, updates and Java crashes (already `uncaught`) never count, and below Android 11 nothing is recorded.
 
 ### flags
 `flags.json`: `{format, version, overrides: {key: bool}}`, persisted overrides only; flag definitions come from code. An override whose value is not a boolean is a bad record (reader rule 3): skipped, and dropped on the next write. A key without an override uses `defaultValue`. Flag definition (exports and agents): `{key, title, description?, defaultValue, note?}`.

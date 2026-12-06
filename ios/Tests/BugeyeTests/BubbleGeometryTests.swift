@@ -48,3 +48,29 @@ final class BubbleGeometryTests: XCTestCase {
         XCTAssertEqual(tracker.velocity(at: 0.4), .zero)
     }
 }
+
+final class PanelMotionTests: XCTestCase {
+    func testScalingAboutTheBubbleLeavesTheBubbleWhereItIs() {
+        let size = CGSize(width: 400, height: 800)
+        let bubble = CGPoint(x: 366, y: 300)
+        let transform = PanelMotion.scale(0.3, about: bubble, in: size)
+        let centre = CGPoint(x: 200, y: 400)
+        // A point at the bubble, measured from the view's centre, is a fixed point of the scale.
+        let relative = CGPoint(x: bubble.x - centre.x, y: bubble.y - centre.y)
+        let moved = relative.applying(transform)
+        XCTAssertEqual(moved.x, relative.x, accuracy: 0.001)
+        XCTAssertEqual(moved.y, relative.y, accuracy: 0.001)
+        XCTAssertEqual(CGPoint.zero.applying(transform).x, relative.x * 0.7, accuracy: 0.001)
+    }
+
+    func testReducedMotionDoesNotMoveThePanel() {
+        let hidden = PanelMotion.hidden(
+            origin: CGPoint(x: 10, y: 10), in: CGSize(width: 100, height: 100), reduceMotion: true)
+        XCTAssertEqual(hidden, .identity)
+    }
+
+    func testNoBubbleMeansASmallRise() {
+        let hidden = PanelMotion.hidden(origin: nil, in: CGSize(width: 100, height: 100), reduceMotion: false)
+        XCTAssertEqual(hidden.ty, PanelMotion.rise)
+    }
+}

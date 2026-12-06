@@ -65,11 +65,19 @@ final class FloatingBubble {
     }
 
     /// Hidden while the tools are on screen, or it would sit on top of them.
-    func setHiddenWhileToolsVisible(_ hidden: Bool) {
+    func setHiddenWhileToolsVisible(_ hidden: Bool, animated: Bool = false) {
         guard !hiddenForThisLaunch else { return }
         window?.isHidden = hidden
-        if !hidden { scheduleIdleFade() }
+        guard !hidden else { return }
+        if animated, !reduceMotion, let bubble {
+            bubble.alpha = 0
+            UIView.animate(withDuration: 0.15) { bubble.alpha = 1 }
+        }
+        scheduleIdleFade()
     }
+
+    /// The bubble's centre in the host's coordinates, or nil when it is not on screen.
+    var centre: CGPoint? { window?.center }
 
     private func hideForThisLaunch() {
         hiddenForThisLaunch = true
@@ -147,7 +155,11 @@ final class FloatingBubble {
 
     @objc private func handleTap() {
         wake()
-        OverlayPresenter.shared.show()
+        if let centre {
+            OverlayPresenter.shared.show(from: centre)
+        } else {
+            OverlayPresenter.shared.show()
+        }
     }
 
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {

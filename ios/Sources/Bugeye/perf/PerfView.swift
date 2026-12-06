@@ -317,8 +317,12 @@ private struct GaugesSection: View {
                 Spacer()
                 Text("last 2 min").font(.caption2).foregroundColor(BugeyeTheme.textSecondary)
             }
-            Sparkline(label: "CPU %", values: history.map(\.cpu), color: BugeyeTheme.accent)
-            Sparkline(label: "Memory MB", values: history.map(\.footprintMB), color: BugeyeTheme.success)
+            Sparkline(
+                label: "CPU %", values: history.map(\.cpu), color: BugeyeTheme.accent, zeroBased: true, minSpan: 10
+            )
+            .equatable()
+            Sparkline(label: "Memory MB", values: history.map(\.footprintMB), color: BugeyeTheme.success, minSpan: 20)
+                .equatable()
         }
         .bugeyeCard()
     }
@@ -355,13 +359,16 @@ private struct GaugesSection: View {
     }
 }
 
-struct Sparkline: View {
+struct Sparkline: View, Equatable {
     let label: String
     let values: [Double]
     let color: Color
+    var zeroBased = false
+    var minSpan = 10.0
+
+    static let height: CGFloat = 64
 
     var body: some View {
-        let peak = max(values.max() ?? 0, 1)
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(label).font(.caption2).foregroundColor(BugeyeTheme.textSecondary)
@@ -370,25 +377,25 @@ struct Sparkline: View {
                     .font(.caption2.monospacedDigit())
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
-            GeometryReader { proxy in
-                Path { path in
-                    guard values.count > 1 else { return }
-                    let step = proxy.size.width / CGFloat(PerfMonitor.historyLength - 1)
-                    let offset = CGFloat(PerfMonitor.historyLength - values.count) * step
-                    for (index, value) in values.enumerated() {
-                        let point = CGPoint(
-                            x: offset + CGFloat(index) * step,
-                            y: proxy.size.height * (1 - CGFloat(value / peak)))
-                        if index == 0 {
-                            path.move(to: point)
-                        } else {
-                            path.addLine(to: point)
-                        }
+            // One canvas, one path: the chart redraws without rebuilding a view per point.
+            Canvas { context, size in
+                guard values.count > 1, let low = values.min(), let high = values.max() else { return }
+                let axis = ChartAxis.fit(low: low, high: high, zeroBased: zeroBased, minSpan: minSpan)
+                let step = size.width / CGFloat(PerfMonitor.historyLength - 1)
+                let offset = CGFloat(PerfMonitor.historyLength - values.count) * step
+                var path = Path()
+                for (index, value) in values.enumerated() {
+                    let point = CGPoint(
+                        x: offset + CGFloat(index) * step, y: size.height * (1 - CGFloat(axis.fraction(value))))
+                    if index == 0 {
+                        path.move(to: point)
+                    } else {
+                        path.addLine(to: point)
                     }
                 }
-                .stroke(color, lineWidth: 1.5)
+                context.stroke(path, with: .color(color), lineWidth: 1.5)
             }
-            .frame(height: 36)
+            .frame(height: Self.height)
             .background(BugeyeTheme.surfaceRaised.opacity(0.4))
             .cornerRadius(4)
         }

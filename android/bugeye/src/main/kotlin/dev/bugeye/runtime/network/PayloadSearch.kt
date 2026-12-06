@@ -51,9 +51,9 @@ internal fun BodySearchBar(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = SearchOnSurface,
             unfocusedTextColor = SearchOnSurface,
-            cursorColor = BugeyeTheme.accent,
-            focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.outline,
+            cursorColor = BugeyeTheme.colors.accentText,
+            focusedBorderColor = BugeyeTheme.colors.accentText,
+            unfocusedBorderColor = BugeyeTheme.colors.border,
         ),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
     )
@@ -106,10 +106,10 @@ internal fun AnnotatedString.withMatchesHighlighted(
     }
 }
 
-internal val MatchColor: Color get() = BugeyeTheme.highlight
-internal val ActiveMatchColor: Color get() = BugeyeTheme.highlightActive
-internal val MatchTextColor: Color get() = BugeyeTheme.onHighlight
-private val SearchOnSurface: Color get() = BugeyeTheme.textPrimary
-private val SearchOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val SearchAccent: Color get() = BugeyeTheme.accent
-private val SearchWarning: Color get() = BugeyeTheme.warning
+internal val MatchColor: Color get() = BugeyeTheme.colors.searchMatch
+internal val ActiveMatchColor: Color get() = BugeyeTheme.colors.searchMatchActive
+internal val MatchTextColor: Color get() = BugeyeTheme.colors.textPrimary
+private val SearchOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val SearchOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+private val SearchAccent: Color get() = BugeyeTheme.colors.accentText
+private val SearchWarning: Color get() = BugeyeTheme.colors.warningText

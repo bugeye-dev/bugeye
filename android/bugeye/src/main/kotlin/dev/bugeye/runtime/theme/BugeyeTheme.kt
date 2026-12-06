@@ -1,45 +1,40 @@
 package dev.bugeye.runtime.theme
 
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 
-/** Reads are snapshot-aware, so changing [palette] or [accent] recomposes any screen showing. */
+/** Reads are snapshot-aware, so changing the accent or night mode recomposes any screen showing. */
 internal object BugeyeTheme {
 
-    var palette: Palette by mutableStateOf(Palette())
+    private var resolved: AccentResolver.Result = AccentResolver.resolve(config = null, host = null)
+    private var night = false
 
-    var accent: Color
-        get() = palette.accent
-        set(value) {
-            palette = palette.copy(accent = value)
-        }
+    var colors: BugeyeColors by mutableStateOf(BugeyeColors.of(resolved, night))
+        private set
 
     /** Applies the accent convention: [config] first, then [host], then cyan. */
     fun resolveAccent(config: Int?, host: Int?) {
-        val result = AccentResolver.resolve(config, host)
-        palette = palette.copy(accent = Color(result.accent), onAccent = Color(result.onAccent))
+        resolved = AccentResolver.resolve(config, host)
+        rebuild()
     }
 
-    val background: Color get() = palette.background
-    val surface: Color get() = palette.surface
-    val surfaceRaised: Color get() = palette.surfaceRaised
-    val surfaceChip: Color get() = palette.surfaceChip
-    val outline: Color get() = palette.outline
-    val textPrimary: Color get() = palette.textPrimary
-    val textSecondary: Color get() = palette.textSecondary
-    val textMuted: Color get() = palette.textMuted
-    val textValue: Color get() = palette.textValue
-    val success: Color get() = palette.success
-    val warning: Color get() = palette.warning
-    val error: Color get() = palette.error
-    val onAccent: Color get() = palette.onAccent
-    val highlight: Color get() = palette.highlight
-    val highlightActive: Color get() = palette.highlightActive
-    val onHighlight: Color get() = palette.onHighlight
-    val jsonKey: Color get() = palette.jsonKey
-    val jsonString: Color get() = palette.jsonString
-    val jsonNumber: Color get() = palette.jsonNumber
-    val jsonKeyword: Color get() = palette.jsonKeyword
+    /** Light is the default; dark follows the host's resolved night mode. */
+    fun setNight(value: Boolean) {
+        night = value
+        rebuild()
+    }
+
+    /** [host]'s configuration already carries any in-app night override (AppCompat sets it per activity). */
+    fun resolveNight(host: Context) {
+        setNight(host.resources.configuration.isNight())
+    }
+
+    private fun rebuild() {
+        colors = BugeyeColors.of(resolved, night)
+    }
+
+    private fun Configuration.isNight() = uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 }

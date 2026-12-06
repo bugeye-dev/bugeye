@@ -163,7 +163,7 @@ internal class BubbleView(
             if (!dragging) post { placeAtRest() }
             insets
         }
-        val accent = BugeyeTheme.accent.toArgb()
+        val accent = BugeyeTheme.colors.accentText.toArgb()
         label.color = accent
         ring.color = accent
     }

@@ -75,8 +75,8 @@ private const val TRUE = "true"
 private const val FALSE = "false"
 private const val NULL = "null"
 
-private val JsonKeyColor: Color get() = BugeyeTheme.jsonKey
-private val JsonStringColor: Color get() = BugeyeTheme.jsonString
-private val JsonNumberColor: Color get() = BugeyeTheme.jsonNumber
-private val JsonKeywordColor: Color get() = BugeyeTheme.jsonKeyword
-private val JsonPunctuationColor: Color get() = BugeyeTheme.textMuted
+private val JsonKeyColor: Color get() = BugeyeTheme.colors.codeKey
+private val JsonStringColor: Color get() = BugeyeTheme.colors.codeString
+private val JsonNumberColor: Color get() = BugeyeTheme.colors.codeNumber
+private val JsonKeywordColor: Color get() = BugeyeTheme.colors.codeKeyword
+private val JsonPunctuationColor: Color get() = BugeyeTheme.colors.textTertiary

@@ -737,10 +737,10 @@ internal fun MockEmptyState(title: String, detail: String) {
     }
 }
 
-internal val MockCard: Color get() = BugeyeTheme.surfaceRaised
-internal val MockEditorSurface: Color get() = BugeyeTheme.surface
-internal val MockOnSurface: Color get() = BugeyeTheme.textPrimary
-internal val MockOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-internal val MockAccent: Color get() = BugeyeTheme.accent
-internal val MockSuccess: Color get() = BugeyeTheme.success
-internal val MockError: Color get() = BugeyeTheme.error
+internal val MockCard: Color get() = BugeyeTheme.colors.surface
+internal val MockEditorSurface: Color get() = BugeyeTheme.colors.surface
+internal val MockOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+internal val MockOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+internal val MockAccent: Color get() = BugeyeTheme.colors.accentText
+internal val MockSuccess: Color get() = BugeyeTheme.colors.successText
+internal val MockError: Color get() = BugeyeTheme.colors.dangerText

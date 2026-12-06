@@ -45,8 +45,8 @@ internal fun WipeDataButton(dialogTitle: String, dialogText: String, onConfirm: 
     }
 }
 
-private val ClearCard: Color get() = BugeyeTheme.surfaceRaised
-private val ClearOnSurface: Color get() = BugeyeTheme.textPrimary
-private val ClearOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val ClearAccent: Color get() = BugeyeTheme.accent
-private val ClearDanger: Color get() = BugeyeTheme.error
+private val ClearCard: Color get() = BugeyeTheme.colors.surface
+private val ClearOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val ClearOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+private val ClearAccent: Color get() = BugeyeTheme.colors.accentText
+private val ClearDanger: Color get() = BugeyeTheme.colors.dangerText

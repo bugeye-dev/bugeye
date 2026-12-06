@@ -57,7 +57,7 @@ internal fun ShareSessionScreen() {
     val context = LocalContext.current
     val hub = BugeyeHub.instance
     if (hub == null) {
-        CaptionText(text = "Bugeye not running", color = BugeyeTheme.textSecondary, modifier = Modifier.padding(20.dp))
+        CaptionText(text = "Bugeye not running", color = BugeyeTheme.colors.textSecondary, modifier = Modifier.padding(20.dp))
         return
     }
     val scope = rememberCoroutineScope()
@@ -154,23 +154,23 @@ internal fun ShareSessionScreen() {
     ) {
         CaptionText(
             text = "Bundles network calls, events, crashes, WebView history, launch stats, flags and mock rules into one .bugeye file.",
-            color = BugeyeTheme.textSecondary,
+            color = BugeyeTheme.colors.textSecondary,
         )
         VGap.H4()
         CaptionText(
             text = "Crash messages and stack traces are the app’s own text and are not masked.",
-            color = BugeyeTheme.textSecondary,
+            color = BugeyeTheme.colors.textSecondary,
         )
         VGap.H16()
 
-        SubtitleText(text = "Note", color = BugeyeTheme.textPrimary)
+        SubtitleText(text = "Note", color = BugeyeTheme.colors.textPrimary)
         VGap.H6()
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
             shape = SearchBarShape,
             colors = searchFieldColors(),
-            placeholder = { CaptionText(text = "What were you doing? (optional)", color = BugeyeTheme.textSecondary) },
+            placeholder = { CaptionText(text = "What were you doing? (optional)", color = BugeyeTheme.colors.textSecondary) },
             modifier = Modifier.fillMaxWidth(),
         )
         VGap.H16()
@@ -188,7 +188,7 @@ internal fun ShareSessionScreen() {
                 ScreenshotAvailability.NONE ->
                     "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
             },
-            color = BugeyeTheme.textSecondary,
+            color = BugeyeTheme.colors.textSecondary,
         )
         VGap.H12()
 
@@ -196,36 +196,36 @@ internal fun ShareSessionScreen() {
         if (includeSecrets) {
             CaptionText(
                 text = "Tokens, cookies and passwords are NOT hidden in this file. Share it only with people who may see them.",
-                color = BugeyeTheme.warning,
+                color = BugeyeTheme.colors.warningText,
             )
         }
         VGap.H16()
 
         errorText?.let {
-            CaptionText(text = it, color = BugeyeTheme.error)
+            CaptionText(text = it, color = BugeyeTheme.colors.dangerText)
             VGap.H12()
         }
 
         if (working) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                CircularProgressIndicator(color = BugeyeTheme.accent, modifier = Modifier.padding(4.dp))
+                CircularProgressIndicator(color = BugeyeTheme.colors.accentText, modifier = Modifier.padding(4.dp))
                 HGap.W12()
-                BodyText(text = "Preparing…", color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f))
+                BodyText(text = "Preparing…", color = BugeyeTheme.colors.textPrimary, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     job?.cancel()
                     working = false
                 }) {
-                    CaptionText(text = "Cancel", color = BugeyeTheme.accent)
+                    CaptionText(text = "Cancel", color = BugeyeTheme.colors.accentText)
                 }
             }
         } else {
             Button(
                 onClick = ::share,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.accent, contentColor = BugeyeTheme.onAccent),
+                colors = ButtonDefaults.buttonColors(containerColor = BugeyeTheme.colors.accentText, contentColor = BugeyeTheme.colors.onAccent),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                SubtitleText(text = if (waiting != null) "Share now" else "Share", color = BugeyeTheme.onAccent)
+                SubtitleText(text = if (waiting != null) "Share now" else "Share", color = BugeyeTheme.colors.onAccent)
             }
         }
     }
@@ -238,7 +238,7 @@ private fun SwitchRow(title: String, checked: Boolean, enabled: Boolean, onChang
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SubtitleText(text = title, color = BugeyeTheme.textPrimary, modifier = Modifier.weight(1f))
+        SubtitleText(text = title, color = BugeyeTheme.colors.textPrimary, modifier = Modifier.weight(1f))
         BugeyeSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }

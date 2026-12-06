@@ -1,7 +1,6 @@
 package dev.bugeye.runtime.theme
 
 import android.os.Build
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,37 +28,70 @@ import dev.bugeye.runtime.R
 internal val BugeyeFont: FontFamily =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         FontFamily(
-            Font(
-                R.font.bugeye_onest,
-                FontWeight.Normal,
-                variationSettings = FontVariation.Settings(FontVariation.weight(400)),
-            ),
-            Font(
-                R.font.bugeye_onest,
-                FontWeight.SemiBold,
-                variationSettings = FontVariation.Settings(FontVariation.weight(600)),
-            ),
+            listOf(400 to FontWeight.Normal, 500 to FontWeight.Medium, 600 to FontWeight.SemiBold, 700 to FontWeight.Bold)
+                .map { (axis, weight) ->
+                    Font(R.font.bugeye_onest, weight, variationSettings = FontVariation.Settings(FontVariation.weight(axis)))
+                },
         )
     } else {
         FontFamily.Default
     }
 
+/** The type scale from the design system. Numbers that should line up add [tnum]. */
+internal object BugeyeType {
+    private fun style(
+        size: Int,
+        line: Float,
+        weight: FontWeight,
+        tracking: Float = 0f,
+        family: FontFamily = BugeyeFont,
+    ) = TextStyle(
+        fontFamily = family,
+        fontSize = size.sp,
+        lineHeight = line.sp,
+        fontWeight = weight,
+        letterSpacing = tracking.sp,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+
+    val pageTitle = style(24, 29f, FontWeight.Bold)
+    val topBarTitle = style(20, 26f, FontWeight.Bold)
+    val sectionTitle = style(20, 25f, FontWeight.Bold)
+    val titleLarge = style(16, 22f, FontWeight.Bold)
+    val body = style(14, 21f, FontWeight.Normal, -0.25f)
+    val bodyStrong = style(14, 20f, FontWeight.SemiBold)
+    val button = style(14, 20f, FontWeight.Bold)
+    val search = style(13, 21f, FontWeight.Normal, -0.25f)
+    val supporting = style(12, 18f, FontWeight.Normal)
+    val topBarSubtitle = style(12, 16f, FontWeight.Normal)
+    val supportingStrong = style(12, 16f, FontWeight.SemiBold)
+    val labelSmall = style(12, 16f, FontWeight.Bold)
+    val link = style(12, 18f, FontWeight.Bold)
+    val mono = style(12, 18f, FontWeight.Normal, family = FontFamily.Monospace)
+    val overline = style(11, 15f, FontWeight.Bold, 2f)
+    val tab = style(11, 16.5f, FontWeight.Medium)
+    val badge = style(10, 14f, FontWeight.SemiBold, 0.6f)
+    val caption = style(9, 12f, FontWeight.SemiBold)
+}
+
+/** Tabular figures, so digits line up in columns and counters don't jitter. */
+internal val TextStyle.tnum: TextStyle get() = copy(fontFeatureSettings = "tnum")
+
 @Composable
-internal fun HeadlineText(
-    text: String?,
+internal fun BugeyeText(
+    text: AnnotatedString,
+    style: TextStyle,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
 ) {
-    if (text == null) return
-    HeadlineText(
-        text = AnnotatedString(text),
+    Text(
+        text = text,
         modifier = modifier,
         color = color,
         textDecoration = textDecoration,
@@ -68,391 +100,205 @@ internal fun HeadlineText(
         maxLines = maxLines,
         minLines = minLines,
         onTextLayout = onTextLayout ?: {},
-        textStyle = textStyle,
+        style = style,
     )
 }
+
+@Composable
+internal fun BugeyeText(
+    text: String?,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = BugeyeTheme.colors.textPrimary,
+    textDecoration: TextDecoration? = null,
+    textAlign: TextAlign? = null,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+) {
+    if (text == null) return
+    BugeyeText(AnnotatedString(text), style, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
+}
+
+@Composable
+internal fun HeadlineText(
+    text: String?,
+    modifier: Modifier = Modifier,
+    color: Color = BugeyeTheme.colors.textPrimary,
+    textDecoration: TextDecoration? = null,
+    textAlign: TextAlign? = null,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+) = BugeyeText(text, BugeyeType.pageTitle, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun HeadlineText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    Text(
-        modifier = modifier,
-        text = text,
-        fontFamily = BugeyeFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 36.sp,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
+) = BugeyeText(text, BugeyeType.pageTitle, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun TitleText(
     text: String?,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    if (text == null) return
-    TitleText(
-        text = AnnotatedString(text),
-        modifier = modifier,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        textStyle = textStyle,
-    )
-}
+) = BugeyeText(text, BugeyeType.titleLarge, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun TitleText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    Text(
-        modifier = modifier,
-        text = text,
-        fontFamily = BugeyeFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
+) = BugeyeText(text, BugeyeType.titleLarge, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun SubtitleText(
     text: String?,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    if (text == null) return
-    SubtitleText(
-        text = AnnotatedString(text),
-        modifier = modifier,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        textStyle = textStyle,
-    )
-}
+) = BugeyeText(text, BugeyeType.bodyStrong, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun SubtitleText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    Text(
-        modifier = modifier,
-        text = text,
-        fontFamily = BugeyeFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
+) = BugeyeText(text, BugeyeType.bodyStrong, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun LabelText(
     text: String?,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    if (text == null) return
-    LabelText(
-        text = AnnotatedString(text),
-        modifier = modifier,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        textStyle = textStyle,
-    )
-}
+) = BugeyeText(text, BugeyeType.supportingStrong, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun LabelText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    Text(
-        modifier = modifier,
-        text = text,
-        fontFamily = BugeyeFont,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
+) = BugeyeText(text, BugeyeType.supportingStrong, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun BodyText(
     text: String?,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    if (text == null) return
-    BodyText(
-        text = AnnotatedString(text),
-        modifier = modifier,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        textStyle = textStyle,
-    )
-}
+) = BugeyeText(text, BugeyeType.body, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun BodyText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    Text(
-        modifier = modifier,
-        text = text,
-        fontFamily = BugeyeFont,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
+) = BugeyeText(text, BugeyeType.body, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun CaptionText(
     text: String?,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    if (text == null) return
-    CaptionText(
-        text = AnnotatedString(text),
-        modifier = modifier,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        textStyle = textStyle,
-    )
-}
+) = BugeyeText(text, BugeyeType.supporting, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun CaptionText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    Text(
-        modifier = modifier,
-        text = text,
-        fontFamily = BugeyeFont,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
+) = BugeyeText(text, BugeyeType.supporting, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun MicroText(
     text: String?,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    if (text == null) return
-    MicroText(
-        text = AnnotatedString(text),
-        modifier = modifier,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        textStyle = textStyle,
-    )
-}
+) = BugeyeText(text, BugeyeType.topBarSubtitle, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
 
 @Composable
 internal fun MicroText(
     text: AnnotatedString,
     modifier: Modifier = Modifier,
-    color: Color = BugeyeTheme.textPrimary,
+    color: Color = BugeyeTheme.colors.textPrimary,
     textDecoration: TextDecoration? = null,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Ellipsis,
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    textStyle: TextStyle = LocalTextStyle.current,
-) {
-    Text(
-        modifier = modifier,
-        text = text,
-        fontFamily = BugeyeFont,
-        fontWeight = FontWeight.Normal,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        color = color,
-        textDecoration = textDecoration,
-        textAlign = textAlign,
-        overflow = overflow,
-        maxLines = maxLines,
-        minLines = minLines,
-        onTextLayout = onTextLayout ?: {},
-        style = textStyle.copy(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-    )
-}
+) = BugeyeText(text, BugeyeType.topBarSubtitle, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)

@@ -164,7 +164,7 @@ private fun EmptyState(title: String, detail: String) {
     }
 }
 
-private val BmCard: Color get() = BugeyeTheme.surfaceRaised
-private val BmOnSurface: Color get() = BugeyeTheme.textPrimary
-private val BmOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val BmAccent: Color get() = BugeyeTheme.accent
+private val BmCard: Color get() = BugeyeTheme.colors.surface
+private val BmOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val BmOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+private val BmAccent: Color get() = BugeyeTheme.colors.accentText

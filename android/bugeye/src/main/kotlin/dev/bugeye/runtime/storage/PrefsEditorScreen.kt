@@ -259,17 +259,17 @@ private fun DsTextField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = DsOnSurface,
             unfocusedTextColor = DsOnSurface,
-            cursorColor = BugeyeTheme.accent,
-            focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.outline,
+            cursorColor = BugeyeTheme.colors.accentText,
+            focusedBorderColor = BugeyeTheme.colors.accentText,
+            unfocusedBorderColor = BugeyeTheme.colors.border,
         ),
         modifier = modifier.fillMaxWidth(),
     )
 }
 
-private val DsCard: Color get() = BugeyeTheme.surfaceRaised
-private val DsOnSurface: Color get() = BugeyeTheme.textPrimary
-private val DsOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val DsValue: Color get() = BugeyeTheme.textValue
-private val DsAccent: Color get() = BugeyeTheme.accent
-private val DsDanger: Color get() = BugeyeTheme.error
+private val DsCard: Color get() = BugeyeTheme.colors.surface
+private val DsOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val DsOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+private val DsValue: Color get() = BugeyeTheme.colors.textPrimary
+private val DsAccent: Color get() = BugeyeTheme.colors.accentText
+private val DsDanger: Color get() = BugeyeTheme.colors.dangerText

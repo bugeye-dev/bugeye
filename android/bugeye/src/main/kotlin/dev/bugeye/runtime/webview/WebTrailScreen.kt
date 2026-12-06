@@ -314,9 +314,9 @@ private fun WebSearchField(query: String, onChange: (String) -> Unit) {
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = WebOnSurface,
             unfocusedTextColor = WebOnSurface,
-            cursorColor = BugeyeTheme.accent,
-            focusedBorderColor = BugeyeTheme.accent,
-            unfocusedBorderColor = BugeyeTheme.outline,
+            cursorColor = BugeyeTheme.colors.accentText,
+            focusedBorderColor = BugeyeTheme.colors.accentText,
+            unfocusedBorderColor = BugeyeTheme.colors.border,
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -422,10 +422,10 @@ private fun WebPhase.color(): Color = when (this) {
 private val webTimeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
 private val webDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
-private val WebCard: Color get() = BugeyeTheme.surfaceRaised
-private val WebOnSurface: Color get() = BugeyeTheme.textPrimary
-private val WebOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val WebAccent: Color get() = BugeyeTheme.accent
-private val WebSuccess: Color get() = BugeyeTheme.success
-private val WebWarning: Color get() = BugeyeTheme.warning
-private val WebError: Color get() = BugeyeTheme.error
+private val WebCard: Color get() = BugeyeTheme.colors.surface
+private val WebOnSurface: Color get() = BugeyeTheme.colors.textPrimary
+private val WebOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
+private val WebAccent: Color get() = BugeyeTheme.colors.accentText
+private val WebSuccess: Color get() = BugeyeTheme.colors.successText
+private val WebWarning: Color get() = BugeyeTheme.colors.warningText
+private val WebError: Color get() = BugeyeTheme.colors.dangerText

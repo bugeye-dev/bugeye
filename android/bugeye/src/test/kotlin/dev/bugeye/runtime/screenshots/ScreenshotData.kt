@@ -4,6 +4,10 @@ import dev.bugeye.events.EventDelivery
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.connectivity.NetworkSnapshot
+import dev.bugeye.runtime.connectivity.ProbeAttempt
+import dev.bugeye.runtime.connectivity.ProbeKind
+import dev.bugeye.runtime.connectivity.ProbeState
 import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashRecord
 import dev.bugeye.runtime.events.EventEntry
@@ -264,6 +268,46 @@ internal object ScreenshotData {
             LaunchSample(LaunchMetric.WARM_START, 410L + (i * 23L) % 120, at + 1),
             LaunchSample(LaunchMetric.HOT_START, 150L + (i * 11L) % 60, at + 2),
             LaunchSample(LaunchMetric.PRIMARY_CONTENT, 1_350L + (i * 53L) % 400, at + 3),
+        )
+    }
+
+    fun network() = NetworkSnapshot(
+        connected = true, transports = listOf("Wi-Fi"), validated = true, ipv4 = true, ipv6 = true,
+    )
+
+    private fun attempt(
+        index: Int, kind: ProbeKind, ip: String, ok: Boolean, millis: Long, error: String? = null,
+    ) = ProbeAttempt(
+        index = index, kind = kind, target = ip, remoteIp = ip, ok = ok,
+        detail = if (ok) "HTTP 200" else "failed", error = error, millis = millis,
+    )
+
+    /** Every attempt succeeded. */
+    fun probeClean() = ProbeState(
+        host = "api.shopfront.example", status = "Done: 4 of 4 succeeded",
+        resolvedIps = listOf("203.0.113.10"),
+        attempts = listOf(
+            attempt(1, ProbeKind.APP, "203.0.113.10", true, 142),
+            attempt(2, ProbeKind.APP_TLS12, "203.0.113.10", true, 151),
+            attempt(3, ProbeKind.IP, "203.0.113.10", true, 98),
+            attempt(4, ProbeKind.IP_TLS12, "203.0.113.10", true, 104),
+        ),
+    )
+
+    /** IPv6 addresses fail the same way, so they fold into one group. */
+    fun probeFailures(): ProbeState {
+        val v6 = listOf("2001:db8::10", "2001:db8::11", "2001:db8::12")
+        val noRoute = "This network has no route to the server."
+        val failed = v6.flatMapIndexed { i, ip ->
+            listOf(
+                attempt(5 + i * 2, ProbeKind.IP, ip, false, 3_000, noRoute),
+                attempt(6 + i * 2, ProbeKind.IP_TLS12, ip, false, 3_000, noRoute),
+            )
+        }
+        return ProbeState(
+            host = "api.shopfront.example", status = "Done: 4 of 10 succeeded",
+            resolvedIps = listOf("203.0.113.10") + v6,
+            attempts = probeClean().attempts + failed,
         )
     }
 }

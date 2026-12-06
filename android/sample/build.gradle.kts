@@ -13,6 +13,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -36,4 +37,8 @@ dependencies {
     implementation(libs.sample.compose.material3)
     implementation(libs.sample.activity.compose)
     implementation(libs.okhttp.test)
+
+    androidTestImplementation(libs.sample.test.ext.junit)
+    androidTestImplementation(libs.sample.test.runner)
+    androidTestImplementation(libs.sample.uiautomator)
 }

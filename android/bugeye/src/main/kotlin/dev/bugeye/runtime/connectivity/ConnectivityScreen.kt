@@ -137,6 +137,13 @@ internal fun ConnectivityScreen() {
                 Column(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f)) {
                     if (state.attempts.isNotEmpty()) SummaryCard(state)
                 }
+                if (state.attempts.isEmpty() && !state.running) {
+                    CaptionText(
+                        text = "Run a test to see how this device reaches the host.",
+                        color = BugeyeTheme.textSecondary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
             if (state.attempts.isNotEmpty()) {
                 item {
@@ -148,13 +155,21 @@ internal fun ConnectivityScreen() {
                     )
                     VGap.H8()
                 }
-                items(state.attempts, key = { it.index }) {
-                    Column(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f)) { AttemptRow(it) }
+                items(ProbeReport.items(state.attempts), key = { it.key }) { item ->
+                    Column(modifier = Modifier.alpha(if (stale) STALE_ALPHA else 1f)) {
+                        when (item) {
+                            is AttemptItem.Single -> AttemptRow(item.attempt)
+                            is AttemptItem.FailureGroup -> FailureGroupRow(item)
+                        }
+                    }
                 }
             }
         }
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-            CaptionText(text = if (stale) "Idle" else state.status, color = BugeyeTheme.textSecondary)
+            CaptionText(
+                text = if (stale) "Last run: ${state.host}, ${state.status}" else state.status,
+                color = BugeyeTheme.textSecondary,
+            )
             Controls(
                 running = state.running,
                 canRun = host != null,
@@ -241,7 +256,7 @@ private fun Controls(
             ) { LabelText(text = "Run", color = BugeyeTheme.onAccent) }
         }
         TextButton(onClick = { clipboard.setText(AnnotatedString(reportText())) }, enabled = canShare) {
-            CaptionText(text = "Copy", color = BugeyeTheme.accent)
+            CaptionText(text = "Copy", color = if (canShare) BugeyeTheme.accent else BugeyeTheme.textSecondary)
         }
         TextButton(
             onClick = {
@@ -249,7 +264,7 @@ private fun Controls(
                 context.startActivity(Intent.createChooser(send, null))
             },
             enabled = canShare,
-        ) { CaptionText(text = "Share", color = BugeyeTheme.accent) }
+        ) { CaptionText(text = "Share", color = if (canShare) BugeyeTheme.accent else BugeyeTheme.textSecondary) }
     }
 }
 
@@ -301,7 +316,26 @@ private fun tallyColor(tally: Tally): Color = when {
 }
 
 @Composable
-private fun AttemptRow(attempt: ProbeAttempt) {
+private fun FailureGroupRow(group: AttemptItem.FailureGroup) {
+    var open by remember(group.key) { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CaptionText(text = group.title, color = BugeyeTheme.error, modifier = Modifier.weight(1f))
+            CaptionText(text = if (open) "Hide" else "Show", color = BugeyeTheme.accent)
+        }
+        if (open) {
+            Column(modifier = Modifier.padding(start = 12.dp)) {
+                group.attempts.forEach { AttemptRow(it, showError = false) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttemptRow(attempt: ProbeAttempt, showError: Boolean = true) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CaptionText(
@@ -316,10 +350,12 @@ private fun AttemptRow(attempt: ProbeAttempt) {
                 color = if (attempt.ok) BugeyeTheme.success else BugeyeTheme.error,
             )
         }
-        CaptionText(
-            text = attempt.error ?: attempt.detail,
-            color = if (attempt.ok) BugeyeTheme.textSecondary else BugeyeTheme.error,
-        )
+        if (showError) {
+            CaptionText(
+                text = attempt.error ?: attempt.detail,
+                color = if (attempt.ok) BugeyeTheme.textSecondary else BugeyeTheme.error,
+            )
+        }
         if (attempt.error != null && attempt.detail.isNotEmpty()) {
             var open by remember(attempt.index) { mutableStateOf(false) }
             CaptionText(

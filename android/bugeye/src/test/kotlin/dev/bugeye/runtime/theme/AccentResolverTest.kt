@@ -34,6 +34,8 @@ class AccentResolverTest {
             assertEquals(name, expected.getString("accent"), hex(result.accent))
             assertEquals(name, expected.getString("onAccent"), hex(result.onAccent))
             assertEquals(name, expected.getBoolean("usedFallback"), result.usedFallback)
+            assertEquals(name, expected.getString("accentTextLight"), hex(result.accentTextLight))
+            assertEquals(name, expected.getString("accentTextDark"), hex(result.accentTextDark))
         }
     }
 

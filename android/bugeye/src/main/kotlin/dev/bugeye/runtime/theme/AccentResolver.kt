@@ -13,10 +13,20 @@ import kotlin.math.sin
 /** The Accent convention from spec/README.md: config, then the host app's colour, then cyan. */
 internal object AccentResolver {
 
-    class Result(val accent: Int, val onAccent: Int, val usedFallback: Boolean)
+    class Result(
+        val accent: Int,
+        val onAccent: Int,
+        val usedFallback: Boolean,
+        val accentTextLight: Int,
+        val accentTextDark: Int,
+    )
 
     private const val CYAN = 0x22D3EE
     private const val SURFACE_RAISED = 0x23232E
+    private const val LIGHT_SURFACE = 0xFFFFFF
+    private const val DARK_SURFACE = 0x1B1A23
+    private val LIGHT_BACKGROUNDS = intArrayOf(0xFAF8F5, 0xFFFFFF, 0xECE7F8, 0xF1E5FF, 0xFDE68A, 0xDDF6EC, 0xFBEAE9)
+    private val DARK_BACKGROUNDS = intArrayOf(0x111017, 0x1B1A23, 0x262431, 0x1F1C33)
     private const val MIN_CONTRAST = 4.5
     private const val MIN_CHROMA = 0.04
     private const val HUE_CLASH = 22.0
@@ -35,7 +45,40 @@ internal object AccentResolver {
 
     private fun finish(rgb: Int, usedFallback: Boolean): Result {
         val lifted = lift(rgb)
-        return Result(0xFF000000.toInt() or lifted, 0xFF000000.toInt() or onAccent(lifted), usedFallback)
+        return Result(
+            accent = opaque(lifted),
+            onAccent = opaque(onAccent(lifted)),
+            usedFallback = usedFallback,
+            accentTextLight = opaque(accentText(lifted, dark = false)),
+            accentTextDark = opaque(accentText(lifted, dark = true)),
+        )
+    }
+
+    private fun opaque(rgb: Int) = 0xFF000000.toInt() or rgb
+
+    private fun over(color: Int, base: Int, alpha: Double): Int {
+        fun mix(shift: Int) = (channel(color, shift) * alpha + channel(base, shift) * (1 - alpha)).roundToInt()
+        return (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
+
+    /** Darkens (light) or lifts (dark) in OKLCH until the accent reads at 4.5:1 on every background it sits on. */
+    private fun accentText(rgb: Int, dark: Boolean): Int {
+        val backs = if (dark) {
+            DARK_BACKGROUNDS.toList() + over(rgb, DARK_SURFACE, 0.16)
+        } else {
+            LIGHT_BACKGROUNDS.toList() + over(rgb, LIGHT_SURFACE, 0.12)
+        }
+        fun ok(c: Int) = backs.all { contrast(c, it) >= MIN_CONTRAST }
+        if (ok(rgb)) return rgb
+        val (l, c, h) = toOklch(rgb)
+        val sign = if (dark) 1 else -1
+        var steps = 0
+        while (true) {
+            steps++
+            val target = l + sign * LIFT_STEP * steps
+            val candidate = fromOklch(target.coerceIn(0.0, 1.0), c, h)
+            if (ok(candidate) || target >= 1.0 || target <= 0.0) return candidate
+        }
     }
 
     private fun onAccent(rgb: Int): Int = if (contrast(rgb, 0x000000) >= contrast(rgb, 0xFFFFFF)) 0x000000 else 0xFFFFFF

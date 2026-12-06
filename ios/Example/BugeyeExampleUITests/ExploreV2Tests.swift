@@ -56,6 +56,8 @@ final class ExploreV2Tests: ExampleUITestCase {
             back()
         }
         // Search then scroll dismisses keyboard.
+        // The search icon opens the field.
+        app.buttons["bugeye.network.searchIcon"].tap()
         let search = app.textFields["bugeye.search"]
         type("httpbin", into: search)
         shot("search-typed")
@@ -66,26 +68,21 @@ final class ExploreV2Tests: ExampleUITestCase {
         tapRow(calls.firstMatch)
         shot("search-row-tap")
         back()
-        // Export HAR with a narrowing search active.
-        search.tap()
-        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
-        search.typeText("status")
-        app.swipeUp()
-        shot("search-narrowed")
-        let export = app.buttons["bugeye.network.exportHar"]
-        note("export exists: \(export.exists)")
-        export.tap()
+        // Export HAR with a narrowing filter active; the menu is hidden while the search field is open.
+        app.buttons["Cancel"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Failed'")).firstMatch.tap()
+        shot("filter-narrowed")
+        app.buttons["bugeye.network.more"].tap()
+        note("export exists: \(app.buttons["bugeye.network.exportHar"].waitForExistence(timeout: 2))")
         shot("export-menu-filtered")
-        if app.buttons.matching(NSPredicate(format: "label CONTAINS 'filtered'")).firstMatch.exists {
-            app.buttons.matching(NSPredicate(format: "label CONTAINS 'filtered'")).firstMatch.tap()
-            Thread.sleep(forTimeInterval: 2)
-            shot("export-share-sheet")
-            app.buttons["Close"].exists ? app.buttons["Close"].tap() : app.swipeDown(velocity: .fast)
-            Thread.sleep(forTimeInterval: 1)
-            shot("after-share-dismiss")
-        } else {
-            XCTFail("No filtered export option")
-        }
+        let filtered = app.buttons.matching(NSPredicate(format: "label CONTAINS 'filtered'")).firstMatch
+        guard filtered.exists else { return XCTFail("No filtered export option") }
+        filtered.tap()
+        Thread.sleep(forTimeInterval: 2)
+        shot("export-share-sheet")
+        app.buttons["Close"].exists ? app.buttons["Close"].tap() : app.swipeDown(velocity: .fast)
+        Thread.sleep(forTimeInterval: 1)
+        shot("after-share-dismiss")
     }
 
     func testExportNoSearch() {
@@ -94,6 +91,8 @@ final class ExploreV2Tests: ExampleUITestCase {
         seedTraffic()
         openBugeye()
         openCard("network")
+        app.buttons["bugeye.network.more"].tap()
+        XCTAssertTrue(app.buttons["bugeye.network.exportHar"].waitForExistence(timeout: 2))
         app.buttons["bugeye.network.exportHar"].tap()
         Thread.sleep(forTimeInterval: 2)
         shot("direct-export")
@@ -313,7 +312,7 @@ final class ExploreV2Tests: ExampleUITestCase {
         openBugeye()
         openCard("webviews")
         shot("trail")
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'page load'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label MATCHES '.*· [0-9]+ loads?$'")).firstMatch
         note("row label: \(row.label)")
         tapRow(row)
         shot("trail-detail")
@@ -399,7 +398,7 @@ final class ExploreV2Tests: ExampleUITestCase {
         tapRow(events.firstMatch)
         shot("event-opened")
         back()
-        tap("Exceptions")
+        tap("Crashes")
         shot("exceptions")
         let ex = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'SampleFailure'"))
             .firstMatch
@@ -424,6 +423,8 @@ final class ExploreV2Tests: ExampleUITestCase {
         app.swipeUp()
         shot("hub-scrolled")
         app.swipeDown()
+        // The swipe is still settling; a tap now would land on the card that slid under it.
+        Thread.sleep(forTimeInterval: 1.5)
         openCard("network")
         shot("network")
         tapRow(app.buttons["bugeye.network.call"].firstMatch)

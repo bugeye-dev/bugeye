@@ -19,6 +19,8 @@ struct MockEditorView: View {
     @State private var failure: MockFailure
     @State private var failureMessage: String
     @State private var editingBody = false
+    @State private var baseline: MockRule?
+    @State private var confirmingDiscard = false
 
     private let ruleId: UUID
     private let original: MockRule
@@ -95,11 +97,19 @@ struct MockEditorView: View {
         return true
     }
 
+    /// Edits since the editor opened; an untouched draft leaves without a question.
+    private var isDirty: Bool {
+        guard let baseline else { return false }
+        return assembledRule() != baseline
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button("Cancel") { dismiss() }
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                Button("Cancel") {
+                    if isDirty { confirmingDiscard = true } else { dismiss() }
+                }
+                .foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
                 Text("Mock Rule")
                     .font(.headline)
@@ -213,6 +223,14 @@ struct MockEditorView: View {
         }
         .background(BugeyeTheme.background.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .onAppear { if baseline == nil { baseline = assembledRule() } }
+        .interactiveDismissDisabled(isDirty)
+        .confirmationDialog("Discard changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            Text("Your edits to this rule have not been saved.")
+        }
         .fullScreenCover(isPresented: $editingBody) {
             PayloadEditorView(text: $mockBody) { editingBody = false }
         }

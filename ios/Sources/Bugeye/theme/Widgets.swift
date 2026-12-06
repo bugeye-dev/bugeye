@@ -12,7 +12,9 @@ struct MethodBadge: View {
             .padding(.vertical, 3)
             .background(BugeyeTheme.surfaceRaised)
             .cornerRadius(4)
-            .frame(width: 52)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minWidth: 52)
     }
 }
 
@@ -227,6 +229,8 @@ extension View {
             if shown {
                 Text(text)
                     .foregroundColor(BugeyeTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .allowsHitTesting(false)
             }
         }

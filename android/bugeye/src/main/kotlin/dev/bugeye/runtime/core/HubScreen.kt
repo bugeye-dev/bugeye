@@ -58,6 +58,7 @@ import dev.bugeye.runtime.storage.PrefsEditorScreen
 import dev.bugeye.runtime.theme.BugeyeConfirmDialog
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.Screen
+import dev.bugeye.runtime.theme.TabContent
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.rememberReducedMotion
 import dev.bugeye.runtime.theme.routeTransition
@@ -325,10 +326,12 @@ private fun ActivityScreen(
             fillWidth = false,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        if (tab == 0) {
-            EventsList(onSelect = onSelectEvent, onOpenGlobalProperties = onOpenGlobalProperties)
-        } else {
-            CrashesList(onSelectCrash)
+        TabContent(tab, modifier = Modifier.weight(1f)) { shown ->
+            if (shown == 0) {
+                EventsList(onSelect = onSelectEvent, onOpenGlobalProperties = onOpenGlobalProperties)
+            } else {
+                CrashesList(onSelectCrash)
+            }
         }
     }
 }

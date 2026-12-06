@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.connectivity
 
+import dev.bugeye.runtime.core.counted
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -10,6 +11,30 @@ internal data class Tally(val label: String, val ok: Int, val total: Int) {
 }
 
 internal class AddressRow(val address: String, val default: Tally, val tls12: Tally)
+
+/** One row of the attempts list: a single attempt, or identical failures folded together. */
+internal sealed interface AttemptItem {
+    val key: String
+
+    class Single(val attempt: ProbeAttempt) : AttemptItem {
+        override val key get() = "a${attempt.index}"
+    }
+
+    class FailureGroup(val error: String, val family: String?, val attempts: List<ProbeAttempt>) : AttemptItem {
+        override val key get() = "g${attempts.first().index}"
+
+        val addresses: Int get() = attempts.map { it.remoteIp ?: it.target }.distinct().size
+
+        /** "This network has no route to the server · IPv6 · 3 addresses · 12 attempts". */
+        val title: String
+            get() = listOfNotNull(
+                error.trimEnd('.'),
+                family,
+                family?.let { counted(addresses, "address", "addresses") },
+                counted(attempts.size, "attempt"),
+            ).joinToString(" · ")
+    }
+}
 
 /** Pure summaries of a finished or running pass. */
 internal object ProbeReport {
@@ -28,6 +53,33 @@ internal object ProbeReport {
                 return Tally(ip, rows.count { it.ok }, rows.size)
             }
             AddressRow(ip, tally(ProbeKind.IP), tally(ProbeKind.IP_TLS12))
+        }
+    }
+
+    /** Failures with the same message and address family fold into one item, placed where the first one was. */
+    fun items(attempts: List<ProbeAttempt>): List<AttemptItem> {
+        val failed = attempts.filter { !it.ok && it.error != null }.groupBy { it.error to familyOf(it) }
+        val shown = mutableSetOf<Pair<String?, String?>>()
+        return attempts.mapNotNull { attempt ->
+            val group = failed[attempt.error to familyOf(attempt)]
+            when {
+                attempt.ok || group == null || group.size < 2 -> AttemptItem.Single(attempt)
+
+                shown.add(
+                    attempt.error to familyOf(attempt),
+                ) -> AttemptItem.FailureGroup(attempt.error!!, familyOf(attempt), group)
+
+                else -> null
+            }
+        }
+    }
+
+    private fun familyOf(attempt: ProbeAttempt): String? {
+        val address = attempt.remoteIp ?: attempt.target
+        return when {
+            ':' in address -> "IPv6"
+            address.isNotEmpty() && address.all { it.isDigit() || it == '.' } -> "IPv4"
+            else -> null
         }
     }
 

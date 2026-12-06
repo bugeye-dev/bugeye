@@ -89,6 +89,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the web trail counts page loads instead of callbacks, and shows a commit after its page finished in the order it happened.
 - Android: counts read "1 page load", "1 call" and "1 address" instead of "1 page loads".
 - Android: the web trail lists each load as started, committed, history, finished. Exports keep arrival order.
+- Android: Connectivity folds identical failures into one expandable row, dims Copy and Share until a test has run, says what to do before the first run, and names the old host in the status line when results are dimmed.
 - Android: `WebViewTracker.trackLoad` takes the web view to bind the visit to it, and visits match on normalised URLs otherwise.
 - Android: event values nested deeper than 4 levels are stored with plain slashes, as on iOS.
 - Android: Java calls the web view storage helpers on `WebViewStorage` instead of `WebViewTrackerKt`.

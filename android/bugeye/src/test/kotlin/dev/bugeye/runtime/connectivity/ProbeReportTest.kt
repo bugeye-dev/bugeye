@@ -90,4 +90,28 @@ class ProbeReportTest {
         assertEquals(listOf("Network: No network"), NetworkSnapshot().reportLines())
         assertTrue("Internet: Not reported before Android 6" in snapshot.copy(validated = null).reportLines())
     }
+
+    private fun failure(index: Int, ip: String) =
+        ProbeAttempt(index, ProbeKind.IP, ip, ip, false, "detail", "No route.", 1)
+
+    @Test
+    fun identicalFailuresFoldIntoOneItem() {
+        val items = ProbeReport.items(
+            listOf(
+                attempt(ProbeKind.APP, "host", true, index = 1),
+                failure(2, "2600::1"),
+                failure(3, "2600::2"),
+                failure(4, "2600::1"),
+            ),
+        )
+        assertEquals(2, items.size)
+        val group = items[1] as AttemptItem.FailureGroup
+        assertEquals("No route · IPv6 · 2 addresses · 3 attempts", group.title)
+    }
+
+    @Test
+    fun aLoneFailureStaysARow() {
+        val items = ProbeReport.items(listOf(failure(1, "1.2.3.4"), failure(2, "2600::1")))
+        assertTrue(items.all { it is AttemptItem.Single })
+    }
 }

@@ -1,6 +1,18 @@
 # Bugeye
 
-In-app developer tools for Android and iOS: network inspector, API mocking, analytics event viewer, crash log, feature flags and more.
+![Bugeye: in-app devtools for Android and iOS](docs/assets/hero.png)
+
+**In-app devtools for Android and iOS.** Network, crashes, performance and mocks, right on the device.
+
+- **Network**: every call with its timing, headers and body. Copy it as cURL, find repeated calls, export HAR.
+- **Mock rules**: canned responses, errors and latency, without touching the backend.
+- **Activity**: your analytics events and crashes, with stacks and breadcrumbs.
+- **Performance and launch stats**: frame rate, freezes, and cold, warm and hot starts.
+- **WebView history, connectivity, links and feature flags**, plus stored preferences on Android.
+
+A floating bubble opens it from anywhere. Long-press the bubble to peek at the latest failures. Bugeye takes your app's accent colour, so it looks at home in your build.
+
+![Home, network list and a call, in light and dark](docs/assets/screens.png)
 
 - `android/` — Android libraries (Kotlin, Jetpack Compose) · `dev.bugeye:bugeye-api`, `dev.bugeye:bugeye`, `dev.bugeye:bugeye-okhttp`
 - `ios/` — iOS library (Swift, SwiftUI, Swift Package Manager) · module `Bugeye`

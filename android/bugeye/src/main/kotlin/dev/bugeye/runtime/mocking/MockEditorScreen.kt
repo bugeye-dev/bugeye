@@ -4,16 +4,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -122,6 +133,8 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
 
     // The body field must be the only scrollable, or it janks inside the form.
     var editorExpanded by remember { mutableStateOf(false) }
+    // Hoisted so the form keeps its place while the body editor covers it.
+    val formScroll = rememberScrollState()
     if (editorExpanded) {
         BackHandler { editorExpanded = false }
         FullScreenBodyEditor(
@@ -148,7 +161,7 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(formScroll)
             .padding(16.dp),
     ) {
         Row {
@@ -310,11 +323,13 @@ private fun SectionLabel(text: String) {
     VGap.H4()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChoiceRow(options: List<T>, selected: Int, label: (T) -> String, onSelect: (Int) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEachIndexed { index, option ->
             val isSelected = index == selected
@@ -336,10 +351,20 @@ private fun <T> ChoiceRow(options: List<T>, selected: Int, label: (T) -> String,
 @Composable
 private fun ChoiceLine(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CaptionText(text = if (selected) "●" else "○", color = if (selected) MockAccent else MockOnSurfaceMuted)
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = MockAccent,
+                unselectedColor = MockOnSurfaceMuted,
+            ),
+        )
         HGap.W8()
         CaptionText(text = label, color = if (selected) MockOnSurface else MockOnSurfaceMuted)
     }
@@ -361,11 +386,17 @@ private fun PairEditor(
                     onChange(rows.map { if (it.key == row.key) it.copy(name = text) else it })
                 }
                 HGap.W8()
-                PairField(row.value, valuePlaceholder, Modifier.weight(1f)) { text ->
+                PairField(row.value, valuePlaceholder, Modifier.weight(1.6f)) { text ->
                     onChange(rows.map { if (it.key == row.key) it.copy(value = text) else it })
                 }
-                TextButton(onClick = { onChange(rows.filterNot { it.key == row.key }) }) {
-                    CaptionText(text = "Remove", color = MockError)
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(role = Role.Button) { onChange(rows.filterNot { it.key == row.key }) }
+                        .semantics { contentDescription = "Remove" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CaptionText(text = "✕", color = MockError)
                 }
             }
         }
@@ -381,7 +412,8 @@ private fun PairField(value: String, placeholder: String, modifier: Modifier, on
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        placeholder = { CaptionText(text = placeholder, color = MockOnSurfaceMuted) },
+        textStyle = TextStyle(fontSize = 13.sp),
+        placeholder = { CaptionText(text = placeholder, color = MockOnSurfaceMuted, maxLines = 1) },
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = MockOnSurface,
             unfocusedTextColor = MockOnSurface,

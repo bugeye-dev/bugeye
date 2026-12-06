@@ -13,6 +13,8 @@
 
         <activity
             android:name="dev.bugeye.runtime.launcher.BugeyeHostActivity"
+            android:enableOnBackInvokedCallback="true"
+            tools:targetApi="33"
             android:exported="false"
             android:icon="@drawable/ic_bugeye_task"
             android:label="Bugeye"

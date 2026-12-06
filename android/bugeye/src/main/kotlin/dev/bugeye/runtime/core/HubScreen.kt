@@ -4,9 +4,13 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.ExperimentalTransitionApi
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -22,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,12 +65,15 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.Screen
 import dev.bugeye.runtime.theme.TabContent
 import dev.bugeye.runtime.theme.Tabs
+import dev.bugeye.runtime.theme.backGestureTransition
 import dev.bugeye.runtime.theme.rememberReducedMotion
 import dev.bugeye.runtime.theme.routeTransition
 import dev.bugeye.runtime.webview.WebTrailScreen
 import dev.bugeye.runtime.webview.WebVisitDetailScreen
+import kotlin.coroutines.cancellation.CancellationException
 
 /** A local state machine, not a nav library, since this UI never leaves the activity. */
+@OptIn(ExperimentalTransitionApi::class)
 @Composable
 internal fun HubScreen(identity: AppIdentity? = null) {
     var route by rememberSaveable { mutableStateOf(ROUTE_HOME) }
@@ -89,21 +97,34 @@ internal fun HubScreen(identity: AppIdentity? = null) {
         CrashKind.ABNORMAL_EXIT -> "Abnormal exit"
         else -> "Crash"
     }
+    val parentRoute = parentOf(route, mockEditorExit, crashDetailBack)
     val goBack = {
-        if (route == ROUTE_MOCK_EDIT && mockEditorDirty) {
-            askDiscard = true
-        } else {
-            route = when (route) {
-                ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
-                ROUTE_MOCK_EDIT -> mockEditorExit
-                ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
-                ROUTE_CRASH_DETAIL -> crashDetailBack
-                ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
-                else -> ROUTE_HOME
+        if (route == ROUTE_MOCK_EDIT && mockEditorDirty) askDiscard = true else route = parentRoute
+    }
+    val routeState = remember { SeekableTransitionState(route) }
+    // Set while the system back gesture drives the screens, so they scale and fade instead of sliding.
+    var gestureBack by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = route != ROUTE_HOME) { progress ->
+        val seekable = !(route == ROUTE_MOCK_EDIT && mockEditorDirty)
+        try {
+            progress.collect { event ->
+                if (seekable) {
+                    gestureBack = true
+                    routeState.seekTo(event.progress, parentRoute)
+                }
             }
+            goBack()
+            if (route == routeState.currentState) routeState.snapTo(route)
+        } catch (cancelled: CancellationException) {
+            routeState.snapTo(route)
+            gestureBack = false
+            throw cancelled
         }
     }
-    BackHandler(enabled = route != ROUTE_HOME, onBack = goBack)
+    LaunchedEffect(route) {
+        routeState.animateTo(route)
+        gestureBack = false
+    }
     if (askDiscard) {
         BugeyeConfirmDialog(
             title = "Discard changes?",
@@ -130,12 +151,14 @@ internal fun HubScreen(identity: AppIdentity? = null) {
         Box(modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             val holder = rememberSaveableStateHolder()
             val reduced = rememberReducedMotion()
-            AnimatedContent(
-                targetState = route,
+            rememberTransition(routeState, label = "route").AnimatedContent(
                 transitionSpec = {
-                    routeTransition(forward = routeDepth(targetState) >= routeDepth(initialState), reduced)
+                    if (gestureBack) {
+                        backGestureTransition(reduced)
+                    } else {
+                        routeTransition(forward = routeDepth(targetState) >= routeDepth(initialState), reduced)
+                    }
                 },
-                label = "route",
             ) { target ->
                 // Each route keeps its own saved state, so a list is where it was left after a detail and back.
                 holder.SaveableStateProvider(target) {
@@ -243,6 +266,16 @@ internal fun HubScreen(identity: AppIdentity? = null) {
             }
         }
     }
+}
+
+/** Where back from [route] lands; the editor and crash detail return to wherever they were opened from. */
+internal fun parentOf(route: String, mockEditorExit: String, crashDetailBack: String): String = when (route) {
+    ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
+    ROUTE_MOCK_EDIT -> mockEditorExit
+    ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
+    ROUTE_CRASH_DETAIL -> crashDetailBack
+    ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
+    else -> ROUTE_HOME
 }
 
 /** How deep a route sits: Home, then a tool, then a call, event, crash or editor inside it. */

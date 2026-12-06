@@ -19,4 +19,13 @@ internal class RouteDepthTest {
         assertTrue(routeDepth("network_detail") > routeDepth("network"))
         assertTrue(routeDepth("home") < routeDepth("network"))
     }
+
+    @Test
+    fun backGoesToWhereTheScreenWasOpenedFrom() {
+        assertEquals("network", parentOf("network_detail", "mocks", "activity"))
+        assertEquals("mocks", parentOf("mock_edit", "mocks", "activity"))
+        assertEquals("network_detail", parentOf("mock_edit", "network_detail", "activity"))
+        assertEquals("performance", parentOf("crash_detail", "mocks", "performance"))
+        assertEquals("home", parentOf("network", "mocks", "activity"))
+    }
 }

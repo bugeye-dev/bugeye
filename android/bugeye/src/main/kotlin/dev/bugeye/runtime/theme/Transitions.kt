@@ -2,9 +2,13 @@ package dev.bugeye.runtime.theme
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -34,6 +38,21 @@ internal fun routeTransition(forward: Boolean, reduced: Boolean): ContentTransfo
         } + enterFade
         ) togetherWith
         (slideOutHorizontally(tween(BugeyeMotion.BASE, easing = BugeyeMotion.ease)) { -sign * it / 10 } + exitFade)
+}
+
+/**
+ * The system back gesture: the screen on top shrinks and is gone by about a third of the way, and
+ * the one beneath settles in from slightly larger. Reduced motion keeps only the fades.
+ */
+internal fun backGestureTransition(reduced: Boolean): ContentTransform {
+    val total = BugeyeMotion.BASE
+    val gone = total * 35 / 100
+    val glide = CubicBezierEasing(0f, 0f, 0f, 1f)
+    val fadeOut = fadeOut(tween(gone, easing = LinearEasing))
+    val fadeIn = fadeIn(tween(total - gone, gone, LinearEasing))
+    if (reduced) return fadeIn togetherWith fadeOut
+    return (fadeIn + scaleIn(tween(total, easing = glide), initialScale = 1.1f)) togetherWith
+        (fadeOut + scaleOut(tween(total, easing = glide), targetScale = 0.9f))
 }
 
 /** Content under a segmented control moves a little toward the side the new tab sits on. */

@@ -64,7 +64,8 @@ internal fun ShareSessionScreen() {
     var note by remember { mutableStateOf("") }
     val availability = AppSnapshot.availability
     val hasScreenshot = availability == ScreenshotAvailability.AVAILABLE
-    var attachScreenshot by remember { mutableStateOf(true) }
+    // Off by default: a screenshot can show secrets and is never masked.
+    var attachScreenshot by remember { mutableStateOf(false) }
     var includeSecrets by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }

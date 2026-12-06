@@ -4,8 +4,10 @@ import android.graphics.Outline
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -251,18 +253,31 @@ internal fun Chip(
 ) {
     val colors = BugeyeTheme.colors
     val shape = RoundedCornerShape(BugeyeRadius.pill)
+    val haptic = LocalHapticFeedback.current
     val fill by animateColorAsState(
         if (selected) colors.accentSubtle else colors.surface,
-        tween(BugeyeMotion.FAST, easing = BugeyeMotion.ease),
+        BugeyeMotion.effects(),
         label = "chip",
     )
-    val ink = if (selected) colors.accentText else colors.textPrimary
+    val ink by animateColorAsState(
+        if (selected) colors.accentText else colors.textPrimary,
+        BugeyeMotion.effects(),
+        label = "chipInk",
+    )
+    val edge by animateColorAsState(
+        if (selected) colors.accentText else colors.border,
+        BugeyeMotion.effects(),
+        label = "chipEdge",
+    )
     Row(
         modifier = modifier
             .clip(shape)
             .background(fill, shape)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) colors.accentText else colors.border, shape)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .border(if (selected) 1.5.dp else 1.dp, edge, shape)
+            .clickable(role = Role.RadioButton) {
+                if (!selected) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onClick()
+            }
             .padding(horizontal = 17.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -304,7 +319,9 @@ internal fun Tabs(
     val colors = BugeyeTheme.colors
     val xs = remember(labels) { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val target = xs[selected]
-    val spec = tween<Float>(BugeyeMotion.BASE, easing = BugeyeMotion.ease)
+    val reduced = rememberReducedMotion()
+    val haptic = LocalHapticFeedback.current
+    val spec: AnimationSpec<Float> = if (reduced) snap() else BugeyeMotion.spatial()
     val x by animateFloatAsState(target?.first ?: 0f, spec, label = "tabX")
     val w by animateFloatAsState(target?.second ?: 0f, spec, label = "tabW")
     val shape = RoundedCornerShape(BugeyeRadius.pill)
@@ -336,7 +353,10 @@ internal fun Tabs(
                         .then(if (fillWidth) Modifier.weight(1f) else Modifier)
                         .onGloballyPositioned { xs[i] = it.positionInParent().x to it.size.width.toFloat() }
                         .clip(shape)
-                        .clickable(role = Role.Tab) { onSelect(i) }
+                        .clickable(role = Role.Tab) {
+                            if (i != selected) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onSelect(i)
+                        }
                         .padding(horizontal = 18.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {

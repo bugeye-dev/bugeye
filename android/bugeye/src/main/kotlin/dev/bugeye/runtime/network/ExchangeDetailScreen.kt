@@ -57,6 +57,7 @@ import dev.bugeye.runtime.theme.StatsStrip
 import dev.bugeye.runtime.theme.StatusKind
 import dev.bugeye.runtime.theme.StatusTile
 import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.TabContent
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
@@ -163,33 +164,35 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
                 onSelect = { selectedTab = it },
             )
 
-            when (selectedTab) {
-                TAB_OVERVIEW -> Overview(exchange)
+            TabContent(selectedTab) { tab ->
+                when (tab) {
+                    TAB_OVERVIEW -> Overview(exchange)
 
-                TAB_REQUEST -> {
-                    Card {
-                        PayloadViewer(
-                            exchange.requestBody,
-                            "Request body",
-                            exchange.requestHeader("content-type"),
-                            copy,
-                            shareBinary,
-                        )
+                    TAB_REQUEST -> {
+                        Card {
+                            PayloadViewer(
+                                exchange.requestBody,
+                                "Request body",
+                                exchange.requestHeader("content-type"),
+                                copy,
+                                shareBinary,
+                            )
+                        }
+                        HeadersSection("Request headers", exchange.requestHeaders, copy)
                     }
-                    HeadersSection("Request headers", exchange.requestHeaders, copy)
-                }
 
-                else -> {
-                    Card {
-                        PayloadViewer(
-                            exchange.responseBody,
-                            "Response body",
-                            exchange.responseHeader("content-type"),
-                            copy,
-                            shareBinary,
-                        )
+                    else -> {
+                        Card {
+                            PayloadViewer(
+                                exchange.responseBody,
+                                "Response body",
+                                exchange.responseHeader("content-type"),
+                                copy,
+                                shareBinary,
+                            )
+                        }
+                        HeadersSection("Response headers", exchange.responseHeaders, copy)
                     }
-                    HeadersSection("Response headers", exchange.responseHeaders, copy)
                 }
             }
         }

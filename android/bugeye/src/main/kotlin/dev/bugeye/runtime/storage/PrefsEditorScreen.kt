@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.storage.PrefsSource
+import dev.bugeye.runtime.theme.BugeyeConfirmDialog
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.EmptyPane
@@ -109,27 +110,12 @@ private fun PrefsEditorContent(source: PrefsSource) {
     state.editing?.let { EditDialog(it, dispatch) }
 
     if (state.confirmingClearAll) {
-        AlertDialog(
-            onDismissRequest = { dispatch(PrefsEditorIntent.CancelClearAll) },
-            containerColor = DsCard,
-            title = { TitleText(text = "Clear all stored values?", color = DsOnSurface) },
-            text = {
-                CaptionText(
-                    text = "Deletes all ${state.entries.size} entries, including any tokens or session " +
-                        "data. There is no undo.",
-                    color = DsOnSurfaceMuted,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { dispatch(PrefsEditorIntent.ConfirmClearAll) }) {
-                    CaptionText(text = "Clear all", color = DsDanger)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { dispatch(PrefsEditorIntent.CancelClearAll) }) {
-                    CaptionText(text = "Cancel", color = DsOnSurfaceMuted)
-                }
-            },
+        BugeyeConfirmDialog(
+            title = "Clear all stored values?",
+            message = "Deletes all ${state.entries.size} entries, including any tokens or session data. There is no undo.",
+            confirmLabel = "Clear all",
+            onConfirm = { dispatch(PrefsEditorIntent.ConfirmClearAll) },
+            onDismiss = { dispatch(PrefsEditorIntent.CancelClearAll) },
         )
     }
 }

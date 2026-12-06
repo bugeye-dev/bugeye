@@ -120,6 +120,7 @@ Semantics:
 - An empty `url.value` never matches. An invalid regex never matches.
 - Implementations bound regex matching (pattern ≤ 1,000 characters, about 50 ms per match); a pattern that exceeds the bound never matches for the rest of the run.
 - `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). Names and values are compared **percent-decoded and case-sensitively**; `+` is not turned into a space. An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value. Header conditions see the request **as the app sends it** at the capture point, after the app's own interceptors (auth, user agent) have run. Headers the HTTP stack adds later (OkHttp's default `User-Agent`, `Accept-Encoding`, `Host`, cookie-jar cookies; URLSession's equivalents) are not visible. An empty `value` (`""`) means present and empty; editors may only offer "any value" and an exact value.
+- A rule is matched against each request the HTTP stack sends, including followed redirect legs. Platform note: Android currently matches only the first request of a redirect chain; iOS matches every leg, since each followed leg is a new `URLProtocol` load.
 - `delayMs` is applied before the outcome is produced. Readers clamp it to at most `60000`.
 
 `action` is tagged by `type`:

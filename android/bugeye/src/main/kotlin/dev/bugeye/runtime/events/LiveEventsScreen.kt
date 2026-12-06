@@ -93,7 +93,7 @@ internal fun GlobalPropertiesScreen() {
         }
 
         LogSection("Properties (${properties.size})") {
-            properties.toSortedMap().forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
+            properties.toSortedMap().forEach { (k, v) -> LogTypedValue(k, v) }
         }
         VGap.H24()
     }

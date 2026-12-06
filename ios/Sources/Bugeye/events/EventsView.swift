@@ -2,6 +2,7 @@ import SwiftUI
 
 struct EventsView: View {
     @ObservedObject private var store = EventLog.shared
+    @StateObject private var feed = LiveFeed(EventLog.shared.$records, current: EventLog.shared.records)
     @State private var query = ""
     @State private var visibleCount = EventsView.pageSize
     @State private var selected: EventEntry?
@@ -11,7 +12,7 @@ struct EventsView: View {
     private static let pageSize = 100
 
     private var filtered: [EventEntry] {
-        store.records.filter { $0.matches(query: query) }
+        feed.rows.filter { $0.matches(query: query) }
     }
 
     var body: some View {
@@ -27,7 +28,7 @@ struct EventsView: View {
             }
             .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)
 
-            ScrollView {
+            LiveScroll(rows: filtered, batch: feed.batch) { visible in
                 VStack(alignment: .leading, spacing: Space.s16) {
                     Button {
                         showingGlobalProperties = true
@@ -49,7 +50,7 @@ struct EventsView: View {
                     .buttonStyle(PressableStyle())
                     .accessibilityIdentifier("bugeye.analytics.globalProperties")
 
-                    if filtered.isEmpty {
+                    if visible.isEmpty {
                         EmptyState(
                             systemImage: "chart.bar.xaxis", title: query.isEmpty ? "No events yet" : "No matches",
                             message: query.isEmpty
@@ -59,21 +60,22 @@ struct EventsView: View {
                         .frame(minHeight: 280)
                     } else {
                         ListCard {
-                            DividedRows(data: Array(filtered.prefix(visibleCount)), inset: 60) { record in
+                            DividedRows(data: Array(visible.prefix(visibleCount)), inset: 60) { record in
                                 Button {
                                     selected = record
                                 } label: {
                                     EventRow(record: record).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .transition(.opacity)
                                 .accessibilityIdentifier("bugeye.analytics.event")
                             }
                         }
                     }
-                    if filtered.count > visibleCount {
+                    if visible.count > visibleCount {
                         BugeyeButton(
                             title:
-                                "Show \(min(Self.pageSize, filtered.count - visibleCount)) more of \(filtered.count)",
+                                "Show \(min(Self.pageSize, visible.count - visibleCount)) more of \(visible.count)",
                             kind: .outline, small: true
                         ) { visibleCount += Self.pageSize }
                         .frame(maxWidth: .infinity)
@@ -81,7 +83,6 @@ struct EventsView: View {
                 }
                 .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
             }
-            .dismissesKeyboardOnScroll()
         }
         .onChange(of: query) { _ in visibleCount = Self.pageSize }
         .alert("Clear analytics events?", isPresented: $confirmingClear) {

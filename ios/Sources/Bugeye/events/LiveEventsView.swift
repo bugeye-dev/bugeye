@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct LiveEventsView: View {
@@ -12,10 +13,6 @@ struct LiveEventsView: View {
     private var currentSdk: String { sdk.isEmpty ? (store.sdks.first ?? "") : sdk }
 
     private var live: [EventEntry] { store.records(for: currentSdk) }
-
-    private var shown: [EventEntry] {
-        (frozen ?? live).filter { (showAutomatic || !$0.isAutomatic) && $0.matches(query: query) }
-    }
 
     private var arrivedWhilePaused: Int {
         guard let frozen else { return 0 }
@@ -49,30 +46,10 @@ struct LiveEventsView: View {
                 .padding(.horizontal, Space.gutter)
             }
 
-            if shown.isEmpty {
-                EmptyState(
-                    systemImage: "dot.radiowaves.left.and.right",
-                    title: query.isEmpty ? "Waiting for events" : "No matches",
-                    message: query.isEmpty
-                        ? "Events logged with another source than app land here the moment they are queued."
-                        : "Nothing matches “\(query)”.")
-            } else {
-                ScrollView {
-                    ListCard {
-                        DividedRows(data: shown, inset: Space.s16) { record in
-                            Button {
-                                selected = record
-                            } label: {
-                                LiveEventRow(record: record).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("bugeye.live.event")
-                        }
-                    }
-                    .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
-                }
-                .dismissesKeyboardOnScroll()
-            }
+            LiveEventsList(
+                sdk: currentSdk, query: query, showAutomatic: showAutomatic, frozen: frozen, selected: $selected
+            )
+            .id(currentSdk)
         }
         .bugeyeScreen(title: "Live events", subtitle: counted(live.count, "event"))
         .alert("Clear \(currentSdk) events?", isPresented: $confirmingClear) {
@@ -124,6 +101,59 @@ struct LiveEventsView: View {
                 .disabled(live.isEmpty)
         }
         .padding(.horizontal, Space.gutter)
+    }
+}
+
+/// The rows, arriving at most four times a second unless the user paused the list.
+private struct LiveEventsList: View {
+    let sdk: String
+    let query: String
+    let showAutomatic: Bool
+    let frozen: [EventEntry]?
+    @Binding var selected: EventEntry?
+    @StateObject private var feed: LiveFeed<EventEntry>
+
+    init(sdk: String, query: String, showAutomatic: Bool, frozen: [EventEntry]?, selected: Binding<EventEntry?>) {
+        self.sdk = sdk
+        self.query = query
+        self.showAutomatic = showAutomatic
+        self.frozen = frozen
+        _selected = selected
+        _feed = StateObject(
+            wrappedValue: LiveFeed(
+                SdkEventLog.shared.$eventsBySdk.map { $0[sdk] ?? [] }.eraseToAnyPublisher(),
+                current: SdkEventLog.shared.records(for: sdk)))
+    }
+
+    private var shown: [EventEntry] {
+        (frozen ?? feed.rows).filter { (showAutomatic || !$0.isAutomatic) && $0.matches(query: query) }
+    }
+
+    var body: some View {
+        if shown.isEmpty {
+            EmptyState(
+                systemImage: "dot.radiowaves.left.and.right",
+                title: query.isEmpty ? "Waiting for events" : "No matches",
+                message: query.isEmpty
+                    ? "Events logged with another source than app land here the moment they are queued."
+                    : "Nothing matches “\(query)”.")
+        } else {
+            LiveScroll(rows: shown, batch: feed.batch) { visible in
+                ListCard {
+                    DividedRows(data: visible, inset: Space.s16) { record in
+                        Button {
+                            selected = record
+                        } label: {
+                            LiveEventRow(record: record).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .transition(.opacity)
+                        .accessibilityIdentifier("bugeye.live.event")
+                    }
+                }
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
+            }
+        }
     }
 }
 

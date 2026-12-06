@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TrafficView: View {
     @ObservedObject private var store = TrafficLog.shared
+    @StateObject private var feed = LiveFeed(TrafficLog.shared.$transactions, current: TrafficLog.shared.transactions)
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var searchFocused: Bool
@@ -25,7 +26,7 @@ struct TrafficView: View {
     }()
 
     private var filtered: [HttpExchange] {
-        store.transactions.filter { filter.includes($0) && $0.matches(query: query) }
+        feed.rows.filter { filter.includes($0) && $0.matches(query: query) }
     }
 
     var body: some View {
@@ -64,7 +65,7 @@ struct TrafficView: View {
     }
 
     private var chipItems: [FilterChips<ExchangeFilter>.Item] {
-        func count(_ filter: ExchangeFilter) -> Int { store.transactions.filter { filter.includes($0) }.count }
+        func count(_ filter: ExchangeFilter) -> Int { feed.rows.filter { filter.includes($0) }.count }
         return [
             .init(value: .all, title: "All"),
             .init(value: .failed, title: "Failed", count: count(.failed)),
@@ -197,8 +198,8 @@ struct TrafficView: View {
     }
 
     private var list: some View {
-        let shown = Array(filtered.prefix(visibleCount))
-        return ScrollView {
+        LiveScroll(rows: filtered, batch: feed.batch) { visible in
+            let shown = Array(visible.prefix(visibleCount))
             LazyVStack(alignment: .leading, spacing: Space.s16) {
                 repeatsCallout
                 ForEach(MinuteGroup.group(shown)) { group in
@@ -209,9 +210,9 @@ struct TrafficView: View {
                         }
                     }
                 }
-                if filtered.count > visibleCount {
+                if visible.count > visibleCount {
                     BugeyeButton(
-                        title: "Show \(min(Self.pageSize, filtered.count - visibleCount)) more of \(filtered.count)",
+                        title: "Show \(min(Self.pageSize, visible.count - visibleCount)) more of \(visible.count)",
                         kind: .outline, small: true
                     ) { visibleCount += Self.pageSize }
                     .frame(maxWidth: .infinity)
@@ -219,7 +220,6 @@ struct TrafficView: View {
             }
             .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
         }
-        .dismissesKeyboardOnScroll()
     }
 
     @ViewBuilder
@@ -241,6 +241,7 @@ struct TrafficView: View {
             ExchangeRow(call: call).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .transition(.opacity)
         .accessibilityIdentifier("bugeye.network.call")
         .contextMenu {
             Button {

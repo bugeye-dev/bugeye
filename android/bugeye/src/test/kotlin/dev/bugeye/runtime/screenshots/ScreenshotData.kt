@@ -1,7 +1,12 @@
 package dev.bugeye.runtime.screenshots
 
+import dev.bugeye.mocking.FailKind
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.mocking.MockCondition
+import dev.bugeye.runtime.mocking.MockHeader
+import dev.bugeye.runtime.mocking.MockMatchType
+import dev.bugeye.runtime.mocking.MockRule
 
 /** Fake data for the screenshots. Times are fixed so the images never change from one run to the next. */
 internal object ScreenshotData {
@@ -119,4 +124,39 @@ internal object ScreenshotData {
                 """"eta":"2026-12-07"}""",
         ),
     )
+
+    private const val RULE_ID = "0000000a-0000-4000-8000-00000000000a"
+
+    /** A response with a delay, a failure that is switched off, and a pass-through. */
+    fun rules(): List<MockRule> = listOf(
+        MockRule(
+            id = RULE_ID,
+            name = "Checkout succeeds",
+            match = MockRule.Match(
+                method = "POST",
+                url = MockRule.UrlMatch(MockMatchType.PREFIX, "https://$HOST/v1/checkout"),
+                query = listOf(MockCondition("coupon", "WELCOME10")),
+                headers = listOf(MockCondition("Accept-Language", "en-IN")),
+            ),
+            action = MockRule.Action.Respond(
+                status = 200,
+                headers = listOf(MockHeader("Content-Type", "application/json")),
+                body = """{"orderId":"o-9921","status":"confirmed"}""",
+            ),
+            delayMs = 600,
+        ),
+        MockRule(
+            name = "Offline profile",
+            enabled = false,
+            match = MockRule.Match(url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/v1/profile")),
+            action = MockRule.Action.Fail(FailKind.TIMEOUT),
+        ),
+        MockRule(
+            name = "Watch recommendations",
+            match = MockRule.Match(method = "GET", url = MockRule.UrlMatch(MockMatchType.REGEX, "/v1/recommend.*")),
+            action = MockRule.Action.Passthrough,
+        ),
+    )
+
+    fun ruleId() = RULE_ID
 }

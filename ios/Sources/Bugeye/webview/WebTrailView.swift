@@ -48,11 +48,13 @@ struct WebTrailView: View {
                             WebTrailRow(session: session)
                         }
                         .buttonStyle(.plain)
+                        .contentShape(Rectangle())
                         .listRowBackground(BugeyeTheme.background)
                         .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
                     }
                 }
                 .listStyle(.plain)
+                .modifier(KeyboardDismissOnScroll())
             }
         }
         .bugeyeScreen(title: "WebView history")
@@ -68,6 +70,16 @@ struct WebTrailView: View {
                 content: {
                     WebVisitDetailView(sessionId: selection.id)
                 })
+        }
+    }
+}
+
+private struct KeyboardDismissOnScroll: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16, *) {
+            content.scrollDismissesKeyboard(.immediately)
+        } else {
+            content
         }
     }
 }

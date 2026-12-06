@@ -165,14 +165,30 @@ final class PerfTests: XCTestCase {
         XCTAssertTrue(freeze?.type.contains("bugeyeTestBusyMainThread") == true, "the list row names the culprit")
     }
 
+    func testAFreezeWhileADebuggerIsAttachedIsNotRecorded() {
+        let store = CrashLog(fileURL: fileURL)
+        settle()
+        let detector = HangWatcher(store: store, debuggerAttached: { true })
+        detector.start()
+        defer { detector.stop() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        let captured = Box(false)
+        detector.onFreezeCaptured = { _ in captured.value = true }
+        bugeyeTestBusyMainThread(seconds: 0.4, until: { captured.value })
+        XCTAssertTrue(captured.value, "the watchdog never saw the stall")
+        // Let the main thread answer and the watchdog finish its decision.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertTrue(store.records.isEmpty, "a breakpoint pause must not be recorded")
+    }
+
     func testFreezeRecordWithNoAppFrameSaysSo() {
         let record = HangWatcher.record(
             duration: 0.3, startedAt: Date(), stack: [],
-            context: .init(mainCPU: 2, footprint: nil, debuggerAttached: true))
+            context: .init(mainCPU: 2, footprint: nil))
         XCTAssertEqual(record.type, "Freeze (main thread in system code)")
         XCTAssertEqual(record.details["duration-ms"], "300")
         XCTAssertTrue(record.details["main-thread-cpu"]?.contains("waiting") == true)
-        XCTAssertTrue(record.details["debugger-attached"]?.hasPrefix("yes") == true)
     }
 
     func testProfilerRanksTheBusyFunctionFirst() {

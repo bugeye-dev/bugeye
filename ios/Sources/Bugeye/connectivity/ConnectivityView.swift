@@ -25,8 +25,14 @@ struct ConnectivityView: View {
             VStack(alignment: .leading, spacing: 14) {
                 targetSection
                 controls
+                if stale { staleNote }
                 statusRow
                 if !runner.environment.isEmpty { environmentCard }
+                if runner.attempts.isEmpty && !runner.isRunning {
+                    Text("Run a test to see how this device reaches the host.")
+                        .font(.bugeye(.footnote))
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                }
                 if !runner.attempts.isEmpty {
                     summaryCard
                     attemptsList
@@ -130,15 +136,28 @@ struct ConnectivityView: View {
             .buttonStyle(.bordered)
             .lineLimit(1)
             .fixedSize()
-            .disabled(runner.attempts.isEmpty || runner.isRunning)
+            .disabled(!canShare)
+            .opacity(canShare ? 1 : 0.4)
 
             Button(action: { OverlayPresenter.shared.share(text: runner.report()) }) {
                 Image(systemName: "square.and.arrow.up")
             }
             .buttonStyle(.bordered)
             .fixedSize()
-            .disabled(runner.attempts.isEmpty || runner.isRunning)
+            .disabled(!canShare)
+            .opacity(canShare ? 1 : 0.4)
         }
+    }
+
+    private var canShare: Bool { !runner.attempts.isEmpty && !runner.isRunning }
+
+    // Results belong to the host that was run; once the field moves on they are marked, not trusted.
+    private var stale: Bool { canShare && runner.host != targetHost }
+
+    private var staleNote: some View {
+        Text("These results are for \(runner.host). Run again for \(targetHost ?? "the new host").")
+            .font(.bugeye(.caption))
+            .foregroundColor(BugeyeTheme.burst)
     }
 
     private var statusRow: some View {
@@ -146,7 +165,7 @@ struct ConnectivityView: View {
             if runner.isRunning {
                 ProgressView().tint(BugeyeTheme.accent)
             }
-            Text(runner.status)
+            Text(stale ? "Last run: \(runner.host), \(runner.status)" : runner.status)
                 .font(.bugeye(.footnote))
                 .foregroundColor(BugeyeTheme.textSecondary)
         }

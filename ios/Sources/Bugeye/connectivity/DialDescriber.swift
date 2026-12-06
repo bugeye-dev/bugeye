@@ -108,8 +108,9 @@ enum DialDescriber {
     /// Host and last path component only: signed URLs carry credentials in the query.
     static func shortURL(_ url: URL?) -> String {
         guard let url else { return "?" }
+        let host = url.host ?? "?"
         let last = url.lastPathComponent
-        return "\(url.host ?? "?")/\(last == "/" ? "" : last)"
+        return last.isEmpty || last == "/" ? host : "\(host)/\(last)"
     }
 
     private static func ms(_ from: Date?, _ to: Date?) -> String? {

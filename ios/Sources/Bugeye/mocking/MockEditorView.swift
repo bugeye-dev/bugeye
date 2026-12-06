@@ -19,6 +19,7 @@ struct MockEditorView: View {
     @State private var failure: MockFailure
     @State private var failureMessage: String
     @State private var editingBody = false
+    @State private var bodyExpanded = false
     @State private var baseline: MockRule?
     @State private var confirmingDiscard = false
 
@@ -272,30 +273,54 @@ struct MockEditorView: View {
             .accessibilityIdentifier("bugeye.mock.editBody")
     }
 
+    private var bodyIsLong: Bool {
+        mockBody.count > Self.previewCharacters
+            || mockBody.split(separator: "\n", omittingEmptySubsequences: false).count > Self.previewLines
+    }
+
     /// Read-only, since an editable field nested in this form's scroll would fight it.
     private var bodyPreview: some View {
-        Button {
-            editingBody = true
-        } label: {
-            Group {
-                if mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("No response body. Tap to add one.")
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                editingBody = true
+            } label: {
+                Group {
+                    if mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("No response body. Tap to add one.")
+                            .foregroundColor(BugeyeTheme.textSecondary)
+                    } else {
+                        Text(
+                            JsonColorizer.highlighted(
+                                String(mockBody.prefix(bodyExpanded ? Self.expandedCharacters : Self.previewCharacters))
+                            )
+                        )
+                        .lineLimit(bodyExpanded ? nil : Self.previewLines)
+                    }
+                }
+                .font(.caption.monospaced())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(BugeyeTheme.editorSurface)
+                .cornerRadius(8)
+            }
+            .buttonStyle(.plain)
+            if bodyIsLong {
+                Button(bodyExpanded ? "Show less" : "Show more") { bodyExpanded.toggle() }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(BugeyeTheme.accent)
+                    .accessibilityIdentifier("bugeye.mock.expandBody")
+                if bodyExpanded, mockBody.count > Self.expandedCharacters {
+                    Text("Showing the first \(Self.expandedCharacters) characters. Edit to see the rest.")
+                        .font(.caption2)
                         .foregroundColor(BugeyeTheme.textSecondary)
-                } else {
-                    Text(JsonColorizer.highlighted(String(mockBody.prefix(Self.previewCharacters))))
-                        .lineLimit(12)
                 }
             }
-            .font(.caption.monospaced())
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(BugeyeTheme.editorSurface)
-            .cornerRadius(8)
         }
-        .buttonStyle(.plain)
     }
 
     private static let previewCharacters = 1_200
+    private static let previewLines = 12
+    private static let expandedCharacters = 12_000
 
     private func pairEditor(
         _ rows: Binding<[PairRow]>, addLabel: String,

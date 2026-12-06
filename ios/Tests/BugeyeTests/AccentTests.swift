@@ -10,6 +10,8 @@ final class AccentTests: XCTestCase {
             let accent: String
             let onAccent: String
             let usedFallback: Bool
+            let accentTextLight: String
+            let accentTextDark: String
         }
         let name: String
         let source: String
@@ -43,6 +45,8 @@ final class AccentTests: XCTestCase {
             XCTAssertEqual(hex(result.accent), item.expected.accent, item.name)
             XCTAssertEqual(hex(result.onAccent), item.expected.onAccent, item.name)
             XCTAssertEqual(result.usedFallback, item.expected.usedFallback, item.name)
+            XCTAssertEqual(hex(result.accentTextLight), item.expected.accentTextLight, item.name)
+            XCTAssertEqual(hex(result.accentTextDark), item.expected.accentTextDark, item.name)
         }
     }
 

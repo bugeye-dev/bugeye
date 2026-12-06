@@ -6,10 +6,18 @@ enum AccentResolver {
         let accent: UInt32
         let onAccent: UInt32
         let usedFallback: Bool
+        let accentTextLight: UInt32
+        let accentTextDark: UInt32
     }
 
     private static let cyan: UInt32 = 0x22D3EE
     private static let surfaceRaised: UInt32 = 0x23232E
+    private static let lightSurface: UInt32 = 0xFFFFFF
+    private static let darkSurface: UInt32 = 0x1B1A23
+    private static let lightBackgrounds: [UInt32] = [
+        0xFAF8F5, 0xFFFFFF, 0xECE7F8, 0xF1E5FF, 0xFDE68A, 0xDDF6EC, 0xFBEAE9
+    ]
+    private static let darkBackgrounds: [UInt32] = [0x111017, 0x1B1A23, 0x262431, 0x1F1C33]
     private static let minContrast = 4.5
     private static let minChroma = 0.04
     private static let hueClash = 22.0
@@ -27,7 +35,35 @@ enum AccentResolver {
 
     private static func finish(_ rgb: UInt32, usedFallback: Bool) -> Result {
         let lifted = lift(rgb)
-        return Result(accent: lifted, onAccent: onAccent(lifted), usedFallback: usedFallback)
+        return Result(
+            accent: lifted, onAccent: onAccent(lifted), usedFallback: usedFallback,
+            accentTextLight: accentText(lifted, dark: false), accentTextDark: accentText(lifted, dark: true))
+    }
+
+    private static func over(_ color: UInt32, _ base: UInt32, alpha: Double) -> UInt32 {
+        func mix(_ shift: UInt32) -> UInt32 {
+            UInt32((Double(channel(color, shift)) * alpha + Double(channel(base, shift)) * (1 - alpha)).rounded())
+        }
+        return (mix(16) << 16) | (mix(8) << 8) | mix(0)
+    }
+
+    /// Darkens (light) or lifts (dark) in OKLCH until the accent reads at 4.5:1 on every background it sits on.
+    private static func accentText(_ rgb: UInt32, dark: Bool) -> UInt32 {
+        let backs =
+            dark
+            ? darkBackgrounds + [over(rgb, darkSurface, alpha: 0.16)]
+            : lightBackgrounds + [over(rgb, lightSurface, alpha: 0.12)]
+        func passes(_ color: UInt32) -> Bool { backs.allSatisfy { contrast(color, $0) >= minContrast } }
+        if passes(rgb) { return rgb }
+        let (l, c, h) = toOklch(rgb)
+        let sign = dark ? 1.0 : -1.0
+        var steps = 0.0
+        while true {
+            steps += 1
+            let target = l + sign * liftStep * steps
+            let candidate = fromOklch(min(1, max(0, target)), c, h)
+            if passes(candidate) || target >= 1 || target <= 0 { return candidate }
+        }
     }
 
     private static func onAccent(_ rgb: UInt32) -> UInt32 {

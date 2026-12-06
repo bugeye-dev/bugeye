@@ -7,13 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,39 +25,57 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.mocking.MockAction
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportSharing
 import dev.bugeye.runtime.privacy.Redactor
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
-import dev.bugeye.runtime.theme.PillTabRow
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.FooterBar
+import dev.bugeye.runtime.theme.InfoCard
+import dev.bugeye.runtime.theme.InfoRow
+import dev.bugeye.runtime.theme.MenuItem
+import dev.bugeye.runtime.theme.OverflowMenu
+import dev.bugeye.runtime.theme.Screen
+import dev.bugeye.runtime.theme.SectionHeader
+import dev.bugeye.runtime.theme.StatCell
+import dev.bugeye.runtime.theme.StatsStrip
+import dev.bugeye.runtime.theme.StatusKind
+import dev.bugeye.runtime.theme.StatusTile
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.Tabs
+import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ExchangeDetailScreen(exchangeId: Long, onMockThisCall: () -> Unit) {
+internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockThisCall: () -> Unit) {
     // Collected because the response body is filled in after the call is first recorded.
     val exchanges by remember { BugeyeHub.instance?.traffic?.exchanges ?: MutableStateFlow(emptyList()) }
         .collectAsState()
     val exchange = exchanges.firstOrNull { it.id == exchangeId }
 
     if (exchange == null) {
-        EmptyState(title = "Call no longer available", detail = "It aged out of the buffer.")
+        Screen(title = "Call", onBack = onBack) {
+            EmptyState(Symbol.Error, "Call no longer available", "It aged out of the buffer.", tone = ToneKind.Amber)
+        }
         return
     }
 
@@ -80,126 +95,250 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onMockThisCall: () -> Unit) 
         Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
     }
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_REQUEST) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_RESPONSE) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TitleText(text = exchange.statusLabel(), color = exchange.statusColor())
-                HGap.W8()
-                TitleText(
-                    text = "${exchange.method} ${exchange.path}",
-                    color = OnSurfaceColor,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            VGap.H4()
-            CaptionText(text = exchange.url, color = OnSurfaceMutedColor)
-            VGap.H8()
+    val shareMenu = listOf(
+        MenuItem("Copy cURL", { copy("cURL", exchange.toCurlCommand()) }, Symbol.ContentCopy),
+        MenuItem("Copy URL", { copy("URL", Redactor.maskUrl(exchange.url)) }, Symbol.Link),
+        MenuItem(
+            "Copy response",
+            {
+                exchange.responseBody.textOrNull()?.let {
+                    copy("Response", Redactor.maskBody(it, exchange.responseHeader("content-type")))
+                }
+            },
+            Symbol.ContentCopy,
+            enabled = exchange.responseBody.textOrNull() != null,
+        ),
+        MenuItem("Share call", { shareText(context, exchange.toCurlCommand()) }, Symbol.IosShare),
+        MenuItem("Copy cURL, unmasked", {
+            copy("Unmasked cURL", exchange.toCurlCommand(masked = false))
+        }, Symbol.ContentCopy),
+    )
 
-            CallActionBar(
-                actions = listOf(
-                    "Copy URL" to { copy("URL", Redactor.maskUrl(exchange.url)) },
-                    "Copy cURL" to { copy("cURL", exchange.toCurlCommand()) },
-                    "Send cURL" to { shareText(context, exchange.toCurlCommand()) },
-                    "Copy unmasked" to { copy("Unmasked cURL", exchange.toCurlCommand(masked = false)) },
-                ),
-                primaryActions = listOf("Mock this call" to onMockThisCall),
-            )
-
-            exchange.mock?.let { mock ->
-                VGap.H12()
-                val rule = mock.ruleName.ifBlank { "unnamed" }
-                CaptionText(
-                    text = when (mock.action) {
-                        MockAction.RESPOND -> "Served by mock rule \"$rule\" — never reached the network."
-                        MockAction.FAIL -> "Failed by mock rule \"$rule\" — never reached the network."
-                        MockAction.PASSTHROUGH -> "Matched mock rule \"$rule\", which let it through to the network."
-                    },
-                    color = WarningColor,
-                )
-            }
-            if (exchange.redirectHop) {
-                VGap.H8()
-                CaptionText(text = "Redirect hop — the response that sent the call on.", color = OnSurfaceMutedColor)
-            }
-        }
-
-        PillTabRow(
-            tabs = listOf("Request", "Response"),
-            selectedIndex = selectedTab,
-            onSelect = { selectedTab = it },
-        )
-
+    Screen(
+        title = exchange.path,
+        subtitle = "${exchange.method} · ${timeFormat.format(Date(exchange.startedAtMillis))}",
+        onBack = onBack,
+        actions = { OverflowMenu(shareMenu, symbol = Symbol.IosShare, description = "Share") },
+        footer = {
+            FooterBar { BugeyeButton("Mock this call", onMockThisCall, modifier = Modifier.fillMaxWidth()) }
+        },
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (selectedTab == TAB_REQUEST) {
-                Section("Summary") {
-                    KeyValue("State", exchange.state.label())
-                    KeyValue("Status", exchange.responseCode?.toString() ?: "—")
-                    KeyValue("Message", exchange.responseMessage ?: "—")
-                    KeyValue("Duration", "${exchange.durationMillis} ms")
-                    if (exchange.timeToHeadersMillis != exchange.durationMillis) {
-                        KeyValue("Time to headers", "${exchange.timeToHeadersMillis} ms")
+            CallHeader(exchange)
+
+            exchange.mock?.let { mock ->
+                val rule = mock.ruleName.ifBlank { "unnamed" }
+                Callout(
+                    symbol = Symbol.Rule,
+                    tone = ToneKind.Accent,
+                    title = if (mock.action == MockAction.PASSTHROUGH) "Matched a mock rule" else "Mocked",
+                    message = when (mock.action) {
+                        MockAction.RESPOND -> "Served by mock rule \"$rule\". It never reached the network."
+                        MockAction.FAIL -> "Failed by mock rule \"$rule\". It never reached the network."
+                        MockAction.PASSTHROUGH -> "Matched mock rule \"$rule\", which let it through to the network."
+                    },
+                )
+            }
+            exchange.error?.let {
+                Callout(Symbol.Error, ToneKind.Danger, "The call threw", it)
+            }
+            if (exchange.redirectHop) {
+                Callout(Symbol.Info, ToneKind.Blue, "Redirect hop", "The response that sent the call on.")
+            }
+
+            Tabs(
+                labels = listOf("Overview", "Request", "Response"),
+                selected = selectedTab,
+                onSelect = { selectedTab = it },
+            )
+
+            when (selectedTab) {
+                TAB_OVERVIEW -> Overview(exchange)
+
+                TAB_REQUEST -> {
+                    HeadersSection("Request headers", exchange.requestHeaders, copy)
+                    Card {
+                        PayloadViewer(
+                            exchange.requestBody,
+                            "Request body",
+                            exchange.requestHeader("content-type"),
+                            copy,
+                            shareBinary,
+                        )
                     }
-                    KeyValue("Host", exchange.host)
-                    exchange.error?.let { KeyValue("Error", it) }
                 }
-                Section(
-                    "Request headers",
-                    action = headerCopyAction(exchange.requestHeaders, "Request headers", copy),
-                ) { HeaderList(exchange.requestHeaders) }
-                Section("Request body") {
-                    PayloadViewer(
-                        exchange.requestBody,
-                        "Request body",
-                        exchange.requestHeader("content-type"),
-                        copy,
-                        shareBinary,
-                    )
-                }
-            } else {
-                Section(
-                    "Response headers",
-                    action = headerCopyAction(exchange.responseHeaders, "Response headers", copy),
-                ) { HeaderList(exchange.responseHeaders) }
-                Section("Response body") {
-                    PayloadViewer(
-                        exchange.responseBody,
-                        "Response body",
-                        exchange.responseHeader("content-type"),
-                        copy,
-                        shareBinary,
-                    )
+
+                else -> {
+                    HeadersSection("Response headers", exchange.responseHeaders, copy)
+                    Card {
+                        PayloadViewer(
+                            exchange.responseBody,
+                            "Response body",
+                            exchange.responseHeader("content-type"),
+                            copy,
+                            shareBinary,
+                        )
+                    }
                 }
             }
-            VGap.H24()
         }
     }
 }
 
-private const val TAB_REQUEST = 0
-private const val TAB_RESPONSE = 1
+private const val TAB_OVERVIEW = 0
+private const val TAB_REQUEST = 1
+private const val TAB_RESPONSE = 2
+
+/** Status tile, the status text and host, then Duration, Size and Time; tapping a stat shows its exact value. */
+@Composable
+private fun CallHeader(exchange: HttpExchange) {
+    val colors = BugeyeTheme.colors
+    val kind = when {
+        exchange.isFailure -> StatusKind.Failed
+        exchange.isMocked -> StatusKind.Mocked
+        else -> StatusKind.Neutral
+    }
+    Card(padding = 14.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusTile(exchange.statusLabel(), kind, size = 48.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BugeyeText(exchange.statusTitle(), BugeyeType.titleLarge, maxLines = 1)
+                BugeyeText(exchange.host, BugeyeType.supporting, color = colors.textSecondary, maxLines = 1)
+            }
+        }
+        VGap.H12()
+        val size = exchange.responseSizeBytes()
+        StatsStrip(
+            cells = listOf(
+                StatCell(
+                    formatDuration(exchange.durationMillis),
+                    "Duration",
+                    String.format(Locale.US, "%,d ms", exchange.durationMillis),
+                    weight = 1.5f,
+                ),
+                StatCell(
+                    size?.let(::formatSize) ?: "—",
+                    "Size",
+                    size?.let {
+                        String.format(Locale.US, "%,d bytes", it)
+                    },
+                ),
+                StatCell(
+                    timeFormat.format(Date(exchange.startedAtMillis)),
+                    "Time",
+                    isoFormat().format(Date(exchange.startedAtMillis)),
+                ),
+            ),
+            onSubtle = true,
+        )
+    }
+}
+
+private fun isoFormat() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
+
+private fun formatDuration(millis: Long): String =
+    if (millis < 1_000) "$millis ms" else String.format(Locale.US, "%.2f s", millis / 1_000.0)
+
+private fun formatSize(bytes: Long): String = when {
+    bytes < 1_024 -> "$bytes B"
+    bytes < 1_048_576 -> String.format(Locale.US, "%.1f KB", bytes / 1_024.0)
+    else -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
+}
+
+private fun HttpExchange.responseSizeBytes(): Long? = when (val b = responseBody) {
+    is BodyCapture.Absent -> 0L
+    is BodyCapture.Captured -> b.byteCount
+    is BodyCapture.Truncated -> b.byteCount
+    is BodyCapture.Incomplete -> b.byteCount
+    is BodyCapture.Binary -> b.byteCount
+    is BodyCapture.TooLarge -> b.byteCount
+    else -> null
+}
+
+private fun HttpExchange.statusTitle(): String = when {
+    !responseMessage.isNullOrBlank() -> responseMessage.orEmpty()
+    error != null -> "Request failed"
+    state == HttpExchange.State.IN_FLIGHT -> "In flight"
+    else -> state.label()
+}
+
+@Composable
+private fun Overview(exchange: HttpExchange) {
+    InfoCard {
+        InfoRow("URL", exchange.url, mono = true, copyable = true)
+        InfoRow("Method", exchange.method)
+        InfoRow("State", exchange.state.label())
+        InfoRow(
+            "Status",
+            listOfNotNull(exchange.responseCode?.toString(), exchange.responseMessage).joinToString(" ").ifBlank {
+                "—"
+            },
+        )
+        InfoRow("Duration", "${exchange.durationMillis} ms")
+        if (exchange.timeToHeadersMillis != exchange.durationMillis) {
+            InfoRow("To headers", "${exchange.timeToHeadersMillis} ms")
+        }
+        InfoRow("Host", exchange.host, divider = false)
+    }
+}
+
+@Composable
+private fun HeadersSection(title: String, headers: List<Pair<String, String>>, copy: (String, String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionHeader(
+            title = title,
+            trailing = headerCopyAction(headers, title, copy),
+        )
+        InfoCard {
+            if (headers.isEmpty()) {
+                BugeyeText(
+                    "None",
+                    BugeyeType.supporting,
+                    color = BugeyeTheme.colors.textSecondary,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            } else {
+                var revealed by rememberSaveable(headers) { mutableStateOf(emptyList<Int>()) }
+                headers.forEachIndexed { index, (name, value) ->
+                    val sensitive = Redactor.isSensitiveName(name)
+                    val hidden = sensitive && index !in revealed
+                    Column(
+                        modifier = if (sensitive) {
+                            Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                revealed =
+                                    if (hidden) revealed + index else revealed - index
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ) {
+                        InfoRow(
+                            name,
+                            if (hidden) Redactor.MASK + "  Tap to reveal" else value,
+                            mono = true,
+                            divider =
+                                index < headers.lastIndex,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun Section(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     VGap.H16()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SubtitleText(text = title, color = AccentColor, modifier = Modifier.weight(1f))
-        action?.invoke()
-    }
+    SectionHeader(title = title, trailing = action)
     VGap.H8()
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = CardColor,
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) { content() }
-    }
+    Card { content() }
 }
 
 private fun headerCopyAction(
@@ -214,103 +353,16 @@ private fun headerCopyAction(
 private fun List<Pair<String, String>>.asHeaderText(): String = joinToString("\n") { "${it.first}: ${it.second}" }
 
 @Composable
-private fun HeaderList(headers: List<Pair<String, String>>) {
-    if (headers.isEmpty()) {
-        CaptionText(text = "None", color = OnSurfaceMutedColor)
-        return
-    }
-    var revealed by rememberSaveable(headers) { mutableStateOf(emptyList<Int>()) }
-    headers.forEachIndexed { index, (name, value) ->
-        val sensitive = Redactor.isSensitiveName(name)
-        val hidden = sensitive && index !in revealed
-        val display = buildAnnotatedString {
-            withStyle(SpanStyle(color = OnSurfaceMutedColor)) { append("$name: ") }
-            append(if (hidden) Redactor.MASK else value)
-        }
-        Column(
-            modifier = if (sensitive) {
-                Modifier.fillMaxWidth().clickable { revealed = if (hidden) revealed + index else revealed - index }
-            } else {
-                Modifier
-            },
-        ) {
-            CaptionText(text = display, color = OnSurfaceColor)
-            if (hidden) CaptionText(text = "Tap to reveal", color = OnSurfaceMutedColor)
-        }
-    }
-}
-
-@Composable
 internal fun KeyValue(key: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        CaptionText(text = key, color = OnSurfaceMutedColor, modifier = Modifier.weight(0.35f))
-        CaptionText(text = value, color = OnSurfaceColor, modifier = Modifier.weight(0.65f))
-    }
-}
-
-@Composable
-private fun CallActionBar(
-    actions: List<Pair<String, () -> Unit>>,
-    primaryActions: List<Pair<String, () -> Unit>> = emptyList(),
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = ActionGroupColor,
-    ) {
-        Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Rows of two with equal widths, so no button is left alone on a line.
-            actions.chunked(2).forEach { rowActions ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    rowActions.forEach { (label, onClick) ->
-                        ActionChip(text = label, onClick = onClick, modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-            primaryActions.forEach { (label, onClick) ->
-                ActionChip(
-                    text = label,
-                    onClick = onClick,
-                    contentColor = BugeyeTheme.colors.accentText,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ActionChip(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    containerColor: Color = ActionChipColor,
-    contentColor: Color = AccentColor,
-) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = containerColor,
-    ) {
-        CaptionText(
-            text = text,
-            color = contentColor,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        BugeyeText(key, BugeyeType.supporting, color = OnSurfaceMutedColor, modifier = Modifier.weight(0.35f))
+        BugeyeText(
+            value,
+            BugeyeType.supporting,
+            color = OnSurfaceColor,
+            modifier = Modifier.weight(0.65f),
+            overflow = TextOverflow.Visible,
         )
-    }
-}
-
-@Composable
-internal fun EmptyState(title: String, detail: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        TitleText(text = title, color = OnSurfaceColor)
-        VGap.H8()
-        BodyText(text = detail, color = OnSurfaceMutedColor)
     }
 }
 
@@ -359,10 +411,9 @@ internal fun HttpExchange.State.label(): String = when (this) {
 }
 
 internal val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+internal val minuteFormat = SimpleDateFormat("HH:mm", Locale.US)
 
 internal val CardColor: Color get() = BugeyeTheme.colors.surface
-private val ActionGroupColor: Color get() = BugeyeTheme.colors.surface
-private val ActionChipColor: Color get() = BugeyeTheme.colors.subtle
 internal val OnSurfaceColor: Color get() = BugeyeTheme.colors.textPrimary
 internal val OnSurfaceMutedColor: Color get() = BugeyeTheme.colors.textSecondary
 internal val AccentColor: Color get() = BugeyeTheme.colors.accentText

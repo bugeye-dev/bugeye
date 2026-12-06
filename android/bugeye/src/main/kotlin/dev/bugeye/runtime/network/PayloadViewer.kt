@@ -1,7 +1,7 @@
 package dev.bugeye.runtime.network
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,16 +12,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.privacy.Redactor
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.LabelText
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeText
+import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.ButtonSize
+import dev.bugeye.runtime.theme.ButtonStyle
+import dev.bugeye.runtime.theme.CodeBlock
+import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.tnum
 
 @Composable
 internal fun PayloadViewer(
@@ -31,32 +37,29 @@ internal fun PayloadViewer(
     copy: (String, String) -> Unit,
     shareBinary: ((label: String, bytes: ByteArray) -> Unit)? = null,
 ) {
+    val colors = BugeyeTheme.colors
     val raw = body.textOrNull()
     if (raw == null) {
         when (body) {
-            is BodyCapture.Absent ->
-                CaptionText(text = "No body", color = OnSurfaceMutedColor)
+            is BodyCapture.Absent -> Note("No body")
 
             is BodyCapture.TooLarge ->
-                CaptionText(
-                    text = "Not captured — ${counted(body.byteCount, "byte")} exceeds the 1 MB buffer limit. " +
+                Note(
+                    "Not captured: ${counted(body.byteCount, "byte")} exceeds the 1 MB buffer limit. " +
                         "Large uploads are streamed straight through.",
-                    color = WarningColor,
+                    warn = true,
                 )
 
-            is BodyCapture.NotReadable ->
-                CaptionText(text = "Not readable (${body.reason})", color = WarningColor)
+            is BodyCapture.NotReadable -> Note("Not readable (${body.reason})", warn = true)
 
-            is BodyCapture.Pending ->
-                CaptionText(text = "Still being received", color = OnSurfaceMutedColor)
+            is BodyCapture.Pending -> Note("Still being received")
 
             is BodyCapture.Binary -> {
                 val encoded = body.reason?.let { " ($it)" }.orEmpty()
-                CaptionText(text = "Binary, ${counted(body.byteCount, "byte")}$encoded", color = OnSurfaceMutedColor)
+                Note("Binary, ${counted(body.byteCount, "byte")}$encoded")
                 val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
-                if (bytes != null &&
-                    shareBinary != null
-                ) {
+                if (bytes != null && shareBinary != null) {
+                    VGap.H8()
                     ActionButton("Share bytes (not masked)") { shareBinary(label, bytes) }
                 }
             }
@@ -67,22 +70,19 @@ internal fun PayloadViewer(
     }
 
     if (raw.isEmpty()) {
-        CaptionText(text = "No body", color = OnSurfaceMutedColor)
+        Note("No body")
         return
     }
 
     when (body) {
         is BodyCapture.Truncated ->
-            CaptionText(
-                text = "Showing the first ${counted(raw.length, "character")} of ${counted(body.byteCount, "byte")}.",
-                color = WarningColor,
+            Note(
+                "Showing the first ${counted(raw.length, "character")} of ${counted(body.byteCount, "byte")}.",
+                warn = true,
             )
 
         is BodyCapture.Incomplete ->
-            CaptionText(
-                text = "Closed before the end — ${counted(body.byteCount, "byte")} read.",
-                color = WarningColor,
-            )
+            Note("Closed before the end: ${counted(body.byteCount, "byte")} read.", warn = true)
 
         else -> Unit
     }
@@ -103,12 +103,14 @@ internal fun PayloadViewer(
         matches.getOrNull(matchIndex)?.let { pageIndex = it / BODY_PAGE_SIZE }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (formatted != null) {
-            ViewChoice("Formatted", selected = prettyPrint) { prettyPrint = true }
-            ViewChoice("Raw", selected = !prettyPrint) { prettyPrint = false }
-        }
-        ActionButton("Copy") { copy(label, Redactor.maskBody(shownText, contentType)) }
+    if (formatted != null) {
+        Tabs(
+            labels = listOf("Formatted", "Raw"),
+            selected = if (prettyPrint) 0 else 1,
+            onSelect = { prettyPrint = it == 0 },
+            fillWidth = false,
+        )
+        VGap.H12()
     }
 
     BodySearchBar(
@@ -119,6 +121,7 @@ internal fun PayloadViewer(
         onPrev = { matchIndex-- },
         onNext = { matchIndex++ },
     )
+    VGap.H8()
 
     val page = pages[pageIndex]
     val base = if (prettyPrint && formatted != null) {
@@ -126,7 +129,7 @@ internal fun PayloadViewer(
     } else {
         remember(page) { AnnotatedString(page) }
     }
-    val body = remember(base, matches, matchIndex, pageIndex, search) {
+    val text = remember(base, matches, matchIndex, pageIndex, search) {
         base.withMatchesHighlighted(
             matches = matches,
             activeIndex = matchIndex,
@@ -134,32 +137,39 @@ internal fun PayloadViewer(
             pageStart = pageIndex * BODY_PAGE_SIZE,
         )
     }
-    CaptionText(text = body, color = OnSurfaceColor)
+    CodeBlock(
+        text = text,
+        title = label,
+        onCopy = { copy(label, Redactor.maskBody(shownText, contentType)) },
+    )
 
     if (pages.size > 1) {
-        VGap.H8()
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        VGap.H12()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionButton("Prev", enabled = pageIndex > 0) { pageIndex-- }
-            LabelText(
-                text = "Page ${pageIndex + 1} of ${pages.size}",
-                color = OnSurfaceMutedColor,
+            BugeyeText(
+                "Page ${pageIndex + 1} of ${pages.size}",
+                BugeyeType.supportingStrong.tnum,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
             )
             ActionButton("Next", enabled = pageIndex < pages.lastIndex) { pageIndex++ }
         }
     }
 }
 
-/** One of two side-by-side views: the one on show is accented, the other is muted. */
 @Composable
-private fun ViewChoice(text: String, selected: Boolean, onSelect: () -> Unit) {
-    TextButton(onClick = onSelect, modifier = Modifier.semantics { this.selected = selected }) {
-        CaptionText(text = text, color = if (selected) AccentColor else OnSurfaceMutedColor)
-    }
+private fun Note(text: String, warn: Boolean = false) {
+    val colors = BugeyeTheme.colors
+    BugeyeText(
+        text,
+        BugeyeType.supporting,
+        color = if (warn) colors.warningText else colors.textSecondary,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+    )
 }
 
 @Composable
 internal fun ActionButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        CaptionText(text = text, color = if (enabled) AccentColor else OnSurfaceMutedColor)
-    }
+    BugeyeButton(text, onClick, style = ButtonStyle.Ghost, size = ButtonSize.Small, enabled = enabled)
 }

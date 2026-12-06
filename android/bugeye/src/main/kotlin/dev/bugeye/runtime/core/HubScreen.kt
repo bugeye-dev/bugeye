@@ -132,25 +132,27 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                         route = routeOf(tool)
                     },
                 )
+            } else if (route == ROUTE_NETWORK_DETAIL) {
+                ExchangeDetailScreen(
+                    exchangeId = selectedExchangeId,
+                    onBack = goBack,
+                    onMockThisCall = {
+                        editingRuleId = null
+                        prefillExchangeId = selectedExchangeId
+                        route = ROUTE_MOCK_EDIT
+                    },
+                )
+            } else if (route == ROUTE_NETWORK) {
+                TrafficListScreen(
+                    onBack = goBack,
+                    onSelect = { id ->
+                        selectedExchangeId = id
+                        route = ROUTE_NETWORK_DETAIL
+                    },
+                )
             } else {
                 Screen(title = titleFor(route, editingRuleId, crashDetailTitle), onBack = goBack) {
                     when (route) {
-                        ROUTE_NETWORK -> TrafficListScreen(
-                            onSelect = { id ->
-                                selectedExchangeId = id
-                                route = ROUTE_NETWORK_DETAIL
-                            },
-                        )
-
-                        ROUTE_NETWORK_DETAIL -> ExchangeDetailScreen(
-                            exchangeId = selectedExchangeId,
-                            onMockThisCall = {
-                                editingRuleId = null
-                                prefillExchangeId = selectedExchangeId
-                                route = ROUTE_MOCK_EDIT
-                            },
-                        )
-
                         ROUTE_MOCKS -> MockListScreen(
                             onEdit = { id ->
                                 editingRuleId = id

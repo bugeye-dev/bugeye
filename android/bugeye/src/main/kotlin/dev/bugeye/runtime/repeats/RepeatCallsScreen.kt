@@ -1,36 +1,32 @@
 package dev.bugeye.runtime.repeats
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.counted
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.Icon
+import dev.bugeye.runtime.theme.IconTile
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.Tag
+import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.tnum
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,25 +36,18 @@ internal fun RepeatCallsContent(exchanges: List<HttpExchange>, onSelect: (Long) 
     val groups = remember(exchanges) { exchanges.findRepeatGroups() }
 
     if (groups.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            BodyText(text = "No duplicates detected", color = DcOnSurface)
-            VGap.H8()
-            CaptionText(
-                text = "Every captured call so far hit a distinct endpoint.",
-                color = DcOnSurfaceMuted,
-            )
-        }
+        EmptyState(
+            symbol = Symbol.Repeat,
+            title = "No duplicates detected",
+            message = "Every captured call so far hit a distinct endpoint.",
+        )
         return
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(groups, key = { it.key }) { group ->
             RepeatGroupCard(group = group, onSelect = onSelect)
@@ -69,64 +58,40 @@ internal fun RepeatCallsContent(exchanges: List<HttpExchange>, onSelect: (Long) 
 @Composable
 private fun RepeatGroupCard(group: RepeatCallGroup, onSelect: (Long) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val colors = BugeyeTheme.colors
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize()
-            .clickable { expanded = !expanded },
-        shape = RoundedCornerShape(12.dp),
-        color = DcCard,
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SubtitleText(text = group.method, color = DcOnSurface)
-                        HGap.W8()
-                        CaptionText(
-                            text = group.path,
-                            color = DcOnSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+    ListCard(modifier = Modifier.animateContentSize()) {
+        ListRow(
+            title = group.path,
+            subtitle = group.method + " · " + counted(group.calls.size, "call"),
+            leading = {
+                if (group.isBurst) Tag("Burst", colors.tagYellow) else IconTile(Symbol.Repeat, ToneKind.Amber)
+            },
+            trailing = {
+                Icon(if (expanded) Symbol.ExpandMore else Symbol.ChevronRight, colors.textTertiary, size = 17.dp)
+            },
+            chevron = false,
+            divider = expanded,
+            onClick = { expanded = !expanded },
+        )
+        if (expanded) {
+            group.calls.forEachIndexed { i, call ->
+                ListRow(
+                    title = timeFormat.format(Date(call.startedAtMillis)),
+                    trailing = {
+                        BugeyeText(
+                            "${call.durationMillis} ms",
+                            BugeyeType.supporting.tnum,
+                            color = colors.textSecondary,
                         )
-                    }
-                    VGap.H4()
-                    CaptionText(
-                        text = counted(group.calls.size, "call") + if (group.isBurst) "  ·  BURST" else "",
-                        color = if (group.isBurst) DcWarning else DcOnSurfaceMuted,
-                    )
-                }
-                BodyText(text = if (expanded) "▴" else "▾", color = DcOnSurfaceMuted)
-            }
-
-            if (expanded) {
-                VGap.H12()
-                group.calls.forEach { call ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(call.id) }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CaptionText(
-                            text = timeFormat.format(Date(call.startedAtMillis)),
-                            color = DcOnSurfaceMuted,
-                            modifier = Modifier.weight(1f),
-                        )
-                        CaptionText(text = "${call.durationMillis} ms", color = DcOnSurface)
-                    }
-                }
+                    },
+                    chevron = false,
+                    divider = i < group.calls.lastIndex,
+                    onClick = { onSelect(call.id) },
+                )
             }
         }
     }
 }
 
 private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
-
-private val DcCard: Color get() = BugeyeTheme.colors.surface
-private val DcOnSurface: Color get() = BugeyeTheme.colors.textPrimary
-private val DcOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
-private val DcWarning: Color get() = BugeyeTheme.colors.warningText

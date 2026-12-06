@@ -79,4 +79,4 @@ private val JsonKeyColor: Color get() = BugeyeTheme.colors.codeKey
 private val JsonStringColor: Color get() = BugeyeTheme.colors.codeString
 private val JsonNumberColor: Color get() = BugeyeTheme.colors.codeNumber
 private val JsonKeywordColor: Color get() = BugeyeTheme.colors.codeKeyword
-private val JsonPunctuationColor: Color get() = BugeyeTheme.colors.textTertiary
+private val JsonPunctuationColor: Color get() = BugeyeTheme.colors.codePunctuation

@@ -26,6 +26,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,16 +39,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -278,24 +283,13 @@ internal fun Tabs(
     fillWidth: Boolean = true,
 ) {
     val colors = BugeyeTheme.colors
-    val density = LocalDensity.current
     val xs = remember(labels) { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val target = xs[selected]
-    val x by animateDpAsState(
-        with(density) {
-            (target?.first ?: 0f).toDp()
-        },
-        tween(BugeyeMotion.BASE, easing = BugeyeMotion.ease),
-        label = "tabX",
-    )
-    val w by animateDpAsState(
-        with(density) {
-            (target?.second ?: 0f).toDp()
-        },
-        tween(BugeyeMotion.BASE, easing = BugeyeMotion.ease),
-        label = "tabW",
-    )
+    val spec = tween<Float>(BugeyeMotion.BASE, easing = BugeyeMotion.ease)
+    val x by animateFloatAsState(target?.first ?: 0f, spec, label = "tabX")
+    val w by animateFloatAsState(target?.second ?: 0f, spec, label = "tabW")
     val shape = RoundedCornerShape(BugeyeRadius.pill)
+    val pillColor = colors.selection.fill
     Box(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
@@ -304,10 +298,19 @@ internal fun Tabs(
             .border(1.dp, colors.border, shape)
             .padding(4.dp),
     ) {
-        if (target != null) {
-            Box(modifier = Modifier.offset(x = x).width(w).fillMaxHeight().background(colors.selection.fill, shape))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.drawBehind {
+                if (target != null) {
+                    drawRoundRect(
+                        color = pillColor,
+                        topLeft = Offset(x, 0f),
+                        size = Size(w, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f),
+                    )
+                }
+            },
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             labels.forEachIndexed { i, label ->
                 Box(
                     modifier = Modifier
@@ -528,4 +531,57 @@ internal fun ReadOnlyNotice(reason: ReadOnlyReason?, modifier: Modifier = Modifi
         message = reason.notice,
         modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
+}
+
+/** One entry of an [OverflowMenu]. */
+internal class MenuItem(
+    val label: String,
+    val onClick: () -> Unit,
+    val symbol: Symbol? = null,
+    val destructive: Boolean = false,
+    val enabled: Boolean = true,
+)
+
+/** A top-bar button that opens a calm menu. */
+@Composable
+internal fun OverflowMenu(
+    items: List<MenuItem>,
+    modifier: Modifier = Modifier,
+    symbol: Symbol = Symbol.MoreVert,
+    description: String = "More",
+) {
+    val colors = BugeyeTheme.colors
+    var open by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        TopBarAction(symbol, description, onClick = { open = true })
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(BugeyeRadius.md),
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+        ) {
+            items.forEach { item ->
+                DropdownMenuItem(
+                    enabled = item.enabled,
+                    leadingIcon = item.symbol?.let { s ->
+                        { Icon(s, if (item.destructive) colors.dangerText else colors.textSecondary, size = 18.dp) }
+                    },
+                    text = {
+                        BugeyeText(
+                            item.label,
+                            BugeyeType.bodyStrong,
+                            color = if (item.destructive) colors.dangerText else colors.textPrimary,
+                            maxLines = 1,
+                        )
+                    },
+                    onClick = {
+                        open = false
+                        item.onClick()
+                    },
+                )
+            }
+        }
+    }
 }

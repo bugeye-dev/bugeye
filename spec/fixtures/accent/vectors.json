@@ -14,7 +14,7 @@
   "source": "none",
   "input": null,
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -104,7 +104,7 @@
   "source": "host",
   "input": "#000000",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -114,7 +114,7 @@
   "source": "host",
   "input": "#FFFFFF",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -124,7 +124,7 @@
   "source": "host",
   "input": "#808080",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -144,7 +144,7 @@
   "source": "host",
   "input": "#6B7280",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -194,7 +194,7 @@
   "source": "host",
   "input": "#D32F2F",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -214,7 +214,7 @@
   "source": "host",
   "input": "#FB923C",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -234,7 +234,7 @@
   "source": "host",
   "input": "#1DB954",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -254,7 +254,7 @@
   "source": "host",
   "input": "#FFC107",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -274,7 +274,7 @@
   "source": "host",
   "input": "#E91E63",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }
@@ -304,7 +304,7 @@
   "source": "host",
   "input": "#FFEB3B",
   "expected": {
-   "accent": "#2DD4BF",
+   "accent": "#22D3EE",
    "onAccent": "#000000",
    "usedFallback": true
   }

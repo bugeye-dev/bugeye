@@ -3,7 +3,7 @@
 import math
 
 SURFACE_RAISED = "#23232E"
-TEAL = "#2DD4BF"
+CYAN = "#22D3EE"
 STATUS = ["#6BD98D", "#E8C468", "#E87A7A"]
 MIN_CONTRAST = 4.5
 MIN_CHROMA = 0.04
@@ -136,9 +136,9 @@ def resolve(source, color):
     rgb = parse(color) if color else None
     fallback = False
     if source == "none" or rgb is None:
-        rgb, fallback = parse(TEAL), True
+        rgb, fallback = parse(CYAN), True
     elif source == "host" and (is_grey(rgb) or clashes_with_status(rgb)):
-        rgb, fallback = parse(TEAL), True
+        rgb, fallback = parse(CYAN), True
     rgb = lift(rgb)
     return to_hex(rgb), to_hex(on_accent(rgb)), fallback
 

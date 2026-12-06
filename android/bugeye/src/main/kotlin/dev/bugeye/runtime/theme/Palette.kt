@@ -28,6 +28,6 @@ internal data class Palette(
     val jsonKeyword: Color = Color(0xFFC9A7F5),
 ) {
     companion object {
-        val DEFAULT_ACCENT = Color(0xFF2DD4BF)
+        val DEFAULT_ACCENT = Color(0xFF22D3EE)
     }
 }

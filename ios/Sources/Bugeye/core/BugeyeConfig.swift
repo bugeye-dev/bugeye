@@ -3,7 +3,7 @@ import SwiftUI
 /// Settings for `Bugeye.install`, read once at install time.
 public struct BugeyeConfig: Sendable {
     /// Accent colour of the tools. If you never set it, Bugeye follows your app's accent colour
-    /// (`AccentColor` in the asset catalog, else the window tint), then teal. SwiftUI-only `.tint` is not
+    /// (`AccentColor` in the asset catalog, else the window tint), then cyan. SwiftUI-only `.tint` is not
     /// visible to it: set this instead.
     public var accent: Color {
         get { accentOverride ?? Palette.defaultAccent }

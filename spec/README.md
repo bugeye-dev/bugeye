@@ -100,9 +100,9 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 **Accent** (UI convention, both platforms): Bugeye wears the host app's colour, so it feels like part of the app. The first match wins:
 1. `accent` in the config, as the developer set it.
 2. The host app's own accent. On Android, `colorPrimary` from the theme of the foreground activity, else the application theme; a value that only comes from the framework's default theme doesn't count. On iOS, the colour named by `NSAccentColorName` in the host's Info.plist, else the key window's `tintColor` when it isn't the system default.
-3. Teal `#2DD4BF`.
+3. Cyan `#22D3EE`.
 
-A colour from step 2 is skipped for teal when:
+A colour from step 2 is skipped for cyan when:
 - it's nearly grey: OKLCH chroma under 0.04, which would read as disabled;
 - its HSL hue is within 22° of success `#6BD98D`, warning `#E8C468` or error `#E87A7A`, so the accent never looks like a status.
 

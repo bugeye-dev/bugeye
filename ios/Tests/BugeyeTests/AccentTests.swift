@@ -105,6 +105,6 @@ final class AccentTests: XCTestCase {
         BugeyeHub.config = BugeyeConfig()
         BugeyeTheme.refreshAccent(keyWindow: nil, hostAccent: host(name: nil))
         XCTAssertEqual(
-            UIColor(BugeyeTheme.accent).cgColor.components?.prefix(3).map { Int(($0 * 255).rounded()) }, [45, 212, 191])
+            UIColor(BugeyeTheme.accent).cgColor.components?.prefix(3).map { Int(($0 * 255).rounded()) }, [34, 211, 238])
     }
 }

@@ -31,4 +31,22 @@ final class ConnectivityTests: XCTestCase {
         XCTAssertEqual(result.status, 200)
         XCTAssertNil(result.metrics)
     }
+
+    private func attempt(_ index: Int, ip: String, error: String?) -> ProbeAttempt {
+        ProbeAttempt(
+            index: index, kind: .perIP, target: ip, remoteIP: ip, ok: error == nil, detail: "", error: error, ms: 5)
+    }
+
+    func testIdenticalFailuresFoldIntoOneRowAndALoneFailureStaysSingle() {
+        let down = "This network has no route to the server."
+        let attempts = [
+            attempt(1, ip: "2001:db8::1", error: down), attempt(2, ip: "2001:db8::2", error: down),
+            attempt(3, ip: "2001:db8::1", error: down), attempt(4, ip: "203.0.113.5", error: nil),
+            attempt(5, ip: "203.0.113.5", error: "Timed out.")
+        ]
+        let items = ProbeItem.items(attempts)
+        XCTAssertEqual(items.count, 3)
+        XCTAssertEqual(items[0].groupTitle, "This network has no route to the server · IPv6 · 2 addresses · 3 attempts")
+        guard case .single = items[1], case .single = items[2] else { return XCTFail("expected singles") }
+    }
 }

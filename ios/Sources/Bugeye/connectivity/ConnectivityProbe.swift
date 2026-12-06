@@ -508,3 +508,58 @@ enum ConnectivityProbe {
         }
     }
 }
+
+/// One row of the attempts list: a single attempt, or identical failures folded together.
+enum ProbeItem: Identifiable {
+    case single(ProbeAttempt)
+    case failureGroup(error: String, family: String?, attempts: [ProbeAttempt])
+
+    var id: String {
+        switch self {
+        case .single(let attempt): return "a\(attempt.id)"
+        case .failureGroup(_, _, let attempts): return "g\(attempts[0].id)"
+        }
+    }
+
+    /// "This network has no route to the server · IPv6 · 3 addresses · 12 attempts".
+    var groupTitle: String {
+        guard case .failureGroup(let error, let family, let attempts) = self else { return "" }
+        let addresses = Set(attempts.map { $0.remoteIP ?? $0.target }).count
+        var parts = [error.trimmingCharacters(in: CharacterSet(charactersIn: "."))]
+        if let family {
+            parts.append(family)
+            parts.append(counted(addresses, "address", many: "addresses"))
+        }
+        parts.append(counted(attempts.count, "attempt"))
+        return parts.joined(separator: " · ")
+    }
+
+    /// Failures with the same message and address family fold into one item; a lone failure stays single.
+    static func items(_ attempts: [ProbeAttempt]) -> [ProbeItem] {
+        struct Key: Hashable {
+            let error: String
+            let family: String?
+        }
+        func key(_ attempt: ProbeAttempt) -> Key? {
+            guard !attempt.ok, let error = attempt.error else { return nil }
+            return Key(error: error, family: family(of: attempt))
+        }
+        var groups: [Key: [ProbeAttempt]] = [:]
+        for attempt in attempts {
+            if let key = key(attempt) { groups[key, default: []].append(attempt) }
+        }
+        var shown = Set<Key>()
+        return attempts.compactMap { attempt in
+            guard let key = key(attempt), let group = groups[key], group.count > 1 else { return .single(attempt) }
+            return shown.insert(key).inserted
+                ? .failureGroup(error: key.error, family: key.family, attempts: group) : nil
+        }
+    }
+
+    private static func family(of attempt: ProbeAttempt) -> String? {
+        let address = attempt.remoteIP ?? attempt.target
+        if address.contains(":") { return "IPv6" }
+        if !address.isEmpty, address.allSatisfy({ $0.isNumber || $0 == "." }) { return "IPv4" }
+        return nil
+    }
+}

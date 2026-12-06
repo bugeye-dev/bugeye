@@ -16,6 +16,9 @@ final class FloatingBubble {
     private var hiddenForThisLaunch = false
     private var idleTimer: Timer?
     private var orientationObserver: NSObjectProtocol?
+    private var settling: UIViewPropertyAnimator?
+    private var tracker = VelocityTracker()
+    private var grab = CGPoint.zero
 
     static let accessibilityIdentifier = "Bubble"
     private static let positionKey = "bugeye.bubbleCenter"
@@ -24,12 +27,12 @@ final class FloatingBubble {
         LegacyMigration.migratePreferences(keys: [positionKey])
         return BugeyeStorage.preferences
     }()
-    private static let diameter: CGFloat = 52
+    private static let diameter = BubbleGeometry.diameter
     private static let windowSide: CGFloat = 68
-    private static let margin: CGFloat = 8
     private static let idleAlpha: CGFloat = 0.45
-    private static let topInset: CGFloat = 60
-    private static let bottomInset: CGFloat = 44
+    private static let liftScale: CGFloat = 1.06
+    private static let restShadow: Float = 6
+    private static let liftedShadow: Float = 14
 
     private init() {}
 
@@ -150,20 +153,81 @@ final class FloatingBubble {
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
         guard let window, let bubble else { return }
         wake()
-        let translation = gesture.translation(in: bubble)
-        window.frame = Self.frame(
-            centeredAt: CGPoint(
-                x: window.center.x + translation.x,
-                y: window.center.y + translation.y))
-        gesture.setTranslation(.zero, in: bubble)
-        guard gesture.state == .ended || gesture.state == .cancelled else { return }
-        let target = snappedToEdge(window.center, in: sceneBounds)
-        UIView.animate(withDuration: 0.2) {
-            window.frame = Self.frame(centeredAt: target)
-        } completion: { _ in
-            self.storeCenter(target)
-            self.scheduleIdleFade()
+        let point = screenPoint(of: gesture, in: window)
+        switch gesture.state {
+        case .began:
+            interruptSettling()
+            grab = CGPoint(x: point.x - window.center.x, y: point.y - window.center.y)
+            tracker.reset()
+            tracker.add(point, at: ProcessInfo.processInfo.systemUptime)
+            setLifted(true)
+        case .changed:
+            tracker.add(point, at: ProcessInfo.processInfo.systemUptime)
+            window.frame = Self.frame(centeredAt: CGPoint(x: point.x - grab.x, y: point.y - grab.y))
+        case .ended, .cancelled:
+            let velocity = gesture.state == .ended ? tracker.velocity(at: ProcessInfo.processInfo.systemUptime) : .zero
+            settle(window, bubble, velocity: velocity)
+        default:
+            break
         }
+    }
+
+    /// The finger in the host's coordinates, which stay put while the window moves under it.
+    private func screenPoint(of gesture: UIGestureRecognizer, in window: UIWindow) -> CGPoint {
+        let local = gesture.location(in: window)
+        return CGPoint(x: window.frame.origin.x + local.x, y: window.frame.origin.y + local.y)
+    }
+
+    private var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
+
+    private func interruptSettling() {
+        guard let settling, settling.state == .active else { return }
+        settling.stopAnimation(false)
+        settling.finishAnimation(at: .current)
+        self.settling = nil
+    }
+
+    /// Lifts on pick-up: a slight scale and a deeper shadow. Skipped when motion is reduced.
+    private func setLifted(_ lifted: Bool) {
+        guard !reduceMotion, let bubble else { return }
+        let shadow = CABasicAnimation(keyPath: "shadowRadius")
+        shadow.fromValue = bubble.layer.shadowRadius
+        shadow.toValue = lifted ? Self.liftedShadow : Self.restShadow
+        shadow.duration = 0.12
+        bubble.layer.add(shadow, forKey: "lift")
+        bubble.layer.shadowRadius = CGFloat(lifted ? Self.liftedShadow : Self.restShadow)
+        UIView.animate(withDuration: 0.12) {
+            bubble.transform = lifted ? CGAffineTransform(scaleX: Self.liftScale, y: Self.liftScale) : .identity
+        }
+    }
+
+    /// Carries the fling into a soft spring onto the projected edge.
+    private func settle(_ window: UIWindow, _ bubble: UIView, velocity: CGPoint) {
+        let target = BubbleGeometry.landing(from: window.center, velocity: velocity, in: sceneBounds)
+        let finish = { [weak self] in
+            self?.storeCenter(target)
+            self?.scheduleIdleFade()
+        }
+        guard !reduceMotion else {
+            window.frame = Self.frame(centeredAt: target)
+            bubble.transform = .identity
+            bubble.layer.shadowRadius = CGFloat(Self.restShadow)
+            finish()
+            return
+        }
+        let travel = CGPoint(x: target.x - window.center.x, y: target.y - window.center.y)
+        let initial = CGVector(
+            dx: abs(travel.x) > 1 ? min(max(velocity.x / travel.x, -12), 12) : 0,
+            dy: abs(travel.y) > 1 ? min(max(velocity.y / travel.y, -12), 12) : 0)
+        let animator = UIViewPropertyAnimator(
+            duration: 0.45, timingParameters: UISpringTimingParameters(dampingRatio: 0.8, initialVelocity: initial))
+        animator.addAnimations { window.frame = Self.frame(centeredAt: target) }
+        animator.addCompletion { position in
+            if position == .end { finish() }
+        }
+        settling = animator
+        setLifted(false)
+        animator.startAnimation()
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
@@ -185,18 +249,12 @@ final class FloatingBubble {
     }
 
     private func snappedToEdge(_ center: CGPoint, in bounds: CGRect) -> CGPoint {
-        let half = Self.diameter / 2
-        let minY = bounds.minY + half + Self.topInset
-        let maxY = bounds.maxY - half - Self.bottomInset
-        let clampedY = min(max(center.y, minY), max(minY, maxY))
-        let leftX = bounds.minX + half + Self.margin
-        let rightX = bounds.maxX - half - Self.margin
-        return CGPoint(x: center.x < bounds.midX ? leftX : rightX, y: clampedY)
+        BubbleGeometry.landing(from: center, in: bounds)
     }
 
     private func storedCenter(in bounds: CGRect) -> CGPoint {
         let half = Self.diameter / 2
-        let fallback = CGPoint(x: bounds.maxX - half - Self.margin, y: bounds.midY)
+        let fallback = CGPoint(x: bounds.maxX - half - BubbleGeometry.margin, y: bounds.midY)
         guard let stored = Self.preferences.string(forKey: Self.positionKey) else { return fallback }
         let point = NSCoder.cgPoint(for: stored)
         // A stored position from a different device size (or a rotation) can land off-screen.

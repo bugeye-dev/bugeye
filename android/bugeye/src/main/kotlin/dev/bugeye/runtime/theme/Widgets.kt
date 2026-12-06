@@ -51,40 +51,6 @@ internal fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.co
     unfocusedBorderColor = BugeyeTheme.colors.border,
 )
 
-/** Sized to its content, so there is no dead space under the buttons. */
-@Composable
-internal fun BugeyeConfirmDialog(
-    title: String,
-    message: String,
-    confirmLabel: String,
-    dismissLabel: String = "Cancel",
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        RaisedCard(cornerRadius = 20) {
-            Column(modifier = Modifier.padding(start = 24.dp, top = 24.dp, end = 12.dp, bottom = 8.dp)) {
-                TitleText(text = title, color = BugeyeTheme.colors.textPrimary)
-                VGap.H12()
-                CaptionText(
-                    text = message,
-                    color = BugeyeTheme.colors.textSecondary,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-                VGap.H8()
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) {
-                        CaptionText(text = dismissLabel, color = BugeyeTheme.colors.textSecondary)
-                    }
-                    TextButton(onClick = onConfirm) {
-                        CaptionText(text = confirmLabel, color = BugeyeTheme.colors.dangerText)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** Title and back for every screen but the home list. */
 @Composable
 internal fun ScreenTitleBar(title: String, onBack: () -> Unit) {
@@ -126,36 +92,6 @@ private val BackChevron: ImageVector = ImageVector.Builder(
     lineTo(8f, 12f)
     lineTo(15f, 19f)
 }.build()
-
-/** The one switch every screen uses, so colours follow the accent. */
-@Composable
-internal fun BugeyeSwitch(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)?,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = BugeyeTheme.colors.onAccent,
-            checkedTrackColor = BugeyeTheme.colors.accentText,
-            checkedBorderColor = BugeyeTheme.colors.accentText,
-            uncheckedThumbColor = BugeyeTheme.colors.textSecondary,
-            uncheckedTrackColor = BugeyeTheme.colors.subtle,
-            uncheckedBorderColor = BugeyeTheme.colors.border,
-            disabledCheckedThumbColor = BugeyeTheme.colors.onAccent.copy(alpha = 0.6f),
-            disabledCheckedTrackColor = BugeyeTheme.colors.accentText.copy(alpha = 0.3f),
-            disabledCheckedBorderColor = Color.Transparent,
-            disabledUncheckedThumbColor = BugeyeTheme.colors.textSecondary.copy(alpha = 0.4f),
-            disabledUncheckedTrackColor = BugeyeTheme.colors.subtle.copy(alpha = 0.5f),
-            disabledUncheckedBorderColor = BugeyeTheme.colors.border.copy(alpha = 0.5f),
-        ),
-    )
-}
 
 @Composable
 internal fun PillTabRow(
@@ -225,22 +161,4 @@ internal fun KeyValueRow(key: String, value: String, keyWeight: Float = 0.4f) {
         CaptionText(text = key, color = BugeyeTheme.colors.textSecondary, modifier = Modifier.weight(keyWeight))
         CaptionText(text = value, color = BugeyeTheme.colors.textPrimary, modifier = Modifier.weight(1f - keyWeight))
     }
-}
-
-@Composable
-internal fun StatusPill(text: String, color: Color) {
-    RaisedCard(cornerRadius = 6) {
-        CaptionText(text = text, color = color, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-    }
-}
-
-/** Nothing shows while changes are saved. The wording is the spec's. */
-@Composable
-internal fun ReadOnlyNotice(reason: ReadOnlyReason?, modifier: Modifier = Modifier) {
-    if (reason == null) return
-    CaptionText(
-        text = reason.notice,
-        color = BugeyeTheme.colors.warningText,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-    )
 }

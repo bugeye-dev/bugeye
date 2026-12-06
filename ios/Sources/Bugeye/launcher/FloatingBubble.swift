@@ -1,3 +1,4 @@
+import Combine
 import UIKit
 
 final class BubbleWindow: UIWindow {
@@ -11,7 +12,7 @@ final class FloatingBubble {
     static let shared = FloatingBubble()
 
     private var window: BubbleWindow?
-    private var bubble: UIView?
+    private var bubble: BubbleView?
     private var host: PresentationHost?
     private var hiddenForThisLaunch = false
     private var idleTimer: Timer?
@@ -19,6 +20,9 @@ final class FloatingBubble {
     private var settling: UIViewPropertyAnimator?
     private var tracker = VelocityTracker()
     private var grab = CGPoint.zero
+    private var tally = FailureTally(since: Date())
+    private var toolsOpen = false
+    private var failureFeed: AnyCancellable?
 
     static let accessibilityIdentifier = "Bubble"
     private static let positionKey = "bugeye.bubbleCenter"
@@ -61,6 +65,24 @@ final class FloatingBubble {
         self.bubble = bubble
         window = overlay
         observeOrientationChanges()
+        observeFailures()
+        scheduleIdleFade()
+    }
+
+    /// Counts failures recorded while the tools are closed and shows them on the bubble.
+    private func observeFailures() {
+        tally = FailureTally(since: Date())
+        failureFeed = Publishers.CombineLatest(TrafficLog.shared.$transactions, CrashLog.shared.$records)
+            .throttle(for: .milliseconds(250), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] calls, crashes in self?.noticeFailures(calls, crashes) }
+    }
+
+    private func noticeFailures(_ calls: [HttpExchange], _ crashes: [CrashEntry]) {
+        let before = tally.count
+        tally.observe(Failures.found(calls: calls, crashes: crashes), counting: !toolsOpen)
+        guard tally.count != before else { return }
+        bubble?.showFailures(tally.count, animated: !toolsOpen)
+        wake()
         scheduleIdleFade()
     }
 
@@ -68,7 +90,14 @@ final class FloatingBubble {
     func setHiddenWhileToolsVisible(_ hidden: Bool, animated: Bool = false) {
         guard !hiddenForThisLaunch else { return }
         window?.isHidden = hidden
-        guard !hidden else { return }
+        toolsOpen = hidden
+        if hidden {
+            // Whatever failed before this moment has been seen.
+            noticeFailures(TrafficLog.shared.transactions, CrashLog.shared.records)
+            tally.clear()
+            bubble?.showFailures(0, animated: false)
+            return
+        }
         if animated, !reduceMotion, let bubble {
             bubble.alpha = 0
             UIView.animate(withDuration: 0.15) { bubble.alpha = 1 }
@@ -81,6 +110,7 @@ final class FloatingBubble {
 
     private func hideForThisLaunch() {
         hiddenForThisLaunch = true
+        failureFeed = nil
         idleTimer?.invalidate()
         idleTimer = nil
         if let orientationObserver {
@@ -105,41 +135,8 @@ final class FloatingBubble {
         }
     }
 
-    private func makeBubble() -> UIView {
-        let diameter = Self.diameter
-        let view = UIButton(type: .custom)
-        view.frame = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-        view.backgroundColor = UIColor(red: 0.07, green: 0.07, blue: 0.09, alpha: 0.92)
-        view.layer.cornerRadius = diameter / 2
-        view.layer.borderWidth = 1
-        view.layer.borderColor = UIColor(BugeyeTheme.accent).withAlphaComponent(0.8).cgColor
-        view.layer.shadowColor = UIColor.black.cgColor
-        view.layer.shadowOpacity = 0.35
-        view.layer.shadowRadius = 6
-        view.layer.shadowOffset = CGSize(width: 0, height: 2)
-
-        let icon = UILabel()
-        icon.text = "{ }"
-        icon.font = .monospacedSystemFont(ofSize: 15, weight: .bold)
-        icon.textColor = UIColor(BugeyeTheme.accent)
-
-        let label = UILabel()
-        label.text = BugeyeHub.config.badgeText
-        label.font = .systemFont(ofSize: 9, weight: .semibold)
-        label.textColor = .white
-
-        let stack = UIStackView(arrangedSubviews: [icon, label])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 0
-        stack.isUserInteractionEnabled = false
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor)
-        ])
-
+    private func makeBubble() -> BubbleView {
+        let view = BubbleView(accent: UIColor(BugeyeTheme.accent), badgeText: BugeyeHub.config.badgeText)
         view.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
         view.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:))))
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
@@ -148,7 +145,6 @@ final class FloatingBubble {
 
         view.isAccessibilityElement = true
         view.accessibilityTraits = .button
-        view.accessibilityLabel = "Bugeye"
         view.accessibilityIdentifier = Self.accessibilityIdentifier
         return view
     }
@@ -214,7 +210,7 @@ final class FloatingBubble {
     }
 
     /// Carries the fling into a soft spring onto the projected edge.
-    private func settle(_ window: UIWindow, _ bubble: UIView, velocity: CGPoint) {
+    private func settle(_ window: UIWindow, _ bubble: BubbleView, velocity: CGPoint) {
         let target = BubbleGeometry.landing(from: window.center, velocity: velocity, in: sceneBounds)
         let finish = { [weak self] in
             self?.storeCenter(target)
@@ -286,7 +282,8 @@ final class FloatingBubble {
     private func scheduleIdleFade() {
         idleTimer?.invalidate()
         idleTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
-            UIView.animate(withDuration: 0.3) { self?.bubble?.alpha = Self.idleAlpha }
+            guard let self, self.tally.count == 0 else { return }
+            UIView.animate(withDuration: 0.3) { self.bubble?.alpha = Self.idleAlpha }
         }
     }
 }

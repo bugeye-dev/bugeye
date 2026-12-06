@@ -69,11 +69,18 @@ struct StatusTile: View {
     var kind = Kind.neutral
     var size: CGFloat = 40
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The code rolls in and the colour settles when this row's call finishes; a row scrolled into view
+    /// is built once and never animates.
     var body: some View {
         Text(text).font(.bugeye(size > 40 ? .titleLarge : .bodyStrong)).monospacedDigit()
+            .contentTransition(reduceMotion ? .opacity : .numericText())
             .foregroundColor(ink).minimumScaleFactor(0.6).lineLimit(1)
             .frame(width: size, height: size)
             .background(fill, in: RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+            .animation(Motion.respecting(reduceMotion, Motion.spatial), value: text)
+            .animation(Motion.effects, value: kind)
     }
 
     private var fill: Color {

@@ -23,7 +23,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,12 +33,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.export.ExportActions
+import dev.bugeye.runtime.theme.BugeyeSwitch
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.ReadOnlyNotice
@@ -144,7 +145,7 @@ private fun MockRuleRow(
     onDelete: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().alpha(if (rule.enabled) 1f else 0.5f),
         shape = RoundedCornerShape(10.dp),
         color = MockCard,
     ) {
@@ -157,7 +158,7 @@ private fun MockRuleRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = rule.enabled, onCheckedChange = onToggle)
+                BugeyeSwitch(checked = rule.enabled, onCheckedChange = onToggle)
             }
             VGap.H4()
             CaptionText(

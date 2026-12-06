@@ -9,8 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.theme.BugeyeSwitch
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
@@ -87,14 +86,7 @@ private fun FlagRow(flag: Flag, isEnabled: Boolean, onToggle: (Boolean) -> Unit)
                 CaptionText(text = flag.summary, color = FfOnSurfaceMuted)
             }
             HGap.W12()
-            Switch(
-                checked = isEnabled,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = FfOnAccent,
-                    checkedTrackColor = FfAccent,
-                ),
-            )
+            BugeyeSwitch(checked = isEnabled, onCheckedChange = onToggle)
         }
     }
 }
@@ -102,5 +94,3 @@ private fun FlagRow(flag: Flag, isEnabled: Boolean, onToggle: (Boolean) -> Unit)
 private val FfCard: Color get() = BugeyeTheme.surfaceRaised
 private val FfOnSurface: Color get() = BugeyeTheme.textPrimary
 private val FfOnSurfaceMuted: Color get() = BugeyeTheme.textSecondary
-private val FfAccent: Color get() = BugeyeTheme.accent
-private val FfOnAccent: Color get() = BugeyeTheme.onAccent

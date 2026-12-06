@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +53,7 @@ import dev.bugeye.runtime.network.textOrNull
 import dev.bugeye.runtime.network.withMatchesHighlighted
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeSwitch
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
@@ -205,7 +205,7 @@ internal fun MockEditorScreen(ruleId: String?, prefillFromExchangeId: Long, onDo
             CaptionText(text = "This pattern failed while matching and is ignored.", color = MockOnSurfaceMuted)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = draft.caseSensitive, onCheckedChange = { draft = draft.copy(caseSensitive = it) })
+            BugeyeSwitch(checked = draft.caseSensitive, onCheckedChange = { draft = draft.copy(caseSensitive = it) })
             HGap.W8()
             CaptionText(text = "Case sensitive", color = MockOnSurfaceMuted)
         }

@@ -166,8 +166,12 @@ struct CoverNavigation<Content: View>: View {
             content()
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
-                        Button("Back", action: onBack)
-                            .foregroundColor(BugeyeTheme.accent)
+                        Button(action: onBack) {
+                            Image(systemName: "chevron.left")
+                                .font(.body.weight(.semibold))
+                                .foregroundColor(BugeyeTheme.accent)
+                        }
+                        .accessibilityLabel("Back")
                     }
                 }
         }

@@ -117,3 +117,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main
 - iOS: tapping anywhere on a row opens it in the network, exceptions, events and mock rule lists, not only at the left edge.
+- iOS: Back on call detail and other full-screen views is a chevron, like the rest of Bugeye.

@@ -111,7 +111,7 @@ struct MockEditorView: View {
             onSave(assembledRule())
             dismiss()
         }
-        .font(.body.weight(.semibold))
+        .font(.bugeye(.body, .semibold))
         .foregroundColor(canSave ? BugeyeTheme.accent : BugeyeTheme.textSecondary)
         .disabled(!canSave)
     }
@@ -144,7 +144,7 @@ struct MockEditorView: View {
 
     private var navTitle: some View {
         Text("Mock Rule")
-            .font(.headline)
+            .font(.bugeye(.headline))
             .foregroundColor(BugeyeTheme.textPrimary)
     }
 
@@ -198,12 +198,12 @@ struct MockEditorView: View {
                                 pattern.trimmingCharacters(in: .whitespaces) == original.match.url.value
                             {
                                 Text("This pattern is too slow and is ignored.")
-                                    .font(.footnote)
+                                    .font(.bugeye(.footnote))
                                     .foregroundColor(BugeyeTheme.textSecondary)
                             }
                             Toggle(isOn: $caseSensitive) {
                                 Text("Case sensitive")
-                                    .font(.footnote)
+                                    .font(.bugeye(.footnote))
                                     .foregroundColor(BugeyeTheme.textPrimary)
                             }
                             .tint(BugeyeTheme.accent)
@@ -238,7 +238,7 @@ struct MockEditorView: View {
                                 bodyPreview
                                 if !bodyIsValid {
                                     Text("The body is not valid base64. Fix it to save.")
-                                        .font(.caption)
+                                        .font(.bugeye(.caption))
                                         .foregroundColor(BugeyeTheme.error)
                                         .accessibilityIdentifier("bugeye.mock.base64Error")
                                 }
@@ -295,7 +295,7 @@ struct MockEditorView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(label.uppercased())
-                    .font(.caption2.weight(.semibold))
+                    .font(.bugeye(.caption2, .semibold))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
                 accessory()
@@ -310,11 +310,11 @@ struct MockEditorView: View {
         if !isBlank {
             let isJSON = JsonColorizer.prettyPrintedIfJSON(mockBody) != nil
             Text(isJSON ? "Valid JSON" : "Not JSON")
-                .font(.caption2.weight(.bold))
+                .font(.bugeye(.caption2, .bold))
                 .foregroundColor(isJSON ? BugeyeTheme.success : BugeyeTheme.error)
         }
         Button(isBlank ? "Add body" : "Edit") { editingBody = true }
-            .font(.caption2.weight(.semibold))
+            .font(.bugeye(.caption2, .semibold))
             .foregroundColor(BugeyeTheme.accent)
             .accessibilityIdentifier("bugeye.mock.editBody")
     }
@@ -352,12 +352,12 @@ struct MockEditorView: View {
             .buttonStyle(.plain)
             if bodyIsLong {
                 Button(bodyExpanded ? "Show less" : "Show more") { bodyExpanded.toggle() }
-                    .font(.caption2.weight(.semibold))
+                    .font(.bugeye(.caption2, .semibold))
                     .foregroundColor(BugeyeTheme.accent)
                     .accessibilityIdentifier("bugeye.mock.expandBody")
                 if bodyExpanded, mockBody.count > Self.expandedCharacters {
                     Text("Showing the first \(Self.expandedCharacters) characters. Edit to see the rest.")
-                        .font(.caption2)
+                        .font(.bugeye(.caption2))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }
@@ -391,7 +391,7 @@ struct MockEditorView: View {
                 rows.wrappedValue.append(PairRow())
             } label: {
                 Label(addLabel, systemImage: "plus.circle")
-                    .font(.footnote.weight(.semibold))
+                    .font(.bugeye(.footnote, .semibold))
                     .foregroundColor(BugeyeTheme.accent)
             }
         }

@@ -38,10 +38,10 @@ struct ShareSessionView: View {
                     Text(
                         "Bundles network calls, events, crashes, WebView history, launch stats, flags and mock rules into one .bugeye file."
                     )
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     Text("Crash messages and stack traces are the app’s own text and are not masked.")
-                        .font(.caption)
+                        .font(.bugeye(.caption))
                         .foregroundColor(BugeyeTheme.textSecondary)
                         .accessibilityIdentifier("bugeye.share.crashNote")
 
@@ -67,7 +67,7 @@ struct ShareSessionView: View {
                             ? "Shows the screen as it was. Not masked."
                             : "No screenshot of the app is available: it is taken when the tools open and dropped after an export."
                     )
-                    .font(.caption)
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .accessibilityIdentifier("bugeye.share.screenshotNote")
 
@@ -87,7 +87,7 @@ struct ShareSessionView: View {
 
                     Button(action: share) {
                         Text(isWorking ? "Preparing…" : "Share")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.bugeye(.subheadline, .semibold))
                             .foregroundColor(.black)
                             .frame(maxWidth: .infinity)
                             .padding(12)

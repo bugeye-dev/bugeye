@@ -19,7 +19,7 @@ struct ExchangeDetailView: View {
                 content(for: transaction)
             } else {
                 Text("This call was evicted from the capture buffer.")
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding()
             }
@@ -30,7 +30,7 @@ struct ExchangeDetailView: View {
         .overlay(alignment: .bottom) {
             if let toast {
                 Text(toast)
-                    .font(.footnote.weight(.semibold))
+                    .font(.bugeye(.footnote, .semibold))
                     .foregroundColor(.black)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -134,7 +134,7 @@ struct ExchangeDetailView: View {
                         ? "Delayed by mock rule “\(rule)” — the call still went to the network."
                         : "Served by mock rule “\(rule)” — never reached the network."
                 )
-                .font(.caption)
+                .font(.bugeye(.caption))
                 .foregroundColor(BugeyeTheme.warning)
             }
         }
@@ -198,7 +198,7 @@ struct ExchangeDetailView: View {
     private func chip(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.bugeye(.caption, .semibold))
                 .foregroundColor(BugeyeTheme.accent)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 10)
@@ -217,7 +217,7 @@ struct ExchangeDetailView: View {
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .font(.footnote.weight(.semibold))
+                .font(.bugeye(.footnote, .semibold))
                 .foregroundColor(BugeyeTheme.accent)
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,7 +230,7 @@ struct ExchangeDetailView: View {
     private func infoRow(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label.uppercased())
-                .font(.caption2.weight(.semibold))
+                .font(.bugeye(.caption2, .semibold))
                 .foregroundColor(BugeyeTheme.textSecondary)
             Text(value)
                 .font(.footnote.monospaced())
@@ -280,7 +280,7 @@ struct HeaderSection: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title.uppercased())
-                    .font(.caption2.weight(.semibold))
+                    .font(.bugeye(.caption2, .semibold))
                     .foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
                 if !headers.isEmpty {
@@ -288,14 +288,14 @@ struct HeaderSection: View {
                         onCopy(allHeaders, "\(headers.count) headers copied")
                     } label: {
                         Label("Copy all", systemImage: "doc.on.doc")
-                            .font(.caption2.weight(.semibold))
+                            .font(.bugeye(.caption2, .semibold))
                             .foregroundColor(BugeyeTheme.accent)
                     }
                 }
             }
             if headers.isEmpty {
                 Text("No headers")
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
             } else {
                 ForEach(headers.indices, id: \.self) { index in
@@ -319,7 +319,7 @@ struct HeaderSection: View {
                                 .multilineTextAlignment(.leading)
                             if isHidden(index) {
                                 Text("Tap to reveal")
-                                    .font(.caption2)
+                                    .font(.bugeye(.caption2))
                                     .foregroundColor(BugeyeTheme.textSecondary)
                             }
                         }

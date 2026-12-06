@@ -31,7 +31,7 @@ struct LinkLauncherView: View {
             } else {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Pick a link and hit Trigger. The tools close and the link opens exactly as a real one would.")
-                        .font(.footnote)
+                        .font(.bugeye(.footnote))
                         .foregroundColor(BugeyeTheme.textSecondary)
 
                     section("Link") {
@@ -48,7 +48,7 @@ struct LinkLauncherView: View {
                                     .foregroundColor(BugeyeTheme.textPrimary)
                                 Spacer()
                                 Image(systemName: "chevron.up.chevron.down")
-                                    .font(.caption)
+                                    .font(.bugeye(.caption))
                                     .foregroundColor(BugeyeTheme.textSecondary)
                             }
                             .padding(10)
@@ -85,7 +85,7 @@ struct LinkLauncherView: View {
 
                     Button(action: trigger) {
                         Text("Trigger")
-                            .font(.subheadline.weight(.semibold))
+                            .font(.bugeye(.subheadline, .semibold))
                             .foregroundColor(.black)
                             .frame(maxWidth: .infinity)
                             .padding(12)
@@ -103,7 +103,7 @@ struct LinkLauncherView: View {
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title.uppercased())
-                .font(.caption2.weight(.semibold))
+                .font(.bugeye(.caption2, .semibold))
                 .foregroundColor(BugeyeTheme.textSecondary)
             content()
         }

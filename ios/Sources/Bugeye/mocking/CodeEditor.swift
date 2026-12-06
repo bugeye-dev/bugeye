@@ -248,19 +248,19 @@ struct PayloadEditorView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Text("Response body")
-                    .font(.headline)
+                    .font(.bugeye(.headline))
                     .foregroundColor(BugeyeTheme.textPrimary)
                 Spacer()
                 if !isBlank {
                     Text(formatted == nil ? "Not JSON" : "Valid JSON")
-                        .font(.caption2.weight(.bold))
+                        .font(.bugeye(.caption2, .bold))
                         .foregroundColor(formatted == nil ? BugeyeTheme.error : BugeyeTheme.success)
                     Button("Format") { if let formatted { text = formatted } }
                         .disabled(formatted == nil)
                         .foregroundColor(formatted == nil ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
                 }
                 Button("Done", action: onDone)
-                    .font(.body.weight(.semibold))
+                    .font(.bugeye(.body, .semibold))
                     .foregroundColor(BugeyeTheme.accent)
             }
             searchBar(matches)
@@ -279,14 +279,14 @@ struct PayloadEditorView: View {
                 .foregroundColor(BugeyeTheme.textSecondary)
             TextField("", text: $query)
                 .placeholder(shown: query.isEmpty, text: "Find in response body")
-                .font(.footnote)
+                .font(.bugeye(.footnote))
                 .foregroundColor(BugeyeTheme.textPrimary)
                 .tint(BugeyeTheme.accent)
                 .autocapitalization(.none)
                 .disableAutocorrection(true)
             if !query.isEmpty {
                 Text(counter(matches))
-                    .font(.caption.monospacedDigit())
+                    .font(.bugeye(.caption).monospacedDigit())
                     .foregroundColor(matches.isEmpty ? BugeyeTheme.warning : BugeyeTheme.textSecondary)
                 Button {
                     step(-1, matches.count)

@@ -8,7 +8,11 @@ let package = Package(
         .library(name: "Bugeye", targets: ["Bugeye"])
     ],
     targets: [
-        .target(name: "Bugeye", path: "ios/Sources/Bugeye"),
+        .target(
+            name: "Bugeye",
+            path: "ios/Sources/Bugeye",
+            resources: [.copy("Fonts")]
+        ),
         .testTarget(name: "BugeyeTests", dependencies: ["Bugeye"], path: "ios/Tests/BugeyeTests")
     ]
 )

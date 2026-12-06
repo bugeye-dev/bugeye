@@ -77,13 +77,13 @@ struct TrafficListView: View {
             "\(filtered.count) of \(store.transactions.count) calls"
                 + (store.transactions.isEmpty || dynamicTypeSize.isAccessibilitySize ? "" : " · swipe left to mock")
         )
-        .font(.caption)
+        .font(.bugeye(.caption))
         .foregroundColor(BugeyeTheme.textSecondary)
     }
 
     private var clearButton: some View {
         Button("Clear") { confirmingClear = true }
-            .font(.caption.weight(.semibold))
+            .font(.bugeye(.caption, .semibold))
             .lineLimit(1)
             .fixedSize()
             .foregroundColor(store.transactions.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
@@ -119,7 +119,7 @@ struct TrafficListView: View {
 
     private var exportLabel: some View {
         Text("Export HAR")
-            .font(.caption.weight(.semibold))
+            .font(.bugeye(.caption, .semibold))
             .lineLimit(1)
             .fixedSize()
             .foregroundColor(BugeyeTheme.accent)
@@ -193,7 +193,7 @@ struct TrafficListView: View {
             if filtered.count > visibleCount {
                 Button(action: { visibleCount += Self.pageSize }) {
                     Text("Show \(min(Self.pageSize, filtered.count - visibleCount)) more of \(filtered.count)")
-                        .font(.footnote.weight(.semibold))
+                        .font(.bugeye(.footnote, .semibold))
                         .foregroundColor(BugeyeTheme.accent)
                         .frame(maxWidth: .infinity)
                 }
@@ -245,7 +245,7 @@ struct ExchangeRow: View {
 
     private var status: some View {
         Text(transaction.statusText)
-            .font(.caption.weight(.bold))
+            .font(.bugeye(.caption, .bold))
             .foregroundColor(BugeyeTheme.statusColor(for: transaction))
             .lineLimit(1)
             .fixedSize()
@@ -255,11 +255,11 @@ struct ExchangeRow: View {
         VStack(alignment: alignment, spacing: 3) {
             if let duration = transaction.durationMs {
                 Text("\(duration) ms")
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             Text(Self.timeFormatter.string(from: transaction.startedAt))
-                .font(.caption2)
+                .font(.bugeye(.caption2))
                 .foregroundColor(BugeyeTheme.textSecondary)
         }
     }
@@ -277,23 +277,23 @@ struct ExchangeRow: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(transaction.path)
-                .font(.footnote.weight(.medium))
+                .font(.bugeye(.footnote, .medium))
                 .foregroundColor(BugeyeTheme.textPrimary)
                 .lineLimit(2)
             tags {
                 Text(transaction.host)
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .lineLimit(1)
                 Text(transaction.authTag)
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.horizontal, 4)
                     .background(BugeyeTheme.surface)
                     .cornerRadius(3)
                 if transaction.isMocked {
                     Text(transaction.mockReachedNetwork ? "DELAYED" : "MOCK")
-                        .font(.caption2.weight(.bold))
+                        .font(.bugeye(.caption2, .bold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 4)
                         .background(BugeyeTheme.mockBadge)
@@ -301,7 +301,7 @@ struct ExchangeRow: View {
                 }
                 if transaction.isRedirectHop {
                     Text("REDIRECT")
-                        .font(.caption2.weight(.bold))
+                        .font(.bugeye(.caption2, .bold))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
             }

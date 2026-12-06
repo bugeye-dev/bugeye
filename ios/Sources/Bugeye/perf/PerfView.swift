@@ -25,7 +25,7 @@ struct PerfView: View {
                         })
                 ) {
                     Text("Show live CPU / MB / fps over the app")
-                        .font(.footnote)
+                        .font(.bugeye(.footnote))
                         .foregroundColor(BugeyeTheme.textPrimary)
                 }
                 .tint(BugeyeTheme.accent)
@@ -93,7 +93,7 @@ struct PerfView: View {
             Text(
                 "Tap a thread to see what it is running right now, or profile it to find the functions eating its time."
             )
-            .font(.caption)
+            .font(.bugeye(.caption))
             .foregroundColor(BugeyeTheme.textSecondary)
             ForEach(visibleThreads) { thread in
                 Button {
@@ -106,10 +106,10 @@ struct PerfView: View {
                             .lineLimit(1)
                         Spacer()
                         Text(thread.state)
-                            .font(.caption2)
+                            .font(.bugeye(.caption2))
                             .foregroundColor(BugeyeTheme.textSecondary)
                         Text(String(format: "%5.1f%%", thread.cpuPercent))
-                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .font(.bugeye(.caption, .semibold).monospacedDigit())
                             .foregroundColor(thread.cpuPercent > 50 ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
                             .frame(width: 56, alignment: .trailing)
                     }
@@ -119,7 +119,7 @@ struct PerfView: View {
                 .buttonStyle(.plain)
             }
             if monitor.threads.isEmpty {
-                Text("Sampling…").font(.caption).foregroundColor(BugeyeTheme.textSecondary)
+                Text("Sampling…").font(.bugeye(.caption)).foregroundColor(BugeyeTheme.textSecondary)
             }
         }
         .bugeyeCard()
@@ -139,7 +139,7 @@ struct PerfView: View {
             Text(
                 "Samples a thread's stack 100× a second and ranks the functions it spent time in. Start it, then do the slow thing in the app."
             )
-            .font(.caption)
+            .font(.bugeye(.caption))
             .foregroundColor(BugeyeTheme.textSecondary)
             HStack(spacing: 16) {
                 Button(profiler.isRunning ? "Profiling… \(Int(profiler.progress * 100))%" : "Profile main thread (5 s)")
@@ -153,7 +153,7 @@ struct PerfView: View {
                     Button("Last result") { showingProfile = true }
                 }
             }
-            .font(.footnote.weight(.semibold))
+            .font(.bugeye(.footnote, .semibold))
             .foregroundColor(BugeyeTheme.accent)
         }
         .bugeyeCard()
@@ -166,10 +166,10 @@ struct PerfView: View {
             Text(
                 "Watching the main thread all the time. Any freeze of 250 ms or more is recorded with the main thread's stack at that moment — the function on top is what blocked it."
             )
-            .font(.caption)
+            .font(.bugeye(.caption))
             .foregroundColor(BugeyeTheme.textSecondary)
             if freezes.isEmpty {
-                Text("No freezes recorded.").font(.footnote).foregroundColor(BugeyeTheme.success)
+                Text("No freezes recorded.").font(.bugeye(.footnote)).foregroundColor(BugeyeTheme.success)
             }
             ForEach(freezes.prefix(8)) { record in
                 recordRow(record, detail: record.details["duration-ms"].map { "\($0) ms" })
@@ -183,7 +183,7 @@ struct PerfView: View {
         return VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Crashes & kills (\(crashes.count))")
             Text(previousSessionText)
-                .font(.footnote)
+                .font(.bugeye(.footnote))
                 .foregroundColor(previousSessionColor)
             ForEach(crashes.prefix(8)) { record in
                 recordRow(record, detail: nil)
@@ -212,7 +212,7 @@ struct PerfView: View {
             Text(
                 "This is the footprint iOS counts against the app's limit. Running out of headroom ends in a silent kill — it shows up above as \"Died in the foreground\" on the next launch."
             )
-            .font(.caption)
+            .font(.bugeye(.caption))
             .foregroundColor(BugeyeTheme.textSecondary)
         }
         .bugeyeCard()
@@ -225,19 +225,19 @@ struct PerfView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(record.kind.rawValue)
-                        .font(.caption2.weight(.bold))
+                        .font(.bugeye(.caption2, .bold))
                         .foregroundColor(BugeyeTheme.outcomeColor(record.kind))
                     Text(record.type)
-                        .font(.caption.weight(.medium))
+                        .font(.bugeye(.caption, .medium))
                         .foregroundColor(BugeyeTheme.textPrimary)
                         .lineLimit(1)
                     Spacer()
                     if let detail {
-                        Text(detail).font(.caption2.monospacedDigit()).foregroundColor(BugeyeTheme.burst)
+                        Text(detail).font(.bugeye(.caption2).monospacedDigit()).foregroundColor(BugeyeTheme.burst)
                     }
                 }
                 Text(ExitWatch.dateFormatter.string(from: record.timestamp))
-                    .font(.caption2)
+                    .font(.bugeye(.caption2))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             .padding(.vertical, 3)
@@ -311,11 +311,11 @@ private struct GaugesSection: View {
             .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text("Thermal: \(Self.thermalText(thermal))")
-                    .font(.caption2.weight(.semibold))
+                    .font(.bugeye(.caption2, .semibold))
                     .foregroundColor(
                         thermal == .serious || thermal == .critical ? BugeyeTheme.error : BugeyeTheme.textSecondary)
                 Spacer()
-                Text("last 2 min").font(.caption2).foregroundColor(BugeyeTheme.textSecondary)
+                Text("last 2 min").font(.bugeye(.caption2)).foregroundColor(BugeyeTheme.textSecondary)
             }
             Sparkline(
                 label: "CPU %", values: history.map(\.cpu), color: BugeyeTheme.accent, zeroBased: true, minSpan: 10
@@ -330,15 +330,15 @@ private struct GaugesSection: View {
     private func gauge(_ title: String, _ value: String, _ caption: String, warn: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title.uppercased())
-                .font(.caption2.weight(.semibold))
+                .font(.bugeye(.caption2, .semibold))
                 .foregroundColor(BugeyeTheme.textSecondary)
             Text(value)
-                .font(.title3.weight(.bold).monospacedDigit())
+                .font(.bugeye(.title3, .bold).monospacedDigit())
                 .foregroundColor(warn ? BugeyeTheme.burst : BugeyeTheme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(caption)
-                .font(.caption2)
+                .font(.bugeye(.caption2))
                 .foregroundColor(BugeyeTheme.textSecondary)
                 .lineLimit(2)
         }
@@ -371,10 +371,10 @@ struct Sparkline: View, Equatable {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(label).font(.caption2).foregroundColor(BugeyeTheme.textSecondary)
+                Text(label).font(.bugeye(.caption2)).foregroundColor(BugeyeTheme.textSecondary)
                 Spacer()
                 Text(String(format: "max %.0f", values.max() ?? 0))
-                    .font(.caption2.monospacedDigit())
+                    .font(.bugeye(.caption2).monospacedDigit())
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
             // One canvas, one path: the chart redraws without rebuilding a view per point.

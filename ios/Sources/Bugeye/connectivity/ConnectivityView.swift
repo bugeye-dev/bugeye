@@ -45,7 +45,7 @@ struct ConnectivityView: View {
                     }
                 } label: {
                     Label(selection == Self.customTag ? "Custom" : "Host list", systemImage: "list.bullet")
-                        .font(.footnote.weight(.semibold))
+                        .font(.bugeye(.footnote, .semibold))
                         .foregroundColor(BugeyeTheme.accent)
                 }
                 .disabled(runner.isRunning)
@@ -118,7 +118,7 @@ struct ConnectivityView: View {
                 ProgressView().tint(BugeyeTheme.accent)
             }
             Text(runner.status)
-                .font(.system(size: 13))
+                .font(.bugeye(.footnote))
                 .foregroundColor(BugeyeTheme.textSecondary)
         }
     }
@@ -139,7 +139,7 @@ struct ConnectivityView: View {
     private var summaryCard: some View {
         card {
             Text("Summary")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.bugeye(.footnote, .semibold))
                 .foregroundColor(BugeyeTheme.textPrimary)
             ForEach(runner.tallyByKind()) { tally in
                 tallyRow(tally.id, tally)
@@ -147,7 +147,7 @@ struct ConnectivityView: View {
             let appIPs = runner.tallyByIP(kind: .realPath)
             if !appIPs.isEmpty {
                 Text("URLSession path — by IP it landed on")
-                    .font(.system(size: 12))
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(appIPs) { tallyRow($0.id, $0) }
@@ -155,7 +155,7 @@ struct ConnectivityView: View {
             let appIPs12 = runner.tallyByIP(kind: .realPathTLS12)
             if !appIPs12.isEmpty {
                 Text("URLSession path, TLS 1.2 cap — by IP it landed on")
-                    .font(.system(size: 12))
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(appIPs12) { tallyRow($0.id, $0) }
@@ -163,7 +163,7 @@ struct ConnectivityView: View {
             let byBlock = runner.perPrefixComparison()
             if byBlock.count > 1 {
                 Text("Direct dial — by address block")
-                    .font(.system(size: 12))
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(byBlock) { row in
@@ -184,7 +184,7 @@ struct ConnectivityView: View {
             let comparison = runner.perIPComparison()
             if !comparison.isEmpty {
                 Text("Direct dial — same IP, TLS 1.3 vs TLS 1.2")
-                    .font(.system(size: 12))
+                    .font(.bugeye(.caption))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     .padding(.top, 4)
                 ForEach(comparison) { row in
@@ -222,7 +222,7 @@ struct ConnectivityView: View {
     private var attemptsList: some View {
         card {
             Text("Attempts")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.bugeye(.footnote, .semibold))
                 .foregroundColor(BugeyeTheme.textPrimary)
             ForEach(runner.attempts) { attempt in
                 VStack(alignment: .leading, spacing: 2) {

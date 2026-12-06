@@ -13,11 +13,11 @@ struct LaunchStatsView: View {
                     Text(
                         "Startup timing — up to the last \(LaunchStats.maxSamples) launches per metric, with average. Best effort: compare builds on the same device, not across devices."
                     )
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
                     Spacer(minLength: 12)
                     Button("Clear") { confirmingClear = true }
-                        .font(.caption.weight(.semibold))
+                        .font(.bugeye(.caption, .semibold))
                         .foregroundColor(store.samples.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
                         .disabled(store.samples.isEmpty)
                 }
@@ -40,26 +40,26 @@ struct LaunchStatsView: View {
         let list = store.samples[metric] ?? []
         return VStack(alignment: .leading, spacing: 8) {
             Text(metric.title)
-                .font(.subheadline.weight(.semibold))
+                .font(.bugeye(.subheadline, .semibold))
                 .foregroundColor(BugeyeTheme.textPrimary)
             Text(metric.subtitle)
-                .font(.caption)
+                .font(.bugeye(.caption))
                 .foregroundColor(BugeyeTheme.textSecondary)
 
             if let latest = list.first {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(latest.durationMs) ms")
-                        .font(.title2.weight(.bold).monospacedDigit())
+                        .font(.bugeye(.title2, .bold).monospacedDigit())
                         .foregroundColor(BugeyeTheme.accent)
                     if latest.prewarmed {
                         Text("prewarmed")
-                            .font(.caption2.weight(.bold))
+                            .font(.bugeye(.caption2, .bold))
                             .foregroundColor(BugeyeTheme.warning)
                     }
                     Spacer()
                     if let average = store.average(metric) {
                         Text("Avg over \(list.count): \(average) ms")
-                            .font(.caption.monospacedDigit())
+                            .font(.bugeye(.caption).monospacedDigit())
                             .foregroundColor(BugeyeTheme.textSecondary)
                     }
                 }
@@ -67,12 +67,12 @@ struct LaunchStatsView: View {
                     history(metric, older: Array(list.dropFirst()))
                 } else {
                     Text("One launch so far. History appears after the next.")
-                        .font(.caption)
+                        .font(.bugeye(.caption))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
             } else {
                 Text("No samples yet")
-                    .font(.footnote)
+                    .font(.bugeye(.footnote))
                     .foregroundColor(BugeyeTheme.textSecondary)
             }
         }
@@ -89,7 +89,7 @@ struct LaunchStatsView: View {
             if isExpanded { expanded.remove(metric) } else { expanded.insert(metric) }
         } label: {
             Label(isExpanded ? "Hide history" : "Show history", systemImage: isExpanded ? "chevron.up" : "chevron.down")
-                .font(.caption.weight(.semibold))
+                .font(.bugeye(.caption, .semibold))
                 .foregroundColor(BugeyeTheme.accent)
         }
         if isExpanded {
@@ -102,7 +102,7 @@ struct LaunchStatsView: View {
                     }
                     Text("\(sample.durationMs) ms")
                 }
-                .font(.caption.monospacedDigit())
+                .font(.bugeye(.caption).monospacedDigit())
                 .foregroundColor(BugeyeTheme.textSecondary)
             }
         }

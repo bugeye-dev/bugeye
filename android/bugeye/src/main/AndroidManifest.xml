@@ -11,6 +11,7 @@
         <activity
             android:name="dev.bugeye.runtime.launcher.BugeyeHostActivity"
             android:exported="false"
+            android:icon="@drawable/ic_bugeye_task"
             android:label="Bugeye"
             android:launchMode="singleTask" />
 

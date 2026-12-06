@@ -1,0 +1,17 @@
+<!-- App icon for the Bugeye task card: the bubble's { } glyph in teal on a dark disc. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#121217"
+        android:pathData="M24,24m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M20,13C15.5,13 18,24 13,24C18,24 15.5,35 20,35M28,13C32.5,13 30,24 35,24C30,24 32.5,35 28,35"
+        android:strokeColor="#2DD4BF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+</vector>

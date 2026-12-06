@@ -60,7 +60,7 @@ class ExampleUITestCase: XCTestCase {
     }
 
     func back() {
-        let button = app.buttons["BackButton"].firstMatch
+        let button = app.buttons["bugeye.back"].firstMatch
         if button.waitForExistence(timeout: 3) { button.tap() }
         Thread.sleep(forTimeInterval: 0.7)
     }

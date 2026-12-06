@@ -72,7 +72,7 @@ struct LiveEventsView: View {
 
     private var statusBar: some View {
         HStack(spacing: Space.s8) {
-            LiveDot(isLive: frozen == nil)
+            LiveDot(isLive: frozen == nil, pulse: live.first?.id)
             Text(frozen == nil ? "Live" : "Paused")
                 .font(.bugeye(.supportingStrong))
                 .foregroundColor(frozen == nil ? BugeyeTheme.successText : BugeyeTheme.warningText)
@@ -157,20 +157,28 @@ private struct LiveEventsList: View {
     }
 }
 
-/// Opacity comes from the clock: `repeatForever` started in a push also replays the dot's position.
+/// Dims and returns once for each event that arrives; it never moves on its own.
 struct LiveDot: View {
     let isLive: Bool
+    /// The newest event: it changes with every arrival.
+    var pulse: UUID?
+
+    @State private var dimmed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !isLive)) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
-            Circle()
-                .fill(isLive ? BugeyeTheme.success : BugeyeTheme.warning)
-                .frame(width: 8, height: 8)
-                .opacity(isLive ? 0.35 + 0.65 * abs(cos(phase * .pi)) : 1)
-        }
-        .frame(width: 8, height: 8)
-        .accessibilityHidden(true)
+        Circle()
+            .fill(isLive ? BugeyeTheme.success : BugeyeTheme.warning)
+            .frame(width: 8, height: 8)
+            .opacity(dimmed && isLive ? 0.35 : 1)
+            .accessibilityHidden(true)
+            .onChange(of: pulse) { _ in
+                guard isLive, !reduceMotion else { return }
+                withAnimation(Motion.fadeOut) { dimmed = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Motion.slow / 2) {
+                    withAnimation(Motion.fadeIn) { dimmed = false }
+                }
+            }
     }
 }
 

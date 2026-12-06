@@ -9,6 +9,7 @@ import android.os.Looper
 import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.launcher.EarlyState
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -100,45 +101,56 @@ internal class FreezeWatchdog(
         private const val NANOS_PER_MS = 1_000_000L
         private const val THREAD_NAME = "bugeye-freeze-watchdog"
 
-        /** Idle in the background, and until the first activity resumes, since launch work is not a freeze. */
-        fun install(application: Application, crashLog: CrashLog): FreezeWatchdog {
+        /**
+         * Idle in the background, and until the first activity resumes, since launch work is not a freeze.
+         * [early] is what the activities did before this ran, so a late install starts with the right count.
+         */
+        fun install(application: Application, crashLog: CrashLog, early: EarlyState): FreezeWatchdog {
             val main = Handler(Looper.getMainLooper())
             val watchdog = FreezeWatchdog(
                 mainThread = Looper.getMainLooper().thread,
                 postToMain = { main.post(it) },
                 onFreeze = { crashLog.record(FreezeRecords.of(it)) },
             )
-            application.registerActivityLifecycleCallbacks(Foreground(watchdog))
+            val tracker = ForegroundTracker(early.started, early.resumed)
+            watchdog.setActive(tracker.active)
+            application.registerActivityLifecycleCallbacks(Foreground(watchdog, tracker))
             watchdog.start()
             return watchdog
         }
     }
 
-    private class Foreground(private val watchdog: FreezeWatchdog) : Application.ActivityLifecycleCallbacks {
-        private var started = 0
-        private var resumedOnce = false
+    private class Foreground(private val watchdog: FreezeWatchdog, private val tracker: ForegroundTracker) :
+        Application.ActivityLifecycleCallbacks {
 
-        private fun update() = watchdog.setActive(started > 0 && resumedOnce)
-
-        override fun onActivityStarted(activity: Activity) {
-            started++
-            update()
-        }
-
-        override fun onActivityStopped(activity: Activity) {
-            started = maxOf(0, started - 1)
-            update()
-        }
-
-        override fun onActivityResumed(activity: Activity) {
-            resumedOnce = true
-            update()
-        }
+        override fun onActivityStarted(activity: Activity) = watchdog.setActive(tracker.onStarted())
+        override fun onActivityStopped(activity: Activity) = watchdog.setActive(tracker.onStopped())
+        override fun onActivityResumed(activity: Activity) = watchdog.setActive(tracker.onResumed())
 
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
         override fun onActivityPaused(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
         override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+}
+
+/** On screen once something has resumed and not everything has stopped since. Main thread only. */
+internal class ForegroundTracker(private var started: Int = 0, private var resumedOnce: Boolean = false) {
+    val active: Boolean get() = started > 0 && resumedOnce
+
+    fun onStarted(): Boolean {
+        started++
+        return active
+    }
+
+    fun onStopped(): Boolean {
+        started = maxOf(0, started - 1)
+        return active
+    }
+
+    fun onResumed(): Boolean {
+        resumedOnce = true
+        return active
     }
 }
 

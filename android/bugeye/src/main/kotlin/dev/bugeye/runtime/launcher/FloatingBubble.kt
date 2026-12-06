@@ -15,6 +15,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -27,7 +28,11 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import dev.bugeye.runtime.persist.BugeyeStorage
+import dev.bugeye.runtime.theme.BugeyeMotion
 import dev.bugeye.runtime.theme.BugeyeTheme
 
 /** Never attached to [BugeyeHostActivity], which is what hides the bubble while the tools are open. */
@@ -105,6 +110,10 @@ internal class BubbleView(
     private val marginPx = (MARGIN_DP * density).toInt()
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val handler = Handler(Looper.getMainLooper())
+    private val reducedMotion get() = BugeyeMotion.reduced(context)
+    private var tracker: VelocityTracker? = null
+    private var springX: SpringAnimation? = null
+    private var springY: SpringAnimation? = null
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 18, 18, 23) }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -186,6 +195,8 @@ internal class BubbleView(
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(longPress)
+        stopSprings()
+        releaseTracker()
         (parent as? View)?.removeOnLayoutChangeListener(relayout)
         super.onDetachedFromWindow()
     }
@@ -204,8 +215,10 @@ internal class BubbleView(
             MotionEvent.ACTION_DOWN -> {
                 downRawX = event.rawX
                 downRawY = event.rawY
+                stopSprings()
                 downLeft = translationX
                 downTop = translationY
+                tracker = VelocityTracker.obtain().also { track(it, event) }
                 dragging = false
                 longPressed = false
                 handler.postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
@@ -216,9 +229,11 @@ internal class BubbleView(
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - downRawX
                 val dy = event.rawY - downRawY
+                tracker?.let { track(it, event) }
                 if (!dragging && (dx * dx + dy * dy) > touchSlop * touchSlop) {
                     dragging = true
                     handler.removeCallbacks(longPress)
+                    lift(true)
                 }
                 if (dragging) {
                     val (x, y) = BubbleGeometry.clamp(downLeft + dx, downTop + dy, area(), sizePx)
@@ -230,12 +245,14 @@ internal class BubbleView(
 
             MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(longPress)
+                tracker?.let { track(it, event) }
                 when {
                     longPressed -> Unit
                     dragging -> drop()
                     else -> performClick()
                 }
                 dragging = false
+                releaseTracker()
                 return true
             }
 
@@ -243,17 +260,73 @@ internal class BubbleView(
                 handler.removeCallbacks(longPress)
                 if (dragging) drop()
                 dragging = false
+                releaseTracker()
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
+    /** Carries the fling into a soft spring toward the edge it was heading for. */
     private fun drop() {
-        position = BubbleGeometry.snap(translationX, translationY, area(), sizePx)
+        val velocity = tracker?.run {
+            computeCurrentVelocity(1000)
+            xVelocity to yVelocity
+        } ?: (0f to 0f)
+        position = BubbleGeometry.snap(translationX, translationY, area(), sizePx, velocity.first, velocity.second)
         onDropped(position)
         val (x, y) = BubbleGeometry.place(position, area(), sizePx, marginPx)
-        animate().translationX(x.toFloat()).translationY(y.toFloat()).setDuration(SNAP_MS).start()
+        lift(false)
+        if (reducedMotion) {
+            translationX = x.toFloat()
+            translationY = y.toFloat()
+        } else {
+            springX = settle(DynamicAnimation.TRANSLATION_X, x.toFloat(), velocity.first)
+            springY = settle(DynamicAnimation.TRANSLATION_Y, y.toFloat(), velocity.second)
+        }
+    }
+
+    private fun settle(property: DynamicAnimation.ViewProperty, target: Float, velocity: Float) =
+        SpringAnimation(this, property).apply {
+            spring = SpringForce(target).apply {
+                dampingRatio = BugeyeMotion.BUBBLE_SNAP_DAMPING
+                stiffness = BugeyeMotion.BUBBLE_SNAP_STIFFNESS
+            }
+            setStartVelocity(velocity)
+            start()
+        }
+
+    /** Scales up and raises the shadow while held. */
+    private fun lift(up: Boolean) {
+        val scale = if (up) BugeyeMotion.BUBBLE_LIFT_SCALE else 1f
+        val raise = if (up) RAISE_DP * density else 0f
+        if (reducedMotion) {
+            scaleX = scale
+            scaleY = scale
+            translationZ = raise
+        } else {
+            animate().scaleX(scale).scaleY(scale).translationZ(raise).setDuration(BugeyeMotion.BUBBLE_LIFT_MS).start()
+        }
+    }
+
+    private fun stopSprings() {
+        springX?.cancel()
+        springY?.cancel()
+        springX = null
+        springY = null
+    }
+
+    /** Positions as screen coordinates, since the view itself moves under the finger. */
+    private fun track(tracker: VelocityTracker, event: MotionEvent) {
+        val raw = MotionEvent.obtain(event)
+        raw.setLocation(event.rawX, event.rawY)
+        tracker.addMovement(raw)
+        raw.recycle()
+    }
+
+    private fun releaseTracker() {
+        tracker?.recycle()
+        tracker = null
     }
 
     private fun placeAtRest() {
@@ -261,6 +334,7 @@ internal class BubbleView(
         if (parentView.width == 0 || parentView.height == 0) return
         val (x, y) = BubbleGeometry.place(position, area(), sizePx, marginPx)
         animate().cancel()
+        stopSprings()
         translationX = x.toFloat()
         translationY = y.toFloat()
     }
@@ -282,6 +356,6 @@ internal class BubbleView(
     private companion object {
         const val SIZE_DP = 52
         const val MARGIN_DP = 8
-        const val SNAP_MS = 180L
+        const val RAISE_DP = 6
     }
 }

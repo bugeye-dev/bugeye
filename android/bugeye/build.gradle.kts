@@ -37,6 +37,7 @@ dependencies {
 
     implementation(libs.core.ktx)
     implementation(libs.androidx.startup)
+    implementation(libs.dynamicanimation)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)

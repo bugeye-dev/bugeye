@@ -27,10 +27,16 @@ internal object BubbleGeometry {
         return x to y
     }
 
-    fun snap(left: Float, top: Float, area: BubbleArea, size: Int): BubblePosition {
-        val onRight = left + size / 2f >= area.left + area.width / 2f
+    /** How far ahead a fling is read, so a flick toward a wall lands there even if released short of the middle. */
+    const val LOOKAHEAD_SECONDS = 0.2f
+
+    /** Picks the side from where the bubble would land ([vx], [vy] in px per second), not where it was let go. */
+    fun snap(left: Float, top: Float, area: BubbleArea, size: Int, vx: Float = 0f, vy: Float = 0f): BubblePosition {
+        val landingCentre = left + size / 2f + vx * LOOKAHEAD_SECONDS
+        val onRight = landingCentre >= area.left + area.width / 2f
         val span = max(area.top, area.bottom - size) - area.top
-        val fraction = if (span <= 0) 0.5f else ((top - area.top) / span).coerceIn(0f, 1f)
+        val landingTop = top + vy * LOOKAHEAD_SECONDS
+        val fraction = if (span <= 0) 0.5f else ((landingTop - area.top) / span).coerceIn(0f, 1f)
         return BubblePosition(onRight, fraction)
     }
 

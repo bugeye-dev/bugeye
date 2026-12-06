@@ -79,6 +79,21 @@ class PerfMetersTest {
     }
 
     @Test
+    fun theBadgeSkipsFreezesUnderTheFrozenFrameLine() {
+        fun freeze(ms: Long?) = CrashRecord(
+            CrashKind.HANG,
+            "T",
+            null,
+            null,
+            null,
+            details = ms?.let { mapOf("duration-ms" to it.toString()) } ?: emptyMap(),
+            timestampMillis = 100,
+        )
+        val records = listOf(freeze(300), freeze(699), freeze(700), freeze(2_000), freeze(null))
+        assertEquals(3, PerfAttention.unseen(records, seenAt = 0))
+    }
+
+    @Test
     fun markingSeenAdvancesOnlyForwardAndPersists() {
         var clock = 10L
         val saved = mutableListOf<Long>()

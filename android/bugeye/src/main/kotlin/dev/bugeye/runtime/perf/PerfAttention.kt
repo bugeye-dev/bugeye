@@ -26,10 +26,13 @@ internal class PerfAttention(
     }
 
     companion object {
-        /** Freezes and abnormal exits only. Handled errors are not a problem with the app's health. */
+        /**
+         * Abnormal exits and freezes of [FreezeRecords.BADGE_THRESHOLD_MS] or more.
+         * Handled errors and short freezes are not a problem with the app's health.
+         */
         fun unseen(records: List<CrashRecord>, seenAt: Long): Int = records.count {
-            (it.kind == CrashKind.HANG || it.kind == CrashKind.ABNORMAL_EXIT) &&
-                it.timestampMillis > seenAt
+            it.timestampMillis > seenAt &&
+                (it.kind == CrashKind.ABNORMAL_EXIT || (it.kind == CrashKind.HANG && !FreezeRecords.isShort(it)))
         }
 
         fun of(context: Context): PerfAttention {

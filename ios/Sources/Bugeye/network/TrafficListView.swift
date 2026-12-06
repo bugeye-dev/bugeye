@@ -162,6 +162,7 @@ struct TrafficListView: View {
             }
         }
         .listStyle(.plain)
+        .dismissesKeyboardOnScroll()
     }
 }
 

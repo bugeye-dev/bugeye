@@ -89,6 +89,7 @@ struct EventsView: View {
                 }
             }
             .listStyle(.plain)
+            .dismissesKeyboardOnScroll()
         }
         .onChange(of: query) { _ in visibleCount = Self.pageSize }
         .alert("Clear analytics events?", isPresented: $confirmingClear) {

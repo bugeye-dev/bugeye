@@ -70,6 +70,8 @@ struct SearchField: View {
                 .tint(BugeyeTheme.accent)
                 .autocapitalization(.none)
                 .disableAutocorrection(true)
+                .submitLabel(.search)
+                .onSubmit { UIApplication.shared.dismissKeyboard() }
                 .accessibilityIdentifier("bugeye.search")
             if !text.isEmpty {
                 Button {
@@ -237,5 +239,24 @@ extension View {
             .padding(12)
             .background(BugeyeTheme.surface)
             .cornerRadius(12)
+    }
+}
+
+extension UIApplication {
+    func dismissKeyboard() {
+        sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+extension View {
+    /// Drag the list to put the keyboard away; otherwise the next row tap is spent closing it.
+    @ViewBuilder
+    func dismissesKeyboardOnScroll() -> some View {
+        if #available(iOS 16, *) {
+            scrollDismissesKeyboard(.immediately)
+        } else {
+            simultaneousGesture(
+                DragGesture(minimumDistance: 8).onChanged { _ in UIApplication.shared.dismissKeyboard() })
+        }
     }
 }

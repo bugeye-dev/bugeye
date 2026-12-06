@@ -4,7 +4,8 @@ class ExampleUITestCase: XCTestCase {
     var app: XCUIApplication!
     private var step = 0
     private var prefix = ""
-    private static let outputDirectory = "/Users/naitik/.cache/bugeye-work/qa/ios"
+    /// Optional folder for PNG copies of every screenshot; nothing is written when it is unset.
+    private static let outputDirectory = ProcessInfo.processInfo.environment["BUGEYE_SHOTS_DIR"]
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -35,7 +36,7 @@ class ExampleUITestCase: XCTestCase {
     @discardableResult
     func tap(_ label: String, timeout: TimeInterval = 4) -> Bool {
         guard let element = find(label, timeout: timeout) else {
-            note("MISSING: \(label)")
+            XCTFail("Missing: \(label)")
             return false
         }
         if !element.isHittable { app.swipeUp() }
@@ -64,6 +65,13 @@ class ExampleUITestCase: XCTestCase {
         Thread.sleep(forTimeInterval: 0.7)
     }
 
+    /// Taps the middle of a row, away from its text, to prove the whole row is hittable.
+    func tapRow(_ row: XCUIElement, dx: CGFloat = 0.6) {
+        if !row.waitForExistence(timeout: 4) { return XCTFail("Missing row \(row)") }
+        row.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 0.6)
+    }
+
     func note(_ text: String) {
         print("QA-NOTE: \(text)")
         let attachment = XCTAttachment(string: text)
@@ -75,13 +83,15 @@ class ExampleUITestCase: XCTestCase {
         step += 1
         Thread.sleep(forTimeInterval: 0.6)
         let image = XCUIScreen.main.screenshot()
+        let png = image.pngRepresentation
         let label = String(format: "%@-%02d-%@", prefix, step, name)
         let attachment = XCTAttachment(screenshot: image)
         attachment.name = label
         attachment.lifetime = .keepAlways
         add(attachment)
-        try? FileManager.default.createDirectory(atPath: Self.outputDirectory, withIntermediateDirectories: true)
-        try? image.pngRepresentation.write(to: URL(fileURLWithPath: "\(Self.outputDirectory)/\(label).png"))
+        guard let directory = Self.outputDirectory else { return }
+        try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try? png.write(to: URL(fileURLWithPath: "\(directory)/\(label).png"))
     }
 
     func startShots(_ prefix: String) {
@@ -90,6 +100,11 @@ class ExampleUITestCase: XCTestCase {
     }
 
     func openBugeye() {
+        var swipes = 0
+        while !app.buttons["Open Bugeye"].exists, swipes < 8 {
+            app.swipeUp()
+            swipes += 1
+        }
         scrollTo(app.buttons["Open Bugeye"])
         app.buttons["Open Bugeye"].tap()
         XCTAssertTrue(app.buttons["bugeye.card.network"].waitForExistence(timeout: 5), "Bugeye home did not open")

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0C71D363EF785A807FBDE501 /* BugeyeExampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */; };
 		2027AECE98311A4498F402CA /* ExampleUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE20BB02360683641825661 /* ExampleUITestCase.swift */; };
+		4DD3A73F785A464CE0C4F223 /* ExploreV2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */; };
 		5BA15C796FD0749C2650B2B2 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */; };
 		5DB9274AB4CA464BAA07488A /* Bugeye in Frameworks */ = {isa = PBXBuildFile; productRef = D1402E0DEC36F86BC9413AEE /* Bugeye */; };
 		6F274C69EA33EF5690014EF3 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B898373B9F566AA537A3865 /* ContentView.swift */; };
@@ -27,13 +28,14 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		0E08582BAC0390D6D87F6715 /* accent */ = {isa = PBXFileReference; lastKnownFileType = folder; name = accent; path = ../..; sourceTree = SOURCE_ROOT; };
 		1EE20BB02360683641825661 /* ExampleUITestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExampleUITestCase.swift; sourceTree = "<group>"; };
 		3A072AA1686B47F7D171CC78 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3DFB9058AEB485BEB744FD76 /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebScreen.swift; sourceTree = "<group>"; };
 		566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BugeyeExampleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B898373B9F566AA537A3865 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreV2Tests.swift; sourceTree = "<group>"; };
+		0E08582BAC0390D6D87F6715 /* accent */ = {isa = PBXFileReference; lastKnownFileType = folder; name = accent; path = ../..; sourceTree = SOURCE_ROOT; };
 		B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugeyeExampleApp.swift; sourceTree = "<group>"; };
 		D085A6B84143C336ABFE003A /* BugeyeExample.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BugeyeExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -54,6 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				1EE20BB02360683641825661 /* ExampleUITestCase.swift */,
+				9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */,
 				566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */,
 			);
 			path = BugeyeExampleUITests;
@@ -192,6 +195,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2027AECE98311A4498F402CA /* ExampleUITestCase.swift in Sources */,
+				4DD3A73F785A464CE0C4F223 /* ExploreV2Tests.swift in Sources */,
 				5BA15C796FD0749C2650B2B2 /* SmokeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -165,6 +166,16 @@ internal fun MockEditorScreen(
         return
     }
 
+    // Sections that hold values start open; the rest stay folded until asked for.
+    var queryOpen by rememberSaveable(ruleId, prefillFromExchangeId) { mutableStateOf(draft.query.isNotEmpty()) }
+    var headersOpen by rememberSaveable(ruleId, prefillFromExchangeId) {
+        mutableStateOf(draft.headerConditions.isNotEmpty())
+    }
+    var caseOpen by rememberSaveable(ruleId, prefillFromExchangeId) { mutableStateOf(draft.caseSensitive) }
+    var responseHeadersOpen by rememberSaveable(ruleId, prefillFromExchangeId) {
+        mutableStateOf(draft.hasCustomResponseHeaders)
+    }
+
     val complete = draft.copy(body = responseBody.text)
     val baseline = remember(ruleId, prefillFromExchangeId) { MockEditorDraft.from(existing, prefill) }
     // The row counter only grows, so adding and removing a row must not count as an edit.
@@ -190,6 +201,10 @@ internal fun MockEditorScreen(
             .verticalScroll(formScroll)
             .padding(16.dp),
     ) {
+        complete.summary?.let {
+            CaptionText(text = it, color = MockAccent, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            VGap.H4()
+        }
         Field("Name", draft.name) { draft = draft.copy(name = it) }
 
         SectionLabel("Method")
@@ -214,14 +229,22 @@ internal fun MockEditorScreen(
         ) {
             CaptionText(text = "This pattern failed while matching and is ignored.", color = MockOnSurfaceMuted)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BugeyeSwitch(checked = draft.caseSensitive, onCheckedChange = { draft = draft.copy(caseSensitive = it) })
-            HGap.W8()
-            CaptionText(text = "Case sensitive", color = MockOnSurfaceMuted)
+        Disclosure("Case sensitive", if (draft.caseSensitive) "On" else null, caseOpen) { caseOpen = !caseOpen }
+        if (caseOpen) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BugeyeSwitch(
+                    checked = draft.caseSensitive,
+                    onCheckedChange = { draft = draft.copy(caseSensitive = it) },
+                )
+                HGap.W8()
+                CaptionText(text = "Match the URL's letter case exactly", color = MockOnSurfaceMuted)
+            }
         }
 
-        SectionLabel("Query must include")
-        PairEditor(
+        Disclosure("Query conditions", draft.query.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(), queryOpen) {
+            queryOpen = !queryOpen
+        }
+        if (queryOpen) PairEditor(
             rows = draft.query,
             addLabel = "Add query condition",
             namePlaceholder = "name",
@@ -233,8 +256,12 @@ internal fun MockEditorScreen(
             },
         )
 
-        SectionLabel("Request headers must include")
-        PairEditor(
+        Disclosure(
+            "Request headers",
+            draft.headerConditions.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(),
+            headersOpen,
+        ) { headersOpen = !headersOpen }
+        if (headersOpen) PairEditor(
             rows = draft.headerConditions,
             addLabel = "Add header condition",
             namePlaceholder = "name",
@@ -259,8 +286,12 @@ internal fun MockEditorScreen(
         when (draft.action) {
             ActionKind.RESPOND -> {
                 Field("Status code", draft.status) { draft = draft.copy(status = it) }
-                SectionLabel("Response headers")
-                PairEditor(
+                Disclosure(
+                    "Response headers",
+                    draft.responseHeaders.count { it.name.isNotBlank() }.takeIf { it > 0 }?.toString(),
+                    responseHeadersOpen,
+                ) { responseHeadersOpen = !responseHeadersOpen }
+                if (responseHeadersOpen) PairEditor(
                     rows = draft.responseHeaders,
                     addLabel = "Add header",
                     namePlaceholder = "Content-Type",
@@ -349,6 +380,26 @@ private fun ActionBar(problem: String?, canSave: Boolean, onSave: () -> Unit, on
     }
 }
 
+/** A folded section header; [badge] says how much is set inside. */
+@Composable
+private fun Disclosure(title: String, badge: String?, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CaptionText(text = title, color = MockOnSurfaceMuted, modifier = Modifier.weight(1f))
+        if (badge != null) {
+            CaptionText(text = badge, color = MockAccent)
+            HGap.W8()
+        }
+        CaptionText(text = if (expanded) "Hide" else "Show", color = MockOnSurfaceMuted)
+    }
+}
+
 @Composable
 private fun SectionLabel(text: String) {
     VGap.H12()
@@ -430,25 +481,30 @@ private fun PairEditor(
                     },
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (stacked) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        PairField(row.name, namePlaceholder, Modifier.fillMaxWidth(), rename)
-                        PairField(row.value, valuePlaceholder, Modifier.fillMaxWidth(), revalue)
+            val remove = { onChange(rows.filterNot { it.key == row.key }) }
+            if (stacked) {
+                // Remove sits under its own pair, so it cannot be read as belonging to a neighbour.
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    PairField(row.name, namePlaceholder, Modifier.fillMaxWidth(), rename)
+                    PairField(row.value, valuePlaceholder, Modifier.fillMaxWidth(), revalue)
+                    TextButton(onClick = remove, modifier = Modifier.align(Alignment.End)) {
+                        CaptionText(text = "Remove", color = MockError)
                     }
-                } else {
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     PairField(row.name, namePlaceholder, Modifier.weight(1f), rename)
                     HGap.W8()
                     PairField(row.value, valuePlaceholder, Modifier.weight(1.6f), revalue)
-                }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable(role = Role.Button) { onChange(rows.filterNot { it.key == row.key }) }
-                        .semantics { contentDescription = "Remove" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CaptionText(text = "✕", color = MockError)
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable(role = Role.Button, onClick = remove)
+                            .semantics { contentDescription = "Remove" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CaptionText(text = "✕", color = MockError)
+                    }
                 }
             }
         }

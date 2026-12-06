@@ -176,4 +176,24 @@ class MockEditorDraftTest {
         assertEquals(pass, MockEditorDraft.from(pass, null).toRule(pass.id, true))
         assertNotNull(MockEditorDraft.from(pass, null).responseHeaders.firstOrNull())
     }
+
+    @Test
+    fun summaryReadsMethodUrlAndOutcome() {
+        assertNull(blank.summary)
+        assertEquals(
+            "GET httpbin.org/get → 200",
+            blank.copy(method = "GET", pattern = "https://httpbin.org/get").summary,
+        )
+        assertEquals(
+            "ANY /login → fails",
+            blank.copy(pattern = "/login", action = ActionKind.FAIL).summary,
+        )
+    }
+
+    @Test
+    fun theStartingContentTypeIsNotACustomHeader() {
+        assertFalse(blank.hasCustomResponseHeaders)
+        val custom = blank.copy(responseHeaders = blank.responseHeaders + PairRow(9, "X-Test", "1"))
+        assertTrue(custom.hasCustomResponseHeaders)
+    }
 }

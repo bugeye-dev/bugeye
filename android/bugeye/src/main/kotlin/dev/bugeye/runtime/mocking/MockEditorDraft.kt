@@ -61,6 +61,26 @@ internal data class MockEditorDraft(
 
     val isValid: Boolean get() = problem == null
 
+    /** "GET httpbin.org/get → 200"; null until there is a URL to show. */
+    val summary: String?
+        get() {
+            val url = pattern.trim().removePrefix("https://").removePrefix("http://").ifEmpty { return null }
+            val outcome = when (action) {
+                ActionKind.RESPOND -> status.trim().ifEmpty { "?" }
+                ActionKind.FAIL -> "fails"
+                ActionKind.PASSTHROUGH -> "passes through"
+            }
+            return "$method $url → $outcome"
+        }
+
+    /** A lone Content-Type: application/json is what a new rule starts with, not something anyone set. */
+    val hasCustomResponseHeaders: Boolean
+        get() = responseHeaders.any { it.name.isNotBlank() } &&
+            !(
+                responseHeaders.size == 1 && responseHeaders[0].name.equals("Content-Type", ignoreCase = true) &&
+                    responseHeaders[0].value == DEFAULT_CONTENT_TYPE
+                )
+
     fun toRule(id: String, enabled: Boolean): MockRule? {
         if (!isValid) return null
         fun conditions(rows: List<PairRow>) =

@@ -4,6 +4,7 @@ struct RepeatCallsView: View {
     @ObservedObject private var store = TrafficLog.shared
     @State private var expanded: Set<String> = []
     @State private var selected: SelectedExchange?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -34,6 +35,7 @@ struct RepeatCallsView: View {
                                             }
                                         }
                                         .padding(.bottom, Space.s8)
+                                        .transition(.unfold(reduced: reduceMotion))
                                     }
                                 }
                             }
@@ -56,7 +58,7 @@ struct RepeatCallsView: View {
 
     private func groupRow(_ group: RepeatGroup) -> some View {
         Button {
-            withAnimation(Motion.ease()) {
+            Disclosure.toggle(children: group.calls.count, reduced: reduceMotion) {
                 if expanded.contains(group.key) {
                     expanded.remove(group.key)
                 } else {
@@ -72,8 +74,7 @@ struct RepeatCallsView: View {
                             group.isBurst ? BugeyeTheme.warningText : BugeyeTheme.textSecondary)
                 }
                 Spacer(minLength: Space.s4)
-                Image(systemName: expanded.contains(group.key) ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 14, weight: .semibold)).foregroundColor(BugeyeTheme.textTertiary)
+                DisclosureChevron(open: expanded.contains(group.key)).foregroundColor(BugeyeTheme.textTertiary)
             }
             .padding(.horizontal, Space.s16).padding(.vertical, Space.s12)
             .contentShape(Rectangle())

@@ -8,6 +8,7 @@ struct ConnectivityView: View {
     @StateObject private var copier = Copier()
     @State private var openGroups = Set<String>()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let customTag = "__custom__"
     private let hosts = BugeyeHub.config.probeHosts
@@ -301,15 +302,16 @@ struct ConnectivityView: View {
     private func failureGroupRow(_ item: ProbeItem, _ attempts: [ProbeAttempt]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Button {
-                if openGroups.contains(item.id) { openGroups.remove(item.id) } else { openGroups.insert(item.id) }
+                Disclosure.toggle(children: attempts.count, reduced: reduceMotion) {
+                    if openGroups.contains(item.id) { openGroups.remove(item.id) } else { openGroups.insert(item.id) }
+                }
             } label: {
                 HStack {
                     Text(item.groupTitle)
                         .font(.bugeye(.mono))
                         .foregroundColor(BugeyeTheme.dangerText)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: openGroups.contains(item.id) ? "chevron.up" : "chevron.down")
-                        .font(.bugeye(.supporting))
+                    DisclosureChevron(open: openGroups.contains(item.id), size: 13)
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
                 .padding(.vertical, 4)
@@ -317,7 +319,9 @@ struct ConnectivityView: View {
             }
             .buttonStyle(.plain)
             if openGroups.contains(item.id) {
-                ForEach(attempts) { attemptRow($0, showError: false).padding(.leading, 12) }
+                ForEach(attempts) {
+                    attemptRow($0, showError: false).padding(.leading, 12).transition(.unfold(reduced: reduceMotion))
+                }
             }
         }
     }

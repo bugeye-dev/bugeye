@@ -3,6 +3,7 @@ import SwiftUI
 struct LaunchStatsView: View {
     @ObservedObject private var store = LaunchStats.shared
     @State private var expanded: Set<LaunchMetric> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmingClear = false
 
     var body: some View {
@@ -64,11 +65,16 @@ struct LaunchStatsView: View {
     private func history(_ metric: LaunchMetric, older: [LaunchSample]) -> some View {
         let isExpanded = expanded.contains(metric)
         Button {
-            if isExpanded { expanded.remove(metric) } else { expanded.insert(metric) }
+            Disclosure.toggle(children: older.count, reduced: reduceMotion) {
+                if isExpanded { expanded.remove(metric) } else { expanded.insert(metric) }
+            }
         } label: {
-            Label(isExpanded ? "Hide history" : "Show history", systemImage: isExpanded ? "chevron.up" : "chevron.down")
-                .font(.bugeye(.labelSmall))
-                .foregroundColor(BugeyeTheme.accentText)
+            HStack(spacing: Space.s4) {
+                DisclosureChevron(open: isExpanded, size: 11)
+                Text(isExpanded ? "Hide history" : "Show history")
+            }
+            .font(.bugeye(.labelSmall))
+            .foregroundColor(BugeyeTheme.accentText)
         }
         if isExpanded {
             ForEach(Array(older.enumerated()), id: \.offset) { index, sample in
@@ -82,6 +88,7 @@ struct LaunchStatsView: View {
                 }
                 .font(.bugeye(.supporting).monospacedDigit())
                 .foregroundColor(BugeyeTheme.textSecondary)
+                .transition(.unfold(reduced: reduceMotion))
             }
         }
     }

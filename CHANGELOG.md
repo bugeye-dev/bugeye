@@ -115,4 +115,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the Performance charts fit their own data, so the memory line no longer sits flat at the top, and are taller.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main
-- iOS: tapping anywhere on a network row opens it, not only at the left edge.
+- iOS: tapping anywhere on a row opens it in the network, exceptions, events and mock rule lists, not only at the left edge.

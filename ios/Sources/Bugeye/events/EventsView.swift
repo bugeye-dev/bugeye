@@ -69,6 +69,7 @@ struct EventsView: View {
                         selected = record
                     } label: {
                         EventRow(record: record)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("bugeye.analytics.event")

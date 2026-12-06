@@ -67,6 +67,7 @@ struct LiveEventsView: View {
                             selected = record
                         } label: {
                             LiveEventRow(record: record)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .listRowBackground(BugeyeTheme.background)

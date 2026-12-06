@@ -130,6 +130,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: the launch stats note says "up to" 11 launches per metric, and a card with one sample says why it has no history yet.
 - iOS: the web trail counts page loads instead of callbacks, names a page without a title by its host, and folds empty Query params, Auth token and Local storage into one line.
 - iOS: Connectivity waits for a direct TLS dial that goes `.waiting` until its timeout instead of failing at once, attaches URLSession metrics to the app-path attempt however late they arrive, names a root URL `host`, and no longer prints the report, with the host and IPs, to the console.
+- iOS: Share session no longer attaches a screenshot unless you turn it on, since a screenshot is not masked. Both switches use the accent colour, and the screenshot switch is off and disabled when no screenshot is stored.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main
 - iOS: tapping anywhere on a row opens it in the network, exceptions, events and mock rule lists, not only at the left edge.

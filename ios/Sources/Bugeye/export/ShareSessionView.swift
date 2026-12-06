@@ -21,7 +21,8 @@ struct ShareSessionView: View {
     let onDone: () -> Void
 
     @State private var note = ""
-    @State private var attachScreenshot = true
+    // Off by default: a screenshot can show secrets and is never masked.
+    @State private var attachScreenshot = false
     @State private var includeSecrets = false
     @State private var isWorking = false
     @State private var errorText: String?
@@ -54,9 +55,13 @@ struct ShareSessionView: View {
                         .cornerRadius(10)
                         .accessibilityIdentifier("bugeye.share.note")
 
-                    Toggle("Attach screenshot", isOn: $attachScreenshot)
-                        .disabled(!hasScreenshot)
-                        .accessibilityIdentifier("bugeye.share.screenshot")
+                    Toggle(
+                        "Attach screenshot",
+                        isOn: Binding(get: { attachScreenshot && hasScreenshot }, set: { attachScreenshot = $0 })
+                    )
+                    .tint(BugeyeTheme.accent)
+                    .disabled(!hasScreenshot)
+                    .accessibilityIdentifier("bugeye.share.screenshot")
                     Text(
                         hasScreenshot
                             ? "Shows the screen as it was. Not masked."
@@ -67,6 +72,7 @@ struct ShareSessionView: View {
                     .accessibilityIdentifier("bugeye.share.screenshotNote")
 
                     Toggle("Include secrets", isOn: $includeSecrets)
+                        .tint(BugeyeTheme.accent)
                         .accessibilityIdentifier("bugeye.share.secrets")
                     if includeSecrets {
                         Banner(
@@ -116,7 +122,7 @@ struct ShareSessionView: View {
         isWorking = true
         errorText = nil
         let snapshot = SessionSnapshot.current()
-        let screenshot = attachScreenshot ? OverlayPresenter.shared.appScreenshot : nil
+        let screenshot = attachScreenshot && hasScreenshot ? OverlayPresenter.shared.appScreenshot : nil
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let secrets = includeSecrets
         let exporter = SessionExporter()

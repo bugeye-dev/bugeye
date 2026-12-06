@@ -24,6 +24,9 @@ struct CrashEntry: Identifiable, Equatable {
             }
         }
 
+        /// The detail screen's title.
+        var detailTitle: String { self == .abnormalExit ? "Abnormal exit" : rawValue.capitalized }
+
         init?(specName: String) {
             guard let kind = Self.allSpec.first(where: { $0.specName == specName }) else { return nil }
             self = kind

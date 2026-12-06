@@ -218,7 +218,7 @@ struct CrashDetailView: View {
             }
             .padding(16)
         }
-        .bugeyeScreen(title: record.kind.rawValue.capitalized)
+        .bugeyeScreen(title: record.kind.detailTitle)
         .bugeyeToast($toast)
     }
 

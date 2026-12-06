@@ -110,7 +110,7 @@ final class HangWatcher {
         if let footprint { details["memory-mb"] = String(format: "%.0f", Double(footprint) / 1_048_576) }
         return CrashEntry(
             kind: .hang,
-            type: culprit?.symbol.map { "Freeze in \($0)" } ?? "Freeze (main thread in system code)",
+            type: culprit?.readableName.map { "Freeze in \($0)" } ?? "Freeze (main thread in system code)",
             message: "Main thread unresponsive for \(milliseconds) ms",
             stackTrace: stack.isEmpty ? nil : stack.map(\.line).joined(separator: "\n"),
             threadName: "main",

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Shared data spec v1 in `spec/`: JSON Schemas, valid and invalid fixtures, redaction test vectors, HAR 1.2 mapping and a validator script.
 - Android: modular build with `:bugeye-api`, `:bugeye`, `:bugeye-okhttp` and a sample app.
+- iOS: requires iOS 16 or later.
 - iOS: Swift package at the repository root, so Bugeye installs by URL and version tag.
 - iOS: Bugeye refuses to start in App Store builds unless the config sets `allowsAppStoreBuilds`.
 - iOS: works in apps that do not use scenes.

@@ -64,6 +64,8 @@ before `loadUrl` and `webView.setLocalStorageTracked(json, key)`.
 
 ## iOS setup
 
+Requires iOS 16 or later.
+
 Add the Swift package. Bugeye switches itself off in App Store builds, so it is safe to ship linked.
 
 ```swift

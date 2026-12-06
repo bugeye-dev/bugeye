@@ -28,6 +28,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		167F28B92D2FB000249DA383 /* Bugeye */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Bugeye; path = ../..; sourceTree = SOURCE_ROOT; };
 		1EE20BB02360683641825661 /* ExampleUITestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExampleUITestCase.swift; sourceTree = "<group>"; };
 		3A072AA1686B47F7D171CC78 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3DFB9058AEB485BEB744FD76 /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebScreen.swift; sourceTree = "<group>"; };
@@ -35,7 +36,6 @@
 		63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BugeyeExampleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B898373B9F566AA537A3865 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreV2Tests.swift; sourceTree = "<group>"; };
-		A6A5B7D65C71AFC73ADF2140 /* Bugeye */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Bugeye; path = ../..; sourceTree = SOURCE_ROOT; };
 		B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugeyeExampleApp.swift; sourceTree = "<group>"; };
 		D085A6B84143C336ABFE003A /* BugeyeExample.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BugeyeExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -74,7 +74,7 @@
 		6274CBAF1425243B6023E28B /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				A6A5B7D65C71AFC73ADF2140 /* Bugeye */,
+				167F28B92D2FB000249DA383 /* Bugeye */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -338,7 +338,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -395,7 +395,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

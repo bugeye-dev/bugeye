@@ -5,7 +5,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 
 private const val EXIT_FADE = 90
@@ -25,4 +27,11 @@ internal fun routeTransition(forward: Boolean, reduced: Boolean): ContentTransfo
         } + enterFade
         ) togetherWith
         (slideOutHorizontally(tween(BugeyeMotion.BASE, easing = BugeyeMotion.ease)) { -sign * it / 10 } + exitFade)
+}
+
+/** A short vertical roll for a value that changes in place; only a fade when motion is reduced. */
+internal fun statusRoll(reduced: Boolean): ContentTransform {
+    if (reduced) return fadeIn(BugeyeMotion.fadeIn()) togetherWith fadeOut(BugeyeMotion.fadeOut())
+    return (slideInVertically(BugeyeMotion.spatial()) { it / 3 } + fadeIn(BugeyeMotion.fadeIn())) togetherWith
+        (slideOutVertically(BugeyeMotion.spatial()) { -it / 3 } + fadeOut(BugeyeMotion.fadeOut()))
 }

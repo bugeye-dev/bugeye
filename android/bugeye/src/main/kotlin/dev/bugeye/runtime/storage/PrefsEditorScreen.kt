@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.storage.PrefsSource
 import dev.bugeye.runtime.theme.BugeyeConfirmDialog
 import dev.bugeye.runtime.theme.BugeyeTheme
@@ -68,7 +69,7 @@ private fun PrefsEditorContent(source: PrefsSource) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 CaptionText(
-                    text = "${state.filtered.size} of ${state.entries.size} entries · live",
+                    text = "${state.filtered.size} of ${counted(state.entries.size, "entry", "entries")} · live",
                     color = DsOnSurfaceMuted,
                 )
             }
@@ -140,7 +141,11 @@ private fun PrefsEditorContent(source: PrefsSource) {
     if (state.confirmingClearAll) {
         BugeyeConfirmDialog(
             title = "Clear all stored values?",
-            message = "Deletes all ${state.entries.size} entries, including any tokens or session data. There is no undo.",
+            message = "Deletes all ${counted(
+                state.entries.size,
+                "entry",
+                "entries",
+            )}, including any tokens or session data. There is no undo.",
             confirmLabel = "Clear all",
             onConfirm = { dispatch(PrefsEditorIntent.ConfirmClearAll) },
             onDismiss = { dispatch(PrefsEditorIntent.CancelClearAll) },

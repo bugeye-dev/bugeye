@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BodyText
@@ -138,7 +139,7 @@ private fun LaunchStatCard(metric: LaunchMetric, records: List<LaunchSample>) {
                 history.forEachIndexed { index, record ->
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         CaptionText(
-                            text = "${index + 1} launch${if (index == 0) "" else "es"} ago",
+                            text = "${counted(index + 1, "launch", "launches")} ago",
                             color = BmOnSurfaceMuted,
                             modifier = Modifier.weight(1f),
                         )

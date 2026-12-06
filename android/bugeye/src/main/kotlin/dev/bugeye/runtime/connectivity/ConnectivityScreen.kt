@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.KeyValueRow
@@ -259,7 +260,7 @@ private fun SummaryCard(state: ProbeState) {
             SubtitleText(text = "Summary", color = BugeyeTheme.textPrimary)
             VGap.H8()
             CaptionText(
-                text = "Resolved ${state.resolvedIps.size} address${if (state.resolvedIps.size == 1) "" else "es"}",
+                text = "Resolved ${counted(state.resolvedIps.size, "address", "addresses")}",
                 color = BugeyeTheme.textSecondary,
             )
             VGap.H8()

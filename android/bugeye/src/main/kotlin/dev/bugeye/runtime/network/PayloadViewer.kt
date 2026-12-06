@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.CaptionText
@@ -38,7 +39,7 @@ internal fun PayloadViewer(
 
             is BodyCapture.TooLarge ->
                 CaptionText(
-                    text = "Not captured — ${body.byteCount} bytes exceeds the 1 MB buffer limit. " +
+                    text = "Not captured — ${counted(body.byteCount, "byte")} exceeds the 1 MB buffer limit. " +
                         "Large uploads are streamed straight through.",
                     color = WarningColor,
                 )
@@ -51,7 +52,7 @@ internal fun PayloadViewer(
 
             is BodyCapture.Binary -> {
                 val encoded = body.reason?.let { " ($it)" }.orEmpty()
-                CaptionText(text = "Binary, ${body.byteCount} bytes$encoded", color = OnSurfaceMutedColor)
+                CaptionText(text = "Binary, ${counted(body.byteCount, "byte")}$encoded", color = OnSurfaceMutedColor)
                 val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
                 if (bytes != null &&
                     shareBinary != null
@@ -73,13 +74,13 @@ internal fun PayloadViewer(
     when (body) {
         is BodyCapture.Truncated ->
             CaptionText(
-                text = "Showing the first ${raw.length} characters of ${body.byteCount} bytes.",
+                text = "Showing the first ${counted(raw.length, "character")} of ${counted(body.byteCount, "byte")}.",
                 color = WarningColor,
             )
 
         is BodyCapture.Incomplete ->
             CaptionText(
-                text = "Closed before the end — ${body.byteCount} bytes were read.",
+                text = "Closed before the end — ${counted(body.byteCount, "byte")} read.",
                 color = WarningColor,
             )
 

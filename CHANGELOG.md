@@ -87,6 +87,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: a web visit the trail opens itself no longer uses its URL as a title, so a token in the URL stays out of saved and exported data.
 - Android: a web view records again after its visit was cleared or pushed out by newer visits.
 - Android: the web trail counts page loads instead of callbacks, and shows a commit after its page finished in the order it happened.
+- Android: counts read "1 page load", "1 call" and "1 address" instead of "1 page loads".
 - Android: `WebViewTracker.trackLoad` takes the web view to bind the visit to it, and visits match on normalised URLs otherwise.
 - Android: event values nested deeper than 4 levels are stored with plain slashes, as on iOS.
 - Android: Java calls the web view storage helpers on `WebViewStorage` instead of `WebViewTrackerKt`.

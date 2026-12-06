@@ -30,6 +30,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.events.LOG_PAGE_SIZE
 import dev.bugeye.runtime.events.LogAccent
 import dev.bugeye.runtime.events.LogActionButton
@@ -89,14 +90,15 @@ internal fun CrashesList(onSelect: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CaptionText(
-                text = "${filtered.size} of ${records.size} entries · persisted",
+                text = "${filtered.size} of ${counted(records.size, "entry", "entries")} · persisted",
                 color = LogOnSurfaceMuted,
                 modifier = Modifier.weight(1f),
             )
             WipeDataButton(
                 dialogTitle = "Clear crashes?",
-                dialogText = "Discards all ${records.size} entries and deletes the file they are " +
-                    "persisted in. This is the one log that survives restarts.",
+                dialogText =
+                    "Discards all ${counted(records.size, "entry", "entries")} and deletes the file they are " +
+                        "persisted in. This is the one log that survives restarts.",
                 onConfirm = {
                     store.clear()
                     visibleCount = LOG_PAGE_SIZE

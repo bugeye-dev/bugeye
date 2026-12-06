@@ -3,6 +3,7 @@ package dev.bugeye.runtime.storage
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.storage.PrefsSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -35,7 +36,7 @@ internal data class PrefEntry(val key: String, val type: PrefType, val value: An
 
     val text: String = when (value) {
         is Set<*> -> value.joinToString("\n")
-        is ByteArray -> "${value.size} bytes"
+        is ByteArray -> counted(value.size, "byte")
         else -> value.toString()
     }
 }

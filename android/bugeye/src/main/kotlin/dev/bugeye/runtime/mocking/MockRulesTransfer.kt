@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.mocking
 
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.SpecFile
 import java.io.IOException
@@ -34,7 +35,7 @@ internal data class MockImportSummary(
     val skipped: Int get() = skips.size
 
     val message: String
-        get() = (if (added == 1) "Imported 1 rule" else "Imported $added rules") +
+        get() = "Imported ${counted(added, "rule")}" +
             if (skipped > 0) ", skipped $skipped invalid" else ""
 
     val needsDialog: Boolean get() = skipped > 0 || renumbered > 0 || added > 1

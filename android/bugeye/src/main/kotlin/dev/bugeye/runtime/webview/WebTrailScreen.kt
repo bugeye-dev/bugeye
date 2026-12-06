@@ -33,6 +33,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.network.highlightJson
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
@@ -89,13 +90,13 @@ internal fun WebTrailScreen(onSelect: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CaptionText(
-                text = "${filtered.size} of ${sessions.size} visits · last 20 · persisted",
+                text = "${filtered.size} of ${counted(sessions.size, "visit")} · last 20 · persisted",
                 color = WebOnSurfaceMuted,
                 modifier = Modifier.weight(1f),
             )
             WipeDataButton(
                 dialogTitle = "Clear WebView trail?",
-                dialogText = "Discards all ${sessions.size} sessions and deletes the file they are " +
+                dialogText = "Discards all ${counted(sessions.size, "session")} and deletes the file they are " +
                     "persisted in.",
                 onConfirm = { store.clear() },
             )
@@ -152,8 +153,8 @@ private fun WebSessionRow(session: WebSession, onClick: () -> Unit) {
         VGap.H4()
         CaptionText(
             text = "${webTimeFormat.format(Date(session.timestampMillis))}  ·  " +
-                "${session.localStorage.size} storage writes  ·  " +
-                "${session.pageLoads} page loads",
+                "${counted(session.localStorage.size, "storage write")}  ·  " +
+                counted(session.pageLoads, "page load"),
             color = WebOnSurfaceMuted,
         )
     }
@@ -256,7 +257,7 @@ internal fun WebVisitDetailScreen(sessionId: String) {
             }
         }
 
-        WebSection("Navigation trail (${session.pageLoads} page loads)") {
+        WebSection("Navigation trail (${counted(session.pageLoads, "page load")})") {
             if (session.navigations.isEmpty()) {
                 CaptionText(text = "The page never reported a navigation.", color = WebOnSurfaceMuted)
             } else {

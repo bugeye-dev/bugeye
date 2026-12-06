@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
@@ -93,7 +94,7 @@ private fun RepeatGroupCard(group: RepeatCallGroup, onSelect: (Long) -> Unit) {
                     }
                     VGap.H4()
                     CaptionText(
-                        text = "${group.calls.size} calls" + if (group.isBurst) "  ·  BURST" else "",
+                        text = counted(group.calls.size, "call") + if (group.isBurst) "  ·  BURST" else "",
                         color = if (group.isBurst) DcWarning else DcOnSurfaceMuted,
                     )
                 }

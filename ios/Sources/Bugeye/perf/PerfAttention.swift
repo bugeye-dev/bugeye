@@ -33,6 +33,12 @@ final class PerfAttention: ObservableObject {
         records.filter { $0.timestamp > seenAt && isSerious($0) }.count
     }
 
+    /// A freeze with a readable duration under the badge threshold; one with no duration counts as serious.
+    static func isShortFreeze(_ record: CrashEntry) -> Bool {
+        guard record.kind == .hang else { return false }
+        return !isSerious(record)
+    }
+
     private static func isSerious(_ record: CrashEntry) -> Bool {
         switch record.kind {
         case .abnormalExit: return true

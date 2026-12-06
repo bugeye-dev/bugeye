@@ -73,7 +73,7 @@ struct RootView: View {
                     }
                     card(
                         Card(
-                            id: "launch", title: "Launch timing", icon: "speedometer",
+                            id: "launch", title: "Launch stats", icon: "speedometer",
                             subtitle: "Cold start, hot start and time to fully drawn"),
                         destination: LaunchStatsView()
                     ) {

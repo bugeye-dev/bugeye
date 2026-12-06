@@ -27,8 +27,8 @@ struct LaunchStatsView: View {
             }
             .padding(16)
         }
-        .bugeyeScreen(title: "Benchmarking")
-        .alert("Clear benchmark history?", isPresented: $confirmingClear) {
+        .bugeyeScreen(title: "Launch stats")
+        .alert("Clear launch stats?", isPresented: $confirmingClear) {
             Button("Clear", role: .destructive) { store.clear() }
             Button("Cancel", role: .cancel) {}
         } message: {

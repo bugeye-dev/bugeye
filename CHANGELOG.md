@@ -48,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the preferences screen reads all of the app's SharedPreferences files. Values stay hidden until revealed.
 - Android: a mock outcome always carries the id and name of its rule; the rule book no longer fills them in afterwards.
 - Android: the hub and screen call it "WebView history" instead of "WebView trail", and share text says "launch stats", as on iOS.
+- iOS: the launch stats screen was called "Benchmarking" and its hub card "Launch timing". Both now say "Launch stats", as on Android.
 
 ### Fixed
 

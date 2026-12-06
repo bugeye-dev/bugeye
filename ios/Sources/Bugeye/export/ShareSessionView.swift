@@ -36,7 +36,7 @@ struct ShareSessionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(
-                        "Bundles network calls, events, crashes, web history, launch timing, flags and mock rules into one .bugeye file."
+                        "Bundles network calls, events, crashes, WebView history, launch stats, flags and mock rules into one .bugeye file."
                     )
                     .font(.footnote)
                     .foregroundColor(BugeyeTheme.textSecondary)

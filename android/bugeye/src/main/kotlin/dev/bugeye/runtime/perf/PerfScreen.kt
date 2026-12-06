@@ -83,6 +83,12 @@ internal fun PerfScreen(onSelect: (String) -> Unit) {
     }
 
     val records by hub.crashLog.records.collectAsState()
+    PerfContent(monitor, records, onSelect)
+}
+
+/** Stateless apart from the monitor it reads, so a test can feed it readings and records. */
+@Composable
+internal fun PerfContent(monitor: PerfMonitor, records: List<CrashRecord>, onSelect: (String) -> Unit) {
     val allFreezes = remember(records) { records.filter { it.kind == CrashKind.HANG } }
     val freezes = remember(allFreezes) { allFreezes.filterNot { FreezeRecords.isShort(it) } }
     val shortFreezes = remember(allFreezes) { allFreezes.filter { FreezeRecords.isShort(it) } }

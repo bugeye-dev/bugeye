@@ -67,7 +67,6 @@ internal fun ConnectivityScreen() {
 
     var target by rememberSaveable { mutableStateOf(hosts.firstOrNull().orEmpty()) }
     var attemptChoice by rememberSaveable { mutableStateOf(1) }
-    val host = ProbeTarget.hostFrom(target)
 
     val owner = LocalContext.current as? LifecycleOwner
     DisposableEffect(owner) {
@@ -92,9 +91,38 @@ internal fun ConnectivityScreen() {
         }
     }
 
-    val finished = state.attempts.isNotEmpty() && !state.running
     val environment = remember(network) { listOf(deviceLine()) + network.reportLines() }
 
+    ConnectivityContent(
+        state = state,
+        network = network,
+        hosts = hosts,
+        target = target,
+        onTargetChange = { target = it },
+        attemptChoice = attemptChoice,
+        onAttemptChoice = { attemptChoice = it },
+        environment = environment,
+        onRun = { host -> runner.start(host, ATTEMPT_CHOICES[attemptChoice]) },
+        onCancel = runner::cancel,
+    )
+}
+
+/** Stateless, so a test can draw any state of the screen. */
+@Composable
+internal fun ConnectivityContent(
+    state: ProbeState,
+    network: NetworkSnapshot,
+    hosts: List<String>,
+    target: String,
+    onTargetChange: (String) -> Unit,
+    attemptChoice: Int,
+    onAttemptChoice: (Int) -> Unit,
+    environment: List<String>,
+    onRun: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val host = ProbeTarget.hostFrom(target)
+    val finished = state.attempts.isNotEmpty() && !state.running
     // Results belong to the host that was run; once the field moves on they are dimmed, not trusted.
     val stale = state.attempts.isNotEmpty() && !state.running && state.host != host
 
@@ -111,7 +139,7 @@ internal fun ConnectivityScreen() {
                 VGap.H16()
                 NetworkCard(network)
                 VGap.H16()
-                TargetField(target, hosts, enabled = !state.running) { target = it }
+                TargetField(target, hosts, enabled = !state.running, onChange = onTargetChange)
                 val typed = target.trim()
                 if (host == null || host != typed) {
                     CaptionText(
@@ -124,7 +152,7 @@ internal fun ConnectivityScreen() {
                     tabs = ATTEMPT_CHOICES.map { "$it per test" },
                     selectedIndex = attemptChoice,
                     horizontalPadding = 0.dp,
-                    onSelect = { if (!state.running) attemptChoice = it },
+                    onSelect = { if (!state.running) onAttemptChoice(it) },
                 )
                 if (stale) {
                     CaptionText(
@@ -174,8 +202,8 @@ internal fun ConnectivityScreen() {
                 running = state.running,
                 canRun = host != null,
                 canShare = finished,
-                onRun = { host?.let { runner.start(it, ATTEMPT_CHOICES[attemptChoice]) } },
-                onCancel = runner::cancel,
+                onRun = { host?.let(onRun) },
+                onCancel = onCancel,
                 reportText = { ProbeReport.text(state, environment) },
             )
         }

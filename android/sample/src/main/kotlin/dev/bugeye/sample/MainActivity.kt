@@ -54,9 +54,9 @@ class MainActivity : ComponentActivity() {
         Bugeye.leaveBreadcrumb("fetch $url")
         thread {
             runCatching {
-                client.newCall(Request.Builder().url(url).build()).execute().use { it.code }
-            }.onSuccess { code ->
-                runOnUiThread { lastResult = "$url answered $code" }
+                client.newCall(Request.Builder().url(url).build()).execute().use { it.code to it.body.bytes().size }
+            }.onSuccess { (code, size) ->
+                runOnUiThread { lastResult = "${url.substringAfter("httpbin.org")} answered $code, $size bytes" }
             }.onFailure { error ->
                 Bugeye.logError(error, ErrorOutcome.SUPPRESSED)
                 runOnUiThread { lastResult = "Failed: ${error.message}" }
@@ -81,6 +81,11 @@ private fun SampleScreen(lastResult: String, onFetch: (String) -> Unit) {
 
         Section("Network") {
             SampleButton("Fire request") { onFetch("https://httpbin.org/get") }
+            SampleButton("Error: 500") { onFetch("https://httpbin.org/status/500") }
+            SampleButton("Redirect twice") { onFetch("https://httpbin.org/redirect/2") }
+            SampleButton("Image (binary body)") { onFetch("https://httpbin.org/image/png") }
+            // Over the 1 MiB capture limit, so the body shows as too large.
+            SampleButton("Large body (2 MB)") { onFetch("https://httpbin.org/drip?numbytes=2000000&duration=1") }
             Text(lastResult, style = MaterialTheme.typography.bodySmall)
         }
 

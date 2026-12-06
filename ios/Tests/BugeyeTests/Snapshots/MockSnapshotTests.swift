@@ -10,12 +10,12 @@ final class MockSnapshotTests: SnapshotTestCase {
     }
 
     func testRulesEmpty() {
-        assertScreen(MockListView().bugeyeScreen(title: "Mock rules"), named: "rulesEmpty")
+        assertScreen(MockListView(), named: "rulesEmpty")
     }
 
     func testRulesList() {
         MockBook.shared.append(SnapshotFixtures.rules())
-        assertScreen(MockListView().bugeyeScreen(title: "Mock rules"), named: "rulesList")
+        assertScreen(MockListView(), named: "rulesList")
     }
 
     func testEditorNewRule() {

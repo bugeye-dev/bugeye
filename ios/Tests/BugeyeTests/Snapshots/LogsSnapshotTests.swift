@@ -16,7 +16,7 @@ final class LogsSnapshotTests: SnapshotTestCase {
     func testCrashes() {
         SnapshotFixtures.crashes().forEach { CrashLog.shared.record($0) }
         settle()
-        assertScreen(CrashListView().bugeyeScreen(title: "Logs"), named: "crashes")
+        assertScreen(CrashListView().bugeyeScreen(title: "Activity"), named: "crashes")
     }
 
     func testCrashDetail() {

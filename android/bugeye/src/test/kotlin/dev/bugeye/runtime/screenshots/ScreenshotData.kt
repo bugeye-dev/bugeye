@@ -1,12 +1,20 @@
 package dev.bugeye.runtime.screenshots
 
+import dev.bugeye.events.EventDelivery
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.crashes.CrashKind
+import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.events.EventEntry
+import dev.bugeye.runtime.events.EventValues
 import dev.bugeye.runtime.mocking.MockCondition
 import dev.bugeye.runtime.mocking.MockHeader
 import dev.bugeye.runtime.mocking.MockMatchType
 import dev.bugeye.runtime.mocking.MockRule
+import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.runtime.startup.LaunchSample
+import dev.bugeye.runtime.webview.WebVisit
 
 /** Fake data for the screenshots. Times are fixed so the images never change from one run to the next. */
 internal object ScreenshotData {
@@ -159,4 +167,103 @@ internal object ScreenshotData {
     )
 
     fun ruleId() = RULE_ID
+
+    private fun props(vararg pairs: Pair<String, Any?>) = EventValues.properties(mapOf(*pairs))
+
+    fun events(): List<EventEntry> = listOf(
+        EventEntry(
+            name = "screen_view", properties = props("screen" to "home", "tab" to "for_you"),
+            category = "navigation", id = 1, timestampMillis = BASE - 300_000,
+        ),
+        EventEntry(
+            name = "add_to_cart", properties = props("product_id" to "p-101", "qty" to 2, "price" to 1299.0),
+            category = "commerce", id = 2, timestampMillis = BASE - 120_000,
+            deliveries = listOf(EventEntry.Delivery("analytics", EventDelivery.Status.SENT)),
+        ),
+        EventEntry(
+            name = "purchase",
+            properties = props("order_id" to "o-9921", "total" to 2598, "email" to "ann@example.test"),
+            category = "commerce", id = 3, timestampMillis = BASE - 30_000,
+            deliveries = listOf(
+                EventEntry.Delivery(
+                    "analytics", EventDelivery.Status.SENT_WITH_CHANGES, sentName = "purchase_v2",
+                    sentProperties = props("order_id" to "o-9921", "total" to 2598), droppedKeys = listOf("email"),
+                ),
+            ),
+        ),
+    )
+
+    fun globalProperties() = props("app_version" to "4.2.0", "plan" to "plus")
+
+    fun crashes(): List<CrashRecord> = listOf(
+        CrashRecord(
+            kind = CrashKind.UNCAUGHT, type = "java.lang.IllegalStateException",
+            message = "Cart was cleared while checking out",
+            stackTrace = "java.lang.IllegalStateException: Cart was cleared while checking out\n" +
+                "\tat com.shopfront.cart.CartRepository.total(CartRepository.kt:84)\n" +
+                "\tat com.shopfront.checkout.CheckoutViewModel.pay(CheckoutViewModel.kt:57)\n" +
+                "\tat com.shopfront.checkout.CheckoutScreenKt.CheckoutScreen\$lambda\$3(CheckoutScreen.kt:41)",
+            threadName = "main", id = "00000001-0000-4000-8000-000000000001", timestampMillis = BASE - 3_600_000,
+        ),
+        CrashRecord(
+            kind = CrashKind.HANDLED_ERROR, type = "java.io.IOException", message = "Unable to resolve host",
+            stackTrace = "java.io.IOException: Unable to resolve host\n\tat okhttp3.internal.connection.RealCall.execute(RealCall.kt:154)",
+            threadName = "OkHttp Dispatcher", id = "00000002-0000-4000-8000-000000000002",
+            timestampMillis = BASE - 1_800_000,
+        ),
+        CrashRecord(
+            kind = CrashKind.BREADCRUMB, type = "navigation", message = "opened checkout", stackTrace = null,
+            threadName = null, id = "00000003-0000-4000-8000-000000000003", timestampMillis = BASE - 1_790_000,
+        ),
+        CrashRecord(
+            kind = CrashKind.ABNORMAL_EXIT, type = "Low memory kill", message = "Killed by the system while in the foreground",
+            stackTrace = null, threadName = null, id = "00000004-0000-4000-8000-000000000004",
+            timestampMillis = BASE - 900_000,
+        ),
+    )
+
+    /** Two freezes that raise the badge and two short ones that fold away. */
+    fun freezes(): List<CrashRecord> = listOf(
+        freeze(1, 2_400, BASE - 600_000, "com.shopfront.feed.FeedAdapter.bind(FeedAdapter.kt:112)"),
+        freeze(2, 1_150, BASE - 420_000, "com.shopfront.image.Decoder.decode(Decoder.kt:48)"),
+        freeze(3, 310, BASE - 240_000, "com.shopfront.prefs.Store.read(Store.kt:21)"),
+        freeze(4, 280, BASE - 60_000, "com.shopfront.prefs.Store.read(Store.kt:21)"),
+    )
+
+    private fun freeze(n: Int, ms: Long, at: Long, frame: String) = CrashRecord(
+        kind = CrashKind.HANG, type = "Main thread blocked", message = "Blocked for $ms ms", stackTrace = "at $frame",
+        threadName = "main", details = mapOf("duration-ms" to ms.toString()),
+        id = "0000000$n-0000-4000-8000-00000000010$n", timestampMillis = at,
+    )
+
+    fun webVisits(): List<WebVisit> = listOf(
+        WebVisit(
+            title = "Help centre", requestedUrl = "https://help.shopfront.example/returns",
+            loadedUrl = "https://help.shopfront.example/returns", id = 1, timestampMillis = BASE - 900_000,
+        ),
+        WebVisit(
+            title = "Checkout", requestedUrl = "https://pay.shopfront.example/session?token=t-77",
+            loadedUrl = "https://pay.shopfront.example/session/confirm", authToken = "tok-3f9a",
+            localStorage = listOf(
+                WebVisit.LocalStorageEntry("cart_id", "c-7", BASE - 120_000),
+                WebVisit.LocalStorageEntry("locale", "en-IN", BASE - 119_000),
+            ),
+            id = 2, timestampMillis = BASE - 120_000,
+        ),
+        WebVisit(
+            title = "", requestedUrl = "https://shopfront.example/offers",
+            loadedUrl = "https://shopfront.example/offers/winter", id = 3, timestampMillis = BASE - 20_000,
+        ),
+    )
+
+    /** Samples for each metric, newest last, so [LaunchStats.add] puts the newest first. */
+    fun launches(count: Int): List<LaunchSample> = (0 until count).flatMap { i ->
+        val at = BASE - (count - i) * 3_600_000L
+        listOf(
+            LaunchSample(LaunchMetric.COLD_START, 820L + (i * 37L) % 240, at),
+            LaunchSample(LaunchMetric.WARM_START, 410L + (i * 23L) % 120, at + 1),
+            LaunchSample(LaunchMetric.HOT_START, 150L + (i * 11L) % 60, at + 2),
+            LaunchSample(LaunchMetric.PRIMARY_CONTENT, 1_350L + (i * 53L) % 400, at + 3),
+        )
+    }
 }

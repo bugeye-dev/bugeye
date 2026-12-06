@@ -18,6 +18,8 @@ public class BugeyeConfig private constructor(
     public val openOnShake: Boolean,
     /** Draggable floating bubble that opens the tools. Long-press hides it until restart. */
     public val showBubble: Boolean,
+    /** Hosts the connectivity probe offers. Empty means the screen asks for a host. */
+    public val probeHosts: List<String>,
 ) {
 
     /** Collects the settings for a [BugeyeConfig]. Every setting is optional. */
@@ -29,6 +31,7 @@ public class BugeyeConfig private constructor(
         private var addAppShortcut: Boolean = true
         private var openOnShake: Boolean = true
         private var showBubble: Boolean = true
+        private var probeHosts: List<String> = emptyList()
 
         /** Sets [BugeyeConfig.accent]; pass null for the default teal. */
         public fun accent(@ColorInt accent: Int?): Builder = apply { this.accent = accent }
@@ -51,6 +54,9 @@ public class BugeyeConfig private constructor(
         /** Sets [BugeyeConfig.showBubble]. */
         public fun showBubble(enabled: Boolean): Builder = apply { showBubble = enabled }
 
+        /** Sets [BugeyeConfig.probeHosts]. */
+        public fun probeHosts(hosts: List<String>): Builder = apply { probeHosts = hosts.toList() }
+
         /** The settings collected so far, as an immutable [BugeyeConfig]. */
         public fun build(): BugeyeConfig = BugeyeConfig(
             accent = accent,
@@ -60,6 +66,7 @@ public class BugeyeConfig private constructor(
             addAppShortcut = addAppShortcut,
             openOnShake = openOnShake,
             showBubble = showBubble,
+            probeHosts = probeHosts,
         )
     }
 
@@ -72,7 +79,8 @@ public class BugeyeConfig private constructor(
             showNotification == other.showNotification &&
             addAppShortcut == other.addAppShortcut &&
             openOnShake == other.openOnShake &&
-            showBubble == other.showBubble
+            showBubble == other.showBubble &&
+            probeHosts == other.probeHosts
     }
 
     override fun hashCode(): Int {
@@ -83,10 +91,12 @@ public class BugeyeConfig private constructor(
         result = 31 * result + addAppShortcut.hashCode()
         result = 31 * result + openOnShake.hashCode()
         result = 31 * result + showBubble.hashCode()
+        result = 31 * result + probeHosts.hashCode()
         return result
     }
 
     override fun toString(): String = "BugeyeConfig(accent=$accent, badgeText=$badgeText, " +
         "captureUncaughtExceptions=$captureUncaughtExceptions, showNotification=$showNotification, " +
-        "addAppShortcut=$addAppShortcut, openOnShake=$openOnShake, showBubble=$showBubble)"
+        "addAppShortcut=$addAppShortcut, openOnShake=$openOnShake, showBubble=$showBubble, " +
+        "probeHosts=$probeHosts)"
 }

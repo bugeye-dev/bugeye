@@ -50,6 +50,14 @@ cd android
 
 Commit the changed images with the UI change, and look at them first. A failed verify writes `*_compare.png` next to a diff under `android/bugeye/build/outputs/roborazzi`. Baselines are recorded on macOS and checked on Linux in CI, so the comparison allows faint anti-aliasing noise but not layout or colour changes. Test files extend `ScreenshotTest`.
 
+**iOS screenshots** render the SwiftUI screens in the iOS tests with [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing), at a fixed 390×844 size, dark, in UTC and the fallback accent, so they do not depend on the simulator model. Images are in `ios/Tests/BugeyeTests/Snapshots/__Snapshots__`. Plain `xcodebuild test` verifies them. After an intended UI change, record again, which reports each test as failed once because it wrote a new image, then run the tests normally:
+
+```
+TEST_RUNNER_SNAPSHOT_RECORD=1 xcodebuild test -scheme Bugeye -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+Commit the changed images with the UI change, and look at them first. Test files extend `SnapshotTestCase`. Images are compared at 98% perceptual precision, so faint anti-aliasing differences between Xcode or runtime versions pass, but a changed word, colour or layout fails.
+
 **Spec:**
 
 ```

@@ -7,6 +7,9 @@ let package = Package(
     products: [
         .library(name: "Bugeye", targets: ["Bugeye"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", exact: "1.19.7")
+    ],
     targets: [
         .target(
             name: "Bugeye",
@@ -14,6 +17,14 @@ let package = Package(
             resources: [.copy("Fonts")],
             linkerSettings: [.linkedLibrary("c++")]
         ),
-        .testTarget(name: "BugeyeTests", dependencies: ["Bugeye"], path: "ios/Tests/BugeyeTests")
+        .testTarget(
+            name: "BugeyeTests",
+            dependencies: [
+                "Bugeye",
+                .product(name: "SnapshotTesting", package: "swift-snapshot-testing")
+            ],
+            path: "ios/Tests/BugeyeTests",
+            exclude: ["Snapshots/__Snapshots__"]
+        )
     ]
 )

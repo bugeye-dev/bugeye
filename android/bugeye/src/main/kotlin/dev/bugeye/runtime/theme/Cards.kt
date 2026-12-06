@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -43,6 +44,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private val CardShape = RoundedCornerShape(BugeyeRadius.md)
+
+/** Direction 3's depth: a soft two-layer shadow in light, and a 1 dp border in dark, which has no shadows. */
+@Composable
+internal fun Modifier.floating(shape: androidx.compose.ui.graphics.Shape = CardShape): Modifier {
+    val colors = BugeyeTheme.colors
+    if (colors.night) return this.border(1.dp, colors.border, shape)
+    return this
+        .shadow(
+            1.dp,
+            shape,
+            clip = false,
+            ambientColor = colors.shadowInk.copy(alpha = 0.5f),
+            spotColor = colors.shadowInk.copy(alpha = 0.5f),
+        )
+        .shadow(
+            6.dp,
+            shape,
+            clip = false,
+            ambientColor = colors.shadowInk.copy(alpha = 0.35f),
+            spotColor = colors.shadowInk.copy(alpha = 0.35f),
+        )
+}
 
 /** Flat surface, 16 dp radius, 1 dp border. Tappable when [onClick] is set. */
 @Composable
@@ -56,10 +79,10 @@ internal fun Card(
     val colors = BugeyeTheme.colors
     Column(
         modifier = modifier
+            .floating()
             .clip(CardShape)
             .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
             .then(if (brush != null) Modifier.background(brush) else Modifier.background(colors.surface))
-            .border(1.dp, colors.border, CardShape)
             .padding(padding),
         content = content,
     )
@@ -137,9 +160,9 @@ internal fun ListCard(modifier: Modifier = Modifier, content: @Composable Column
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .floating()
             .clip(CardShape)
-            .background(colors.surface)
-            .border(1.dp, colors.border, CardShape),
+            .background(colors.surface),
         content = content,
     )
 }
@@ -238,9 +261,9 @@ internal fun StatsStrip(cells: List<StatCell>, modifier: Modifier = Modifier, on
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (onSubtle) Modifier else Modifier.floating(shape))
             .clip(shape)
-            .background(if (onSubtle) colors.subtle else colors.surface)
-            .then(if (onSubtle) Modifier else Modifier.border(1.dp, colors.border, shape)),
+            .background(if (onSubtle) colors.subtle else colors.surface),
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             cells.forEachIndexed { i, cell ->
@@ -323,9 +346,9 @@ internal fun InfoCard(modifier: Modifier = Modifier, content: @Composable Column
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .floating()
             .clip(CardShape)
             .background(colors.surface)
-            .border(1.dp, colors.border, CardShape)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         content = content,
     )

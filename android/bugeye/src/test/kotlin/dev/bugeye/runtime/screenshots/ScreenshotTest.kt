@@ -31,7 +31,7 @@ import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.ScreenTitleBar
+import dev.bugeye.runtime.theme.Screen
 import java.util.Locale
 import java.util.TimeZone
 import org.junit.After
@@ -100,9 +100,8 @@ internal abstract class ScreenshotTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.colors.canvas) {
                     // The hub pads for the status bar; Robolectric reports none.
-                    Column(modifier = Modifier.fillMaxSize().padding(top = STATUS_BAR)) {
-                        if (title != null) ScreenTitleBar(title = title, onBack = {})
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) { content() }
+                    Box(modifier = Modifier.fillMaxSize().padding(top = STATUS_BAR)) {
+                        if (title != null) Screen(title = title, onBack = {}) { content() } else content()
                     }
                 }
             }
@@ -120,11 +119,15 @@ internal abstract class ScreenshotTest {
         }
     }
 
-    /** Saves or checks `<name>_dark[_font<scale>].png`. Bugeye has one dark theme, so the name says so. */
+    /** Switches to the derived dark set; call before [show]. */
+    protected fun useDark() = BugeyeTheme.setNight(true)
+
+    /** Saves or checks `<name>[_dark][_font<scale>].png`; light is the default. */
     protected fun capture(name: String, fontScale: Float = 1f) {
         rule.waitForIdle()
         val scale = if (fontScale == 1f) "" else "_font$fontScale"
-        rule.onRoot().captureRoboImage("$BASELINES/${name}_dark$scale.png", options)
+        val theme = if (BugeyeTheme.colors.night) "_dark" else ""
+        rule.onRoot().captureRoboImage("$BASELINES/$name$theme$scale.png", options)
     }
 
     private companion object {

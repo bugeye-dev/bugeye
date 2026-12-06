@@ -51,24 +51,18 @@ import dev.bugeye.runtime.mocking.MockListScreen
 import dev.bugeye.runtime.network.ExchangeDetailScreen
 import dev.bugeye.runtime.network.TrafficListScreen
 import dev.bugeye.runtime.perf.PerfScreen
-import dev.bugeye.runtime.perf.rememberPerfBadge
 import dev.bugeye.runtime.startup.LaunchStatsScreen
 import dev.bugeye.runtime.storage.PrefsEditorScreen
-import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.BugeyeConfirmDialog
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HeadlineText
-import dev.bugeye.runtime.theme.PillTabRow
-import dev.bugeye.runtime.theme.ScreenTitleBar
-import dev.bugeye.runtime.theme.TitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.Screen
+import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.webview.WebTrailScreen
 import dev.bugeye.runtime.webview.WebVisitDetailScreen
 
 /** A local state machine, not a nav library, since this UI never leaves the activity. */
 @Composable
-internal fun HubScreen() {
+internal fun HubScreen(identity: AppIdentity? = null) {
     var route by rememberSaveable { mutableStateOf(ROUTE_HOME) }
     var selectedExchangeId by rememberSaveable { mutableStateOf(-1L) }
     var editingRuleId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -120,19 +114,26 @@ internal fun HubScreen() {
         )
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = SurfaceColor) {
-        // Insets are applied once here, and the Surface stays edge-to-edge so the bars stay dark.
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .imePadding(),
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (route != ROUTE_HOME) {
-                    ScreenTitleBar(title = titleFor(route, editingRuleId, crashDetailTitle), onBack = goBack)
-                }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    val context = LocalContext.current
+    val usage = remember { ToolUsage(context) }
+    // Ranked once as the panel opens: tiles never move while it is showing.
+    var tileIds by rememberSaveable { mutableStateOf(usage.rankOnOpen().map { it.id }) }
+    val tiles = tileIds.mapNotNull(Tool::byId)
+
+    Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.colors.canvas) {
+        // Insets are applied once here, and the Surface stays edge-to-edge so the bars match the canvas.
+        Box(modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+            if (route == ROUTE_HOME) {
+                HomeScreen(
+                    identity = identity ?: remember { AppIdentity.read(context) },
+                    tiles = tiles,
+                    onOpen = { tool ->
+                        usage.recordOpen(tool)
+                        route = routeOf(tool)
+                    },
+                )
+            } else {
+                Screen(title = titleFor(route, editingRuleId, crashDetailTitle), onBack = goBack) {
                     when (route) {
                         ROUTE_NETWORK -> TrafficListScreen(
                             onSelect = { id ->
@@ -216,19 +217,7 @@ internal fun HubScreen() {
 
                         ROUTE_SHARE -> ShareSessionScreen()
 
-                        else -> HomeContent(
-                            onOpenNetwork = { route = ROUTE_NETWORK },
-                            onOpenMocks = { route = ROUTE_MOCKS },
-                            onOpenActivity = { route = ROUTE_ACTIVITY },
-                            onOpenWebTrail = { route = ROUTE_WEB_TRAIL },
-                            onOpenLinks = { route = ROUTE_LINKS },
-                            onOpenLaunchStats = { route = ROUTE_LAUNCH_STATS },
-                            onOpenPerf = { route = ROUTE_PERF },
-                            onOpenFlags = { route = ROUTE_FLAGS },
-                            onOpenPrefs = { route = ROUTE_PREFS },
-                            onOpenConnectivity = { route = ROUTE_CONNECTIVITY },
-                            onOpenShare = { route = ROUTE_SHARE },
-                        )
+                        else -> Unit
                     }
                 }
             }
@@ -236,181 +225,18 @@ internal fun HubScreen() {
     }
 }
 
-@Composable
-private fun HomeContent(
-    onOpenNetwork: () -> Unit,
-    onOpenMocks: () -> Unit,
-    onOpenActivity: () -> Unit,
-    onOpenWebTrail: () -> Unit,
-    onOpenLinks: () -> Unit,
-    onOpenLaunchStats: () -> Unit,
-    onOpenPerf: () -> Unit,
-    onOpenFlags: () -> Unit,
-    onOpenPrefs: () -> Unit,
-    onOpenConnectivity: () -> Unit,
-    onOpenShare: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-    ) {
-        HeadlineText(text = "Bugeye", color = OnSurfaceColor)
-        VGap.H4()
-        BodyText(text = "Internal builds only", color = OnSurfaceMutedColor)
-        VGap.H24()
-
-        NotificationPermissionRow()
-
-        ToolEntry(
-            title = "Network",
-            subtitle = "Inspect API calls, mock and tweak responses",
-            status = null,
-            onClick = onOpenNetwork,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Mock rules",
-            subtitle = "Serve canned responses, errors and latency without a backend",
-            status = null,
-            onClick = onOpenMocks,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Activity",
-            subtitle = "Events and crashes recorded by the host app",
-            status = null,
-            onClick = onOpenActivity,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "WebView history",
-            subtitle = "Every WebView the app opened — final URL, local storage and token",
-            status = null,
-            onClick = onOpenWebTrail,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Links",
-            subtitle = "Fire any registered link straight into the app",
-            status = null,
-            onClick = onOpenLinks,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Launch stats",
-            subtitle = "Launch stats — cold/warm/hot start and time to fully drawn",
-            status = null,
-            onClick = onOpenLaunchStats,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Performance",
-            subtitle = "Live CPU, memory and frame rate, freezes and abnormal exits",
-            status = rememberPerfBadge(),
-            onClick = onOpenPerf,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Flags",
-            subtitle = "Switch in-progress features on for this device",
-            status = null,
-            onClick = onOpenFlags,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Preferences",
-            subtitle = "View, edit or delete any stored preference",
-            status = null,
-            onClick = onOpenPrefs,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Connectivity",
-            subtitle = "Test the connection to a host from this device, on this network",
-            status = null,
-            onClick = onOpenConnectivity,
-        )
-        VGap.H12()
-        ToolEntry(
-            title = "Share session",
-            subtitle = "Bundle network calls, events, crashes and more into one file to send",
-            status = null,
-            onClick = onOpenShare,
-        )
-    }
-}
-
-/** Android 13+ needs this grant before the entry notification can appear. */
-@Composable
-private fun NotificationPermissionRow() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    val context = LocalContext.current
-    var granted by remember { mutableStateOf(LauncherNotification.hasPermission(context)) }
-    // The grant can change in system settings while this screen waits in the background.
-    val owner = context as? LifecycleOwner
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) granted = LauncherNotification.hasPermission(context)
-        }
-        owner?.lifecycle?.addObserver(observer)
-        onDispose { owner?.lifecycle?.removeObserver(observer) }
-    }
-    var denied by rememberSaveable { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        granted = ok
-        denied = !ok
-        if (ok) BugeyeHub.instance?.refreshNotification()
-    }
-    val wanted = BugeyeHub.instance?.config?.showNotification ?: false
-    if (granted || !wanted) return
-
-    ToolEntry(
-        title = "Show Bugeye in notifications",
-        subtitle = if (denied) {
-            "Permission was declined. Tap to open the app's notification settings."
-        } else {
-            "Allow notifications to keep a Bugeye shortcut in the shade."
-        },
-        status = null,
-        onClick = {
-            if (denied) {
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                )
-            } else {
-                launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
-        },
-    )
-    VGap.H12()
-}
-
-@Composable
-private fun ToolEntry(title: String, subtitle: String, status: String?, onClick: (() -> Unit)? = null) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(12.dp),
-        color = CardColor,
-    ) {
-        Column(
-            modifier = Modifier
-                .background(CardColor)
-                .padding(16.dp),
-        ) {
-            TitleText(text = title, color = OnSurfaceColor)
-            VGap.H4()
-            CaptionText(text = subtitle, color = OnSurfaceMutedColor)
-            if (status != null) {
-                VGap.H8()
-                CaptionText(text = status, color = PendingColor)
-            }
-        }
-    }
+private fun routeOf(tool: Tool): String = when (tool) {
+    Tool.NETWORK -> ROUTE_NETWORK
+    Tool.MOCKS -> ROUTE_MOCKS
+    Tool.ACTIVITY -> ROUTE_ACTIVITY
+    Tool.WEB_TRAIL -> ROUTE_WEB_TRAIL
+    Tool.LINKS -> ROUTE_LINKS
+    Tool.LAUNCH_STATS -> ROUTE_LAUNCH_STATS
+    Tool.PERF -> ROUTE_PERF
+    Tool.FLAGS -> ROUTE_FLAGS
+    Tool.PREFS -> ROUTE_PREFS
+    Tool.CONNECTIVITY -> ROUTE_CONNECTIVITY
+    Tool.SHARE -> ROUTE_SHARE
 }
 
 private fun titleFor(route: String, editingRuleId: String?, crashDetailTitle: String): String = when (route) {
@@ -453,12 +279,6 @@ private const val ROUTE_PREFS = "prefs"
 private const val ROUTE_CONNECTIVITY = "connectivity"
 private const val ROUTE_SHARE = "share"
 
-private val SurfaceColor: Color get() = BugeyeTheme.colors.canvas
-private val CardColor: Color get() = BugeyeTheme.colors.surface
-private val OnSurfaceColor: Color get() = BugeyeTheme.colors.textPrimary
-private val OnSurfaceMutedColor: Color get() = BugeyeTheme.colors.textSecondary
-private val PendingColor: Color get() = BugeyeTheme.colors.accentText
-
 @Composable
 private fun ActivityScreen(
     tab: Int,
@@ -468,10 +288,12 @@ private fun ActivityScreen(
     onOpenGlobalProperties: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        PillTabRow(
-            tabs = listOf("Events", "Crashes"),
-            selectedIndex = tab,
+        Tabs(
+            labels = listOf("Events", "Crashes"),
+            selected = tab,
             onSelect = onTabChange,
+            fillWidth = false,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         if (tab == 0) {
             EventsList(onSelect = onSelectEvent, onOpenGlobalProperties = onOpenGlobalProperties)

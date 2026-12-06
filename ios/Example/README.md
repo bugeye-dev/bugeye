@@ -12,4 +12,4 @@ simulator and press Run. It uses the package at the repo root, so it needs no se
 
 Dev links are set at launch, in `BugeyeExampleApp.swift`. The network calls go to httpbin.org.
 
-To regenerate the project after editing `project.yml`: `xcodegen generate` in this folder.
+To regenerate the project after editing `project.yml`, run `./generate.sh` in this folder (it wraps `xcodegen generate` and keeps your checkout's folder name out of the project).

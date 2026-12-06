@@ -41,6 +41,7 @@ import dev.bugeye.runtime.theme.BodyText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.CaptionText
 import dev.bugeye.runtime.theme.HGap
+import dev.bugeye.runtime.theme.MicroText
 import dev.bugeye.runtime.theme.SearchBarShape
 import dev.bugeye.runtime.theme.SubtitleText
 import dev.bugeye.runtime.theme.TitleText
@@ -188,6 +189,8 @@ internal fun EventDetailScreen(eventId: Long) {
             text = "${event.category?.uppercase() ?: "EVENT"}  ·  ${event.source}",
             color = LogOnSurfaceMuted,
         )
+        CaptionText(text = logDateFormat.format(Date(event.timestampMillis)), color = LogOnSurfaceMuted)
+        VGap.H8()
         CaptionText(
             text = "Global properties your SDK merges onto every event after capture are not " +
                 "shown here. See the Global properties card on the Events list.",
@@ -199,13 +202,13 @@ internal fun EventDetailScreen(eventId: Long) {
             if (event.properties.isEmpty()) {
                 CaptionText(text = "None", color = LogOnSurfaceMuted)
             } else {
-                event.properties.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
+                event.properties.forEach { (k, v) -> LogTypedValue(k, v) }
             }
         }
 
         if (event.meta.isNotEmpty()) {
             LogSection("Meta (${event.meta.size})") {
-                event.meta.forEach { (k, v) -> LogKeyValue(k, v.displayText()) }
+                event.meta.forEach { (k, v) -> LogTypedValue(k, v) }
             }
         }
 
@@ -215,7 +218,7 @@ internal fun EventDetailScreen(eventId: Long) {
                 delivery.sentName?.let { LogKeyValue("Sent as", it) }
                 delivery.sentProperties?.let { sent ->
                     LogKeyValue("Properties sent", "${sent.size}")
-                    sent.forEach { (k, v) -> LogKeyValue("  $k", v.displayText()) }
+                    sent.forEach { (k, v) -> LogTypedValue(k, v) }
                 }
                 if (delivery.droppedKeys.isNotEmpty()) {
                     LogKeyValue("Dropped", delivery.droppedKeys.joinToString(", "))
@@ -281,6 +284,19 @@ internal fun LogKeyValue(key: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         CaptionText(text = key, color = LogOnSurfaceMuted, modifier = Modifier.weight(0.4f))
         CaptionText(text = value, color = LogOnSurface, modifier = Modifier.weight(0.6f))
+    }
+}
+
+/** A property with its type badge, as Preferences shows. */
+@Composable
+internal fun LogTypedValue(key: String, value: JsonValue) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CaptionText(text = key, color = LogAccent, modifier = Modifier.weight(1f, fill = false))
+            HGap.W8()
+            MicroText(text = value.typeName, color = LogOnSurfaceMuted)
+        }
+        CaptionText(text = value.displayText().ifEmpty { "\"\"" }, color = LogOnSurface)
     }
 }
 

@@ -21,6 +21,28 @@ internal sealed class JsonValue {
     class Arr(val items: List<JsonValue>) : JsonValue()
     class Obj(val fields: Map<String, JsonValue>) : JsonValue()
 
+    /** The label shown next to a value, as on iOS. */
+    val typeName: String
+        get() = when (this) {
+            is Null -> "null"
+
+            is Bool -> "bool"
+
+            is Num -> if (number is Int || number is Long || number is Short || number is Byte ||
+                number is BigInteger
+            ) {
+                "int"
+            } else {
+                "number"
+            }
+
+            is Str -> "string"
+
+            is Arr -> "array"
+
+            is Obj -> "object"
+        }
+
     val isContainer: Boolean get() = this is Arr || this is Obj
 
     fun toJson(): Any = when (this) {

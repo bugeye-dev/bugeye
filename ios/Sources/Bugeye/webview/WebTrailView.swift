@@ -93,7 +93,7 @@ struct WebTrailRow: View {
 struct WebVisitDetailView: View {
     let sessionId: UUID
     @ObservedObject private var store = WebTrail.shared
-    @State private var toast: String?
+    @StateObject private var copier = Copier()
 
     private var session: WebVisit? {
         store.sessions.first { $0.id == sessionId }
@@ -128,31 +128,25 @@ struct WebVisitDetailView: View {
                 .bugeyeScreen(title: "WebView")
             }
         }
-        .bugeyeToast($toast)
     }
 
     private func menu(_ session: WebVisit) -> some View {
         Menu {
             Button {
-                copy(Self.json(session), "Session JSON copied — secrets masked")
+                copier.copy(Self.json(session), as: "session")
             } label: {
                 Label("Copy JSON", systemImage: "doc.on.doc")
             }
             Button {
-                copy(Self.json(session, masked: false), "Session JSON copied — contains live credentials")
+                copier.copy(Self.json(session, masked: false), as: "session")
             } label: {
                 Label("Copy JSON, unmasked", systemImage: "exclamationmark.triangle")
             }
         } label: {
-            Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold))
-                .foregroundColor(BugeyeTheme.textPrimary).frame(width: Space.touch, height: Space.touch)
+            CopyGlyph(symbol: "square.and.arrow.up", copied: copier.isCopied("session"))
+                .frame(width: Space.touch, height: Space.touch).contentShape(Rectangle())
         }
         .accessibilityLabel("Copy session")
-    }
-
-    private func copy(_ value: String, _ text: String) {
-        UIPasteboard.general.string = value
-        toast = text
     }
 
     private func content(_ session: WebVisit) -> some View {
@@ -193,8 +187,8 @@ struct WebVisitDetailView: View {
     @ViewBuilder
     private func urlSection(_ session: WebVisit) -> some View {
         SectionHeader(title: "Loaded URL") {
-            BugeyeButton(title: "Copy", symbol: "doc.on.doc", kind: .ghost, small: true) {
-                copy(Redactor.maskURL(session.requestedURL), "Loaded URL copied")
+            CopyButton(copied: copier.isCopied("url")) {
+                copier.copy(Redactor.maskURL(session.requestedURL), as: "url")
             }
         }
         CodeBlock(text: AttributedString(session.requestedURL))
@@ -244,10 +238,9 @@ struct WebVisitDetailView: View {
                 }
                 Spacer()
                 if let value = write.value {
-                    BugeyeButton(title: "Copy", symbol: "doc.on.doc", kind: .ghost, small: true) {
-                        copy(
-                            Redactor.maskStorageValue(value, forKey: write.key) ?? value,
-                            "Value copied — secrets masked")
+                    CopyButton(copied: copier.isCopied("storage\(write.key)")) {
+                        copier.copy(
+                            Redactor.maskStorageValue(value, forKey: write.key) ?? value, as: "storage\(write.key)")
                     }
                 }
             }

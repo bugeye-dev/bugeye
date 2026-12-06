@@ -141,7 +141,7 @@ struct EventRow: View {
 
 struct EventDetailView: View {
     let record: EventEntry
-    @State private var toast: String?
+    @StateObject private var copier = Copier()
 
     private var event: EventEntry { record }
 
@@ -152,11 +152,12 @@ struct EventDetailView: View {
                     InfoItem(label: "Name", value: event.name, mono: true),
                     InfoItem(label: "Category", value: event.category ?? "event"),
                     InfoItem(label: "Time", value: EventEntry.formatter.string(from: event.timestamp))
-                ]
-            ) { copy($0, "Copied") }
+                ],
+                copiedLabel: copier.copied
+            ) { label, value in copier.copy(value, as: label) }
 
-            BugeyeButton(title: "Copy JSON", symbol: "doc.on.doc", kind: .outline, small: true) {
-                copy(record.json, "Event JSON copied")
+            CopyButton(label: "Copy JSON", kind: .outline, copied: copier.isCopied("json")) {
+                copier.copy(record.json, as: "json")
             }
 
             SectionHeader(title: "Delivery") { Text("\(event.deliveries.count)").monospacedDigit() }
@@ -181,12 +182,6 @@ struct EventDetailView: View {
                 message: "The host merges them onto events after this point, so they may not be listed here.")
         }
         .bugeyeScreen(title: event.name, subtitle: event.category ?? "event")
-        .bugeyeToast($toast)
-    }
-
-    private func copy(_ value: String, _ text: String) {
-        UIPasteboard.general.string = value
-        toast = text
     }
 
     private func deliveryCard(_ delivery: EventDelivery) -> some View {
@@ -224,7 +219,7 @@ struct EventDetailView: View {
 
 struct GlobalPropertiesView: View {
     @ObservedObject private var store = GlobalProperties.shared
-    @State private var toast: String?
+    @StateObject private var copier = Copier()
 
     var body: some View {
         ScreenScroll {
@@ -232,9 +227,8 @@ struct GlobalPropertiesView: View {
                 .font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
 
             if let properties = store.values, !properties.isEmpty {
-                BugeyeButton(title: "Copy JSON", symbol: "doc.on.doc", kind: .outline, small: true) {
-                    UIPasteboard.general.string = Self.json(properties)
-                    toast = "Global properties JSON copied"
+                CopyButton(label: "Copy JSON", kind: .outline, copied: copier.isCopied("json")) {
+                    copier.copy(Self.json(properties), as: "json")
                 }
             }
 
@@ -250,7 +244,6 @@ struct GlobalPropertiesView: View {
             }
         }
         .bugeyeScreen(title: "Global properties")
-        .bugeyeToast($toast)
     }
 
     private static func json(_ properties: [String: EventValue]) -> String {

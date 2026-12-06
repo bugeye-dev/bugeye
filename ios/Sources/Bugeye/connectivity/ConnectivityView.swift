@@ -5,7 +5,7 @@ struct ConnectivityView: View {
     @State private var selection = ConnectivityView.customTag
     @State private var customTarget = ""
     @State private var attemptsPerProbe = 10
-    @State private var copied = false
+    @StateObject private var copier = Copier()
     @State private var openGroups = Set<String>()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -96,7 +96,6 @@ struct ConnectivityView: View {
             } else {
                 BugeyeButton(title: "Run", symbol: "play.fill", small: true, identifier: "bugeye.connectivity.run") {
                     guard let host = targetHost else { return }
-                    copied = false
                     Task { await runner.run(host: host, attemptsPerProbe: attemptsPerProbe) }
                 }
                 .fixedSize()
@@ -108,8 +107,8 @@ struct ConnectivityView: View {
     private var reportRow: some View {
         HStack(spacing: Space.s8) {
             BarButton(
-                symbol: copied ? "checkmark" : "doc.on.doc", label: copied ? "Copied" : "Copy report",
-                action: copyReport
+                symbol: "doc.on.doc", label: copier.copied == nil ? "Copy report" : "Copied",
+                copied: copier.copied != nil, action: copyReport
             )
             .disabled(!canShare).opacity(canShare ? 1 : 0.4)
             BarButton(symbol: "square.and.arrow.up", label: "Share report") {
@@ -330,8 +329,7 @@ struct ConnectivityView: View {
 
     private func copyReport() {
         let report = runner.report()
-        UIPasteboard.general.string = report
+        copier.copy(report, as: "report")
         print(report)
-        copied = true
     }
 }

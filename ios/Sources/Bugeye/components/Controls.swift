@@ -15,6 +15,8 @@ struct BugeyeButton: View {
     var kind = Kind.primary
     var small = false
     var identifier: String?
+    /// Changes of the title cross-fade with a small scale, as Copy does for "Copied".
+    var swaps = false
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -30,6 +32,8 @@ struct BugeyeButton: View {
                 Text(title).font(.bugeye(small ? .labelSmall : .button)).lineLimit(1).minimumScaleFactor(0.8)
                 if arrow { Image(systemName: "arrow.right").font(.system(size: 16, weight: .semibold)) }
             }
+            .id(swaps ? title : "")
+            .transition(.copySwap(reduced: reduceMotion))
             .foregroundColor(foreground)
             .padding(.horizontal, small ? Space.s16 : Space.s24).padding(.vertical, small ? Space.s6 : Space.s12)
             .frame(minHeight: small ? 32 : 44)
@@ -41,6 +45,7 @@ struct BugeyeButton: View {
         .buttonStyle(PressableStyle(scale: reduceMotion ? 1 : 0.985))
         .opacity(isEnabled ? 1 : 0.4)
         .animation(Motion.ease(), value: isEnabled)
+        .animation(swaps ? Motion.respecting(reduceMotion, Motion.spatialFast) : nil, value: title)
         .accessibilityIdentifier(identifier ?? "")
     }
 

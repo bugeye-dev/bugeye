@@ -14,6 +14,7 @@ struct TrafficView: View {
     @State private var confirmingClear = false
     @State private var mockDraft: MockRule?
     @State private var toast: String?
+    @StateObject private var copier = Copier()
     @State private var showingRepeats = false
 
     private static let pageSize = 100
@@ -248,14 +249,12 @@ struct TrafficView: View {
                 Label("Mock this call", systemImage: "checklist")
             }
             Button {
-                UIPasteboard.general.string = call.maskedURL
-                toast = "URL copied — secrets masked"
+                copier.copy(call.maskedURL, as: "url")
             } label: {
                 Label("Copy URL", systemImage: "link")
             }
             Button {
-                UIPasteboard.general.string = call.curlCommand
-                toast = "cURL copied — secrets masked"
+                copier.copy(call.curlCommand, as: "curl")
             } label: {
                 Label("Copy cURL", systemImage: "doc.on.doc")
             }

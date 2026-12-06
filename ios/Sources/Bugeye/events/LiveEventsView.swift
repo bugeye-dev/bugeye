@@ -173,7 +173,7 @@ struct LiveEventRow: View {
 
 struct LiveEventDetailView: View {
     let record: EventEntry
-    @State private var toast: String?
+    @StateObject private var copier = Copier()
 
     private var event: EventEntry { record }
 
@@ -184,14 +184,12 @@ struct LiveEventDetailView: View {
                     InfoItem(label: "Name", value: event.name, mono: true),
                     InfoItem(label: "Source", value: event.source + (event.isAutomatic ? " · fired by the SDK" : "")),
                     InfoItem(label: "Time", value: EventEntry.formatter.string(from: event.timestamp))
-                ]
-            ) {
-                UIPasteboard.general.string = $0; toast = "Copied"
-            }
+                ],
+                copiedLabel: copier.copied
+            ) { label, value in copier.copy(value, as: label) }
 
-            BugeyeButton(title: "Copy JSON", symbol: "doc.on.doc", kind: .outline, small: true) {
-                UIPasteboard.general.string = record.json
-                toast = "Event JSON copied"
+            CopyButton(label: "Copy JSON", kind: .outline, copied: copier.isCopied("json")) {
+                copier.copy(record.json, as: "json")
             }
 
             SectionHeader(title: "Properties") { Text("\(event.properties.count)").monospacedDigit() }
@@ -207,6 +205,5 @@ struct LiveEventDetailView: View {
             }
         }
         .bugeyeScreen(title: event.name, subtitle: event.source)
-        .bugeyeToast($toast)
     }
 }

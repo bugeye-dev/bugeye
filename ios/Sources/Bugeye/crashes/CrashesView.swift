@@ -160,7 +160,7 @@ extension CrashEntry.Kind {
 
 struct CrashDetailView: View {
     let record: CrashEntry
-    @State private var toast: String?
+    @StateObject private var copier = Copier()
 
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -188,14 +188,12 @@ struct CrashDetailView: View {
             KeyValueList(pairs: summary)
 
             if let stack = record.stackTrace, !stack.isEmpty {
-                CodeBlock(title: "Stack trace", text: AttributedString(stack)) {
-                    UIPasteboard.general.string = stack
-                    toast = "Stack trace copied"
+                CodeBlock(title: "Stack trace", text: AttributedString(stack), copied: copier.isCopied("stack")) {
+                    copier.copy(stack, as: "stack")
                 }
             }
         }
         .bugeyeScreen(title: record.type, subtitle: record.kind.detailTitle)
-        .bugeyeToast($toast)
     }
 
     private var summary: [(key: String, value: String)] {

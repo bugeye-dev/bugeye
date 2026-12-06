@@ -5,7 +5,7 @@ struct PayloadViewer: View {
     let title: String
     let state: PayloadState
     var contentType: String?
-    let onCopy: (String, String) -> Void
+    @ObservedObject var copier: Copier
 
     @State private var raw: String = ""
     @State private var pretty: String = ""
@@ -18,11 +18,11 @@ struct PayloadViewer: View {
     @State private var isPreparing = true
 
     /// Small bodies are formatted at once, so they never flash a spinner.
-    init(title: String, state: PayloadState, contentType: String? = nil, onCopy: @escaping (String, String) -> Void) {
+    init(title: String, state: PayloadState, contentType: String? = nil, copier: Copier) {
         self.title = title
         self.state = state
         self.contentType = contentType
-        self.onCopy = onCopy
+        self.copier = copier
         if case .captured(let text, _) = state, text.utf8.count <= Self.instantBytes {
             let formatted = JsonColorizer.prettyPrintedIfJSON(text)
             let prettyText = formatted ?? text
@@ -50,11 +50,11 @@ struct PayloadViewer: View {
                 }
                 Spacer()
                 if state.capturedText != nil {
-                    BugeyeButton(title: "Copy", symbol: "doc.on.doc", kind: .ghost, small: true) {
-                        onCopy(
+                    CopyButton(copied: copier.isCopied("body")) {
+                        copier.copy(
                             Redactor.maskBody(
                                 shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
-                            "Body copied — secrets masked")
+                            as: "body")
                     }
                 }
             }

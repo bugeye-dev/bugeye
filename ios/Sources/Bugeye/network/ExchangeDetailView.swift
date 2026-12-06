@@ -7,8 +7,10 @@ struct ExchangeDetailView: View {
     @ObservedObject private var store = TrafficLog.shared
     @ObservedObject private var mockStore = MockBook.shared
     @State private var part = Part.response
-    @State private var toast: String?
+    @StateObject private var copier = Copier()
     @State private var mockDraft: MockRule?
+
+    private static let shareKey = "share"
 
     private var transaction: HttpExchange? {
         store.transactions.first { $0.id == transactionId }
@@ -24,7 +26,6 @@ struct ExchangeDetailView: View {
                     .bugeyeScreen(title: "Call")
             }
         }
-        .bugeyeToast($toast)
         .sheet(item: $mockDraft) { draft in
             MockEditorView(rule: draft) { saved in
                 MockBook.shared.upsert(saved)
@@ -47,13 +48,13 @@ struct ExchangeDetailView: View {
                     case .request:
                         PayloadViewer(
                             title: "Request body", state: call.requestBody, contentType: call.requestContentType,
-                            onCopy: copy)
-                        HeaderSection(title: "Request headers", headers: call.requestHeaders, onCopy: copy)
+                            copier: copier)
+                        HeaderSection(title: "Request headers", headers: call.requestHeaders, copier: copier)
                     case .response:
                         PayloadViewer(
                             title: "Response body", state: call.responseBody, contentType: call.responseContentType,
-                            onCopy: copy)
-                        HeaderSection(title: "Response headers", headers: call.responseHeaders, onCopy: copy)
+                            copier: copier)
+                        HeaderSection(title: "Response headers", headers: call.responseHeaders, copier: copier)
                     }
                 }
                 .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
@@ -135,20 +136,19 @@ struct ExchangeDetailView: View {
     private func shareMenu(_ call: HttpExchange) -> some View {
         Menu {
             Button {
-                copy(call.curlCommand, toastText: "cURL copied — secrets masked")
+                copier.copy(call.curlCommand, as: Self.shareKey)
             } label: {
                 Label("Copy cURL", systemImage: "terminal")
             }
             Button {
-                copy(call.maskedURL, toastText: "URL copied — secrets masked")
+                copier.copy(call.maskedURL, as: Self.shareKey)
             } label: {
                 Label("Copy URL", systemImage: "link")
             }
             if let body = call.responseBody.capturedText {
                 Button {
-                    copy(
-                        Redactor.maskBody(body, contentType: call.responseContentType),
-                        toastText: "Body copied — secrets masked")
+                    copier.copy(
+                        Redactor.maskBody(body, contentType: call.responseContentType), as: Self.shareKey)
                 } label: {
                     Label("Copy response", systemImage: "doc.on.doc")
                 }
@@ -160,14 +160,13 @@ struct ExchangeDetailView: View {
             }
             Divider()
             Button {
-                copy(call.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
+                copier.copy(call.unmaskedCurlCommand, as: Self.shareKey)
             } label: {
                 Label("Copy cURL, unmasked", systemImage: "exclamationmark.triangle")
             }
         } label: {
-            Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold))
-                .foregroundColor(BugeyeTheme.textPrimary).frame(width: Space.touch, height: Space.touch)
-                .contentShape(Rectangle())
+            CopyGlyph(symbol: "square.and.arrow.up", copied: copier.isCopied(Self.shareKey))
+                .frame(width: Space.touch, height: Space.touch).contentShape(Rectangle())
         }
         .accessibilityLabel("Share")
         .accessibilityIdentifier("bugeye.call.share")
@@ -184,7 +183,9 @@ struct ExchangeDetailView: View {
                         "The call carried on to the address in the Location header; the final response is its own row."
                 )
             }
-            InfoCard(rows: infoRows(call)) { copy($0, toastText: "Copied") }
+            InfoCard(rows: infoRows(call), copiedLabel: copier.copied) { label, value in
+                copier.copy(value, as: label)
+            }
         }
     }
 
@@ -214,11 +215,6 @@ struct ExchangeDetailView: View {
         return rows
     }
 
-    private func copy(_ value: String, toastText: String) {
-        UIPasteboard.general.string = value
-        toast = toastText
-    }
-
     private static func number(_ value: Int) -> String {
         NumberFormatter.localizedString(from: NSNumber(value: value), number: .decimal)
     }
@@ -246,8 +242,9 @@ struct ExchangeDetailView: View {
 struct HeaderSection: View {
     let title: String
     let headers: [HeaderPair]
-    let onCopy: (String, String) -> Void
+    @ObservedObject var copier: Copier
     @State private var revealed: Set<Int> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func isHidden(_ index: Int) -> Bool {
         Redactor.isSensitiveName(headers[index].name) && !revealed.contains(index)
@@ -265,8 +262,8 @@ struct HeaderSection: View {
         VStack(alignment: .leading, spacing: Space.s12) {
             SectionHeader(title: title) {
                 if !headers.isEmpty {
-                    BugeyeButton(title: "Copy all", symbol: "doc.on.doc", kind: .ghost, small: true) {
-                        onCopy(allHeaders, "\(headers.count) headers copied")
+                    CopyButton(label: "Copy all", copied: copier.isCopied("all")) {
+                        copier.copy(allHeaders, as: "all")
                     }
                 }
             }
@@ -281,14 +278,24 @@ struct HeaderSection: View {
                                 revealed.insert(index)
                             } else {
                                 let header = headers[index]
-                                onCopy(
+                                copier.copy(
                                     "\(header.name): \(Redactor.isSensitiveName(header.name) ? Redactor.mask : header.value)",
-                                    "Header copied")
+                                    as: "header\(index)")
                             }
                         } label: {
                             VStack(alignment: .leading, spacing: Space.s2) {
-                                Text(headers[index].name).font(.bugeye(.supportingStrong))
-                                    .foregroundColor(BugeyeTheme.textSecondary)
+                                HStack {
+                                    Text(headers[index].name).font(.bugeye(.supportingStrong))
+                                        .foregroundColor(BugeyeTheme.textSecondary)
+                                    Spacer(minLength: Space.s8)
+                                    if copier.isCopied("header\(index)") {
+                                        Label("Copied", systemImage: "checkmark").font(.bugeye(.supportingStrong))
+                                            .foregroundColor(BugeyeTheme.accentText)
+                                            .transition(.copySwap(reduced: reduceMotion))
+                                    }
+                                }
+                                .animation(
+                                    Motion.respecting(reduceMotion, Motion.spatialFast), value: copier.copied)
                                 Text(shownValue(index)).font(.bugeye(.mono)).foregroundColor(BugeyeTheme.textPrimary)
                                     .multilineTextAlignment(.leading)
                             }

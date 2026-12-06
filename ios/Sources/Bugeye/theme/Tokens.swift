@@ -41,6 +41,21 @@ enum Motion {
     static let snappy = Animation.spring(response: 0.237, dampingFraction: 0.8)
     static let gentle = Animation.spring(response: 0.322, dampingFraction: 0.9)
     static let pop = Animation.spring(response: 0.281, dampingFraction: 0.55)
+
+    /// Rows, panels and indicators moving: nearly critically damped, so data never bounces.
+    static let spatial = Animation.spring(response: 0.24, dampingFraction: 0.9)
+    /// Chevrons and small pops.
+    static let spatialFast = Animation.spring(response: 0.17, dampingFraction: 0.9)
+    /// Colour and alpha.
+    static let effects = Animation.spring(response: 0.16, dampingFraction: 1)
+    static let fadeIn = Animation.easeOut(duration: 0.15)
+    static let fadeOut = Animation.easeIn(duration: 0.1)
+
+    /// How long a Copy control keeps its check.
+    static let copiedHold: TimeInterval = 1.2
+
+    /// The animation, or a short fade when the user asked for less motion.
+    static func respecting(_ reduced: Bool, _ animation: Animation) -> Animation { reduced ? fadeIn : animation }
 }
 
 /// Elevation: cards sit flat; the raised footer and the soft card shadow are the only shadows. Dark has none.

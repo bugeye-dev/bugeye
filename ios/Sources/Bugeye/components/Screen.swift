@@ -18,12 +18,13 @@ struct BarButton: View {
     let symbol: String
     let label: String
     var identifier: String?
+    /// Shows a check in place of the symbol.
+    var copied = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
-                .foregroundColor(BugeyeTheme.textPrimary)
+            CopyGlyph(symbol: symbol, copied: copied)
                 .frame(width: Space.touch, height: Space.touch).contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())

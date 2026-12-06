@@ -156,16 +156,29 @@ struct InfoRow: View {
     let value: String
     var mono = false
     var copyable = true
+    /// True while this row's value shows the check.
+    var copied = false
     var onCopy: ((String) -> Void)?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s12) {
             Text(label).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
                 .frame(width: 104, alignment: .leading)
-            Text(value.isEmpty ? "—" : value)
-                .font(mono ? .bugeye(.mono) : .bugeye(.body))
-                .foregroundColor(BugeyeTheme.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
+            Group {
+                if copied {
+                    Label("Copied", systemImage: "checkmark").font(.bugeye(.bodyStrong))
+                        .foregroundColor(BugeyeTheme.accentText).transition(.copySwap(reduced: reduceMotion))
+                } else {
+                    Text(value.isEmpty ? "—" : value)
+                        .font(mono ? .bugeye(.mono) : .bugeye(.body))
+                        .foregroundColor(BugeyeTheme.textPrimary).textSelection(.enabled)
+                        .transition(.copySwap(reduced: reduceMotion))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(Motion.respecting(reduceMotion, Motion.spatialFast), value: copied)
         }
         .padding(.vertical, Space.s8)
         .contentShape(Rectangle())
@@ -187,12 +200,17 @@ struct InfoItem: Identifiable {
 /// Label and value rows, split by hairlines. Tapping a row copies its value.
 struct InfoCard: View {
     let rows: [InfoItem]
-    var onCopy: ((String) -> Void)?
+    /// The label of the row showing its check, when the screen keeps a `Copier`.
+    var copiedLabel: String?
+    /// Called with the row's label and value.
+    var onCopy: ((String, String) -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
             DividedRows(data: rows, inset: 0) { row in
-                InfoRow(label: row.label, value: row.value, mono: row.mono, onCopy: onCopy)
+                InfoRow(
+                    label: row.label, value: row.value, mono: row.mono, copied: copiedLabel == row.label
+                ) { onCopy?(row.label, $0) }
             }
         }
         .padding(.horizontal, Space.s16).padding(.vertical, Space.s4)
@@ -205,6 +223,7 @@ struct InfoCard: View {
 struct CodeBlock: View {
     var title: String?
     let text: AttributedString
+    var copied = false
     var onCopy: (() -> Void)?
 
     var body: some View {
@@ -216,7 +235,7 @@ struct CodeBlock: View {
                     }
                     Spacer()
                     if let onCopy {
-                        BugeyeButton(title: "Copy", symbol: "doc.on.doc", kind: .ghost, small: true, action: onCopy)
+                        CopyButton(copied: copied, action: onCopy)
                     }
                 }
             }

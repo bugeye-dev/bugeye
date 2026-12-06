@@ -233,7 +233,7 @@ private fun CallHeader(exchange: HttpExchange) {
                 StatCell(
                     timeFormat.format(Date(exchange.startedAtMillis)),
                     "Time",
-                    isoFormat().format(Date(exchange.startedAtMillis)),
+                    isoFormat().format(Date(exchange.startedAtMillis)).let { it.dropLast(2) + ':' + it.takeLast(2) },
                 ),
             ),
             onSubtle = true,
@@ -241,7 +241,7 @@ private fun CallHeader(exchange: HttpExchange) {
     }
 }
 
-private fun isoFormat() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
+private fun isoFormat() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)
 
 private fun formatDuration(millis: Long): String =
     if (millis < 1_000) "$millis ms" else String.format(Locale.US, "%.2f s", millis / 1_000.0)

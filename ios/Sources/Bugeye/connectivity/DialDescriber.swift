@@ -119,11 +119,9 @@ enum DialDescriber {
     }
 
     private static func bytes(_ t: URLSessionTaskTransactionMetrics) -> String {
-        let fmt = ByteCountFormatter()
-        fmt.countStyle = .file
         let sent = t.countOfRequestBodyBytesSent
         let received = t.countOfResponseBodyBytesReceived
-        if sent > received { return "↑\(fmt.string(fromByteCount: sent))" }
-        return "↓\(fmt.string(fromByteCount: received))"
+        if sent > received { return "↑\(formatSize(Int(sent)))" }
+        return "↓\(formatSize(Int(received)))"
     }
 }

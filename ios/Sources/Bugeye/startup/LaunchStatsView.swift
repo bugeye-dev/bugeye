@@ -11,7 +11,7 @@ struct LaunchStatsView: View {
                 ReadOnlyNotice(reason: store.readOnlyReason)
                 HStack(alignment: .top) {
                     Text(
-                        "Startup timing — last \(LaunchStats.maxSamples) launches per metric, with average. Best effort: compare builds on the same device, not across devices."
+                        "Startup timing — up to the last \(LaunchStats.maxSamples) launches per metric, with average. Best effort: compare builds on the same device, not across devices."
                     )
                     .font(.footnote)
                     .foregroundColor(BugeyeTheme.textSecondary)
@@ -65,6 +65,10 @@ struct LaunchStatsView: View {
                 }
                 if list.count > 1 {
                     history(metric, older: Array(list.dropFirst()))
+                } else {
+                    Text("One launch so far. History appears after the next.")
+                        .font(.caption)
+                        .foregroundColor(BugeyeTheme.textSecondary)
                 }
             } else {
                 Text("No samples yet")

@@ -125,6 +125,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: the Performance badge counts only abnormal exits and freezes of 700 ms or more that are newer than the last time the screen was open, and says "N new since you last looked".
 - iOS: a run that had a debugger attached at any point is not recorded as killed on the next launch, so stopping from Xcode no longer adds an abnormal exit.
 - iOS: nothing is recorded as a freeze while a debugger is attached, so a breakpoint pause no longer shows up.
+- iOS: a freeze is named `Type.method` (`closure #1 in HomeView.body.getter` becomes `HomeView.body`), and the detail screens are titled "Freeze" and "Abnormal exit".
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main
 - iOS: tapping anywhere on a row opens it in the network, exceptions, events and mock rule lists, not only at the left edge.

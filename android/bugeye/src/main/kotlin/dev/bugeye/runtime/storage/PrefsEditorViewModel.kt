@@ -29,6 +29,8 @@ internal enum class PrefType(val label: String) {
 }
 
 internal data class PrefEntry(val key: String, val type: PrefType, val value: Any) {
+    val isSystem: Boolean = PrefsFiles.isSystem(key.substringBefore('/'))
+
     val isSecret: Boolean = SECRET_MARKERS.any { key.contains(it, ignoreCase = true) }
 
     val text: String = when (value) {

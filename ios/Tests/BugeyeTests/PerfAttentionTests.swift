@@ -20,6 +20,13 @@ final class PerfAttentionTests: XCTestCase {
         XCTAssertEqual(PerfAttention.unseen(records, since: seen), 3)
     }
 
+    func testOnlyFreezesUnderTheThresholdAreShort() {
+        XCTAssertTrue(PerfAttention.isShortFreeze(entry(.hang, ms: 300, at: later)))
+        XCTAssertFalse(PerfAttention.isShortFreeze(entry(.hang, ms: 700, at: later)))
+        XCTAssertFalse(PerfAttention.isShortFreeze(entry(.hang, at: later)))
+        XCTAssertFalse(PerfAttention.isShortFreeze(entry(.abnormalExit, at: later)))
+    }
+
     func testRecordsNotNewerThanTheLastLookAreSkipped() {
         let records = [entry(.abnormalExit, at: seen), entry(.abnormalExit, at: later)]
         XCTAssertEqual(PerfAttention.unseen(records, since: seen), 1)

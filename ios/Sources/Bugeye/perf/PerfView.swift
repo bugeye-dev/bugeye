@@ -5,6 +5,7 @@ struct PerfView: View {
     @ObservedObject private var profiler = SamplingProfiler.shared
     @ObservedObject private var exceptions = CrashLog.shared
     @ObservedObject private var session = ExitWatch.shared
+    @State private var shortFreezesOpen = false
     @State private var hudOn = PerfOverlay.shared.isEnabled
     @State private var threadForActions: ThreadInfo?
     @State private var capturedStack: CapturedStack?
@@ -161,18 +162,39 @@ struct PerfView: View {
 
     private var freezesSection: some View {
         let freezes = exceptions.records.filter { $0.kind == .hang }
+        let short = freezes.filter(PerfAttention.isShortFreeze)
+        let serious = freezes.filter { !PerfAttention.isShortFreeze($0) }
         return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Freezes (\(freezes.count))")
-            Text(
-                "Watching the main thread all the time. Any freeze of 250 ms or more is recorded with the main thread's stack at that moment — the function on top is what blocked it."
-            )
-            .font(.bugeye(.caption))
-            .foregroundColor(BugeyeTheme.textSecondary)
-            if freezes.isEmpty {
-                Text("No freezes recorded.").font(.bugeye(.footnote)).foregroundColor(BugeyeTheme.success)
+            SectionTitle("Freezes (\(serious.count))")
+            Text("700 ms or more raises the badge. The top frame is what blocked the main thread.")
+                .font(.bugeye(.caption))
+                .foregroundColor(BugeyeTheme.textSecondary)
+            if serious.isEmpty {
+                Text("No freezes of 700 ms or more.").font(.bugeye(.footnote)).foregroundColor(BugeyeTheme.success)
             }
-            ForEach(freezes.prefix(8)) { record in
+            ForEach(serious.prefix(8)) { record in
                 recordRow(record, detail: record.details["duration-ms"].map { "\($0) ms" })
+            }
+            if !short.isEmpty {
+                Button {
+                    shortFreezesOpen.toggle()
+                } label: {
+                    HStack {
+                        Text("Short freezes (\(short.count))")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(shortFreezesOpen ? "Hide" : "Show")
+                    }
+                    .font(.bugeye(.footnote, .semibold))
+                    .foregroundColor(BugeyeTheme.textSecondary)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if shortFreezesOpen {
+                    ForEach(short.prefix(8)) { record in
+                        recordRow(record, detail: record.details["duration-ms"].map { "\($0) ms" })
+                    }
+                }
             }
         }
         .bugeyeCard()

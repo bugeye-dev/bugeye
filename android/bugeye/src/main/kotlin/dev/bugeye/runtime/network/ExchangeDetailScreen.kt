@@ -329,10 +329,27 @@ internal fun HttpExchange.statusLabel(): String = responseCode?.toString() ?: wh
     HttpExchange.State.COMPLETED -> "—"
 }
 
-internal fun HttpExchange.statusColor(): Color = when {
-    error != null -> ErrorColor
-    isFailure -> WarningColor
-    else -> SuccessColor
+internal enum class StatusTone { SUCCESS, NEUTRAL, WARNING, ERROR }
+
+/** 2xx succeeded, 3xx and unfinished calls are neutral, 4xx warns, and 5xx or a transport failure is an error. */
+internal fun HttpExchange.statusTone(): StatusTone {
+    val code = responseCode
+    return when {
+        error != null -> StatusTone.ERROR
+        code == null -> if (state == HttpExchange.State.FAILED) StatusTone.ERROR else StatusTone.NEUTRAL
+        code in 200..299 -> StatusTone.SUCCESS
+        code in 400..499 -> StatusTone.WARNING
+        code >= 500 -> StatusTone.ERROR
+        else -> StatusTone.NEUTRAL
+    }
+}
+
+/** The one colour mapping for the list row and the detail header. */
+internal fun HttpExchange.statusColor(): Color = when (statusTone()) {
+    StatusTone.SUCCESS -> SuccessColor
+    StatusTone.NEUTRAL -> OnSurfaceMutedColor
+    StatusTone.WARNING -> WarningColor
+    StatusTone.ERROR -> ErrorColor
 }
 
 internal fun HttpExchange.State.label(): String = when (this) {

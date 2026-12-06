@@ -8,6 +8,7 @@ final class HangWatcher {
 
     private let store: CrashLog
     private let threshold: TimeInterval
+    private let debuggerAttached: () -> Bool
     private let lock = NSLock()
     /// Guarded by `lock`.
     private var running = false
@@ -22,9 +23,13 @@ final class HangWatcher {
     }
     private var freezeHook: (([StackFrame]) -> Void)?
 
-    init(store: CrashLog, threshold: TimeInterval = HangWatcher.defaultThreshold) {
+    init(
+        store: CrashLog, threshold: TimeInterval = HangWatcher.defaultThreshold,
+        debuggerAttached: @escaping () -> Bool = MachStats.isDebuggerAttached
+    ) {
         self.store = store
         self.threshold = threshold
+        self.debuggerAttached = debuggerAttached
     }
 
     func start() {
@@ -62,6 +67,7 @@ final class HangWatcher {
             Thread.sleep(forTimeInterval: threshold)
             guard !ping.isAnswered else { continue }
 
+            var paused = debuggerAttached()
             let stack = MachStats.mainThreadBacktrace()
             let threads = MachStats.threads()
             let footprint = MachStats.memoryFootprint()
@@ -69,11 +75,13 @@ final class HangWatcher {
             while !ping.isAnswered, locked({ running }) {
                 Thread.sleep(forTimeInterval: 0.05)
             }
+            // A breakpoint pause is not a freeze.
+            paused = paused || debuggerAttached()
+            if paused { continue }
             let duration = (ping.answeredAt ?? Date()).timeIntervalSince(sentAt)
             guard duration >= threshold else { continue }
             let context = FreezeContext(
-                mainCPU: threads.first(where: \.isMain)?.cpuPercent, footprint: footprint,
-                debuggerAttached: MachStats.isDebuggerAttached())
+                mainCPU: threads.first(where: \.isMain)?.cpuPercent, footprint: footprint)
             store.record(Self.record(duration: duration, startedAt: sentAt, stack: stack, context: context))
         }
     }
@@ -81,7 +89,6 @@ final class HangWatcher {
     struct FreezeContext {
         var mainCPU: Double?
         var footprint: UInt64?
-        var debuggerAttached = false
     }
 
     static func record(
@@ -90,13 +97,11 @@ final class HangWatcher {
     ) -> CrashEntry {
         let mainCPU = context.mainCPU
         let footprint = context.footprint
-        let debugger = context.debuggerAttached
         let culprit = stack.first(where: \.isInformativeAppFrame)
         let milliseconds = Int((duration * 1000).rounded())
         var details: [String: String] = [
             "duration-ms": "\(milliseconds)",
-            "top-app-frame": culprit?.symbol ?? "none — the main thread was in system code",
-            "debugger-attached": debugger ? "yes — a breakpoint pause also looks like a freeze" : "no"
+            "top-app-frame": culprit?.symbol ?? "none — the main thread was in system code"
         ]
         if let mainCPU {
             details["main-thread-cpu"] = String(

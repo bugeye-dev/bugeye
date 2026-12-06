@@ -79,8 +79,8 @@ final class OverlayPresenter {
     }
 
     /// Opens the tools growing out of `origin`, the bubble's centre in the host's coordinates.
-    func show(from origin: CGPoint) {
-        onMain { self.presentWindow(from: origin) }
+    func show(from origin: CGPoint, opening target: BugeyeFailure.Source? = nil) {
+        onMain { self.presentWindow(from: origin, opening: target) }
     }
 
     func hide() {
@@ -120,7 +120,7 @@ final class OverlayPresenter {
         onMain { self.appScreenshot = nil }
     }
 
-    private func presentWindow(from origin: CGPoint?) {
+    private func presentWindow(from origin: CGPoint?, opening target: BugeyeFailure.Source? = nil) {
         if window != nil, closing {
             reopen()
             return
@@ -138,9 +138,9 @@ final class OverlayPresenter {
         overlay.windowLevel = .statusBar + 1
         overlay.backgroundColor = .clear
         let root = UIHostingController(
-            rootView: RootView(onClose: { [weak self] in
+            rootView: RootView(opening: target) { [weak self] in
                 self?.hide()
-            }))
+            })
         root.view.backgroundColor = .clear
         overlay.rootViewController = root
         openOrigin = origin

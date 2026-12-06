@@ -23,6 +23,11 @@ final class FloatingBubble {
     private var tally = FailureTally(since: Date())
     private var toolsOpen = false
     private var failureFeed: AnyCancellable?
+    private let overlays = BubbleOverlays()
+    private var dragStart: TimeInterval = 0
+    private var hideDrag = HideDrag()
+    private var targetTimer: Timer?
+    private var targetShown = false
 
     static let accessibilityIdentifier = "Bubble"
     private static let positionKey = "bugeye.bubbleCenter"
@@ -111,6 +116,9 @@ final class FloatingBubble {
     private func hideForThisLaunch() {
         hiddenForThisLaunch = true
         failureFeed = nil
+        targetTimer?.invalidate()
+        overlays.closePeek(animated: false)
+        overlays.hideTarget(animated: false)
         idleTimer?.invalidate()
         idleTimer = nil
         if let orientationObserver {
@@ -140,12 +148,19 @@ final class FloatingBubble {
         view.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
         view.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:))))
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
-        longPress.minimumPressDuration = 0.6
+        longPress.minimumPressDuration = 0.35
+        longPress.allowableMovement = 10
         view.addGestureRecognizer(longPress)
 
         view.isAccessibilityElement = true
         view.accessibilityTraits = .button
         view.accessibilityIdentifier = Self.accessibilityIdentifier
+        view.accessibilityCustomActions = [
+            UIAccessibilityCustomAction(name: "Hide until restart") { [weak self] _ in
+                self?.hideForThisLaunch()
+                return true
+            }
+        ]
         return view
     }
 
@@ -166,18 +181,89 @@ final class FloatingBubble {
         case .began:
             interruptSettling()
             grab = CGPoint(x: point.x - window.center.x, y: point.y - window.center.y)
+            let now = ProcessInfo.processInfo.systemUptime
             tracker.reset()
-            tracker.add(point, at: ProcessInfo.processInfo.systemUptime)
+            tracker.add(point, at: now)
+            dragStart = now
+            hideDrag = HideDrag()
+            targetShown = false
+            targetTimer?.invalidate()
+            targetTimer = Timer.scheduledTimer(withTimeInterval: HideDrag.showAfter, repeats: false) { [weak self] _ in
+                self?.showHideTarget()
+            }
             setLifted(true)
         case .changed:
             tracker.add(point, at: ProcessInfo.processInfo.systemUptime)
-            window.frame = Self.frame(centeredAt: CGPoint(x: point.x - grab.x, y: point.y - grab.y))
+            let free = CGPoint(x: point.x - grab.x, y: point.y - grab.y)
+            follow(free, window: window)
         case .ended, .cancelled:
+            targetTimer?.invalidate()
+            if gesture.state == .ended, hideDrag.snapped {
+                dropOnTarget(window, bubble)
+                return
+            }
+            overlays.hideTarget()
+            targetShown = false
             let velocity = gesture.state == .ended ? tracker.velocity(at: ProcessInfo.processInfo.systemUptime) : .zero
             settle(window, bubble, velocity: velocity)
         default:
             break
         }
+    }
+
+    private func showHideTarget() {
+        guard let host, window != nil else { return }
+        targetShown = true
+        overlays.showTarget(in: host)
+    }
+
+    /// The bubble follows the finger, or sits on the hide target while the finger is within reach of it.
+    private func follow(_ free: CGPoint, window: UIWindow) {
+        guard targetShown else {
+            window.frame = Self.frame(centeredAt: free)
+            return
+        }
+        let target = HideDrag.targetCenter(in: sceneBounds)
+        switch hideDrag.move(bubble: free, target: target) {
+        case .snapped:
+            Haptics.snap()
+            overlays.setTargetSnapped(true)
+            moveWindow(window, to: target)
+        case .released:
+            overlays.setTargetSnapped(false)
+            moveWindow(window, to: free)
+        case .none:
+            if !hideDrag.snapped { window.frame = Self.frame(centeredAt: free) }
+        }
+    }
+
+    private func moveWindow(_ window: UIWindow, to center: CGPoint) {
+        guard !reduceMotion else {
+            window.frame = Self.frame(centeredAt: center)
+            return
+        }
+        UIView.animate(
+            withDuration: 0.18, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction]
+        ) { window.frame = Self.frame(centeredAt: center) }
+    }
+
+    /// Dropped on the target: the bubble goes until the app restarts.
+    private func dropOnTarget(_ window: UIWindow, _ bubble: BubbleView) {
+        let finish = { [weak self] in
+            self?.overlays.hideTarget(animated: false)
+            self?.hideForThisLaunch()
+        }
+        guard !reduceMotion else {
+            finish()
+            return
+        }
+        UIView.animate(
+            withDuration: 0.18, delay: 0, options: .curveEaseIn,
+            animations: {
+                bubble.transform = CGAffineTransform(scaleX: 0.2, y: 0.2)
+                bubble.alpha = 0
+            }, completion: { _ in finish() })
     }
 
     /// The finger in the host's coordinates, which stay put while the window moves under it.
@@ -238,11 +324,32 @@ final class FloatingBubble {
         animator.startAnimation()
     }
 
+    /// Holding without moving peeks at the last failures; sliding onto one and lifting opens it.
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began else { return }
-        // Gone until the next launch, deliberately not persisted so it stays rediscoverable.
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        hideForThisLaunch()
+        guard let window, let host else { return }
+        let point = screenPoint(of: gesture, in: window)
+        switch gesture.state {
+        case .began:
+            wake()
+            Haptics.confirm()
+            let failures = Failures.recent(
+                calls: TrafficLog.shared.transactions, crashes: CrashLog.shared.records)
+            overlays.showPeek(failures: failures, bubbleCenter: window.center, in: host)
+        case .changed:
+            overlays.highlightPeek(at: point)
+        case .ended:
+            let failure = overlays.failure(at: point)
+            overlays.closePeek()
+            scheduleIdleFade()
+            if let failure {
+                OverlayPresenter.shared.show(from: window.center, opening: failure.source)
+            }
+        case .cancelled, .failed:
+            overlays.closePeek()
+            scheduleIdleFade()
+        default:
+            break
+        }
     }
 
     /// The scene's own bounds: reliable immediately, unlike a new window's.

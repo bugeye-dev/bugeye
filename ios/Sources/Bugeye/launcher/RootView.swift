@@ -1,9 +1,18 @@
 import SwiftUI
 
 struct RootView: View {
+    /// A failure to open straight away, picked from the bubble's peek.
+    var opening: BugeyeFailure.Source?
     let onClose: () -> Void
     @State private var sharingSession = false
+    @State private var showingTarget: Bool
     @StateObject private var rankings = ToolRankingStore.openingPanel()
+
+    init(opening: BugeyeFailure.Source? = nil, onClose: @escaping () -> Void) {
+        self.opening = opening
+        self.onClose = onClose
+        _showingTarget = State(initialValue: opening != nil)
+    }
 
     var body: some View {
         NavigationStack {
@@ -42,8 +51,19 @@ struct RootView: View {
             .sheet(isPresented: $sharingSession) {
                 ShareSessionView { sharingSession = false }
             }
+            .navigationDestination(isPresented: $showingTarget) { target }
         }
         .tint(BugeyeTheme.accentText)
+    }
+
+    @ViewBuilder
+    private var target: some View {
+        switch opening {
+        case .call(let id)?: ExchangeDetailView(transactionId: id)
+        case .crash(let id)?:
+            if let record = CrashLog.shared.records.first(where: { $0.id == id }) { CrashDetailView(record: record) }
+        case nil: EmptyView()
+        }
     }
 
     private var topRow: some View {

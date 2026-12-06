@@ -74,3 +74,44 @@ final class PanelMotionTests: XCTestCase {
         XCTAssertEqual(hidden.ty, PanelMotion.rise)
     }
 }
+
+final class BubblePeekTests: XCTestCase {
+    func testSlidingOntoARowSelectsIt() {
+        let rows = 3
+        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 2), rowCount: rows))
+        XCTAssertEqual(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 5), rowCount: rows), 0)
+        XCTAssertEqual(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 40 + 1), rowCount: rows), 1)
+        XCTAssertEqual(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 119), rowCount: rows), 2)
+        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 121), rowCount: rows))
+    }
+
+    func testLiftingOffTheCardSelectsNothing() {
+        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: -4, y: 20), rowCount: 3))
+        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: PeekCardView.width + 1, y: 20), rowCount: 3))
+    }
+
+    func testTheEmptyNoteIsNotARow() {
+        XCTAssertNil(PeekCardView(failures: []).row(at: CGPoint(x: 100, y: 20)))
+    }
+
+    func testTheTargetWaitsThreeHundredMilliseconds() {
+        XCTAssertFalse(HideDrag.targetVisible(draggedFor: 0.29))
+        XCTAssertTrue(HideDrag.targetVisible(draggedFor: 0.3))
+    }
+
+    func testTheBubbleSnapsWithinSixtyFourPointsAndLetsGoOutsideThem() {
+        var drag = HideDrag()
+        let target = CGPoint(x: 200, y: 700)
+        XCTAssertEqual(drag.move(bubble: CGPoint(x: 200, y: 600), target: target), .none)
+        XCTAssertEqual(drag.move(bubble: CGPoint(x: 200, y: 640), target: target), .snapped)
+        XCTAssertTrue(drag.snapped)
+        XCTAssertEqual(drag.move(bubble: CGPoint(x: 210, y: 650), target: target), .none)
+        XCTAssertEqual(drag.move(bubble: CGPoint(x: 200, y: 600), target: target), .released)
+        XCTAssertFalse(drag.snapped)
+    }
+
+    func testTheTargetSitsAtTheBottomCentre() {
+        let center = HideDrag.targetCenter(in: CGRect(x: 0, y: 0, width: 400, height: 800))
+        XCTAssertEqual(center, CGPoint(x: 200, y: 712))
+    }
+}

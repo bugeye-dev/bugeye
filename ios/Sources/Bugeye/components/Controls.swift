@@ -4,6 +4,7 @@ import UIKit
 enum Haptics {
     static func confirm() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func snap() { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
 }
 
 struct BugeyeButton: View {

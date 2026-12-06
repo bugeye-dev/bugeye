@@ -88,7 +88,7 @@ struct ShareSessionView: View {
                     Button(action: share) {
                         Text(isWorking ? "Preparing…" : "Share")
                             .font(.bugeye(.subheadline, .semibold))
-                            .foregroundColor(.black)
+                            .foregroundColor(BugeyeTheme.onAccent)
                             .frame(maxWidth: .infinity)
                             .padding(12)
                             .background(BugeyeTheme.accent)

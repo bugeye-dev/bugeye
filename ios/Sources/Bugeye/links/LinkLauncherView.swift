@@ -86,7 +86,7 @@ struct LinkLauncherView: View {
                     Button(action: trigger) {
                         Text("Trigger")
                             .font(.bugeye(.subheadline, .semibold))
-                            .foregroundColor(.black)
+                            .foregroundColor(BugeyeTheme.onAccent)
                             .frame(maxWidth: .infinity)
                             .padding(12)
                             .background(resolved == nil ? BugeyeTheme.textSecondary : BugeyeTheme.accent)

@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android 11+: the previous process's ANR, native crash, low-memory kill, excessive resource use or initialization failure is recorded once as an abnormal exit on the next launch. User stops and Java crashes are not.
 - Android: a Performance screen with live CPU, memory and frame rate (sampled only while it is open), recent freezes and exits, and a hub badge that counts new freezes and abnormal exits since you last looked.
 - Android: Bugeye wears the host app's `colorPrimary` when `accent` is not set, falling back to teal for greys and colours that look like a status, and lifting dark colours until they are readable.
+- iOS: Bugeye wears your app's accent (`AccentColor` in the asset catalog, else the window tint) when `accent` is not set, with the same grey, status-colour and legibility rules as Android.
 
 ### Changed
 

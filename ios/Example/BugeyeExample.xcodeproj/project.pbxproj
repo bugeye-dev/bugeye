@@ -12,6 +12,7 @@
 		5BA15C796FD0749C2650B2B2 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */; };
 		5DB9274AB4CA464BAA07488A /* Bugeye in Frameworks */ = {isa = PBXBuildFile; productRef = D1402E0DEC36F86BC9413AEE /* Bugeye */; };
 		6F274C69EA33EF5690014EF3 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B898373B9F566AA537A3865 /* ContentView.swift */; };
+		C21A0226E4ECE7CC4F07EC95 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3A072AA1686B47F7D171CC78 /* Assets.xcassets */; };
 		F3C2F4BB5997AE71BC9941AB /* WebScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DFB9058AEB485BEB744FD76 /* WebScreen.swift */; };
 /* End PBXBuildFile section */
 
@@ -26,11 +27,12 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0E08582BAC0390D6D87F6715 /* accent */ = {isa = PBXFileReference; lastKnownFileType = folder; name = accent; path = ../..; sourceTree = SOURCE_ROOT; };
 		1EE20BB02360683641825661 /* ExampleUITestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExampleUITestCase.swift; sourceTree = "<group>"; };
+		3A072AA1686B47F7D171CC78 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3DFB9058AEB485BEB744FD76 /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebScreen.swift; sourceTree = "<group>"; };
 		566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BugeyeExampleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		7AB173E8ADBA51134F52A65E /* qa-ios-wt */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "qa-ios-wt"; path = ../..; sourceTree = SOURCE_ROOT; };
 		9B898373B9F566AA537A3865 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugeyeExampleApp.swift; sourceTree = "<group>"; };
 		D085A6B84143C336ABFE003A /* BugeyeExample.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BugeyeExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -69,7 +71,7 @@
 		6274CBAF1425243B6023E28B /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				7AB173E8ADBA51134F52A65E /* qa-ios-wt */,
+				0E08582BAC0390D6D87F6715 /* accent */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -77,6 +79,7 @@
 		CC6A3568D16EB1ECE444804E /* BugeyeExample */ = {
 			isa = PBXGroup;
 			children = (
+				3A072AA1686B47F7D171CC78 /* Assets.xcassets */,
 				B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */,
 				9B898373B9F566AA537A3865 /* ContentView.swift */,
 				3DFB9058AEB485BEB744FD76 /* WebScreen.swift */,
@@ -120,6 +123,7 @@
 			buildConfigurationList = A03BD076A267D199B6E7F382 /* Build configuration list for PBXNativeTarget "BugeyeExample" */;
 			buildPhases = (
 				CCDD27CAB91C290B04C285E1 /* Sources */,
+				E49AB97DDB0FCF461825BA3C /* Resources */,
 				3F417CEB6C0911E45D6DBCA7 /* Frameworks */,
 			);
 			buildRules = (
@@ -170,6 +174,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E49AB97DDB0FCF461825BA3C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C21A0226E4ECE7CC4F07EC95 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		BF675FBDE5D627E16494F953 /* Sources */ = {
@@ -223,7 +238,8 @@
 		523E8D8147530123C5EA0CE1 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -246,7 +262,8 @@
 		604161B4A41E8A40486ABCE3 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;

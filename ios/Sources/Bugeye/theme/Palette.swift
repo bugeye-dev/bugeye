@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Hosts change only the accent, through `BugeyeConfig.accent`.
+/// Hosts change only the accent, through `BugeyeConfig.accent` or their own app colour.
 struct Palette {
     var background: Color
     var surface: Color
@@ -12,11 +12,12 @@ struct Palette {
     var warning: Color
     var error: Color
     var accent: Color
+    var onAccent: Color
 
     init(
         background: Color, surface: Color, surfaceRaised: Color,
         textPrimary: Color, textSecondary: Color, textMuted: Color,
-        success: Color, warning: Color, error: Color, accent: Color
+        success: Color, warning: Color, error: Color, accent: Color, onAccent: Color = .black
     ) {
         self.background = background
         self.surface = surface
@@ -28,6 +29,7 @@ struct Palette {
         self.warning = warning
         self.error = error
         self.accent = accent
+        self.onAccent = onAccent
     }
 
     static let defaultAccent = Color(red: 45 / 255, green: 212 / 255, blue: 191 / 255)

@@ -117,6 +117,7 @@ final class OverlayPresenter {
         sweepOldExportsOnce()
         // Before the tools cover the app: this is the picture "Share session" attaches.
         appScreenshot = AppSnapshot.capture(in: host)
+        BugeyeTheme.refreshAccent(keyWindow: host.keyWindow)
         // The bubble would float on top of the tools it just opened.
         FloatingBubble.shared.setHiddenWhileToolsVisible(true)
         previousKeyWindow = host.keyWindow

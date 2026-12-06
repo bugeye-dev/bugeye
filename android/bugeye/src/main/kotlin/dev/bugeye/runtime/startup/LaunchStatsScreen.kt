@@ -1,40 +1,44 @@
 package dev.bugeye.runtime.startup
 
+import android.app.Activity
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
-import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.storage.WipeDataButton
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.Divider
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.IconTile
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.ReadOnlyNotice
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.SectionHeader
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.tnum
 import dev.bugeye.startup.LaunchMetric
 import kotlin.math.roundToLong
+import kotlinx.coroutines.launch
 
 private val METRIC_ORDER = LaunchMetric.entries.toList()
 
@@ -42,8 +46,8 @@ private fun LaunchMetric.title(): String = when (this) {
     LaunchMetric.COLD_START -> "Cold start"
     LaunchMetric.WARM_START -> "Warm start"
     LaunchMetric.HOT_START -> "Hot start"
-    LaunchMetric.PRIMARY_CONTENT -> "Time to fully drawn — primary content"
-    LaunchMetric.SECONDARY_CONTENT -> "Time to fully drawn — secondary content"
+    LaunchMetric.PRIMARY_CONTENT -> "Fully drawn, primary"
+    LaunchMetric.SECONDARY_CONTENT -> "Fully drawn, secondary"
 }
 
 private fun LaunchMetric.subtitle(): String = when (this) {
@@ -58,113 +62,84 @@ private fun LaunchMetric.subtitle(): String = when (this) {
 internal fun LaunchStatsScreen() {
     val store = BugeyeHub.instance?.launchStats
     if (store == null) {
-        EmptyState(title = "Bugeye not running", detail = "The controller did not register.")
+        EmptyState(Symbol.Error, "Bugeye not running", "The controller did not register.", tone = ToneKind.Danger)
         return
     }
 
     val samples by store.samples.collectAsState()
     val readOnlyReason by store.readOnlyReason.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                CaptionText(
-                    text = "Launch stats — up to the last ${LaunchStats.MAX_SAMPLES} launches per metric, with average",
-                    color = BmOnSurfaceMuted,
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(
+            rememberScrollState(),
+        ).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        SectionHeader(
+            title = "Last ${LaunchStats.MAX_SAMPLES} launches",
+            trailing = {
+                WipeDataButton(
+                    dialogTitle = "Clear launch stats?",
+                    dialogText = "Removes every stored launch sample. Cannot be undone.",
+                    onConfirm = { store.clear() },
                 )
-            }
-            WipeDataButton(
-                dialogTitle = "Clear launch stats?",
-                dialogText = "Removes every stored launch sample. Cannot be undone.",
-                onConfirm = { store.clear() },
-            )
-        }
-        ReadOnlyNotice(readOnlyReason)
-        VGap.H8()
-
-        METRIC_ORDER.forEach { metric ->
-            LaunchStatCard(metric = metric, records = samples[metric].orEmpty())
-            VGap.H12()
-        }
-        VGap.H24()
+            },
+        )
+        ReadOnlyNotice(readOnlyReason, modifier = Modifier.padding(horizontal = 0.dp))
+        METRIC_ORDER.forEach { metric -> LaunchStatCard(metric, samples[metric].orEmpty()) }
     }
 }
 
 @Composable
 private fun LaunchStatCard(metric: LaunchMetric, records: List<LaunchSample>) {
     var expanded by remember { mutableStateOf(false) }
+    val colors = BugeyeTheme.colors
     val latest = records.firstOrNull()
     val history = records.drop(1)
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .animateContentSize()
-            .clickable(enabled = history.isNotEmpty()) { expanded = !expanded },
-        shape = RoundedCornerShape(12.dp),
-        color = BmCard,
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    SubtitleText(text = metric.title(), color = BmOnSurface)
-                    VGap.H4()
-                    CaptionText(text = metric.subtitle(), color = BmOnSurfaceMuted)
-                }
-                if (history.isNotEmpty()) {
-                    BodyText(text = if (expanded) "▴" else "▾", color = BmOnSurfaceMuted)
-                }
-            }
-            VGap.H12()
-            if (latest == null) {
-                CaptionText(text = "No samples yet", color = BmOnSurfaceMuted)
-            } else {
-                TitleText(text = "${latest.durationMillis} ms", color = BmAccent)
-                VGap.H4()
-                if (history.isEmpty()) {
-                    // The history list needs a second launch, which is why this card has no arrow yet.
-                    CaptionText(text = "One launch so far. History appears after the next.", color = BmOnSurfaceMuted)
+    ListCard(modifier = Modifier.animateContentSize()) {
+        ListRow(
+            title = metric.title(),
+            subtitle = metric.subtitle(),
+            leading = { IconTile(Symbol.Speed, ToneKind.Green) },
+            trailing = {
+                if (latest == null) {
+                    BugeyeText("No samples", BugeyeType.supporting, color = colors.textSecondary, maxLines = 1)
                 } else {
-                    val average = records.map { it.durationMillis }.average().roundToLong()
-                    CaptionText(text = "Avg over ${records.size}: $average ms", color = BmOnSurfaceMuted)
+                    BugeyeText("${latest.durationMillis} ms", BugeyeType.titleLarge.tnum, maxLines = 1)
                 }
+            },
+            chevron = history.isNotEmpty(),
+            divider = expanded,
+            onClick = if (history.isNotEmpty()) ({ expanded = !expanded }) else null,
+        )
+        if (expanded && history.isNotEmpty()) {
+            val average = records.map { it.durationMillis }.average().roundToLong()
+            ListRow(
+                title = "Average over ${records.size}",
+                trailing = { BugeyeText("$average ms", BugeyeType.bodyStrong.tnum) },
+                chevron = false,
+            )
+            history.forEachIndexed { index, record ->
+                ListRow(
+                    title = "${counted(index + 1, "launch", "launches")} ago",
+                    trailing = {
+                        BugeyeText("${record.durationMillis} ms", BugeyeType.body.tnum, color = colors.textSecondary)
+                    },
+                    chevron = false,
+                    divider = index < history.lastIndex,
+                )
             }
-
-            if (expanded && history.isNotEmpty()) {
-                VGap.H12()
-                history.forEachIndexed { index, record ->
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        CaptionText(
-                            text = "${counted(index + 1, "launch", "launches")} ago",
-                            color = BmOnSurfaceMuted,
-                            modifier = Modifier.weight(1f),
-                        )
-                        CaptionText(text = "${record.durationMillis} ms", color = BmOnSurface)
-                    }
-                }
-            }
+        }
+        if (latest != null && history.isEmpty()) {
+            Divider()
+            BugeyeText(
+                "One launch so far. History appears after the next.",
+                BugeyeType.supporting,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(12.dp),
+                overflow = TextOverflow.Visible,
+            )
         }
     }
 }
-
-@Composable
-private fun EmptyState(title: String, detail: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        TitleText(text = title, color = BmOnSurface)
-        VGap.H8()
-        BodyText(text = detail, color = BmOnSurfaceMuted)
-    }
-}
-
-private val BmCard: Color get() = BugeyeTheme.colors.surface
-private val BmOnSurface: Color get() = BugeyeTheme.colors.textPrimary
-private val BmOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
-private val BmAccent: Color get() = BugeyeTheme.colors.accentText

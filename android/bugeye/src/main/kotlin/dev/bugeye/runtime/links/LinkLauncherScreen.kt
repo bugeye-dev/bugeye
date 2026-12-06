@@ -2,24 +2,13 @@ package dev.bugeye.runtime.links
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,37 +16,40 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
-import dev.bugeye.runtime.theme.BodyText
+import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeField
+import dev.bugeye.runtime.theme.BugeyeSelect
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.EmptyPane
-import dev.bugeye.runtime.theme.SearchBarShape
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.CodeBlock
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.Link
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
+import java.net.URL
 
 @Composable
 internal fun LinkLauncherScreen() {
     val context = LocalContext.current
     val hub = BugeyeHub.instance
     if (hub == null) {
-        EmptyPane(title = "Bugeye not running", detail = "The controller did not register.")
+        EmptyState(Symbol.Error, "Bugeye not running", "The controller did not register.", tone = ToneKind.Danger)
         return
     }
     val links by hub.links.collectAsState()
     if (links.isEmpty()) {
-        EmptyPane(
-            title = "No links registered",
-            detail = "Call Bugeye.setLinks(...) from your app to list links here.",
-        )
+        EmptyState(Symbol.Link, "No links registered", "Call Bugeye.setLinks(...) from your app to list links here.")
         return
     }
 
@@ -71,145 +63,48 @@ internal fun LinkLauncherScreen() {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(
+            rememberScrollState(),
+        ).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CaptionText(
-            text = "Pick a link and hit Trigger — it opens exactly as a real link would.",
-            color = DlOnSurfaceMuted,
+        BugeyeText(
+            "Pick a link and hit Trigger. It opens exactly as a real link would.",
+            BugeyeType.supporting,
+            color = BugeyeTheme.colors.textSecondary,
+            overflow = TextOverflow.Visible,
         )
-        VGap.H16()
-
-        CaptionText(text = "Link", color = DlOnSurfaceMuted)
-        VGap.H4()
-        LinkDropdown(
-            options = links.map { it.title },
-            selectedIndex = selectedIndex,
-            onSelect = { selectedIndex = it },
-        )
-        VGap.H12()
-
-        CaptionText(text = "Query params (optional)", color = DlOnSurfaceMuted)
-        VGap.H4()
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            singleLine = true,
-            shape = SearchBarShape,
-            placeholder = { CaptionText(text = "id=123&…", color = DlOnSurfaceMuted) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = DlOnSurface,
-                unfocusedTextColor = DlOnSurface,
-                cursorColor = BugeyeTheme.colors.accentText,
-                focusedBorderColor = BugeyeTheme.colors.accentText,
-                unfocusedBorderColor = BugeyeTheme.colors.border,
-            ),
+        Card {
+            BugeyeSelect(options = links.map { it.title }, selectedIndex = selectedIndex, onSelect = {
+                selectedIndex =
+                    it
+            }, label = "Link")
+            VGap.H12()
+            BugeyeField(value = query, onValueChange = {
+                query = it
+            }, label = "Query params (optional)", placeholder = "id=123&…", mono = true)
+        }
+        CodeBlock(text = AnnotatedString(url), title = "URL")
+        BugeyeButton(
+            label = "Trigger",
+            trailing = Symbol.ArrowForward,
             modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val fired = runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                            // Target our own package to skip the chooser, and use a fresh task since Bugeye has its own.
+                            setPackage(context.packageName)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        },
+                    )
+                }.isSuccess
+                Toast.makeText(
+                    context,
+                    if (fired) "Link fired: ${selected.title}" else "No handler for this link",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
         )
-        VGap.H16()
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = DlCard,
-        ) {
-            CaptionText(
-                text = url,
-                color = DlAccent,
-                modifier = Modifier.padding(12.dp),
-            )
-        }
-        VGap.H16()
-
-        TriggerButton {
-            val fired = runCatching {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-                        // Target our own package to skip the chooser, and use a fresh task since Bugeye has its own.
-                        setPackage(context.packageName)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    },
-                )
-            }.isSuccess
-            Toast.makeText(
-                context,
-                if (fired) "Link fired: ${selected.title}" else "No handler for this link",
-                Toast.LENGTH_SHORT,
-            ).show()
-        }
-        VGap.H24()
     }
 }
-
-@Composable
-private fun LinkDropdown(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { expanded = true },
-            shape = RoundedCornerShape(10.dp),
-            color = DlCard,
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BodyText(
-                    text = options.getOrElse(selectedIndex) { "" },
-                    color = DlOnSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                BodyText(text = if (expanded) "▴" else "▾", color = DlOnSurfaceMuted)
-            }
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier
-                .background(DlCard)
-                .heightIn(max = 360.dp),
-        ) {
-            options.forEachIndexed { index, label ->
-                DropdownMenuItem(
-                    text = {
-                        BodyText(
-                            text = label,
-                            color = if (index == selectedIndex) DlAccent else DlOnSurface,
-                        )
-                    },
-                    onClick = {
-                        onSelect(index)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TriggerButton(onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = BugeyeTheme.colors.accentText,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            SubtitleText(text = "Trigger", color = BugeyeTheme.colors.onAccent)
-        }
-    }
-}
-
-private val DlCard: Color get() = BugeyeTheme.colors.surface
-private val DlOnSurface: Color get() = BugeyeTheme.colors.textPrimary
-private val DlOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary
-private val DlAccent: Color get() = BugeyeTheme.colors.accentText

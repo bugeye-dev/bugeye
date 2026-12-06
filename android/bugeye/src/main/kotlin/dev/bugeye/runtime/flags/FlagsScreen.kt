@@ -1,37 +1,37 @@
 package dev.bugeye.runtime.flags
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.Bugeye
 import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.theme.BugeyeSwitch
+import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
-import dev.bugeye.runtime.theme.CaptionText
-import dev.bugeye.runtime.theme.HGap
+import dev.bugeye.runtime.theme.BugeyeType
+import dev.bugeye.runtime.theme.EmptyState
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.ReadOnlyNotice
-import dev.bugeye.runtime.theme.SubtitleText
-import dev.bugeye.runtime.theme.TitleText
-import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.Symbol
+import dev.bugeye.runtime.theme.ToneKind
 
 @Composable
 internal fun FlagsScreen() {
     val store = BugeyeHub.instance?.flagBoard
     if (store == null) {
-        CaptionText(text = "Bugeye not running", color = FfOnSurfaceMuted, modifier = Modifier.padding(20.dp))
+        EmptyState(Symbol.Error, "Bugeye not running", "The controller did not register.", tone = ToneKind.Danger)
         return
     }
 
@@ -39,57 +39,37 @@ internal fun FlagsScreen() {
     val flags by store.registered.collectAsState()
     val readOnlyReason by store.readOnlyReason.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-            CaptionText(
-                text = "Switch in-progress features on for this device. Applies immediately; saved across restarts.",
-                color = FfOnSurfaceMuted,
-            )
-        }
-        ReadOnlyNotice(readOnlyReason)
-        VGap.H8()
-
-        if (flags.isEmpty()) {
-            CaptionText(
-                text = "No flags registered. Call Bugeye.registerFlags(...) from your app.",
-                color = FfOnSurfaceMuted,
-                modifier = Modifier.padding(20.dp),
-            )
-        }
-        flags.forEach { flag ->
-            FlagRow(
-                flag = flag,
-                isEnabled = store.isEnabled(flag, overrides),
-                onToggle = { store.set(flag, it) },
-            )
-            VGap.H12()
-        }
-        VGap.H24()
-    }
-}
-
-@Composable
-private fun FlagRow(flag: Flag, isEnabled: Boolean, onToggle: (Boolean) -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = FfCard,
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(
+            rememberScrollState(),
+        ).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                SubtitleText(text = flag.title, color = FfOnSurface)
-                VGap.H4()
-                CaptionText(text = flag.summary, color = FfOnSurfaceMuted)
+        BugeyeText(
+            "Switch in-progress features on for this device. Applies immediately; saved across restarts.",
+            BugeyeType.supporting,
+            color = BugeyeTheme.colors.textSecondary,
+            overflow = TextOverflow.Visible,
+        )
+        ReadOnlyNotice(readOnlyReason, modifier = Modifier.padding(horizontal = 0.dp))
+        if (flags.isEmpty()) {
+            EmptyState(Symbol.Flag, "No flags registered", "Call Bugeye.registerFlags(...) from your app.")
+        } else {
+            ListCard {
+                flags.forEachIndexed { index, flag ->
+                    ListRow(
+                        title = flag.title,
+                        subtitle = flag.summary.ifBlank { null },
+                        trailing = {
+                            BugeyeSwitch(checked = store.isEnabled(flag, overrides), onCheckedChange = {
+                                store.set(flag, it)
+                            })
+                        },
+                        chevron = false,
+                        divider = index < flags.lastIndex,
+                    )
+                }
             }
-            HGap.W12()
-            BugeyeSwitch(checked = isEnabled, onCheckedChange = onToggle)
         }
     }
 }
-
-private val FfCard: Color get() = BugeyeTheme.colors.surface
-private val FfOnSurface: Color get() = BugeyeTheme.colors.textPrimary
-private val FfOnSurfaceMuted: Color get() = BugeyeTheme.colors.textSecondary

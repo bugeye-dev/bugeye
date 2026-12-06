@@ -1,6 +1,8 @@
 package dev.bugeye.runtime.theme
 
 import android.graphics.Outline
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -86,6 +88,7 @@ internal fun BugeyeButton(
     trailing: Symbol? = null,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    swap: (() -> ContentTransform)? = null,
 ) {
     val colors = BugeyeTheme.colors
     val large = size == ButtonSize.Large
@@ -139,8 +142,17 @@ internal fun BugeyeButton(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leading != null) Icon(leading, ink, size = if (large) 18.dp else 14.dp)
-        BugeyeText(label, if (large) BugeyeType.button else BugeyeType.labelSmall, color = ink, maxLines = 1)
+        val face: @Composable (Pair<String, Symbol?>) -> Unit = { (text, icon) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) Icon(icon, ink, size = if (large) 18.dp else 14.dp)
+                BugeyeText(text, if (large) BugeyeType.button else BugeyeType.labelSmall, color = ink, maxLines = 1)
+            }
+        }
+        if (swap == null) {
+            face(label to leading)
+        } else {
+            AnimatedContent(label to leading, transitionSpec = { swap() }, label = "buttonFace") { face(it) }
+        }
         if (trailing != null) Icon(trailing, ink, size = if (large) 16.dp else 14.dp)
     }
 }

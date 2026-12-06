@@ -44,6 +44,7 @@ import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.ButtonStyle
 import dev.bugeye.runtime.theme.Callout
 import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.CopyButton
 import dev.bugeye.runtime.theme.Divider
 import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.InfoCard
@@ -55,6 +56,7 @@ import dev.bugeye.runtime.theme.SectionHeader
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tag
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.rememberCopier
 import dev.bugeye.runtime.theme.tnum
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -180,8 +182,7 @@ internal fun EventDetailScreen(eventId: Long) {
         return
     }
 
-    val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val copy = rememberCopier()
     val colors = BugeyeTheme.colors
 
     Column(
@@ -205,10 +206,7 @@ internal fun EventDetailScreen(eventId: Long) {
                         color = LogOnSurfaceMuted,
                     )
                 }
-                LogActionButton("Copy JSON") {
-                    clipboard.setText(AnnotatedString(event.toShareableJson()))
-                    Toast.makeText(context, "Event JSON copied", Toast.LENGTH_SHORT).show()
-                }
+                CopyButton(copy.copied != null, label = "Copy JSON") { copy("Event JSON", event.toShareableJson()) }
             }
         }
         Callout(

@@ -1,6 +1,5 @@
 package dev.bugeye.runtime.webview
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +40,7 @@ import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.ButtonStyle
 import dev.bugeye.runtime.theme.Card
+import dev.bugeye.runtime.theme.CopyButton
 import dev.bugeye.runtime.theme.Divider
 import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.IconTile
@@ -57,6 +56,7 @@ import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tag
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.theme.rememberCopier
 import dev.bugeye.runtime.theme.tnum
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -180,12 +180,7 @@ internal fun WebVisitDetailScreen(sessionId: String) {
         return
     }
 
-    val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    val copy: (String, String) -> Unit = { label, value ->
-        clipboard.setText(AnnotatedString(value))
-        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
-    }
+    val copy = rememberCopier()
 
     Column(
         modifier = Modifier
@@ -216,7 +211,7 @@ internal fun WebVisitDetailScreen(sessionId: String) {
                             destructive = true,
                         ),
                     ),
-                    symbol = Symbol.IosShare,
+                    symbol = if (copy.copied != null) Symbol.Check else Symbol.IosShare,
                     description = "Copy session",
                 )
             }
@@ -224,7 +219,7 @@ internal fun WebVisitDetailScreen(sessionId: String) {
 
         WebSection(
             title = "Loaded URL",
-            action = { WebActionButton("Copy") { copy("URL", Redactor.maskUrl(session.loadedUrl)) } },
+            action = { CopyButton(copy.copied == "URL") { copy("URL", Redactor.maskUrl(session.loadedUrl)) } },
         ) {
             BugeyeText(session.loadedUrl, BugeyeType.mono, overflow = TextOverflow.Visible)
             if (session.requestedUrl != session.loadedUrl) {
@@ -270,7 +265,9 @@ internal fun WebVisitDetailScreen(sessionId: String) {
             } else {
                 session.localStorage.forEachIndexed { index, entry ->
                     if (index > 0) Divider(modifier = Modifier.padding(vertical = 12.dp))
-                    WebStorageEntry(entry) { copy(entry.label, Redactor.maskStorageValue(entry.text, entry.key)) }
+                    WebStorageEntry(entry, copied = copy.copied == entry.label) {
+                        copy(entry.label, Redactor.maskStorageValue(entry.text, entry.key))
+                    }
                 }
             }
         }
@@ -308,7 +305,7 @@ internal fun WebVisitDetailScreen(sessionId: String) {
 }
 
 @Composable
-private fun WebStorageEntry(entry: WebSession.StorageWrite, onCopy: () -> Unit) {
+private fun WebStorageEntry(entry: WebSession.StorageWrite, copied: Boolean, onCopy: () -> Unit) {
     val pretty = remember(entry.value) { entry.text.prettyJsonOrRaw() }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -330,7 +327,7 @@ private fun WebStorageEntry(entry: WebSession.StorageWrite, onCopy: () -> Unit) 
                     color = WebOnSurfaceMuted,
                 )
             }
-            WebActionButton("Copy", onCopy)
+            CopyButton(copied, onCopy = onCopy)
         }
         BugeyeText(highlightJson(pretty), BugeyeType.mono, overflow = TextOverflow.Visible)
     }
@@ -342,11 +339,6 @@ private fun WebSection(title: String, action: (@Composable () -> Unit)? = null, 
         SectionHeader(title = title, trailing = action)
         Card { content() }
     }
-}
-
-@Composable
-private fun WebActionButton(text: String, onClick: () -> Unit) {
-    BugeyeButton(text, onClick, style = ButtonStyle.Ghost, size = ButtonSize.Small)
 }
 
 @Composable

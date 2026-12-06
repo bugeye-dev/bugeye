@@ -1,7 +1,6 @@
 package dev.bugeye.runtime.crashes
 
 import android.graphics.Outline
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +53,7 @@ import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.ReadOnlyNotice
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.theme.rememberCopier
 import dev.bugeye.runtime.theme.tnum
 import java.util.Date
 
@@ -176,12 +175,7 @@ internal fun CrashDetailScreen(recordId: String) {
         return
     }
 
-    val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    val copy: (String, String) -> Unit = { label, value ->
-        clipboard.setText(AnnotatedString(value))
-        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
-    }
+    val copy = rememberCopier()
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(
@@ -227,6 +221,7 @@ internal fun CrashDetailScreen(recordId: String) {
                 text = AnnotatedString(trace),
                 title = "Stack trace",
                 onCopy = { copy("Stack trace", trace) },
+                copied = copy.copied == "Stack trace",
                 scrollsSideways = true,
             )
         }

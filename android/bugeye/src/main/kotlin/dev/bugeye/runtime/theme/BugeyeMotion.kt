@@ -4,6 +4,7 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
@@ -15,6 +16,8 @@ internal object BugeyeMotion {
     const val SEARCH_MORPH = 250
     const val BUTTON_PRESS = 200
     const val MIN_PRESS_HOLD = 90L
+    const val FADE_OUT = 100
+    const val COPIED_HOLD_MS = 1200L
 
     val ease = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     val easeInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
@@ -24,6 +27,21 @@ internal object BugeyeMotion {
     fun <T> gentle() = spring<T>(dampingRatio = 0.9f, stiffness = 380f)
 
     fun <T> pop() = spring<T>(dampingRatio = 0.55f, stiffness = 500f)
+
+    /** Rows, panels and indicators moving: nearly critically damped, so data never bounces. */
+    fun <T> spatial() = spring<T>(dampingRatio = 0.9f, stiffness = 700f)
+
+    /** Chevrons and small pops. */
+    fun <T> spatialFast() = spring<T>(dampingRatio = 0.9f, stiffness = 1400f)
+
+    /** Colour and alpha. */
+    fun <T> effects() = spring<T>(dampingRatio = 1f, stiffness = 1600f)
+
+    /** Content arriving. */
+    fun <T> fadeIn() = tween<T>(FAST, easing = ease)
+
+    /** Content leaving: shorter than it arrived. */
+    fun <T> fadeOut() = tween<T>(FADE_OUT, easing = easeInOut)
 
     /** True when the user turned animations off in system settings: no movement or scale, fades stay. */
     fun reduced(context: Context): Boolean =

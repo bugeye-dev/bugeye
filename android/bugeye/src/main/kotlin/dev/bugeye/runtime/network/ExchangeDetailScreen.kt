@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onMockThisCall: () -> Unit) 
         Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
     }
 
-    var selectedTab by remember { mutableIntStateOf(TAB_REQUEST) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_REQUEST) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -207,7 +208,7 @@ private fun HeaderList(headers: List<Pair<String, String>>) {
         CaptionText(text = "None", color = OnSurfaceMutedColor)
         return
     }
-    var revealed by remember(headers) { mutableStateOf(emptySet<Int>()) }
+    var revealed by rememberSaveable(headers) { mutableStateOf(emptyList<Int>()) }
     headers.forEachIndexed { index, (name, value) ->
         val sensitive = Redactor.isSensitiveName(name)
         val hidden = sensitive && index !in revealed

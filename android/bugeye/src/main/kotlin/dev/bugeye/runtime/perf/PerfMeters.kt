@@ -89,6 +89,10 @@ internal class Series(val capacity: Int) {
     var peak by mutableFloatStateOf(0f)
         private set
 
+    /** The smallest reading in the window. */
+    var low by mutableFloatStateOf(0f)
+        private set
+
     val size: Int get() = count
 
     /** Oldest first. */
@@ -99,9 +103,35 @@ internal class Series(val capacity: Int) {
         values[next] = value
         next = (next + 1) % capacity
         if (count < capacity) count++
-        var top = 0f
-        for (i in 0 until count) top = maxOf(top, values[i])
+        var top = values[(next - count + capacity) % capacity]
+        var bottom = top
+        for (i in 0 until count) {
+            top = maxOf(top, values[i])
+            bottom = minOf(bottom, values[i])
+        }
         peak = top
+        low = bottom
         version++
+    }
+}
+
+/** The y-range a chart draws: [floor] at the bottom edge and [ceiling] at the top. */
+internal class ChartAxis(val floor: Float, val ceiling: Float) {
+    fun fraction(value: Float): Float = ((value - floor) / (ceiling - floor)).coerceIn(0f, 1f)
+
+    companion object {
+        /**
+         * Fits the visible data with a margin. [zeroBased] charts (CPU) start at 0; others start a margin
+         * under the lowest reading so a steady line sits mid-chart. [minSpan] stops noise filling the height.
+         */
+        fun fit(low: Float, high: Float, zeroBased: Boolean, minSpan: Float): ChartAxis {
+            val span = maxOf(high - low, 0f)
+            val margin = maxOf(span * MARGIN, minSpan * 0.25f)
+            val floor = if (zeroBased) 0f else maxOf(0f, low - margin)
+            val ceiling = maxOf(high + margin, floor + minSpan)
+            return ChartAxis(floor, ceiling)
+        }
+
+        private const val MARGIN = 0.15f
     }
 }

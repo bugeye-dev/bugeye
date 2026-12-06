@@ -187,9 +187,9 @@ private fun RowScope.Gauge(title: String, value: () -> String, caption: () -> St
 private fun Charts(monitor: PerfMonitor) {
     RaisedCard(modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Sparkline("CPU %", monitor.cpu, BugeyeTheme.accent)
+            Sparkline("CPU %", monitor.cpu, BugeyeTheme.accent, zeroBased = true, minSpan = CPU_MIN_SPAN)
             VGap.H12()
-            Sparkline("Memory MB", monitor.memory, BugeyeTheme.success)
+            Sparkline("Memory MB", monitor.memory, BugeyeTheme.success, zeroBased = false, minSpan = MEMORY_MIN_SPAN)
             VGap.H4()
             CaptionText(text = "Last 2 minutes watched", color = BugeyeTheme.textSecondary)
         }
@@ -197,7 +197,7 @@ private fun Charts(monitor: PerfMonitor) {
 }
 
 @Composable
-private fun Sparkline(label: String, series: Series, color: Color) {
+private fun Sparkline(label: String, series: Series, color: Color, zeroBased: Boolean, minSpan: Float) {
     Column {
         Row {
             CaptionText(text = label, color = BugeyeTheme.textSecondary, modifier = Modifier.weight(1f))
@@ -208,19 +208,19 @@ private fun Sparkline(label: String, series: Series, color: Color) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(CHART_HEIGHT)
                 .clip(RoundedCornerShape(4.dp))
                 .background(BugeyeTheme.surface),
         ) {
             series.version
             if (series.size < 2) return@Canvas
-            val top = maxOf(series.peak, 1f)
+            val axis = ChartAxis.fit(series.low, series.peak, zeroBased, minSpan)
             val step = size.width / (series.capacity - 1)
             val offset = (series.capacity - series.size) * step
             val path = Path()
             for (i in 0 until series.size) {
                 val x = offset + i * step
-                val y = size.height * (1 - series[i] / top)
+                val y = size.height * (1 - axis.fraction(series[i]))
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
@@ -291,6 +291,9 @@ private fun RecordSection(
 
 private fun CrashRecord.tint(): Color = if (isFatal) BugeyeTheme.error else BugeyeTheme.warning
 
+private val CHART_HEIGHT = 64.dp
+private const val CPU_MIN_SPAN = 10f
+private const val MEMORY_MIN_SPAN = 20f
 private const val CPU_WARN = 90f
 private const val HEAP_WARN = 0.85f
 private const val FPS_WARN = 45

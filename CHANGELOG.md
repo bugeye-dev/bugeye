@@ -112,5 +112,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: an empty body says "No body" instead of showing Copy and "Find in body" controls that do nothing.
 - Android: Export HAR exports straight away. It asks only when a search has narrowed the list.
 - Android: a launch stats card with a single sample says why it has no history to expand.
+- Android: the Performance charts fit their own data, so the memory line no longer sits flat at the top, and are taller.
 
 [Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main

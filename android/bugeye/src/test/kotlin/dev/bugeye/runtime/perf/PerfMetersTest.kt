@@ -4,6 +4,7 @@ import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PerfMetersTest {
@@ -62,6 +63,30 @@ class PerfMetersTest {
         assertEquals(listOf(1f, 2f, 3f), (0 until series.size).map { series[it] })
         assertEquals(3f, series.peak, 0f)
         assertEquals(4, series.version)
+    }
+
+    @Test
+    fun aSeriesTracksItsLowestReading() {
+        val series = Series(3)
+        listOf(500f, 520f, 510f, 530f).forEach(series::add)
+        assertEquals(510f, series.low, 0f)
+        assertEquals(530f, series.peak, 0f)
+    }
+
+    @Test
+    fun aMemoryAxisHugsTheDataInsteadOfStartingAtZero() {
+        val axis = ChartAxis.fit(low = 500f, high = 520f, zeroBased = false, minSpan = 20f)
+        assertTrue(axis.floor in 480f..500f)
+        assertTrue(axis.ceiling in 520f..545f)
+        assertTrue(axis.fraction(510f) in 0.3f..0.7f)
+    }
+
+    @Test
+    fun aCpuAxisStartsAtZeroAndANoisyFlatLineStaysFlat() {
+        val axis = ChartAxis.fit(low = 1f, high = 3f, zeroBased = true, minSpan = 10f)
+        assertEquals(0f, axis.floor, 0f)
+        assertEquals(10f, axis.ceiling, 0.01f)
+        assertTrue(axis.fraction(3f) < 0.4f)
     }
 
     @Test

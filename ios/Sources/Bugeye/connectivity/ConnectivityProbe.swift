@@ -99,16 +99,14 @@ final class ConnectivityRunner: ObservableObject {
 
         status = cancelled ? "Cancelled" : "Done — \(attempts.filter { $0.ok }.count)/\(attempts.count) ok"
         isRunning = false
-        print(report())
     }
 
     private func append(_ attempt: ProbeAttempt) {
-        var numbered = attempt
-        numbered = ProbeAttempt(
-            index: attempts.count + 1, kind: attempt.kind, target: attempt.target,
-            remoteIP: attempt.remoteIP, ok: attempt.ok, detail: attempt.detail,
-            error: attempt.error, ms: attempt.ms)
-        attempts.append(numbered)
+        attempts.append(
+            ProbeAttempt(
+                index: attempts.count + 1, kind: attempt.kind, target: attempt.target,
+                remoteIP: attempt.remoteIP, ok: attempt.ok, detail: attempt.detail,
+                error: attempt.error, ms: attempt.ms))
     }
 
     // MARK: - Summaries
@@ -242,11 +240,68 @@ enum ConnectivityProbe {
         }
     }
 
-    private final class MetricsSink: NSObject, URLSessionTaskDelegate {
-        var metrics: URLSessionTaskMetrics?
+    /// Hands back the outcome once the task's metrics have arrived too, whichever comes first.
+    /// If the metrics never come, the outcome goes out after `grace` without them.
+    final class MetricsSink: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        typealias Result = (status: Int, error: Error?, metrics: URLSessionTaskMetrics?)
+
+        private let lock = NSLock()
+        private let grace: TimeInterval
+        private var metrics: URLSessionTaskMetrics?
+        private var outcome: (status: Int, error: Error?)?
+        private var waiter: CheckedContinuation<Result, Never>?
+        private var delivered = false
+
+        init(grace: TimeInterval = 3) { self.grace = grace }
+
         func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics)
         {
+            lock.lock()
             self.metrics = metrics
+            lock.unlock()
+            deliver(force: false)
+        }
+
+        func complete(status: Int, error: Error?) {
+            lock.lock()
+            outcome = (status, error)
+            lock.unlock()
+            deliver(force: false)
+            DispatchQueue.global().asyncAfter(deadline: .now() + grace) { [self] in deliver(force: true) }
+        }
+
+        func result() async -> Result {
+            await withCheckedContinuation { continuation in
+                lock.lock()
+                waiter = continuation
+                lock.unlock()
+                deliver(force: false)
+            }
+        }
+
+        private func deliver(force: Bool) {
+            lock.lock()
+            guard !delivered, let waiter, let outcome, metrics != nil || force else {
+                lock.unlock()
+                return
+            }
+            delivered = true
+            self.waiter = nil
+            let result: Result = (outcome.status, outcome.error, metrics)
+            lock.unlock()
+            waiter.resume(returning: result)
+        }
+    }
+
+    private final class LastWaiting: @unchecked Sendable {
+        private let lock = NSLock()
+        private var reason: String?
+        var value: String? {
+            lock.lock(); defer { lock.unlock() }
+            return reason
+        }
+        func set(_ text: String) {
+            lock.lock(); reason = text; lock.unlock()
         }
     }
 
@@ -350,21 +405,14 @@ enum ConnectivityProbe {
         var request = URLRequest(url: url)
         request.httpMethod = "HEAD"
         let start = Date()
-        let outcome: (status: Int, error: Error?) = await withCheckedContinuation { continuation in
-            session.dataTask(with: request) { _, response, error in
-                continuation.resume(returning: ((response as? HTTPURLResponse)?.statusCode ?? -1, error))
-            }.resume()
-        }
+        session.dataTask(with: request) { _, response, error in
+            sink.complete(status: (response as? HTTPURLResponse)?.statusCode ?? -1, error: error)
+        }.resume()
+        let outcome = await sink.result()
         session.finishTasksAndInvalidate()
-        // Metrics can land a hair after the completion handler.
-        var waited = 0
-        while sink.metrics == nil, waited < 6 {
-            try? await Task.sleep(nanoseconds: 50_000_000)
-            waited += 1
-        }
         let elapsed = Int(Date().timeIntervalSince(start) * 1000)
-        let remote = sink.metrics?.transactionMetrics.last?.remoteAddress
-        let stages = DialDescriber.stages(for: sink.metrics)
+        let remote = outcome.metrics?.transactionMetrics.last?.remoteAddress
+        let stages = DialDescriber.stages(for: outcome.metrics)
         if let error = outcome.error {
             return ProbeAttempt(
                 index: 0, kind: kind, target: host, remoteIP: remote, ok: false,
@@ -391,6 +439,7 @@ enum ConnectivityProbe {
         let connection = NWConnection(host: NWEndpoint.Host(endpoint), port: 443, using: parameters)
         let start = Date()
         let once = Once()
+        let waiting = LastWaiting()
 
         let outcome: (ok: Bool, detail: String, error: String?, remote: String?) = await withCheckedContinuation {
             continuation in
@@ -417,9 +466,8 @@ enum ConnectivityProbe {
                     connection.cancel()
                     continuation.resume(returning: (false, "failed", describe(error), remote))
                 case .waiting(let error):
-                    guard once.first() else { return }
-                    connection.cancel()
-                    continuation.resume(returning: (false, "waiting", "waiting: \(describe(error))", nil))
+                    // The connection can still recover, so only the timeout gives up.
+                    waiting.set(describe(error))
                 default:
                     break
                 }
@@ -428,7 +476,11 @@ enum ConnectivityProbe {
             DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
                 guard once.first() else { return }
                 connection.cancel()
-                continuation.resume(returning: (false, "timeout", "no handshake result within 15 s", nil))
+                if let reason = waiting.value {
+                    continuation.resume(returning: (false, "waiting", "waiting: \(reason)", nil))
+                } else {
+                    continuation.resume(returning: (false, "timeout", "no handshake result within 15 s", nil))
+                }
             }
         }
         let elapsed = Int(Date().timeIntervalSince(start) * 1000)

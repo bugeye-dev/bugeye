@@ -6,7 +6,7 @@ public struct BugeyeConfig: Sendable {
     /// (`AccentColor` in the asset catalog, else the window tint), then cyan. SwiftUI-only `.tint` is not
     /// visible to it: set this instead.
     public var accent: Color {
-        get { accentOverride ?? Palette.defaultAccent }
+        get { accentOverride ?? BugeyeTheme.defaultAccent }
         set { accentOverride = newValue }
     }
 

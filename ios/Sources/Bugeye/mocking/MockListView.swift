@@ -11,49 +11,43 @@ struct MockListView: View {
 
     var body: some View {
         List {
-            ReadOnlyNotice(reason: store.readOnlyReason).listRowBackground(BugeyeTheme.background)
-            Button(action: {
-                editorDraft = MockRule(
-                    name: "", url: .init(value: ""),
-                    action: .respond(
-                        status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}")
+            VStack(alignment: .leading, spacing: Space.s12) {
+                ReadOnlyNotice(reason: store.readOnlyReason)
+                Callout(
+                    symbol: "checklist", tone: .violet, title: "First matching rule wins",
+                    message:
+                        "Matching calls never reach the network, except Pass through rules, which only add latency. Rules survive restarts."
                 )
-            }) {
-                Label("Add rule", systemImage: "plus.circle.fill")
-                    .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(BugeyeTheme.accent)
             }
-            .listRowBackground(BugeyeTheme.background)
-
-            Text(
-                "The first enabled rule that matches wins. Matching calls never reach the network, except Pass through rules, which only add latency. Rules survive restarts."
-            )
-            .font(.bugeye(.caption))
-            .foregroundColor(BugeyeTheme.textSecondary)
-            .listRowBackground(BugeyeTheme.background)
+            .listRow()
 
             if store.rules.isEmpty {
                 EmptyState(
-                    systemImage: "wand.and.stars", title: "No mock rules yet",
-                    message: "Add a rule here, or open a captured call and tap “Mock this call”."
+                    systemImage: "checklist", title: "No mock rules yet",
+                    message: "Add a rule here, or open a captured call and tap “Mock this call”.",
+                    actionTitle: "Add rule", action: addRule
                 )
-                .frame(height: 260)
-                .listRowBackground(BugeyeTheme.background)
-                .listRowSeparator(.hidden)
+                .frame(minHeight: 320)
+                .listRow()
             }
 
             ForEach(store.rules) { rule in
-                MockRuleRow(rule: rule) {
-                    editorDraft = rule
-                }
-                .listRowBackground(BugeyeTheme.background)
-                .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
+                MockRuleRow(rule: rule) { editorDraft = rule }.listRow()
             }
             .onDelete { offsets in
                 store.delete(at: offsets)
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .bugeyeScreen(
+            title: "Mock rules",
+            subtitle: "\(store.rules.filter(\.enabled).count) of \(counted(store.rules.count, "rule")) on"
+        ) {
+            transferMenu
+            IconButton(
+                symbol: "plus", label: "Add rule", primary: true, identifier: "bugeye.mocks.add", action: addRule)
+        }
         .sheet(item: $editorDraft) { draft in
             MockEditorView(rule: draft) { saved in
                 store.upsert(saved)
@@ -64,40 +58,6 @@ struct MockListView: View {
                 pickingFile = false
                 guard let url else { return }
                 importFile(url)
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Menu {
-                    Button {
-                        exportRules(masked: true)
-                    } label: {
-                        Label("Export (secrets masked)", systemImage: "square.and.arrow.up")
-                    }
-                    .disabled(store.rules.isEmpty)
-                    Button {
-                        confirmingUnmaskedExport = true
-                    } label: {
-                        Label("Export with secrets", systemImage: "exclamationmark.triangle")
-                    }
-                    .disabled(store.rules.isEmpty)
-                    Button {
-                        pickingFile = true
-                    } label: {
-                        Label("Import from file", systemImage: "doc")
-                    }
-                    .disabled(isImporting)
-                    Button {
-                        importClipboard()
-                    } label: {
-                        Label("Paste from clipboard", systemImage: "doc.on.clipboard")
-                    }
-                    .disabled(isImporting)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .foregroundColor(BugeyeTheme.accent)
-                }
-                .accessibilityIdentifier("bugeye.mocks.transfer")
             }
         }
         .bugeyeToast($toast)
@@ -118,6 +78,49 @@ struct MockListView: View {
         } message: {
             Text(importMessage ?? "")
         }
+    }
+
+    private func addRule() {
+        editorDraft = MockRule(
+            name: "", url: .init(value: ""),
+            action: .respond(
+                status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}")
+        )
+    }
+
+    private var transferMenu: some View {
+        Menu {
+            Button {
+                exportRules(masked: true)
+            } label: {
+                Label("Export (secrets masked)", systemImage: "square.and.arrow.up")
+            }
+            .disabled(store.rules.isEmpty)
+            Button {
+                confirmingUnmaskedExport = true
+            } label: {
+                Label("Export with secrets", systemImage: "exclamationmark.triangle")
+            }
+            .disabled(store.rules.isEmpty)
+            Button {
+                pickingFile = true
+            } label: {
+                Label("Import from file", systemImage: "doc")
+            }
+            .disabled(isImporting)
+            Button {
+                importClipboard()
+            } label: {
+                Label("Paste from clipboard", systemImage: "doc.on.clipboard")
+            }
+            .disabled(isImporting)
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
+                .foregroundColor(BugeyeTheme.textPrimary).frame(width: Space.touch, height: Space.touch)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Import and export")
+        .accessibilityIdentifier("bugeye.mocks.transfer")
     }
 
     private func exportRules(masked: Bool) {
@@ -187,42 +190,17 @@ struct MockRuleRow: View {
     @ObservedObject private var store = MockBook.shared
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s12) {
             Button(action: onEdit) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Space.s2) {
                     Text(rule.name.isEmpty ? "(unnamed rule)" : rule.name)
-                        .font(.bugeye(.footnote, .semibold))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                    HStack(spacing: 6) {
-                        if let method = rule.match.method {
-                            MethodBadge(method: method.uppercased())
-                        } else {
-                            Text("Any method")
-                                .font(.bugeye(.caption2))
-                                .foregroundColor(BugeyeTheme.textMuted)
-                        }
-                        Text(rule.match.url.type.rawValue)
-                            .font(.bugeye(.caption2))
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                        Text(rule.match.url.value)
-                            .font(.caption2.monospaced())
-                            .foregroundColor(BugeyeTheme.accent)
-                            .lineLimit(1)
-                    }
-                    HStack(spacing: 6) {
-                        Text(rule.outcomeSummary)
-                            .font(.bugeye(.caption2, .semibold))
-                            .foregroundColor(BugeyeTheme.mockBadge)
-                        if rule.delayMs > 0 {
-                            Text("+\(rule.delayMs) ms")
-                                .font(.bugeye(.caption2))
-                                .foregroundColor(BugeyeTheme.textSecondary)
-                        }
-                    }
+                        .font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
+                    Text(detail).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             Toggle(
                 "",
                 isOn: Binding(
@@ -230,9 +208,27 @@ struct MockRuleRow: View {
                     set: { store.setEnabled($0, for: rule.id) }
                 )
             )
+            .toggleStyle(BugeyeToggleStyle())
             .labelsHidden()
-            .tint(BugeyeTheme.accent)
+            .fixedSize()
         }
-        .padding(.vertical, 2)
+        .opacity(rule.enabled ? 1 : 0.7)
+        .padding(14)
+        .cardBackground()
+    }
+
+    /// "GET /v1/orders · 404 +300 ms"
+    private var detail: String {
+        var text = (rule.match.method?.uppercased() ?? "Any") + " " + rule.match.url.value + " · " + rule.outcomeSummary
+        if rule.delayMs > 0 { text += " +\(rule.delayMs) ms" }
+        return text
+    }
+}
+
+extension View {
+    /// A list row that is only its content: no separator, no fill, 6 pt above and below.
+    func listRow() -> some View {
+        listRowBackground(Color.clear).listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: Space.s6, leading: Space.gutter, bottom: Space.s6, trailing: Space.gutter))
     }
 }

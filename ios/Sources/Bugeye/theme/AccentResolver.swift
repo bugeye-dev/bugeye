@@ -40,7 +40,7 @@ enum AccentResolver {
             accentTextLight: accentText(lifted, dark: false), accentTextDark: accentText(lifted, dark: true))
     }
 
-    private static func over(_ color: UInt32, _ base: UInt32, alpha: Double) -> UInt32 {
+    static func over(_ color: UInt32, _ base: UInt32, alpha: Double) -> UInt32 {
         func mix(_ shift: UInt32) -> UInt32 {
             UInt32((Double(channel(color, shift)) * alpha + Double(channel(base, shift)) * (1 - alpha)).rounded())
         }

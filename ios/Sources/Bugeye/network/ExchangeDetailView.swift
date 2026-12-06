@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct ExchangeDetailView: View {
+    private enum Part: Hashable { case overview, request, response }
+
     let transactionId: UUID
     @ObservedObject private var store = TrafficLog.shared
     @ObservedObject private var mockStore = MockBook.shared
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var segment = 0
+    @State private var part = Part.response
     @State private var toast: String?
     @State private var mockDraft: MockRule?
 
@@ -19,26 +20,11 @@ struct ExchangeDetailView: View {
                 content(for: transaction)
             } else {
                 Text("This call was evicted from the capture buffer.")
-                    .font(.bugeye(.footnote))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                    .padding()
+                    .font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary).padding()
+                    .bugeyeScreen(title: "Call")
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(BugeyeTheme.background.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
-        .overlay(alignment: .bottom) {
-            if let toast {
-                Text(toast)
-                    .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(BugeyeTheme.onAccent)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(BugeyeTheme.accent)
-                    .cornerRadius(18)
-                    .padding(.bottom, 24)
-            }
-        }
+        .bugeyeToast($toast)
         .sheet(item: $mockDraft) { draft in
             MockEditorView(rule: draft) { saved in
                 MockBook.shared.upsert(saved)
@@ -46,218 +32,214 @@ struct ExchangeDetailView: View {
         }
     }
 
-    private func content(for transaction: HttpExchange) -> some View {
+    private func content(for call: HttpExchange) -> some View {
         VStack(spacing: 0) {
-            header(transaction)
-            SwiftUI.Picker("Part", selection: $segment) {
-                Text("Overview").tag(0)
-                Text("Request").tag(1)
-                Text("Response").tag(2)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    switch segment {
-                    case 0: overview(transaction)
-                    case 1:
-                        HeaderSection(
-                            title: "Request headers", headers: transaction.requestHeaders, onCopy: copyToPasteboard)
+                VStack(alignment: .leading, spacing: Space.s16) {
+                    summary(call)
+                    Pills(
+                        items: [
+                            .init(value: .overview, title: "Overview"), .init(value: .request, title: "Request"),
+                            .init(value: .response, title: "Response")
+                        ], selection: $part)
+                    switch part {
+                    case .overview: overview(call)
+                    case .request:
+                        HeaderSection(title: "Request headers", headers: call.requestHeaders, onCopy: copy)
                         PayloadViewer(
-                            title: "Request body", state: transaction.requestBody,
-                            contentType: transaction.requestContentType, onCopy: copyToPasteboard)
-                    default:
-                        HeaderSection(
-                            title: "Response headers", headers: transaction.responseHeaders, onCopy: copyToPasteboard)
+                            title: "Request body", state: call.requestBody, contentType: call.requestContentType,
+                            onCopy: copy)
+                    case .response:
+                        HeaderSection(title: "Response headers", headers: call.responseHeaders, onCopy: copy)
                         PayloadViewer(
-                            title: "Response body", state: transaction.responseBody,
-                            contentType: transaction.responseContentType, onCopy: copyToPasteboard)
+                            title: "Response body", state: call.responseBody, contentType: call.responseContentType,
+                            onCopy: copy)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
+            }
+            FooterBar {
+                BugeyeButton(title: "Mock this call", symbol: "checklist", identifier: "bugeye.call.mock") {
+                    mockDraft = MockRule.prefilled(from: call)
+                }
             }
         }
-        .navigationTitle("\(transaction.method) \(transaction.statusText)")
-    }
-
-    private func overview(_ transaction: HttpExchange) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if transaction.isRedirectHop {
-                Banner(
-                    text:
-                        "Redirect hop. The call carried on to the address in the Location header; the final response is its own row.",
-                    color: BugeyeTheme.textSecondary)
-            }
-            infoRow("URL", transaction.url)
-            infoRow("Method", transaction.method)
-            infoRow("Status", transaction.statusText + (transaction.state == .failed ? " (failed)" : ""))
-            if let error = transaction.errorDescription {
-                infoRow("Error", error)
-            }
-            if let duration = transaction.durationMs {
-                infoRow(
-                    "Total time",
-                    "\(duration) ms"
-                        + (transaction.injectedLatencyMs > 0 ? " (injected \(transaction.injectedLatencyMs) ms)" : ""))
-            }
-            if let toHeaders = transaction.timeToHeadersMs {
-                infoRow("Time to headers", "\(toHeaders) ms")
-            }
-            infoRow("Auth", transaction.authTag)
-            infoRow("Request body", transaction.requestBody.summary)
-            infoRow("Response body", transaction.responseBody.summary)
-            if let rule = transaction.mockRuleName {
-                infoRow("Mock rule", rule)
-            }
-            infoRow("Started", Self.dateFormatter.string(from: transaction.startedAt))
+        .bugeyeScreen(
+            title: call.path, subtitle: "\(call.method) · \(Self.timeFormatter.string(from: call.startedAt))"
+        ) {
+            shareMenu(call)
         }
     }
 
-    private func header(_ transaction: HttpExchange) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            (Text(transaction.statusText + " ").foregroundColor(BugeyeTheme.statusColor(for: transaction))
-                + Text("\(transaction.method) \(transaction.path)").foregroundColor(BugeyeTheme.textPrimary))
-                .font(.footnote.weight(.semibold).monospaced())
-                .lineLimit(2)
-            Text(transaction.url)
-                .font(.caption2.monospaced())
-                .foregroundColor(BugeyeTheme.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            actionBar(transaction)
-            if let rule = transaction.mockRuleName {
-                Text(
-                    transaction.mockReachedNetwork
-                        ? "Delayed by mock rule “\(rule)” — the call still went to the network."
-                        : "Served by mock rule “\(rule)” — never reached the network."
-                )
-                .font(.bugeye(.caption))
-                .foregroundColor(BugeyeTheme.warning)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-    }
+    // MARK: Header
 
-    private func actionBar(_ transaction: HttpExchange) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            chipGrid([
-                ("Copy URL", { copyToPasteboard(transaction.maskedURL, toastText: "URL copied — secrets masked") }),
-                (
-                    "Copy cURL",
-                    { copyToPasteboard(transaction.curlCommand, toastText: "cURL copied — secrets masked") }
-                ),
-                ("Share cURL", { OverlayPresenter.shared.share(text: transaction.curlCommand) }),
-                (
-                    "Copy unmasked",
-                    {
-                        copyToPasteboard(
-                            transaction.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
-                    }
-                )
-            ])
-            primaryAction("Mock this call", icon: "wand.and.stars", identifier: "bugeye.call.mock") {
-                mockDraft = MockRule.prefilled(from: transaction)
+    private func summary(_ call: HttpExchange) -> some View {
+        VStack(alignment: .leading, spacing: Space.s12) {
+            HStack(spacing: Space.s12) {
+                StatusTile(text: call.statusText, kind: tileKind(call), size: 48)
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    Text(statusTitle(call)).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)
+                        .lineLimit(2)
+                    Text(call.host).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
-            if let ruleId = transaction.mockRuleId,
-                let rule = mockStore.rules.first(where: { $0.id == ruleId })
-            {
-                primaryAction(
-                    "Edit the mock rule that served this", icon: "slider.horizontal.3",
-                    identifier: "bugeye.call.editMock"
+            StatsStrip(
+                cells: [
+                    .init(
+                        value: call.durationMs.map(HttpExchange.formatDuration) ?? "—", label: "Duration",
+                        detail: call.durationMs.map { "\(Self.number($0)) ms" }),
+                    .init(
+                        value: HttpExchange.formatBytes(call.responseBody.byteCount), label: "Size",
+                        detail: "\(Self.number(call.responseBody.byteCount)) bytes"),
+                    .init(
+                        value: Self.timeFormatter.string(from: call.startedAt), label: "Time",
+                        detail: Self.isoFormatter.string(from: call.startedAt))
+                ], inCard: true)
+            if let rule = call.mockRuleName {
+                Callout(
+                    symbol: "checklist", tone: .accent,
+                    title: call.mockReachedNetwork ? "Delayed by “\(rule)”" : "Served by “\(rule)”",
+                    message: call.mockReachedNetwork
+                        ? "The call still went to the network." : "Never reached the network.",
+                    linkTitle: editableRule(call) == nil ? nil : "Edit"
                 ) {
-                    mockDraft = rule
+                    mockDraft = editableRule(call)
                 }
             }
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(12)
+        .bugeyeCard()
     }
 
-    /// One row of four, two rows of two at larger sizes, a column at accessibility sizes; chips in a row match heights.
-    private func chipGrid(_ chips: [(title: String, action: () -> Void)]) -> some View {
-        let perRow = dynamicTypeSize.isAccessibilitySize ? 1 : (dynamicTypeSize > .large ? 2 : 4)
-        let rows = stride(from: 0, to: chips.count, by: perRow).map { Array(chips[$0..<min($0 + perRow, chips.count)]) }
-        return VStack(spacing: 6) {
-            ForEach(rows.indices, id: \.self) { index in
-                HStack(spacing: 6) {
-                    ForEach(rows[index].indices, id: \.self) { column in
-                        chip(rows[index][column].title, action: rows[index][column].action)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
+    private func editableRule(_ call: HttpExchange) -> MockRule? {
+        call.mockRuleId.flatMap { id in mockStore.rules.first { $0.id == id } }
+    }
+
+    private func tileKind(_ call: HttpExchange) -> StatusTile.Kind {
+        if call.isFailure { return .failure }
+        if call.isMocked { return .mocked }
+        return .neutral
+    }
+
+    private func statusTitle(_ call: HttpExchange) -> String {
+        if let error = call.errorDescription { return error }
+        if let code = call.statusCode {
+            let phrase = call.reasonPhrase.flatMap { $0.isEmpty ? nil : $0 }
+            return phrase ?? HTTPURLResponse.localizedString(forStatusCode: code).capitalized
+        }
+        return call.state == .inFlight ? "In flight" : "No response"
+    }
+
+    // MARK: Menu
+
+    private func shareMenu(_ call: HttpExchange) -> some View {
+        Menu {
+            Button {
+                copy(call.curlCommand, toastText: "cURL copied — secrets masked")
+            } label: {
+                Label("Copy cURL", systemImage: "terminal")
             }
-        }
-    }
-
-    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.bugeye(.caption, .semibold))
-                .foregroundColor(BugeyeTheme.accent)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(BugeyeTheme.surfaceRaised)
-                .cornerRadius(8)
+            Button {
+                copy(call.maskedURL, toastText: "URL copied — secrets masked")
+            } label: {
+                Label("Copy URL", systemImage: "link")
+            }
+            if let body = call.responseBody.capturedText {
+                Button {
+                    copy(
+                        Redactor.maskBody(body, contentType: call.responseContentType),
+                        toastText: "Body copied — secrets masked")
+                } label: {
+                    Label("Copy response", systemImage: "doc.on.doc")
+                }
+            }
+            Button {
+                OverlayPresenter.shared.share(text: call.curlCommand)
+            } label: {
+                Label("Share call", systemImage: "square.and.arrow.up")
+            }
+            Divider()
+            Button {
+                copy(call.unmaskedCurlCommand, toastText: "cURL copied — contains live credentials")
+            } label: {
+                Label("Copy cURL, unmasked", systemImage: "exclamationmark.triangle")
+            }
+        } label: {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold))
+                .foregroundColor(BugeyeTheme.textPrimary).frame(width: Space.touch, height: Space.touch)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel("Share")
+        .accessibilityIdentifier("bugeye.call.share")
     }
 
-    private func primaryAction(
-        _ title: String, icon: String, identifier: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.bugeye(.footnote, .semibold))
-                .foregroundColor(BugeyeTheme.accent)
-                .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+    // MARK: Overview
+
+    private func overview(_ call: HttpExchange) -> some View {
+        VStack(alignment: .leading, spacing: Space.s16) {
+            if call.isRedirectHop {
+                Callout(
+                    symbol: "arrow.triangle.turn.up.right.diamond", tone: .blue, title: "Redirect hop",
+                    message:
+                        "The call carried on to the address in the Location header; the final response is its own row."
+                )
+            }
+            InfoCard(rows: infoRows(call)) { copy($0, toastText: "Copied") }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
     }
 
-    private func infoRow(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
-                .font(.bugeye(.caption2, .semibold))
-                .foregroundColor(BugeyeTheme.textSecondary)
-            Text(value)
-                .font(.footnote.monospaced())
-                .foregroundColor(BugeyeTheme.textPrimary)
-                .textSelection(.enabled)
+    private func infoRows(_ call: HttpExchange) -> [InfoItem] {
+        var rows = [
+            InfoItem(label: "URL", value: call.url, mono: true),
+            InfoItem(label: "Method", value: call.method),
+            InfoItem(label: "Status", value: call.statusText + (call.state == .failed ? " (failed)" : ""))
+        ]
+        if let error = call.errorDescription { rows.append(InfoItem(label: "Error", value: error)) }
+        if let duration = call.durationMs {
+            rows.append(
+                InfoItem(
+                    label: "Total time",
+                    value: "\(duration) ms"
+                        + (call.injectedLatencyMs > 0 ? " (injected \(call.injectedLatencyMs) ms)" : "")))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(8)
+        if let toHeaders = call.timeToHeadersMs { rows.append(InfoItem(label: "To headers", value: "\(toHeaders) ms")) }
+        rows.append(InfoItem(label: "Auth", value: call.authTag))
+        rows.append(InfoItem(label: "Request body", value: call.requestBody.summary))
+        rows.append(InfoItem(label: "Response body", value: call.responseBody.summary))
+        if let rule = call.mockRuleName { rows.append(InfoItem(label: "Mock rule", value: rule)) }
+        rows.append(InfoItem(label: "Started", value: Self.dateFormatter.string(from: call.startedAt)))
+        return rows
     }
 
-    private func copyToPasteboard(_ value: String, toastText: String) {
+    private func copy(_ value: String, toastText: String) {
         UIPasteboard.general.string = value
-        withAnimation { toast = toastText }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            withAnimation { toast = nil }
-        }
+        toast = toastText
     }
+
+    private static func number(_ value: Int) -> String {
+        NumberFormatter.localizedString(from: NSNumber(value: value), number: .decimal)
+    }
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
         return formatter
     }()
+
+    private static let isoFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
 }
 
+/// A section of headers: name over value, tap to copy (a secret reveals first).
 struct HeaderSection: View {
     let title: String
     let headers: [HeaderPair]
@@ -277,59 +259,47 @@ struct HeaderSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title.uppercased())
-                    .font(.bugeye(.caption2, .semibold))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                Spacer()
+        VStack(alignment: .leading, spacing: Space.s12) {
+            SectionHeader(title: title) {
                 if !headers.isEmpty {
-                    Button {
+                    BugeyeButton(title: "Copy all", symbol: "doc.on.doc", kind: .ghost, small: true) {
                         onCopy(allHeaders, "\(headers.count) headers copied")
-                    } label: {
-                        Label("Copy all", systemImage: "doc.on.doc")
-                            .font(.bugeye(.caption2, .semibold))
-                            .foregroundColor(BugeyeTheme.accent)
                     }
                 }
             }
             if headers.isEmpty {
-                Text("No headers")
-                    .font(.bugeye(.footnote))
-                    .foregroundColor(BugeyeTheme.textSecondary)
+                Text("No headers").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
             } else {
-                ForEach(headers.indices, id: \.self) { index in
-                    Button(action: {
-                        if isHidden(index) {
-                            revealed.insert(index)
-                        } else {
-                            let header = headers[index]
-                            onCopy(
-                                "\(header.name): \(Redactor.isSensitiveName(header.name) ? Redactor.mask : header.value)",
-                                "Header copied")
-                        }
-                    }) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(headers[index].name)
-                                .font(.caption.weight(.semibold).monospaced())
-                                .foregroundColor(BugeyeTheme.accent)
-                            Text(shownValue(index))
-                                .font(.caption.monospaced())
-                                .foregroundColor(BugeyeTheme.textPrimary)
-                                .multilineTextAlignment(.leading)
+                ListCard {
+                    DividedRows(data: headers.indices.map { Row(id: $0) }) { row in
+                        let index = row.id
+                        Button {
                             if isHidden(index) {
-                                Text("Tap to reveal")
-                                    .font(.bugeye(.caption2))
-                                    .foregroundColor(BugeyeTheme.textSecondary)
+                                revealed.insert(index)
+                            } else {
+                                let header = headers[index]
+                                onCopy(
+                                    "\(header.name): \(Redactor.isSensitiveName(header.name) ? Redactor.mask : header.value)",
+                                    "Header copied")
                             }
+                        } label: {
+                            VStack(alignment: .leading, spacing: Space.s2) {
+                                Text(headers[index].name).font(.bugeye(.supportingStrong))
+                                    .foregroundColor(BugeyeTheme.textSecondary)
+                                Text(shownValue(index)).font(.bugeye(.mono)).foregroundColor(BugeyeTheme.textPrimary)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Space.s16).padding(.vertical, Space.s10)
+                            .contentShape(Rectangle())
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
-                        .background(BugeyeTheme.surface)
-                        .cornerRadius(6)
+                        .buttonStyle(.plain)
+                        .accessibilityHint(isHidden(index) ? "Tap to reveal" : "Tap to copy")
                     }
                 }
             }
         }
     }
+
+    private struct Row: Identifiable { let id: Int }
 }

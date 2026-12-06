@@ -20,93 +20,67 @@ struct LinkLauncherView: View {
     }
 
     var body: some View {
-        ScrollView {
+        Group {
             if links.isEmpty {
                 EmptyState(
-                    systemImage: "link",
-                    title: "No links registered",
-                    message: "Call Bugeye.setLinks and they appear here."
-                )
-                .padding(.top, 40)
+                    systemImage: "link", title: "No links registered",
+                    message: "Call Bugeye.setLinks and they appear here.")
             } else {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Pick a link and hit Trigger. The tools close and the link opens exactly as a real one would.")
-                        .font(.bugeye(.footnote))
-                        .foregroundColor(BugeyeTheme.textSecondary)
+                VStack(spacing: 0) {
+                    ScreenScroll {
+                        Text(
+                            "Pick a link and hit Trigger. The tools close and the link opens exactly as a real one would."
+                        )
+                        .font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
 
-                    section("Link") {
-                        Menu {
-                            SwiftUI.Picker("Link", selection: $selection) {
-                                ForEach(Array(links.enumerated()), id: \.offset) { index, link in
-                                    Text(link.title).tag(index)
+                        VStack(alignment: .leading, spacing: Space.s16) {
+                            FieldGroup(label: "Link", accessory: { EmptyView() }) {
+                                Menu {
+                                    SwiftUI.Picker("Link", selection: $selection) {
+                                        ForEach(Array(links.enumerated()), id: \.offset) { index, link in
+                                            Text(link.title).tag(index)
+                                        }
+                                    }
+                                } label: {
+                                    HStack {
+                                        Text(links.indices.contains(selection) ? links[selection].title : "")
+                                            .font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)
+                                        Spacer()
+                                        Image(systemName: "chevron.up.chevron.down").font(.bugeye(.supporting))
+                                            .foregroundColor(BugeyeTheme.textTertiary)
+                                    }
+                                    .padding(.horizontal, Space.s16).frame(minHeight: 44)
+                                    .background(BugeyeTheme.canvas, in: Capsule())
+                                    .overlay(Capsule().stroke(BugeyeTheme.border, lineWidth: 1))
                                 }
+                                .accessibilityIdentifier("bugeye.links.picker")
                             }
-                        } label: {
-                            HStack {
-                                Text(links.indices.contains(selection) ? links[selection].title : "")
-                                    .font(.footnote.monospaced())
-                                    .foregroundColor(BugeyeTheme.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.bugeye(.caption))
-                                    .foregroundColor(BugeyeTheme.textSecondary)
+                            FieldGroup(label: "Query params (optional)", accessory: { EmptyView() }) {
+                                TextField("", text: $params)
+                                    .placeholder(shown: params.isEmpty, text: "id=123&…")
+                                    .font(.bugeye(.mono)).foregroundColor(BugeyeTheme.textPrimary)
+                                    .tint(BugeyeTheme.accentText)
+                                    .autocapitalization(.none).disableAutocorrection(true).keyboardType(.URL)
+                                    .padding(.horizontal, Space.s16).frame(minHeight: 44)
+                                    .background(BugeyeTheme.canvas, in: Capsule())
+                                    .overlay(Capsule().stroke(BugeyeTheme.border, lineWidth: 1))
                             }
-                            .padding(10)
-                            .background(BugeyeTheme.surfaceRaised)
-                            .cornerRadius(8)
                         }
-                        .accessibilityIdentifier("bugeye.links.picker")
-                    }
+                        .bugeyeCard()
 
-                    section("Query params (optional)") {
-                        TextField("", text: $params)
-                            .placeholder(shown: params.isEmpty, text: "id=123&…")
-                            .font(.footnote.monospaced())
-                            .foregroundColor(BugeyeTheme.textPrimary)
-                            .tint(BugeyeTheme.accent)
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                            .keyboardType(.URL)
-                            .padding(10)
-                            .background(BugeyeTheme.surfaceRaised)
-                            .cornerRadius(8)
+                        CodeBlock(
+                            title: "Will open",
+                            text: AttributedString(
+                                resolved?.absoluteString ?? "Not a valid URL — check the query params"))
                     }
-
-                    section("Will open") {
-                        Text(resolved?.absoluteString ?? "Not a valid URL — check the query params")
-                            .font(.footnote.monospaced())
-                            .foregroundColor(resolved == nil ? BugeyeTheme.error : BugeyeTheme.accent)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
-                            .background(BugeyeTheme.surface)
-                            .cornerRadius(8)
+                    FooterBar {
+                        BugeyeButton(title: "Trigger", symbol: "arrow.up.right", action: trigger).disabled(
+                            resolved == nil)
                     }
-
-                    Button(action: trigger) {
-                        Text("Trigger")
-                            .font(.bugeye(.subheadline, .semibold))
-                            .foregroundColor(BugeyeTheme.onAccent)
-                            .frame(maxWidth: .infinity)
-                            .padding(12)
-                            .background(resolved == nil ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
-                            .cornerRadius(10)
-                    }
-                    .disabled(resolved == nil)
                 }
-                .padding(16)
             }
         }
-        .bugeyeScreen(title: "Links")
-    }
-
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
-                .font(.bugeye(.caption2, .semibold))
-                .foregroundColor(BugeyeTheme.textSecondary)
-            content()
-        }
+        .bugeyeScreen(title: "Links", subtitle: counted(links.count, "link"))
     }
 
     private func trigger() {

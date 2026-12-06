@@ -120,6 +120,12 @@ A colour set in step 1 is the developer's explicit choice and is only adjusted f
 
 The vectors carry `accentTextLight` and `accentTextDark` next to the existing fields.
 
+**Home tiles** (UI convention, both platforms): four tools get a large tile, the rest sit in "More tools" in their default order. The default four are Network, Mock rules, Activity and the next tool in the default order.
+- Each time a tool opens, its count rises and is saved on the device.
+- Below 20 opens in total, the defaults stay.
+- From 20, the four tiles are the most-opened tools, but they are chosen only when the tools open, never while they are showing.
+- A tool outside the four takes the place of the weakest tile only if its count is at least 20 % higher than that tile's.
+
 `spec/fixtures/accent/vectors.json` holds shared cases (`source`, `input`, `expected`) and `spec/tools/accent.py` is the reference; both platforms pass every case.
 
 **Body capture** (`body-capture`): `{state, text?, encoding? (utf8|base64, default utf8), byteCount?, reason?}`.

@@ -14,52 +14,38 @@ struct WebTrailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(text: $query, placeholder: "Search URL, title or storage")
-            HStack {
-                Text("\(filtered.count) of \(store.sessions.count) sessions · last \(WebTrail.maxSessions) · persisted")
-                    .font(.bugeye(.caption))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-                Spacer()
-                Button("Clear") { confirmingClear = true }
-                    .font(.bugeye(.caption, .semibold))
-                    .foregroundColor(store.sessions.isEmpty ? BugeyeTheme.textSecondary : BugeyeTheme.accent)
-                    .disabled(store.sessions.isEmpty)
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 6)
-
-            ReadOnlyNotice(reason: store.readOnlyReason)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
-
+            SearchField(text: $query, placeholder: "Search URL, title or storage").padding(.horizontal, Space.gutter)
+            ReadOnlyNotice(reason: store.readOnlyReason).padding(.horizontal, Space.gutter).padding(.top, Space.s8)
             if filtered.isEmpty {
                 EmptyState(
-                    systemImage: "safari",
-                    title: query.isEmpty ? "No WebViews opened yet" : "No matches",
+                    systemImage: "macwindow", title: query.isEmpty ? "No WebViews opened yet" : "No matches",
                     message: query.isEmpty
                         ? "Open any web screen — reschedule, referral, onboarding, payments — and it lands here."
                         : "Nothing matches “\(query)”.")
             } else {
-                List {
-                    ForEach(filtered) { session in
-                        Button {
-                            selected = SelectedVisit(id: session.id)
-                        } label: {
-                            WebTrailRow(session: session)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
+                ScrollView {
+                    ListCard {
+                        DividedRows(data: filtered, inset: 60) { session in
+                            Button {
+                                selected = SelectedVisit(id: session.id)
+                            } label: {
+                                WebTrailRow(session: session).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
-                        .contentShape(Rectangle())
-                        .listRowBackground(BugeyeTheme.background)
-                        .listRowSeparatorTint(BugeyeTheme.surfaceRaised)
                     }
+                    .padding(.horizontal, Space.gutter).padding(.vertical, Space.s12)
                 }
-                .listStyle(.plain)
                 .dismissesKeyboardOnScroll()
             }
         }
-        .bugeyeScreen(title: "WebView history")
+        .bugeyeScreen(
+            title: "WebView history",
+            subtitle: "\(filtered.count) of \(store.sessions.count) · last \(WebTrail.maxSessions)"
+        ) {
+            BugeyeButton(title: "Clear", symbol: "trash", kind: .ghost, small: true) { confirmingClear = true }
+                .disabled(store.sessions.isEmpty)
+        }
         .alert("Clear WebView history?", isPresented: $confirmingClear) {
             Button("Clear", role: .destructive) { store.clear() }
             Button("Cancel", role: .cancel) {}
@@ -86,35 +72,21 @@ struct WebTrailRow: View {
     }()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(session.displayTitle)
-                    .font(.bugeye(.footnote, .semibold))
-                    .foregroundColor(BugeyeTheme.textPrimary)
+        HStack(spacing: Space.s12) {
+            IconTile(symbol: "macwindow", tone: .blue, radius: Radius.tile)
+            VStack(alignment: .leading, spacing: Space.s2) {
+                Text(session.displayTitle).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)
                     .lineLimit(1)
-                if session.authToken != nil {
-                    badge("token", BugeyeTheme.accent)
-                }
+                Text(
+                    "\(Self.timeFormatter.string(from: session.startedAt)) · \(counted(session.localStorage.count, "write")) · \(counted(session.pageLoads, "load"))"
+                )
+                .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit().lineLimit(1)
             }
-            Text(session.currentURL)
-                .font(.caption.monospaced())
-                .foregroundColor(BugeyeTheme.textSecondary)
-                .lineLimit(2)
-            Text(
-                "\(Self.timeFormatter.string(from: session.startedAt))  ·  \(counted(session.localStorage.count, "storage write"))  ·  \(counted(session.pageLoads, "page load"))"
-            )
-            .font(.bugeye(.caption2))
-            .foregroundColor(BugeyeTheme.textSecondary)
+            Spacer(minLength: 0)
+            if session.authToken != nil { Tag(text: "token", kind: .accent) }
         }
-        .padding(.vertical, 2)
-    }
-
-    private func badge(_ text: String, _ color: Color) -> some View {
-        Text(text)
-            .font(.bugeye(.caption2, .bold))
-            .foregroundColor(color)
-            .padding(.horizontal, 4)
-            .overlay(RoundedRectangle(cornerRadius: 3).stroke(color.opacity(0.6)))
+        .padding(.horizontal, Space.s12).padding(.vertical, Space.s10).frame(minHeight: 58)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -143,70 +115,96 @@ struct WebVisitDetailView: View {
         Group {
             if let session {
                 content(session)
+                    .bugeyeScreen(
+                        title: session.displayTitle, subtitle: Self.dateFormatter.string(from: session.startedAt)
+                    ) {
+                        menu(session)
+                    }
             } else {
                 EmptyState(
-                    systemImage: "safari", title: "Session no longer available",
-                    message: "It aged out of the last \(WebTrail.maxSessions), or was cleared.")
+                    systemImage: "macwindow", title: "Session no longer available",
+                    message: "It aged out of the last \(WebTrail.maxSessions), or was cleared."
+                )
+                .bugeyeScreen(title: "WebView")
             }
         }
-        .bugeyeScreen(title: "WebView")
         .bugeyeToast($toast)
     }
 
+    private func menu(_ session: WebVisit) -> some View {
+        Menu {
+            Button {
+                copy(Self.json(session), "Session JSON copied — secrets masked")
+            } label: {
+                Label("Copy JSON", systemImage: "doc.on.doc")
+            }
+            Button {
+                copy(Self.json(session, masked: false), "Session JSON copied — contains live credentials")
+            } label: {
+                Label("Copy JSON, unmasked", systemImage: "exclamationmark.triangle")
+            }
+        } label: {
+            Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .semibold))
+                .foregroundColor(BugeyeTheme.textPrimary).frame(width: Space.touch, height: Space.touch)
+        }
+        .accessibilityLabel("Copy session")
+    }
+
+    private func copy(_ value: String, _ text: String) {
+        UIPasteboard.general.string = value
+        toast = text
+    }
+
     private func content(_ session: WebVisit) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(session.displayTitle)
-                        .font(.bugeye(.headline))
-                        .foregroundColor(BugeyeTheme.textPrimary)
-                    Text(Self.dateFormatter.string(from: session.startedAt))
-                        .font(.bugeye(.caption))
-                        .foregroundColor(BugeyeTheme.textSecondary)
-                    HStack(spacing: 16) {
-                        copyButton(
-                            "Copy JSON", value: Self.json(session), toastText: "Session JSON copied — secrets masked")
-                        copyButton(
-                            "Copy unmasked", value: Self.json(session, masked: false),
-                            toastText: "Session JSON copied — contains live credentials")
-                    }
+        ScreenScroll {
+            urlSection(session)
+            tokenSection(session)
+
+            if !session.localStorage.isEmpty {
+                SectionHeader(title: "Local storage") { Text("\(session.localStorage.count)").monospacedDigit() }
+                ForEach(Array(session.localStorage.enumerated()), id: \.offset) { _, write in
+                    storageRow(write)
                 }
+            }
+            if let line = Self.emptySectionsLine(session) { note(line) }
 
-                urlSection(session)
-                tokenSection(session)
-
-                if !session.localStorage.isEmpty {
-                    SectionTitle("Local storage (\(session.localStorage.count))")
-                    ForEach(Array(session.localStorage.enumerated()), id: \.offset) { _, write in
-                        storageRow(write)
-                    }
-                }
-                if let line = Self.emptySectionsLine(session) { note(line) }
-
-                SectionTitle("Navigation trail (\(counted(session.pageLoads, "page load")))")
-                if session.navigations.isEmpty {
-                    note("The page never reported a navigation.")
-                } else {
-                    ForEach(Array(session.navigationsForDisplay().enumerated()), id: \.offset) { _, step in
-                        navigationRow(step)
+            SectionHeader(title: "Navigation trail") { Text(counted(session.pageLoads, "page load")) }
+            if session.navigations.isEmpty {
+                note("The page never reported a navigation.")
+            } else {
+                ListCard {
+                    DividedRows(
+                        data: Array(session.navigationsForDisplay().enumerated()).map {
+                            Step(id: $0.offset, step: $0.element)
+                        }, inset: 0
+                    ) {
+                        navigationRow($0.step)
                     }
                 }
             }
-            .padding(16)
         }
+    }
+
+    private struct Step: Identifiable {
+        let id: Int
+        let step: WebVisit.Navigation
     }
 
     @ViewBuilder
     private func urlSection(_ session: WebVisit) -> some View {
-        sectionHeader("Loaded URL", copy: Redactor.maskURL(session.requestedURL))
-        monospaced(session.requestedURL)
+        SectionHeader(title: "Loaded URL") {
+            BugeyeButton(title: "Copy", symbol: "doc.on.doc", kind: .ghost, small: true) {
+                copy(Redactor.maskURL(session.requestedURL), "Loaded URL copied")
+            }
+        }
+        CodeBlock(text: AttributedString(session.requestedURL))
         if session.currentURL != session.requestedURL {
             note("Now at:")
-            monospaced(session.currentURL)
+            CodeBlock(text: AttributedString(session.currentURL))
         }
         let params = QueryParams.parameters(in: session.requestedURL)
         if !params.isEmpty {
-            SectionTitle("Query params (\(params.count))")
+            SectionHeader(title: "Query params") { Text("\(params.count)").monospacedDigit() }
             KeyValueList(pairs: params)
         }
     }
@@ -214,9 +212,9 @@ struct WebVisitDetailView: View {
     @ViewBuilder
     private func tokenSection(_ session: WebVisit) -> some View {
         if let token = session.authToken {
-            SectionTitle("Auth token")
+            SectionHeader(title: "Auth token")
             note("Passed by the host when the page was opened.")
-            monospaced(token)
+            CodeBlock(text: AttributedString(token))
         }
     }
 
@@ -232,90 +230,46 @@ struct WebVisitDetailView: View {
     }
 
     private func storageRow(_ write: WebVisit.StorageWrite) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.s8) {
             HStack {
-                Text(write.operation == .clear ? "localStorage.clear()" : (write.key ?? "?"))
-                    .font(.caption.weight(.semibold).monospaced())
-                    .foregroundColor(write.operation == .set ? BugeyeTheme.accent : BugeyeTheme.warning)
-                if write.operation == .remove {
-                    Text("removed")
-                        .font(.bugeye(.caption2))
-                        .foregroundColor(BugeyeTheme.warning)
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    Text(write.operation == .clear ? "localStorage.clear()" : (write.key ?? "?"))
+                        .font(.bugeye(.mono, .semibold))
+                        .foregroundColor(write.operation == .set ? BugeyeTheme.textPrimary : BugeyeTheme.warningText)
+                    Text(
+                        (write.operation == .remove ? "removed · " : "")
+                            + Self.timeFormatter.string(from: write.timestamp)
+                    )
+                    .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
                 }
                 Spacer()
-                Text(Self.timeFormatter.string(from: write.timestamp))
-                    .font(.bugeye(.caption2))
-                    .foregroundColor(BugeyeTheme.textSecondary)
                 if let value = write.value {
-                    copyButton(
-                        "Copy", value: Redactor.maskStorageValue(value, forKey: write.key) ?? value,
-                        toastText: "Value copied — secrets masked")
+                    BugeyeButton(title: "Copy", symbol: "doc.on.doc", kind: .ghost, small: true) {
+                        copy(
+                            Redactor.maskStorageValue(value, forKey: write.key) ?? value,
+                            "Value copied — secrets masked")
+                    }
                 }
             }
             if let value = write.value {
-                Text(JsonColorizer.highlighted(JsonColorizer.prettyPrinted(String(value.prefix(8_192)))))
-                    .font(.caption2.monospaced())
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                CodeBlock(text: JsonColorizer.highlighted(JsonColorizer.prettyPrinted(String(value.prefix(8_192)))))
             }
         }
-        .padding(10)
-        .background(BugeyeTheme.surface)
-        .cornerRadius(8)
+        .bugeyeCard()
     }
 
     private func navigationRow(_ step: WebVisit.Navigation) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text(Self.label(step.phase))
-                .font(.bugeye(.caption2, .bold))
-                .foregroundColor(Self.color(step.phase))
-                .frame(width: 84, alignment: .leading)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(step.url)
-                    .font(.caption2.monospaced())
-                    .foregroundColor(BugeyeTheme.textPrimary)
-                    .textSelection(.enabled)
-                Text(Self.timeFormatter.string(from: step.timestamp))
-                    .font(.bugeye(.caption2))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-            }
+        VStack(alignment: .leading, spacing: Space.s2) {
+            Text(step.url).font(.bugeye(.mono)).foregroundColor(BugeyeTheme.textPrimary).textSelection(.enabled)
+            Text("\(Self.label(step.phase)) · \(Self.timeFormatter.string(from: step.timestamp))")
+                .font(.bugeye(.supporting)).foregroundColor(Self.color(step.phase)).monospacedDigit()
         }
-    }
-
-    private func sectionHeader(_ title: String, copy value: String) -> some View {
-        HStack {
-            SectionTitle(title)
-            Spacer()
-            copyButton("Copy", value: value, toastText: "\(title) copied")
-        }
-    }
-
-    private func copyButton(_ label: String, value: String, toastText: String) -> some View {
-        Button {
-            UIPasteboard.general.string = value
-            withAnimation { toast = toastText }
-        } label: {
-            Label(label, systemImage: "doc.on.doc")
-                .font(.bugeye(.caption2, .semibold))
-                .foregroundColor(BugeyeTheme.accent)
-        }
-    }
-
-    private func monospaced(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.monospaced())
-            .foregroundColor(BugeyeTheme.textPrimary)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(BugeyeTheme.surface)
-            .cornerRadius(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Space.s16).padding(.vertical, Space.s10)
     }
 
     private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.bugeye(.caption))
-            .foregroundColor(BugeyeTheme.textSecondary)
+        Text(text).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
     }
 
     private static func label(_ phase: NavigationPhase) -> String {
@@ -333,11 +287,11 @@ struct WebVisitDetailView: View {
     private static func color(_ phase: NavigationPhase) -> Color {
         switch phase {
         case .started: return BugeyeTheme.textSecondary
-        case .openedExternally: return BugeyeTheme.error
-        case .committed: return Color.indigo
-        case .finished: return BugeyeTheme.success
+        case .openedExternally: return BugeyeTheme.dangerText
+        case .committed: return BugeyeTheme.Tone.violet.ink
+        case .finished: return BugeyeTheme.successText
         case .redirected: return BugeyeTheme.textSecondary
-        case .blocked: return BugeyeTheme.error
+        case .blocked: return BugeyeTheme.dangerText
         case .historyUpdated: return BugeyeTheme.textSecondary
         }
     }

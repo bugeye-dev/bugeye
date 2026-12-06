@@ -167,9 +167,42 @@ internal object FreezeRecords {
         "dalvik.", "libcore.", "kotlin.", "kotlinx.", "sun.",
     )
 
+    /** The first non-system frame, preferring one that is not a compiler-generated lambda. */
+    fun topAppFrame(stack: Array<StackTraceElement>): StackTraceElement? {
+        val app = stack.filter { frame -> SYSTEM_PREFIXES.none { frame.className.startsWith(it) } }
+        return app.firstOrNull { !isSynthetic(it) } ?: app.firstOrNull()
+    }
+
+    private fun isSynthetic(frame: StackTraceElement): Boolean {
+        val cls = frame.className
+        val method = frame.methodName
+        return method.startsWith("lambda") || method.contains("\$lambda") || method.startsWith("access\$") ||
+            cls.contains("ComposableSingletons") || cls.contains("\$lambda") ||
+            cls.contains("ExternalSyntheticLambda") || LAST_NUMBERED.containsMatchIn(cls)
+    }
+
+    /** `MainActivityKt:42` from `ComposableSingletons$MainActivityKt.lambda_1222349417$lambda$3` at line 42. */
+    fun describe(frame: StackTraceElement): String {
+        val cls = prettyClass(frame.className.substringAfterLast('.')).ifEmpty { "?" }
+        val method = prettyMethod(frame.methodName)
+        return when {
+            method.isNotEmpty() -> "$cls.$method"
+            frame.lineNumber > 0 -> "$cls:${frame.lineNumber}"
+            else -> cls
+        }
+    }
+
+    private val LAST_NUMBERED = Regex("[$]\\d+$")
+    private val CLASS_NOISE = Regex("[$]([a-z0-9]|[$]ExternalSyntheticLambda).*")
+    private val METHOD_NOISE = Regex("[$](lambda|default|\\d+).*")
+
+    private fun prettyClass(raw: String): String = raw.removePrefix("ComposableSingletons$").replace(CLASS_NOISE, "")
+
+    private fun prettyMethod(raw: String): String = if (raw.startsWith("lambda")) "" else raw.replace(METHOD_NOISE, "")
+
     fun of(freeze: Freeze): CrashRecord {
-        val culprit = freeze.stack.firstOrNull { frame -> SYSTEM_PREFIXES.none { frame.className.startsWith(it) } }
-        val where = culprit?.let { "${it.className.substringAfterLast('.')}.${it.methodName}" }
+        val culprit = topAppFrame(freeze.stack)
+        val where = culprit?.let(::describe)
         return CrashRecord(
             kind = CrashKind.HANG,
             type = where?.let { "Freeze in $it" } ?: "Freeze (main thread in system code)",

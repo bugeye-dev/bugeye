@@ -33,12 +33,6 @@ struct PayloadViewer: View {
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
                 Spacer()
-                if isJSON {
-                    Button(showRaw ? "Format JSON" : "Raw") { toggleRaw() }
-                        .font(.caption2.weight(.semibold))
-                        .foregroundColor(BugeyeTheme.accent)
-                        .padding(.trailing, 8)
-                }
                 if state.capturedText != nil {
                     Button(action: {
                         onCopy(
@@ -52,8 +46,33 @@ struct PayloadViewer: View {
                     }
                 }
             }
+            if isJSON { formatChoice }
             contentView
         }
+    }
+
+    private var formatChoice: some View {
+        HStack(spacing: 6) {
+            formatOption("Formatted", selected: !showRaw)
+            formatOption("Raw", selected: showRaw)
+        }
+    }
+
+    private func formatOption(_ title: String, selected: Bool) -> some View {
+        Button {
+            if !selected { toggleRaw() }
+        } label: {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundColor(selected ? BugeyeTheme.textPrimary : BugeyeTheme.accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(selected ? BugeyeTheme.surfaceRaised : Color.clear)
+                .cornerRadius(6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     @ViewBuilder

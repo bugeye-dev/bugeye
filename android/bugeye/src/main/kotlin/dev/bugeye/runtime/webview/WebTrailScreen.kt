@@ -153,7 +153,7 @@ private fun WebSessionRow(session: WebSession, onClick: () -> Unit) {
         CaptionText(
             text = "${webTimeFormat.format(Date(session.timestampMillis))}  ·  " +
                 "${session.localStorage.size} storage writes  ·  " +
-                "${session.navigations.size} navigations",
+                "${session.pageLoads} page loads",
             color = WebOnSurfaceMuted,
         )
     }
@@ -256,11 +256,11 @@ internal fun WebVisitDetailScreen(sessionId: String) {
             }
         }
 
-        WebSection("Navigation trail (${session.navigations.size})") {
+        WebSection("Navigation trail (${session.pageLoads} page loads)") {
             if (session.navigations.isEmpty()) {
                 CaptionText(text = "The page never reported a navigation.", color = WebOnSurfaceMuted)
             } else {
-                session.navigations.forEach { navigation ->
+                session.navigationsForDisplay().forEach { navigation ->
                     Row(modifier = Modifier.padding(vertical = 3.dp)) {
                         CaptionText(
                             text = navigation.phase.label,

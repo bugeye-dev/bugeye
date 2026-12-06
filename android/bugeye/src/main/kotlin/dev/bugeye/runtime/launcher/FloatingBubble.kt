@@ -38,7 +38,7 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 /** Never attached to [BugeyeHostActivity], which is what hides the bubble while the tools are open. */
 internal class FloatingBubble(
     private val context: Context,
-    private val onOpen: (Activity) -> Unit,
+    private val onOpen: (Activity, View, BubblePosition) -> Unit,
     private val onShow: (Activity) -> Unit = {},
 ) {
     private val preferences = BugeyeStorage.uiPreferences(context)
@@ -62,12 +62,14 @@ internal class FloatingBubble(
             hiddenUntilRestart = true
             hide()
         }
-        bubble.setOnClickListener { onOpen(activity) }
+        bubble.setOnClickListener { onOpen(activity, bubble, bubble.restingPosition) }
         decor.addView(
             bubble,
             FrameLayout.LayoutParams(bubble.sizePx, bubble.sizePx, Gravity.TOP or Gravity.START),
         )
         attached[activity] = bubble
+        // The panel closes first, then the bubble comes back, so the two never overlap.
+        if (BubbleOrigin.returned()) bubble.reappear()
     }
 
     fun hide(activity: Activity? = null) {
@@ -268,6 +270,15 @@ internal class BubbleView(
     }
 
     /** Carries the fling into a soft spring toward the edge it was heading for. */
+    val restingPosition: BubblePosition get() = position
+
+    /** Fades in once the panel has finished closing into it. */
+    fun reappear() {
+        if (reducedMotion) return
+        alpha = 0f
+        animate().alpha(1f).setStartDelay(BugeyeMotion.CLOSE_MS).setDuration(BugeyeMotion.BUBBLE_RETURN_MS).start()
+    }
+
     private fun drop() {
         val velocity = tracker?.run {
             computeCurrentVelocity(1000)

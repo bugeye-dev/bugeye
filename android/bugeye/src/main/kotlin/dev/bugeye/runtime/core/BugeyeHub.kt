@@ -1,9 +1,12 @@
 package dev.bugeye.runtime.core
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.view.View
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
@@ -15,6 +18,8 @@ import dev.bugeye.runtime.events.GlobalProperties
 import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.runtime.export.ExportLifecycle
 import dev.bugeye.runtime.flags.FlagBoard
+import dev.bugeye.runtime.launcher.BubbleOrigin
+import dev.bugeye.runtime.launcher.BubblePosition
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.launcher.EarlyLifecycle
 import dev.bugeye.runtime.launcher.EntryPoints
@@ -27,6 +32,7 @@ import dev.bugeye.runtime.perf.PerfMonitor
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.storage.PrefsSource
+import dev.bugeye.runtime.theme.BugeyeMotion
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.HostAccent
 import dev.bugeye.runtime.webview.WebTrail
@@ -92,17 +98,33 @@ internal class BugeyeHub(private val application: Application, private val state
     private val mainThread = MainThreadHop.toMainLooper()
 
     /** Any thread. The work hops to the main thread, where the activity state lives. */
-    override fun open(context: Context?) = mainThread.run { openNow(context) }
+    override fun open(context: Context?) = mainThread.run {
+        BubbleOrigin.clear()
+        openNow(context)
+    }
 
     override fun close() = mainThread.run { BugeyeHostActivity.current?.finish() }
 
-    private fun openNow(context: Context?) {
+    private fun openNow(context: Context?, options: Bundle? = null) {
         val host = context ?: application
         refreshAccent(host as? Activity ?: entryPoints.hostActivity)
         ExportLifecycle.onToolsOpening(application, host as? Activity ?: entryPoints.hostActivity)
         host.startActivity(
             Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            options,
         )
+    }
+
+    /** Opens the panel growing out of [bubble], which sits at [position]; the panel closes back into it. */
+    fun openFromBubble(host: Activity, bubble: View, position: BubblePosition) {
+        if (BugeyeMotion.reduced(host)) {
+            BubbleOrigin.clear()
+            openNow(host)
+            return
+        }
+        BubbleOrigin.open(position)
+        val grow = ActivityOptions.makeScaleUpAnimation(bubble, 0, 0, bubble.width, bubble.height)
+        openNow(host, grow.toBundle())
     }
 
     override fun recordExchange(exchange: HttpExchange) {

@@ -19,6 +19,12 @@ internal object BugeyeMotion {
     const val FADE_OUT = 100
     const val COPIED_HOLD_MS = 1200L
 
+    /** The panel closing into the bubble; the same figure is in the `bugeye_close_into_*` animations. */
+    const val CLOSE_MS = 200L
+
+    /** The bubble coming back after the panel has closed. */
+    const val BUBBLE_RETURN_MS = 150L
+
     /** The bubble lifts when picked up. */
     const val BUBBLE_LIFT_MS = 120L
     const val BUBBLE_LIFT_SCALE = 1.06f

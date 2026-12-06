@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shrinks toward the bubble; 200 ms is BugeyeMotion.CLOSE_MS. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/fast_out_slow_in"
+    android:duration="200"
+    android:fillAfter="true">
+    <scale
+        android:fromXScale="1"
+        android:toXScale="0.12"
+        android:fromYScale="1"
+        android:toYScale="0.12"
+        android:pivotX="94%"
+        android:pivotY="50%" />
+    <alpha
+        android:fromAlpha="1"
+        android:toAlpha="0" />
+</set>

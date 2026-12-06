@@ -2,6 +2,7 @@ package dev.bugeye.runtime.launcher
 
 import android.app.ActivityManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -12,6 +13,7 @@ import androidx.core.graphics.drawable.toBitmap
 import dev.bugeye.runtime.R
 import dev.bugeye.runtime.core.HubScreen
 import dev.bugeye.runtime.export.ExportLifecycle
+import dev.bugeye.runtime.theme.BugeyeMotion
 import dev.bugeye.runtime.theme.BugeyeTheme
 
 internal class BugeyeHostActivity : ComponentActivity() {
@@ -48,6 +50,20 @@ internal class BugeyeHostActivity : ComponentActivity() {
     private fun labelTaskCard() {
         val icon = ResourcesCompat.getDrawable(resources, R.drawable.ic_bugeye_task, theme) ?: return
         setTaskDescription(ActivityManager.TaskDescription("Bugeye", icon.toBitmap(96, 96)))
+    }
+
+    /** Shrinks into the bubble when it was the bubble that opened the panel. */
+    @Suppress("DEPRECATION")
+    override fun finish() {
+        val exit = if (BugeyeMotion.reduced(this)) 0 else BubbleOrigin.closeAnimation()
+        super.finish()
+        if (exit != 0) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, exit)
+            } else {
+                overridePendingTransition(0, exit)
+            }
+        }
     }
 
     override fun onDestroy() {

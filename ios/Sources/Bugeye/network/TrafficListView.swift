@@ -117,6 +117,7 @@ struct TrafficListView: View {
                     selected = SelectedExchange(id: transaction.id)
                 } label: {
                     ExchangeRow(transaction: transaction)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("bugeye.network.call")

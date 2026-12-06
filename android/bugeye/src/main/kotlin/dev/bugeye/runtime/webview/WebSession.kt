@@ -67,6 +67,32 @@ internal data class WebSession(
 
     data class Navigation(val url: String, val phase: WebPhase, val timestampMillis: Long = System.currentTimeMillis())
 
+    /** Main-frame loads, not callbacks: one plain page load fires several phases. */
+    val pageLoads: Int get() = navigations.count { it.phase == WebPhase.STARTED }
+
+    /** Arrival order, except that a commit reported after its own finish is shown before it. */
+    fun navigationsForDisplay(): List<Navigation> {
+        val shown = navigations.toMutableList()
+        var finishedAt = -1
+        var i = 0
+        while (i < shown.size) {
+            when (shown[i].phase) {
+                WebPhase.STARTED -> finishedAt = -1
+
+                WebPhase.FINISHED -> if (finishedAt < 0) finishedAt = i
+
+                WebPhase.COMMITTED -> if (finishedAt >= 0) {
+                    shown.add(finishedAt, shown.removeAt(i))
+                    finishedAt = -1
+                }
+
+                else -> Unit
+            }
+            i++
+        }
+        return shown
+    }
+
     /** No token or payload, and URLs, attributes and storage values masked. */
     fun persistable(): WebSession = copy(
         authToken = "",

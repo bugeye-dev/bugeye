@@ -23,6 +23,7 @@ import dev.bugeye.runtime.launcher.BubblePosition
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.launcher.EarlyLifecycle
 import dev.bugeye.runtime.launcher.EntryPoints
+import dev.bugeye.runtime.launcher.PanelRequest
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
 import dev.bugeye.runtime.perf.ExitRecorder
@@ -100,6 +101,7 @@ internal class BugeyeHub(private val application: Application, private val state
     /** Any thread. The work hops to the main thread, where the activity state lives. */
     override fun open(context: Context?) = mainThread.run {
         BubbleOrigin.clear()
+        PanelRequest.pending = null
         openNow(context)
     }
 

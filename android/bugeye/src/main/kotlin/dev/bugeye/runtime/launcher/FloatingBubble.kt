@@ -73,15 +73,31 @@ internal class FloatingBubble(
         detach(activity)
         onShow(activity)
         val decor = activity.window?.decorView as? ViewGroup ?: return
-        val bubble = BubbleView(activity, loadPosition(), ::savePosition) {
-            hiddenUntilRestart = true
-            hide()
-        }
-        bubble.setOnClickListener {
-            counter.acknowledge(latest)
-            bubble.signal(0)
-            onOpen(activity, bubble, bubble.restingPosition)
-        }
+        lateinit var bubble: BubbleView
+        bubble = BubbleView(
+            activity,
+            loadPosition(),
+            ::savePosition,
+            object : BubbleHost {
+                override fun peekItems(): List<Failure> {
+                    val hub = BugeyeHub.instance ?: return emptyList()
+                    return Failures.latest(hub.traffic.exchanges.value, hub.crashLog.records.value)
+                }
+
+                override fun open(target: FailureTarget?) {
+                    counter.acknowledge(latest)
+                    bubble.signal(0)
+                    PanelRequest.pending = target
+                    onOpen(activity, bubble, bubble.restingPosition)
+                }
+
+                override fun hide() {
+                    hiddenUntilRestart = true
+                    this@FloatingBubble.hide()
+                }
+            },
+        )
+        bubble.setOnClickListener { bubble.host.open(null) }
         decor.addView(
             bubble,
             FrameLayout.LayoutParams(bubble.sizePx, bubble.sizePx, Gravity.TOP or Gravity.START),
@@ -142,13 +158,25 @@ internal class FloatingBubble(
     }
 }
 
+/** What the bubble asks of whoever owns it. */
+internal interface BubbleHost {
+    /** The failures the peek lists, newest first. */
+    fun peekItems(): List<Failure>
+
+    /** Opens the panel, at [target] when given. */
+    fun open(target: FailureTarget?)
+
+    /** Hides the bubble until the app restarts. */
+    fun hide()
+}
+
 /** A plain [View] so it works in any activity, Compose or not. */
 @SuppressLint("ViewConstructor")
 internal class BubbleView(
     context: Context,
     private var position: BubblePosition,
     private val onDropped: (BubblePosition) -> Unit,
-    private val onLongPressed: () -> Unit,
+    val host: BubbleHost,
 ) : View(context) {
 
     private val density = resources.displayMetrics.density
@@ -161,10 +189,10 @@ internal class BubbleView(
     private var springX: SpringAnimation? = null
     private var springY: SpringAnimation? = null
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(235, 18, 18, 23) }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = density
+        strokeWidth = 2 * density
     }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
@@ -173,7 +201,7 @@ internal class BubbleView(
     }
 
     private val errorColor = BugeyeTheme.colors.danger.toArgb()
-    private val normalRing = BugeyeTheme.colors.accentText.toArgb()
+    private val normalRing = BugeyeTheme.colors.accent.toArgb()
     private val badgeFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = errorColor }
     private val badgeEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BugeyeTheme.colors.canvas.toArgb() }
     private val badgeLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -203,16 +231,20 @@ internal class BubbleView(
     private var downTop = 0f
     private var dragging = false
     private var longPressed = false
+    private var hideTarget: HideTarget? = null
+    private var engaged = false
+    private var peek: PeekCard? = null
     private val longPress = Runnable {
         longPressed = true
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        onLongPressed()
+        startPeek()
     }
 
     private val relayout = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (!dragging) placeAtRest() }
 
     init {
-        contentDescription = "Open Bugeye developer tools. Long press to hide until the app restarts."
+        contentDescription =
+            "Open Bugeye developer tools. Touch and hold to peek at recent failures. Drag to the cross to hide."
         isClickable = true
         isFocusable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -233,16 +265,18 @@ internal class BubbleView(
             },
         )
         ViewCompat.addAccessibilityAction(this, "Hide Bugeye bubble until restart") { _, _ ->
-            onLongPressed()
+            host.hide()
             true
         }
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             if (!dragging) post { placeAtRest() }
             insets
         }
-        val accent = BugeyeTheme.colors.accentText.toArgb()
-        label.color = accent
-        ring.color = accent
+        // The host app's resolved accent: it fills the bubble, and the glyph sits on it.
+        val colors = BugeyeTheme.colors
+        fill.color = colors.accent.toArgb()
+        label.color = colors.onAccent.toArgb()
+        ring.color = colors.accent.toArgb()
     }
 
     override fun onAttachedToWindow() {
@@ -263,6 +297,10 @@ internal class BubbleView(
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(longPress)
+        handler.removeCallbacks(showTarget)
+        removeTarget()
+        peek?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        peek = null
         stopSprings()
         releaseTracker()
         (parent as? View)?.removeOnLayoutChangeListener(relayout)
@@ -283,7 +321,7 @@ internal class BubbleView(
     }
 
     private fun describe(count: Int) = if (count == 0) {
-        "Open Bugeye developer tools. Drag to the cross to hide until the app restarts."
+        "Open Bugeye developer tools. Touch and hold to peek at recent failures. Drag to the cross to hide."
     } else {
         "Open Bugeye developer tools, ${if (count == 1) "1 new failure" else "$count new failures"}."
     }
@@ -374,16 +412,18 @@ internal class BubbleView(
                 val dx = event.rawX - downRawX
                 val dy = event.rawY - downRawY
                 tracker?.let { track(it, event) }
+                if (longPressed) {
+                    // Sliding after the peek opened picks a row; the bubble itself stays put.
+                    peek?.let { it.highlight(it.rowAt(event.rawX, event.rawY)) }
+                    return true
+                }
                 if (!dragging && (dx * dx + dy * dy) > touchSlop * touchSlop) {
                     dragging = true
                     handler.removeCallbacks(longPress)
                     lift(true)
+                    handler.postDelayed(showTarget, HIDE_TARGET_DELAY_MS)
                 }
-                if (dragging) {
-                    val (x, y) = BubbleGeometry.clamp(downLeft + dx, downTop + dy, area(), sizePx)
-                    translationX = x
-                    translationY = y
-                }
+                if (dragging) follow(downLeft + dx, downTop + dy)
                 return true
             }
 
@@ -391,27 +431,183 @@ internal class BubbleView(
                 handler.removeCallbacks(longPress)
                 tracker?.let { track(it, event) }
                 when {
-                    longPressed -> Unit
+                    longPressed -> endPeek(event.rawX, event.rawY, open = true)
+                    dragging && engaged -> hideOntoTarget()
                     dragging -> drop()
                     else -> performClick()
                 }
-                dragging = false
-                releaseTracker()
+                finishTouch()
                 return true
             }
 
             MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(longPress)
-                if (dragging) drop()
-                dragging = false
-                releaseTracker()
+                when {
+                    longPressed -> endPeek(event.rawX, event.rawY, open = false)
+                    dragging -> drop()
+                }
+                finishTouch()
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
-    /** Carries the fling into a soft spring toward the edge it was heading for. */
+    private fun finishTouch() {
+        handler.removeCallbacks(showTarget)
+        removeTarget()
+        dragging = false
+        engaged = false
+        releaseTracker()
+    }
+
+    /** Moves with the finger, unless the cross is close enough to hold it. */
+    private fun follow(left: Float, top: Float) {
+        val (x, y) = BubbleGeometry.clamp(left, top, area(), sizePx)
+        val target = hideTarget
+        if (target == null) {
+            stopSprings()
+            translationX = x
+            translationY = y
+            return
+        }
+        val goal = targetCentre(target)
+        val dx = x + sizePx / 2f - goal.first
+        val dy = y + sizePx / 2f - goal.second
+        val near = dx * dx + dy * dy <= (HideTarget.MAGNET_DP * density).let { it * it }
+        when {
+            near && !engaged -> {
+                engaged = true
+                target.engaged = true
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                pullTo(goal.first - sizePx / 2f, goal.second - sizePx / 2f)
+            }
+
+            !near && engaged -> {
+                engaged = false
+                target.engaged = false
+                pullTo(x, y)
+            }
+
+            !near -> {
+                stopSprings()
+                translationX = x
+                translationY = y
+            }
+        }
+    }
+
+    private fun pullTo(x: Float, y: Float) {
+        if (reducedMotion) {
+            translationX = x
+            translationY = y
+            return
+        }
+        springX = pull(DynamicAnimation.TRANSLATION_X, x)
+        springY = pull(DynamicAnimation.TRANSLATION_Y, y)
+    }
+
+    private fun pull(property: DynamicAnimation.ViewProperty, target: Float) = SpringAnimation(this, property).apply {
+        spring = SpringForce(target).apply {
+            dampingRatio = BugeyeMotion.SPATIAL_DAMPING
+            stiffness = BugeyeMotion.SPATIAL_FAST_STIFFNESS
+        }
+        start()
+    }
+
+    private fun targetCentre(target: HideTarget): Pair<Float, Float> =
+        (target.translationX + target.sizePx / 2f) to (target.translationY + target.sizePx / 2f)
+
+    /** The cross appears at the bottom centre once the drag has gone on a moment. */
+    private val showTarget = Runnable {
+        val decor = parent as? ViewGroup ?: return@Runnable
+        val target = HideTarget(context)
+        val area = area()
+        decor.addView(target, FrameLayout.LayoutParams(target.sizePx, target.sizePx, Gravity.TOP or Gravity.START))
+        target.translationX = area.left + (area.width - target.sizePx) / 2f
+        target.translationY = area.bottom - target.sizePx - TARGET_LIFT_DP * density
+        if (reducedMotion) {
+            target.alpha = 1f
+        } else {
+            target.animate().alpha(
+                1f,
+            ).setDuration(BugeyeMotion.FAST.toLong()).start()
+        }
+        // Under the bubble, so a held bubble sits on top of its cross.
+        bringToFront()
+        hideTarget = target
+    }
+
+    private fun removeTarget() {
+        val target = hideTarget ?: return
+        hideTarget = null
+        target.animate().cancel()
+        (target.parent as? ViewGroup)?.removeView(target)
+    }
+
+    /** Dropped on the cross: the bubble shrinks away and stays hidden until the app restarts. */
+    private fun hideOntoTarget() {
+        lift(false)
+        if (reducedMotion) {
+            host.hide()
+        } else {
+            animate().scaleX(0f).scaleY(0f).alpha(0f).setDuration(BugeyeMotion.FAST.toLong()).withEndAction {
+                host.hide()
+            }.start()
+        }
+    }
+
+    private fun startPeek() {
+        val decor = parent as? ViewGroup ?: return
+        val card = PeekCard(context, host.peekItems())
+        decor.addView(
+            card,
+            FrameLayout.LayoutParams(
+                card.widthPx,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START,
+            ),
+        )
+        val area = area()
+        val gap = 8 * density
+        card.translationX = if (position.onRight) translationX - card.widthPx - gap else translationX + sizePx + gap
+        card.translationY = (translationY + sizePx / 2f - card.heightPx / 2f)
+            .coerceIn(area.top.toFloat(), maxOf(area.top.toFloat(), area.bottom - card.heightPx.toFloat()))
+        card.pivotX = if (position.onRight) card.widthPx.toFloat() else 0f
+        card.pivotY = (translationY + sizePx / 2f - card.translationY)
+        if (reducedMotion) {
+            card.alpha = 1f
+        } else {
+            card.alpha = 0f
+            card.scaleX = PEEK_FROM_SCALE
+            card.scaleY = PEEK_FROM_SCALE
+            card.animate().alpha(1f).setDuration(BugeyeMotion.FAST.toLong()).start()
+            for (property in listOf(DynamicAnimation.SCALE_X, DynamicAnimation.SCALE_Y)) {
+                SpringAnimation(card, property, 1f).apply {
+                    spring.dampingRatio = BugeyeMotion.SPATIAL_DAMPING
+                    spring.stiffness = BugeyeMotion.SPATIAL_STIFFNESS
+                    start()
+                }
+            }
+        }
+        peek = card
+    }
+
+    /** Lifting on a row opens that failure; lifting anywhere else only closes the card. */
+    private fun endPeek(rawX: Float, rawY: Float, open: Boolean) {
+        val card = peek ?: return
+        peek = null
+        val chosen = if (open) card.failureAt(card.rowAt(rawX, rawY)) else null
+        card.animate().cancel()
+        if (chosen != null || reducedMotion) {
+            (card.parent as? ViewGroup)?.removeView(card)
+        } else {
+            card.animate().alpha(0f).setDuration(BugeyeMotion.FADE_OUT.toLong())
+                .withEndAction { (card.parent as? ViewGroup)?.removeView(card) }.start()
+        }
+        chosen?.let { host.open(it.target) }
+    }
+
     val restingPosition: BubblePosition get() = position
 
     /** Fades in once the panel has finished closing into it. */
@@ -421,6 +617,7 @@ internal class BubbleView(
         animate().alpha(1f).setStartDelay(BugeyeMotion.CLOSE_MS).setDuration(BugeyeMotion.BUBBLE_RETURN_MS).start()
     }
 
+    /** Carries the fling into a soft spring toward the edge it was heading for. */
     private fun drop() {
         val velocity = tracker?.run {
             computeCurrentVelocity(1000)
@@ -510,6 +707,9 @@ internal class BubbleView(
         const val SIZE_DP = 52
         const val MARGIN_DP = 8
         const val RAISE_DP = 6
+        const val HIDE_TARGET_DELAY_MS = 300L
+        const val TARGET_LIFT_DP = 24
+        const val PEEK_FROM_SCALE = 0.9f
         const val BADGE_DP = 8
     }
 }

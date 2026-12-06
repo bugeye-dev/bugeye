@@ -35,6 +35,11 @@ internal object BugeyeMotion {
     /** The badge going away once the panel is open. */
     const val BADGE_CLEAR_MS = 150L
 
+    /** The same springs as [spatial] and [spatialFast], for view animations that cannot take a spec. */
+    const val SPATIAL_DAMPING = 0.9f
+    const val SPATIAL_STIFFNESS = 700f
+    const val SPATIAL_FAST_STIFFNESS = 1400f
+
     /** The bubble lifts when picked up. */
     const val BUBBLE_LIFT_MS = 120L
     const val BUBBLE_LIFT_SCALE = 1.06f

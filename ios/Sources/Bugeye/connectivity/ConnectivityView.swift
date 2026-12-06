@@ -6,6 +6,7 @@ struct ConnectivityView: View {
     @State private var customTarget = ""
     @State private var attemptsPerProbe = 10
     @State private var copied = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let customTag = "__custom__"
     private let hosts = BugeyeHub.config.probeHosts
@@ -70,6 +71,25 @@ struct ConnectivityView: View {
     }
 
     private var controls: some View {
+        // Labels never break mid-word: they stay on one line and the row stacks when there is no room.
+        Group {
+            if dynamicTypeSize >= .xxLarge {
+                VStack(alignment: .leading, spacing: 10) {
+                    runRow
+                    reportRow
+                }
+            } else {
+                HStack(spacing: 10) {
+                    runRow
+                    Spacer(minLength: 0)
+                    reportRow
+                }
+            }
+        }
+        .foregroundColor(BugeyeTheme.textPrimary)
+    }
+
+    private var runRow: some View {
         HStack(spacing: 10) {
             SwiftUI.Picker("Attempts", selection: $attemptsPerProbe) {
                 Text("5").tag(5)
@@ -84,6 +104,8 @@ struct ConnectivityView: View {
                 Button("Cancel") { runner.cancel() }
                     .buttonStyle(.bordered)
                     .tint(.red)
+                    .lineLimit(1)
+                    .fixedSize()
             } else {
                 Button("Run") {
                     guard let host = targetHost else { return }
@@ -92,24 +114,30 @@ struct ConnectivityView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(BugeyeTheme.accent)
+                .lineLimit(1)
+                .fixedSize()
                 .disabled(targetHost == nil)
             }
+        }
+    }
 
-            Spacer()
-
+    private var reportRow: some View {
+        HStack(spacing: 10) {
             Button(action: copyReport) {
                 Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
             }
             .buttonStyle(.bordered)
+            .lineLimit(1)
+            .fixedSize()
             .disabled(runner.attempts.isEmpty || runner.isRunning)
 
             Button(action: { OverlayPresenter.shared.share(text: runner.report()) }) {
                 Image(systemName: "square.and.arrow.up")
             }
             .buttonStyle(.bordered)
+            .fixedSize()
             .disabled(runner.attempts.isEmpty || runner.isRunning)
         }
-        .foregroundColor(BugeyeTheme.textPrimary)
     }
 
     private var statusRow: some View {

@@ -2,6 +2,7 @@ package dev.bugeye.runtime.network
 
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.runtime.theme.StatusKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -18,8 +19,15 @@ class StatusLabelTest {
     fun labelIsTheStatusCodeOrAMarkerForTheState() {
         assertEquals("404", exchange(404, HttpExchange.State.COMPLETED).statusLabel())
         assertEquals("", exchange(null, HttpExchange.State.IN_FLIGHT).statusLabel())
+        assertEquals("", exchange(200, HttpExchange.State.IN_FLIGHT).statusLabel())
         assertEquals("ERR", exchange(null, HttpExchange.State.FAILED).statusLabel())
         assertEquals("—", exchange(null, HttpExchange.State.COMPLETED).statusLabel())
+    }
+
+    @Test
+    fun anInFlightTileIsNeutralUntilTheCallLands() {
+        assertEquals(StatusKind.Neutral, exchange(500, HttpExchange.State.IN_FLIGHT).tileKind())
+        assertEquals(StatusKind.Failed, exchange(500, HttpExchange.State.COMPLETED).tileKind())
     }
 
     @Test

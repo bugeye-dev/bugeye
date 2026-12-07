@@ -81,7 +81,6 @@ import dev.bugeye.runtime.theme.NewRowsPill
 import dev.bugeye.runtime.theme.NewRowsTracker
 import dev.bugeye.runtime.theme.OverflowMenu
 import dev.bugeye.runtime.theme.Screen
-import dev.bugeye.runtime.theme.StatusKind
 import dev.bugeye.runtime.theme.StatusTile
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
@@ -323,11 +322,7 @@ private fun minuteOf(millis: Long): String = minuteFormat.format(Date(millis))
 
 @Composable
 private fun ExchangeRow(exchange: HttpExchange, divider: Boolean, onClick: () -> Unit) {
-    val kind = when {
-        exchange.isFailure -> StatusKind.Failed
-        exchange.isMocked -> StatusKind.Mocked
-        else -> StatusKind.Neutral
-    }
+    val kind = exchange.tileKind()
     val duration = if (exchange.state ==
         HttpExchange.State.IN_FLIGHT
     ) {

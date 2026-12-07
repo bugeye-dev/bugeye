@@ -79,6 +79,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: in landscape the bubble rests clear of the Dynamic Island instead of under it.
 - iOS: at the largest text sizes, segmented pills, status codes and stat labels shrink to fit instead of breaking mid-word or showing "2…".
 - iOS 26: you can swipe back from anywhere on a Bugeye screen, as in system apps, not only from the edge.
+- Android: a call whose body is still streaming shows the shimmer on a neutral tile with no code, and the code rolls in, in its colour, when it lands. The code used to show from the headers on, so it never rolled.
 - Android: the bubble's failure badge is fully round. Its edge was cut flat at the top and right.
 - Android: dropping the bubble on the cross hides it, and a drag that showed the cross still springs to the edge. Removing the cross used to snap the bubble back to its old spot.
 - Android: opening the network search focuses the field and raises the keyboard. It could open with no focus and no keyboard.

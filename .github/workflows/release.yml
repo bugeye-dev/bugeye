@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag, both platform versions and the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          android="$(sed -nE 's/^VERSION_NAME[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' android/gradle.properties | head -n1)"
+          ios="$(sed -nE 's/^[[:space:]]*(public )?static let version[[:space:]]*=[[:space:]]*"([^"]+)".*/\2/p' ios/Sources/Bugeye/core/Bugeye.swift | head -n1)"
+          echo "tag $TAG, Android $android, iOS $ios"
+          fail=0
+          [ "$TAG" = "v$android" ] || { echo "::error::tag $TAG does not match VERSION_NAME v$android"; fail=1; }
+          [ "$ios" = "$android" ] || { echo "::error::iOS version $ios does not match Android $android"; fail=1; }
+          grep -qF "## [$android]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $android"; fail=1; }
+          exit $fail
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # Uploads to the Central Portal and stops there; the release is made by hand in the portal.
+      - name: Upload to Maven Central
+        working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralUsername }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKey }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyPassword }}
+        run: ./gradlew publishToMavenCentral --no-configuration-cache
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          awk -v h="## [$version]" 'index($0, h) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::empty changelog section for $version"; exit 1; }
+          gh release create "$TAG" --verify-tag --title "Bugeye $version" --notes-file notes.md

@@ -188,6 +188,25 @@ class BugeyeInterceptorTest {
     }
 
     @Test
+    fun aFormBodyReachesLaterInterceptorsAsTheSameObject() {
+        var seen: RequestBody? = null
+        val signing = OkHttpClient.Builder()
+            .addInterceptor(BugeyeInterceptor(host))
+            .addInterceptor { chain ->
+                seen = chain.request().body
+                chain.proceed(chain.request())
+            }
+            .build()
+        server.enqueue(MockResponse.Builder().build())
+        val form = okhttp3.FormBody.Builder().add("a", "1").add("b", "xy").build()
+        signing.newCall(Request.Builder().url(server.url("/")).post(form).build()).execute().close()
+
+        assertTrue(seen === form)
+        assertEquals("a=1&b=xy", server.takeRequest().body?.utf8())
+        assertEquals(BodyCapture.Captured("a=1&b=xy", 8), host.only().requestBody)
+    }
+
+    @Test
     fun binaryRequestBodyIsNotDecoded() {
         server.enqueue(MockResponse.Builder().build())
         val body = ByteArray(64) { 0xFF.toByte() }.toRequestBody("application/octet-stream".toMediaType())

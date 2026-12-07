@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import java.util.logging.Logger
 import okhttp3.Call
+import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -19,6 +20,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import okio.ByteString.Companion.decodeBase64
 import okio.buffer
 
@@ -324,6 +326,11 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         val length = runCatching { body.contentLength() }.getOrDefault(-1L)
         if (body is MultipartBody) {
             return BodyPlan(BodyCapture.NotReadable("multipart, ${body.parts.size} parts, ${sizeLabel(length)}"))
+        }
+        // Signing interceptors downstream cast to FormBody, so the original goes out untouched.
+        if (body is FormBody) {
+            val bytes = Buffer().also { body.writeTo(it) }.readByteArray()
+            return BodyPlan(captureBody(bytes, bytes.size.toLong(), true, body.contentType(), null))
         }
         if (length > MAX_CAPTURED_BODY_BYTES && body.contentType().isTextType()) return BodyPlan(BodyCapture.TooLarge(length))
         return BodyPlan(BodyCapture.NotReadable("not sent"), TeeRequestBody(body, request.header("Content-Encoding")))

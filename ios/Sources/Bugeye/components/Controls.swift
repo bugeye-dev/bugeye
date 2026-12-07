@@ -212,9 +212,11 @@ struct Pills<Value: Hashable>: View {
     var fill = true
     @Namespace private var slide
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: Space.s4) {
+            let large = dynamicTypeSize.isAccessibilitySize
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index]
                 let on = item.value == selection
@@ -225,8 +227,9 @@ struct Pills<Value: Hashable>: View {
                     }
                 } label: {
                     Text(item.title).font(.bugeye(.tab)).tracking(0.2)
+                        .lineLimit(large ? 1 : nil).minimumScaleFactor(large ? 0.5 : 1)
                         .foregroundColor(on ? BugeyeTheme.accentText : BugeyeTheme.textPrimary.opacity(0.7))
-                        .padding(.horizontal, 18).padding(.vertical, 8)
+                        .padding(.horizontal, large ? Space.s6 : 18).padding(.vertical, 8)
                         .frame(maxWidth: fill ? .infinity : nil, minHeight: 36)
                         .background {
                             if on {

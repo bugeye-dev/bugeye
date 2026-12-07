@@ -23,7 +23,8 @@ internal fun Modifier.shimmer(active: Boolean): Modifier = if (!active) {
     composed {
         val reduced = rememberReducedMotion()
         val phase = if (reduced) null else shimmerPhase()
-        val band = BugeyeTheme.colors.surface
+        // White peaks at 70 % on the light tile; the dark tile needs far less to read.
+        val band = Color.White.copy(alpha = if (BugeyeTheme.colors.night) DARK_PEAK else LIGHT_PEAK)
         Modifier.clearAndSetSemantics { contentDescription = "In flight" }.drawWithContent {
             drawContent()
             if (phase == null) return@drawWithContent
@@ -31,7 +32,7 @@ internal fun Modifier.shimmer(active: Boolean): Modifier = if (!active) {
             val x = ((phase.value % 1f) * 2f - 0.5f) * width
             drawRect(
                 Brush.horizontalGradient(
-                    listOf(Color.Transparent, band.copy(alpha = 0.7f), Color.Transparent),
+                    listOf(Color.Transparent, band, Color.Transparent),
                     startX = x - width * 0.5f,
                     endX = x + width * 0.5f,
                 ),
@@ -49,3 +50,6 @@ private fun shimmerPhase() = rememberInfiniteTransition(label = "shimmer").anima
     animationSpec = infiniteRepeatable(tween(BugeyeMotion.SHIMMER_MS, easing = LinearEasing), RepeatMode.Restart),
     label = "shimmerPhase",
 )
+
+private const val LIGHT_PEAK = 0.7f
+private const val DARK_PEAK = 0.12f

@@ -24,6 +24,7 @@ public final class dev/bugeye/Bugeye {
 	public static final fun open (Landroid/content/Context;)V
 	public static synthetic fun open$default (Landroid/content/Context;ILjava/lang/Object;)V
 	public static final fun registerFlags ([Ldev/bugeye/flags/Flag;)V
+	public static final fun registerSharedPreferences (Ljava/lang/String;Landroid/content/SharedPreferences;)V
 	public static final fun setFlag (Ljava/lang/String;Z)V
 	public static final fun setGlobalProperties (Ljava/util/Map;)V
 	public static final fun setLinks (Ljava/util/List;)V

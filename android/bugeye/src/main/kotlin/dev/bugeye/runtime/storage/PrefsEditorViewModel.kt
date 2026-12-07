@@ -55,6 +55,11 @@ internal data class PrefEntry(val key: String, val type: PrefType, val value: An
     }
 }
 
+/** An `EncryptedSharedPreferences` file nobody registered; [entries] are its raw, read-only contents. */
+internal data class EncryptedPrefsFile(val name: String, val entries: List<PrefEntry>) {
+    val keyCount: Int = EncryptedPrefs.keyCount(entries.map { it.key.substringAfter('/') })
+}
+
 internal data class PrefEditing(val entry: PrefEntry, val input: String, val error: String? = null)
 
 internal data class PrefsEditorState(
@@ -63,6 +68,8 @@ internal data class PrefsEditorState(
     val revealed: Set<Pair<String?, String>> = emptySet(),
     val editing: PrefEditing? = null,
     val confirmingClearAll: Boolean = false,
+    val encrypted: List<EncryptedPrefsFile> = emptyList(),
+    val expandedEncrypted: Set<String> = emptySet(),
 ) {
     val filtered: List<PrefEntry> = entries.filter { it.path.contains(query.trim(), ignoreCase = true) }
 }
@@ -70,6 +77,7 @@ internal data class PrefsEditorState(
 internal sealed class PrefsEditorIntent {
     data class Search(val query: String) : PrefsEditorIntent()
     data class ToggleReveal(val entry: PrefEntry) : PrefsEditorIntent()
+    data class ToggleEncrypted(val name: String) : PrefsEditorIntent()
     data class StartEdit(val entry: PrefEntry) : PrefsEditorIntent()
     data class EditInput(val input: String) : PrefsEditorIntent()
     data object SaveEdit : PrefsEditorIntent()
@@ -125,11 +133,20 @@ internal class PrefsEditorViewModel(
     }
 
     private fun publish() {
-        val entries = shared.sortedBy { it.key.lowercase() } +
+        val files = shared.groupBy { it.key.substringBefore('/') }
+        val encryptedNames = files.filterValues {
+            EncryptedPrefs.isEncrypted(it.map { e -> e.key.substringAfter('/') })
+        }
+            .keys
+        val registeredNames = stores.value.mapTo(HashSet()) { it.name }
+        val encrypted = encryptedNames.filterNot { it in registeredNames }.sorted()
+            .map { EncryptedPrefsFile(it, files.getValue(it).sortedBy { e -> e.key.lowercase() }) }
+        val entries = shared.filterNot { it.key.substringBefore('/') in encryptedNames }
+            .sortedBy { it.key.lowercase() } +
             registered.entries.sortedBy { it.key.lowercase() }.flatMap { (_, entries) ->
                 entries.sortedBy { it.key.lowercase() }
             }
-        _state.update { it.copy(entries = entries) }
+        _state.update { it.copy(entries = entries, encrypted = encrypted) }
     }
 
     private suspend fun reduce(intent: PrefsEditorIntent) {
@@ -139,6 +156,18 @@ internal class PrefsEditorViewModel(
             is PrefsEditorIntent.ToggleReveal -> _state.update {
                 val id = intent.entry.id
                 it.copy(revealed = if (id in it.revealed) it.revealed - id else it.revealed + id)
+            }
+
+            is PrefsEditorIntent.ToggleEncrypted -> _state.update {
+                val open = intent.name in it.expandedEncrypted
+                it.copy(
+                    expandedEncrypted = if (open) {
+                        it.expandedEncrypted - intent.name
+                    } else {
+                        it.expandedEncrypted +
+                            intent.name
+                    },
+                )
             }
 
             is PrefsEditorIntent.StartEdit -> _state.update {

@@ -2,6 +2,7 @@ package dev.bugeye
 
 import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import dev.bugeye.api.BuildConfig
 import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
@@ -10,6 +11,7 @@ import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.preferences.PreferenceStore
+import dev.bugeye.preferences.SharedPreferencesStore
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
 import dev.bugeye.webview.NavigationPhase
@@ -218,6 +220,17 @@ public object Bugeye {
             pendingStores[store.name] = store
             runtime?.registerPreferenceStore(store)
         }
+    }
+
+    /**
+     * Lists [prefs] as [name] on the Preferences screen, live and editable. An `EncryptedSharedPreferences`
+     * shows decrypted; pass its file name as [name] to hide the raw encrypted entries.
+     * Without the runtime it returns at once and keeps nothing.
+     */
+    @JvmStatic
+    public fun registerSharedPreferences(name: String, prefs: SharedPreferences) {
+        if (!runtimePresent) return
+        registerPreferenceStore(SharedPreferencesStore(name, prefs))
     }
 
     /** Opens a WebView visit that later storage writes and navigations attach to. */

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Android: `Bugeye.registerSharedPreferences(name, prefs)` shows an `EncryptedSharedPreferences` instance decrypted, live and editable on the Preferences screen. Unregistered encrypted files fold into one "Encrypted · N keys" row instead of listing their encoded keys.
+
 ### Changed
 
 - Mock this call on both platforms fills in the whole call: its real status, every response header (except length, encoding and connection ones), and the full body, as base64 when binary. A failed call becomes a Fail action with the matching error. A body cut by the capture limit says so in the editor.

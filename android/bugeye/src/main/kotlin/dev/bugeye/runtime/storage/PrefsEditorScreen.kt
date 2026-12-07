@@ -124,6 +124,13 @@ internal fun PrefsEditorContent(state: PrefsEditorState, dispatch: (PrefsEditorI
                     PrefGroup(entries, state.revealed, dispatch, label = "${store.kind} · ${store.name}")
                 }
             }
+            if (state.query.isBlank()) {
+                state.encrypted.forEach { file ->
+                    item(key = "encrypted/${file.name}") {
+                        EncryptedGroup(file, file.name in state.expandedEncrypted, dispatch)
+                    }
+                }
+            }
             if (system.isNotEmpty()) {
                 item(key = "system_toggle") {
                     Link(
@@ -178,6 +185,35 @@ private fun PrefGroup(
         ListCard {
             entries.forEachIndexed { index, entry ->
                 PrefRow(entry, entry.id in revealed, dispatch, divider = index < entries.lastIndex)
+            }
+        }
+    }
+}
+
+/** The raw file reads as noise, so it stays folded until asked for and can't be edited. */
+@Composable
+private fun EncryptedGroup(file: EncryptedPrefsFile, open: Boolean, dispatch: (PrefsEditorIntent) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BugeyeText(file.name, BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary, maxLines = 1)
+        ListCard {
+            ListRow(
+                title = "Encrypted · ${counted(file.keyCount, "key")}",
+                subtitle = "Register it with Bugeye to read and edit it.",
+                subtitleMaxLines = 2,
+                trailing = { Tag(if (open) "Hide" else "Show", BugeyeTheme.colors.tagNeutral) },
+                chevron = false,
+                divider = open,
+                onClick = { dispatch(PrefsEditorIntent.ToggleEncrypted(file.name)) },
+            )
+            if (open) {
+                file.entries.forEachIndexed { index, entry ->
+                    ListRow(
+                        title = entry.key.substringAfter('/'),
+                        subtitle = entry.text.ifEmpty { "\"\"" },
+                        chevron = false,
+                        divider = index < file.entries.lastIndex,
+                    )
+                }
             }
         }
     }

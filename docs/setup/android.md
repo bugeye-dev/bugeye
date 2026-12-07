@@ -443,6 +443,20 @@ BugeyeDataStore.register(name = "settings", dataStore = settings)
 - Without the runtime, as in release builds, `register` does nothing and keeps no reference.
 - Proto DataStore is not supported.
 
+**EncryptedSharedPreferences.** Its file holds encrypted keys and values, so Bugeye folds it into one
+"Encrypted · N keys" row that says to register it. Hand Bugeye the instance and it reads and edits the
+decrypted values:
+
+```kotlin
+import dev.bugeye.Bugeye
+
+Bugeye.registerSharedPreferences(name = "secure_prefs", prefs = securePrefs)
+```
+
+- Pass the file name as `name` to hide the raw encrypted entries. Another name shows both.
+- It shows as "SharedPreferences · secure_prefs" and updates as the app writes.
+- Without the runtime, `registerSharedPreferences` does nothing and keeps no reference.
+
 ### Crashes and freezes
 
 Uncaught exceptions, freezes and abnormal exits are recorded with no code. Bugeye installs its handler
@@ -650,7 +664,9 @@ Follow these steps in order. Use only the APIs shown in this guide.
      `localStorage` itself, keep that code and call `recordLocalStorageWrite(key, value)` after each write;
    - Preferences DataStore (`preferencesDataStore(` or `PreferenceDataStoreFactory.create(`): register
      each instance once with `BugeyeDataStore.register(name, dataStore)`, using its file name. Skip
-     Proto DataStore.
+     Proto DataStore;
+   - `EncryptedSharedPreferences` (`EncryptedSharedPreferences.create(`): if the app uses it, register
+     each instance with `Bugeye.registerSharedPreferences(fileName, prefs)`, using the file name.
 
    Don't replace the app's own feature-flag system. Register Bugeye flags only if the user asks.
 9. **Don't:**

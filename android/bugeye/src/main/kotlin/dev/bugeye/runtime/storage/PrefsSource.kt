@@ -39,6 +39,19 @@ internal object PrefsFiles {
     fun isSystem(file: String) = SYSTEM_PREFIXES.any { file.startsWith(it) }
 }
 
+/** Files written by `EncryptedSharedPreferences` hold Tink keysets next to keys and values that read as noise. */
+internal object EncryptedPrefs {
+    private val KEYSETS = setOf(
+        "__androidx_security_crypto_encrypted_prefs_key_keyset__",
+        "__androidx_security_crypto_encrypted_prefs_value_keyset__",
+    )
+
+    fun isEncrypted(keys: Collection<String>) = keys.any { it in KEYSETS }
+
+    /** The keyset entries are not the app's keys, so they stay out of the count. */
+    fun keyCount(keys: Collection<String>) = keys.count { it !in KEYSETS }
+}
+
 /**
  * Every `SharedPreferences` file of the app except Bugeye's own, with keys shown as `file/key`.
  * Files created after the editor opens appear the next time it opens.
@@ -93,8 +106,9 @@ internal class AppPrefsSource(private val context: Context) : PrefsSource {
         prefs(file).edit { remove(name) }
     }
 
+    // Wiping an encrypted file's keysets would make its data unreadable for good.
     override fun clear() {
-        files.forEach { prefs(it).edit { clear() } }
+        files.map(::prefs).filterNot { EncryptedPrefs.isEncrypted(it.all.keys) }.forEach { it.edit { clear() } }
     }
 
     private fun split(key: String): Pair<String, String>? {

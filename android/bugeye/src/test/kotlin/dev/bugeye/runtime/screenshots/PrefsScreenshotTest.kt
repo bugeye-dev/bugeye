@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.screenshots
 
+import dev.bugeye.runtime.storage.EncryptedPrefsFile
 import dev.bugeye.runtime.storage.PrefEntry
 import dev.bugeye.runtime.storage.PrefStoreLabel
 import dev.bugeye.runtime.storage.PrefType
@@ -25,6 +26,24 @@ internal class PrefsScreenshotTest : ScreenshotTest() {
         ),
     )
 
+    private val encryptedState = PrefsEditorState(
+        entries = listOf(PrefEntry("shopfront_prefs/greeting", PrefType.STRING, "Welcome back")),
+        encrypted = listOf(
+            EncryptedPrefsFile(
+                "secure_prefs",
+                listOf(
+                    PrefEntry(
+                        "secure_prefs/__androidx_security_crypto_encrypted_prefs_key_keyset__",
+                        PrefType.STRING,
+                        "12a9",
+                    ),
+                    PrefEntry("secure_prefs/AXlq8dZ0Pm31KvR2", PrefType.STRING, "Ab9xQ"),
+                    PrefEntry("secure_prefs/Zk3pQ91LmN0aRt", PrefType.STRING, "Zz81Lw"),
+                ),
+            ),
+        ),
+    )
+
     private fun screen() = show("Preferences") { PrefsEditorContent(state, dispatch = {}) }
 
     @Test
@@ -38,5 +57,18 @@ internal class PrefsScreenshotTest : ScreenshotTest() {
         useDark()
         screen()
         capture("prefs-datastore")
+    }
+
+    @Test
+    fun withAnEncryptedFile() {
+        show("Preferences") { PrefsEditorContent(encryptedState, dispatch = {}) }
+        capture("prefs-encrypted")
+    }
+
+    @Test
+    fun withAnEncryptedFileDark() {
+        useDark()
+        show("Preferences") { PrefsEditorContent(encryptedState, dispatch = {}) }
+        capture("prefs-encrypted")
     }
 }

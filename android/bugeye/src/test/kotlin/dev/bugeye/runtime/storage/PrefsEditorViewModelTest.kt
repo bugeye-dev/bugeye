@@ -261,4 +261,61 @@ class PrefsEditorViewModelTest {
         val revealed = viewModel.await("the reveal") { it.revealed.isNotEmpty() }.revealed
         assertEquals(setOf<Pair<String?, String>>("settings" to "auth_token"), revealed)
     }
+
+    private val keyset = "__androidx_security_crypto_encrypted_prefs_key_keyset__"
+    private val valueKeyset = "__androidx_security_crypto_encrypted_prefs_value_keyset__"
+
+    private fun encryptedFixture() = MemoryPrefs(
+        "app/greeting" to "hi",
+        "secure/$keyset" to "12a9",
+        "secure/$valueKeyset" to "34bc",
+        "secure/AXlq8dZ0" to "Ab9/xQ==",
+        "secure/Pm31KvR2" to "Zz81Lw==",
+    )
+
+    @Test
+    fun anEncryptedFileIsFoldedAwayFromTheEntriesAndCounted() {
+        val state = viewModel(encryptedFixture()).await("the encrypted file") { it.encrypted.isNotEmpty() }
+
+        assertEquals(listOf("app/greeting"), state.entries.map { it.key })
+        val file = state.encrypted.single()
+        assertEquals("secure", file.name)
+        assertEquals(2, file.keyCount)
+        assertEquals(4, file.entries.size)
+    }
+
+    @Test
+    fun registeringTheInstanceUnderTheFileNameHidesTheRawFile() {
+        stores.value = listOf(MemoryStore("secure", "token" to "plain"))
+        val state = viewModel(encryptedFixture()).await("the registered entry") { it.entries.size == 2 }
+
+        assertTrue(state.encrypted.isEmpty())
+        assertEquals(setOf("app/greeting", "token"), state.entries.map { it.key }.toSet())
+    }
+
+    @Test
+    fun aStoreRegisteredUnderAnotherNameLeavesBothShown() {
+        stores.value = listOf(MemoryStore("other", "token" to "plain"))
+        val state = viewModel(encryptedFixture()).await("both") { it.entries.size == 2 && it.encrypted.isNotEmpty() }
+
+        assertEquals("secure", state.encrypted.single().name)
+    }
+
+    @Test
+    fun theEncryptedRowOpensAndClosesAndClearAllSparesIt() {
+        val vm = viewModel(encryptedFixture())
+        vm.await("the encrypted file") { it.encrypted.isNotEmpty() }
+        vm.dispatch(PrefsEditorIntent.ToggleEncrypted("secure"))
+        assertEquals(setOf("secure"), vm.await("open") { it.expandedEncrypted.isNotEmpty() }.expandedEncrypted)
+        vm.dispatch(PrefsEditorIntent.ToggleEncrypted("secure"))
+        vm.await("closed") { it.expandedEncrypted.isEmpty() }
+    }
+
+    @Test
+    fun keysetDetectionNeedsTheKeysetEntries() {
+        assertTrue(EncryptedPrefs.isEncrypted(listOf("a", keyset)))
+        assertTrue(EncryptedPrefs.isEncrypted(listOf(valueKeyset)))
+        assertFalse(EncryptedPrefs.isEncrypted(listOf("a", "b")))
+        assertEquals(1, EncryptedPrefs.keyCount(listOf("a", keyset, valueKeyset)))
+    }
 }

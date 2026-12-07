@@ -17,7 +17,7 @@ struct PerfView: View {
             VStack(alignment: .leading, spacing: Space.s16) {
                 GaugesSection(
                     sample: monitor.latest, peakMB: monitor.peakFootprintMB,
-                    thermal: monitor.thermalState, history: monitor.history)
+                    thermal: monitor.thermalState, history: monitor.history, appFrameRate: monitor.appFrameRate)
                 Toggle(
                     isOn: Binding(
                         get: { hudOn },
@@ -306,6 +306,15 @@ private struct GaugesSection: View {
     let peakMB: Double
     let thermal: ProcessInfo.ThermalState
     let history: [PerfMonitor.Sample]
+    let appFrameRate: Int?
+
+    /// Bugeye's own frames are never counted, so while it is open this is the app's rate from before it opened.
+    private var frameRate: Int? { sample?.fps ?? appFrameRate }
+
+    private var frameRateCaption: String {
+        if sample?.fps != nil || sample == nil { return "smooth is 60 / 120" }
+        return appFrameRate != nil ? "Your app, before Bugeye opened" : "measured over your app"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -319,9 +328,8 @@ private struct GaugesSection: View {
                         ?? String(format: "peak %.0f MB", peakMB),
                     warn: (sample?.availableMB ?? .infinity) < 150)
                 gauge(
-                    "Frame rate", sample?.fps.map { "\($0) fps" } ?? "—",
-                    sample != nil && sample?.fps == nil ? "measured over your app" : "smooth is 60 / 120",
-                    warn: (sample?.fps ?? 60) < 45)
+                    "Frame rate", frameRate.map { "\($0) fps" } ?? "—", frameRateCaption,
+                    warn: (frameRate ?? 60) < 45)
             }
             .fixedSize(horizontal: false, vertical: true)
             HStack {

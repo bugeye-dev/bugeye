@@ -74,7 +74,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: Bugeye text uses Onest (SIL OFL 1.1), bundled with the package and registered for the process at first use. It scales with Dynamic Type and falls back to the system font if registration fails. Monospace text is unchanged.
 - iOS: new calls and events fold in at the top of a live list, opening their space as they fade in, instead of cross-fading. Under Reduce Motion they only fade.
 - iOS: a fling carries the bubble up or down as well as sideways, like picture-in-picture video: it lands where the throw was heading 0.2 s ahead, kept clear of the Dynamic Island and the home indicator.
-- iOS: Bugeye's own UI never shows up in the app's performance data. Frames and freezes while Bugeye's screens are open are not recorded, and neither are freezes in Bugeye's own code. Inside Bugeye the frame rate reads "—", measured over your app; the live overlay shows it.
+- iOS: Bugeye's own UI never shows up in the app's performance data. Frames and freezes while Bugeye's screens are open are not recorded, and neither are freezes in Bugeye's own code. While Bugeye is open, its frame rate gauge shows your app's last rate from before it opened, or "—" if none was measured.
 
 ### Fixed
 

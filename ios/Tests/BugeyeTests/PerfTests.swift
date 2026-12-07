@@ -249,11 +249,14 @@ final class PerfTests: XCTestCase {
                 counter.count(frameAt: time)
             }
         }
+        XCTAssertNil(counter.lastAppFramesPerSecond, "nothing measured yet")
         run(1.1)
         XCTAssertEqual(Double(counter.framesLastSecond ?? 0), 60, accuracy: 2)
         shown = true
         run(1.1)
         XCTAssertNil(counter.framesLastSecond)
+        XCTAssertEqual(
+            Double(counter.lastAppFramesPerSecond ?? 0), 60, accuracy: 2, "the app's rate holds while the tools are up")
         shown = false
         run(0.5)
         XCTAssertNil(counter.framesLastSecond, "the count starts over once the tools close")

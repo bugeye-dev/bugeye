@@ -136,6 +136,17 @@ The vectors carry `accentTextLight` and `accentTextDark` next to the existing fi
 - A tool outside the four takes the place of the weakest tile only if its count is at least 20 % higher than that tile's.
 - A tile's pill that counts failures (failed calls, crashes, new freezes and exits) uses the error tone, `dangerSubtle` fill and `dangerText` label, never the host accent. Other counts, such as mock rules on, keep the accent.
 
+**Appearance** (`appearance`, both platforms): Bugeye draws its own light or dark set. The first match wins:
+1. The choice saved from the sun/moon button on Home.
+2. `appearance` in the config: `auto` (the default), `light` or `dark`.
+3. Auto: the host app's resolved mode. Android reads the foreground activity's `uiMode`, which carries AppCompat's night mode. iOS reads the host key window's `overrideUserInterfaceStyle`, then its root view controller's, then `UIUserInterfaceStyle` in Info.plist, and otherwise follows the system.
+
+A light-only or dark-only app sets `appearance` to match: on Android such an app usually still reports the system's night mode.
+- The button sits at the top right of Home, sized like the other top-bar icons. A tap switches between light and dark; the glyph shows where it goes (a moon while light, a sun while dark), labelled "Switch to dark appearance" or "Switch to light appearance".
+- A long press offers Auto, Light and Dark, the current one checked. Auto forgets the saved choice, so the config decides again.
+- The choice is saved per install in Bugeye's own store (`dev.bugeye.ui` on Android, the `dev.bugeye` suite on iOS), never the host's, and survives restarts.
+- Switching cross-fades in about 220 ms, and is instant under Reduce Motion or an animator duration scale of 0. Everything Bugeye draws follows: every screen, sheets, the bubble and its peek.
+
 **Badge text** (`badgeText`, both platforms): none by default; the host opts in with a short label such as a build variant. Android adds it to the entry notification's title. iOS shows it under the bubble's icon and as the quick action's subtitle.
 
 **App shortcut** (both platforms): `addAppShortcut` on Android and `addQuickAction` on iOS, on by default, add one "Open Bugeye" entry to the app's launcher shortcuts (an Android dynamic shortcut, an iOS Home Screen quick action). It goes after the app's own entries and is skipped when every slot is taken. Turning the flag off removes Bugeye's entry and nothing else. On iOS the host passes taps to `Bugeye.handleQuickAction`, which returns false for any other item.

@@ -155,7 +155,7 @@ struct ExchangeDetailView: View {
         if let error = call.errorDescription { return error }
         if let code = call.statusCode {
             let phrase = call.reasonPhrase.flatMap { $0.isEmpty ? nil : $0 }
-            return phrase ?? HTTPURLResponse.localizedString(forStatusCode: code).capitalized
+            return phrase ?? ReasonPhrase.of(code)
         }
         return call.state == .inFlight ? "In flight" : "No response"
     }

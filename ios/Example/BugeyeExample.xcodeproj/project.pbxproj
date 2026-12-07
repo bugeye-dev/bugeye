@@ -10,9 +10,12 @@
 		0C71D363EF785A807FBDE501 /* BugeyeExampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */; };
 		2027AECE98311A4498F402CA /* ExampleUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE20BB02360683641825661 /* ExampleUITestCase.swift */; };
 		4DD3A73F785A464CE0C4F223 /* ExploreV2Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */; };
+		4E6B9CAB23D87B556F0A323F /* DemoBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44DDF22B8CAECC87DAA080CC /* DemoBackend.swift */; };
 		5BA15C796FD0749C2650B2B2 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */; };
 		5DB9274AB4CA464BAA07488A /* Bugeye in Frameworks */ = {isa = PBXBuildFile; productRef = D1402E0DEC36F86BC9413AEE /* Bugeye */; };
 		6F274C69EA33EF5690014EF3 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B898373B9F566AA537A3865 /* ContentView.swift */; };
+		738C8357A95CE1034726DA08 /* DemoShop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 617F18E3E0CA8BDD454CB797 /* DemoShop.swift */; };
+		983BEB21783CB5C9D9A20EB2 /* DemoTourTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27808BAAEFF6C67FBD9892B /* DemoTourTests.swift */; };
 		C21A0226E4ECE7CC4F07EC95 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3A072AA1686B47F7D171CC78 /* Assets.xcassets */; };
 		F3C2F4BB5997AE71BC9941AB /* WebScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DFB9058AEB485BEB744FD76 /* WebScreen.swift */; };
 /* End PBXBuildFile section */
@@ -28,15 +31,18 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		167F28B92D2FB000249DA383 /* Bugeye */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Bugeye; path = ../..; sourceTree = SOURCE_ROOT; };
 		1EE20BB02360683641825661 /* ExampleUITestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExampleUITestCase.swift; sourceTree = "<group>"; };
+		2134FE95EE0F8F5A0526AF2F /* Bugeye */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Bugeye; path = ../..; sourceTree = SOURCE_ROOT; };
 		3A072AA1686B47F7D171CC78 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3DFB9058AEB485BEB744FD76 /* WebScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebScreen.swift; sourceTree = "<group>"; };
+		44DDF22B8CAECC87DAA080CC /* DemoBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoBackend.swift; sourceTree = "<group>"; };
 		566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
+		617F18E3E0CA8BDD454CB797 /* DemoShop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoShop.swift; sourceTree = "<group>"; };
 		63D5A615BCD497041A345137 /* BugeyeExampleUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BugeyeExampleUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B898373B9F566AA537A3865 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExploreV2Tests.swift; sourceTree = "<group>"; };
 		B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugeyeExampleApp.swift; sourceTree = "<group>"; };
+		C27808BAAEFF6C67FBD9892B /* DemoTourTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoTourTests.swift; sourceTree = "<group>"; };
 		D085A6B84143C336ABFE003A /* BugeyeExample.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BugeyeExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -55,6 +61,7 @@
 		1184A3E724EDA0E08F0A8D9B /* BugeyeExampleUITests */ = {
 			isa = PBXGroup;
 			children = (
+				C27808BAAEFF6C67FBD9892B /* DemoTourTests.swift */,
 				1EE20BB02360683641825661 /* ExampleUITestCase.swift */,
 				9FD10E6FCEA223509594CBD5 /* ExploreV2Tests.swift */,
 				566AB1A1B8C3EF998CD46F66 /* SmokeTests.swift */,
@@ -74,7 +81,7 @@
 		6274CBAF1425243B6023E28B /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				167F28B92D2FB000249DA383 /* Bugeye */,
+				2134FE95EE0F8F5A0526AF2F /* Bugeye */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -86,8 +93,18 @@
 				B362C92E2990B5918BB56C59 /* BugeyeExampleApp.swift */,
 				9B898373B9F566AA537A3865 /* ContentView.swift */,
 				3DFB9058AEB485BEB744FD76 /* WebScreen.swift */,
+				E2EA0BB1411B6B6068831A15 /* Demo */,
 			);
 			path = BugeyeExample;
+			sourceTree = "<group>";
+		};
+		E2EA0BB1411B6B6068831A15 /* Demo */ = {
+			isa = PBXGroup;
+			children = (
+				44DDF22B8CAECC87DAA080CC /* DemoBackend.swift */,
+				617F18E3E0CA8BDD454CB797 /* DemoShop.swift */,
+			);
+			path = Demo;
 			sourceTree = "<group>";
 		};
 		E4275505AD5C8AAEA9197122 = {
@@ -194,6 +211,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				983BEB21783CB5C9D9A20EB2 /* DemoTourTests.swift in Sources */,
 				2027AECE98311A4498F402CA /* ExampleUITestCase.swift in Sources */,
 				4DD3A73F785A464CE0C4F223 /* ExploreV2Tests.swift in Sources */,
 				5BA15C796FD0749C2650B2B2 /* SmokeTests.swift in Sources */,
@@ -206,6 +224,8 @@
 			files = (
 				0C71D363EF785A807FBDE501 /* BugeyeExampleApp.swift in Sources */,
 				6F274C69EA33EF5690014EF3 /* ContentView.swift in Sources */,
+				4E6B9CAB23D87B556F0A323F /* DemoBackend.swift in Sources */,
+				738C8357A95CE1034726DA08 /* DemoShop.swift in Sources */,
 				F3C2F4BB5997AE71BC9941AB /* WebScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

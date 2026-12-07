@@ -9,6 +9,8 @@ simulator and press Run. It uses the package at the repo root, so it needs no se
 - **Flags**: two registered flags; the screen reads `new_layout` live with `addFlagsListener`.
 - **Web**: a `WKWebView` tracked with `WebViewTracker.track`.
 - **Bugeye**: the Open button, or shake the device (Ctrl+Cmd+Z in the simulator).
+- **Demo**: launch with `-demo` for "Fernway", the small shop with an offline fake backend that the
+  product video films (`DemoTourTests`, `docs/assets/video`).
 
 Dev links are set at launch, in `BugeyeExampleApp.swift`. The network calls go to httpbin.org.
 

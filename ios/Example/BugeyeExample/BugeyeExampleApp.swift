@@ -7,9 +7,13 @@ struct BugeyeExampleApp: App {
     @UIApplicationDelegateAdaptor private var appDelegate: ExampleAppDelegate
 
     init() {
-        Bugeye.install {
-            $0.badgeText = "Example"
-            $0.probeHosts = ["httpbin.org"]
+        if Demo.isOn {
+            Demo.install()
+        } else {
+            Bugeye.install {
+                $0.badgeText = "Example"
+                $0.probeHosts = ["httpbin.org"]
+            }
         }
         // Something for the Preferences tool to show.
         let defaults = UserDefaults.standard
@@ -28,7 +32,9 @@ struct BugeyeExampleApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup {
+            if Demo.isOn { DemoShopView() } else { ContentView() }
+        }
     }
 }
 

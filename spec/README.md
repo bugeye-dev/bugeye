@@ -100,6 +100,8 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 - A hop's response body is captured when the HTTP stack hands it over, with the same cap and masking as any other body. iOS captures it. OkHttp drops it before an application interceptor sees the response, so Android records it as `notReadable` (`dropped by OkHttp`). Readers must handle a hop without a body.
 - A chain that ends in a transport failure records its hops, then a `failed` exchange for the last request sent. Android needs OkHttp 5.4 or later for this, since it relies on `Call.addEventListener`. With older OkHttp, Android records only the original request, failed, with no hops.
 - A mock rule is matched only against the request the app made, never against a redirect leg (see mock-rules).
+- Auth retries are hops too. When the client answers a 401 with credentials, or a 407 from a proxy, and sends the request again, the 401 or 407 is a hop. `redirectHop: true` marks every such follow-up; the name stays for compatibility. Android sees any follow-up OkHttp makes. iOS reads auth retries from `URLSessionTaskMetrics.transactionMetrics`, since URLSession answers the challenge itself; their bodies are never handed over, so they are `notReadable`.
+- The UI labels each hop by its cause, from its status: "Redirect 302" for a 3xx, "Auth retry 401", "Proxy auth 407", and "Retry 503" for any other follow-up OkHttp makes (408, 421, 503). An auth retry is never called a redirect.
 
 **Status tone** (UI convention, both platforms): 2xx success; 3xx and in-flight muted (an in-flight call shows a shimmer in its status slot, never text or an error marker); 4xx warning; 5xx and transport failures error.
 

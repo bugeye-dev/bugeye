@@ -508,6 +508,7 @@ final class NetworkCaptureTests: XCTestCase {
 
     private func withRules(_ rules: [MockRule], _ body: () throws -> Void) rethrows {
         rules.forEach(MockBook.shared.upsert)
+        settle()
         defer {
             drainMain()
             for rule in rules {

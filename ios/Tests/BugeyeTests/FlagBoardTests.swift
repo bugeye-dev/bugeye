@@ -8,6 +8,7 @@ final class FlagBoardTests: XCTestCase {
     override func setUp() {
         super.setUp()
         board = FlagBoard(fileURL: makeTempDirectory().appendingPathComponent("flags.json"))
+        settle()
     }
 
     func testDefaultValueIsUsedUntilChanged() {
@@ -56,6 +57,7 @@ extension FlagBoardTests {
         XCTAssertEqual(object["overrides"] as? [String: Bool], ["new_checkout": true, "dark_mode_v2": false])
 
         let relaunched = FlagBoard(fileURL: url)
+        settle()
         XCTAssertTrue(relaunched.isEnabled("new_checkout"))
         XCTAssertFalse(relaunched.isEnabled("dark_mode_v2"))
     }

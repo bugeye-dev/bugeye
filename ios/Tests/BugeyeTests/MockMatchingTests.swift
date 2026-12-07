@@ -111,6 +111,7 @@ final class MockMatchingTests: XCTestCase {
         let first = MockRule(name: "first", url: .init(value: "items"), action: .fail(error: .timeout))
         let second = MockRule(name: "second", url: .init(value: "/v1"), action: .passthrough)
         for rule in [off, first, second] { book.upsert(rule) }
+        settle()
         XCTAssertEqual(book.firstMatch(method: "GET", url: url)?.name, "first")
         book.setEnabled(false, for: first.id)
         XCTAssertEqual(book.firstMatch(method: "GET", url: url)?.name, "second")

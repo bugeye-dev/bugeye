@@ -178,6 +178,7 @@ final class MigrationTests: XCTestCase {
 
         defaults.set(false, forKey: "bugeye.flag.new_checkout")
         let again = FlagBoard(fileURL: spec("flags.json"), legacyDefaults: defaults)
+        settle()
         XCTAssertTrue(again.isEnabled("new_checkout"))
     }
 

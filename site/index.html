@@ -121,7 +121,7 @@ footer a{color:var(--muted)}
   <div class="brand"><span class="dot" aria-hidden="true"></span>Bugeye</div>
 
   <header class="hero">
-    <p class="eyebrow">iOS and Android · 0.1.0-alpha03</p>
+    <p class="eyebrow">iOS and Android · 0.1.0-alpha04</p>
     <h1>Devtools that live inside your app.</h1>
     <p class="sub">Inspect and mock network calls, check analytics events and flip feature flags on iOS and Android. <strong>No proxy, no certificates, no desktop app.</strong></p>
     <div class="cta">
@@ -175,9 +175,9 @@ footer a{color:var(--muted)}
       <div class="block">
         <div class="bar"><span>app/build.gradle.kts</span><button class="copy" type="button">Copy</button></div>
 <pre><code>dependencies {
-    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha03")
-    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha03")
-    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha03")
+    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha04")
+    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha04")
+    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha04")
 }</code></pre>
       </div>
       <p class="note">Add <code>BugeyeInterceptor()</code> to your OkHttp client. Bugeye starts itself in debug builds. <a href="https://github.com/bugeye-dev/bugeye/blob/main/docs/setup/android.md">Android setup guide</a></p>
@@ -186,7 +186,7 @@ footer a{color:var(--muted)}
     <div class="panel" id="panel-ios" role="tabpanel" aria-labelledby="tab-ios">
       <div class="block">
         <div class="bar"><span>Package.swift</span><button class="copy" type="button">Copy</button></div>
-<pre><code>.package(url: "https://github.com/bugeye-dev/bugeye", exact: "0.1.0-alpha03")</code></pre>
+<pre><code>.package(url: "https://github.com/bugeye-dev/bugeye", exact: "0.1.0-alpha04")</code></pre>
       </div>
       <p class="note">Or in Xcode: File → Add Package Dependencies, then call <code>Bugeye.install()</code> at launch. iOS 16 or later. <a href="https://github.com/bugeye-dev/bugeye/blob/main/docs/setup/ios.md">iOS setup guide</a></p>
     </div>

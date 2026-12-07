@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha04] - 2026-12-08
+
 ### Added
 
 - Android: `Bugeye.registerSharedPreferences(name, prefs)` shows an `EncryptedSharedPreferences` instance decrypted, live and editable on the Preferences screen. Unregistered encrypted files fold into one "Encrypted · N keys" row instead of listing their encoded keys.
@@ -13,33 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Mock this call on both platforms fills in the whole call: its real status, every response header (except length, encoding and connection ones), and the full body, as base64 when binary. A failed call becomes a Fail action with the matching error. A body cut by the capture limit says so in the editor.
-
-### Fixed
-
-- Android: tapping the bubble no longer crashes on screens with hardware bitmaps (Coil and Glide's default); the screenshot now includes them, and a capture that fails opens the tools without one.
-- Android: tools opened from the notification or the launcher shortcut now offer a screenshot in Share session, of the app screen last in front, as the bubble, shake and `Bugeye.open()` do.
-- Android: a mock rule with a header OkHttp rejects (a non-ASCII or multi-line value, a name with a space) no longer crashes the app on every matching call. The bad header is dropped, the editor flags it, and import skips it.
-
-### Fixed
-
-- Android: calling `Bugeye.configure()` from a background thread no longer risks a `ConcurrentModificationException`; the work now runs on the main thread.
-- Android: an event property that holds a map or list which contains itself, even indirectly, no longer overflows the stack; it is logged as "<nested too deep>".
-- Android: `LaunchTimer` no longer reads the window in the host's `onCreate`, so a host that calls `requestWindowFeature` or `setTheme` after `super.onCreate()` is not affected.
-- Android: a signing interceptor after Bugeye now receives your original `FormBody`, not a wrapper, so `request.body as FormBody` keeps working.
-- Android: Bugeye's startup can no longer crash your app: a failure is logged instead, and in direct-boot apps it waits until the user unlocks the device.
-- Android: the tools no longer read the cache directory or load their font on the main thread, which tripped StrictMode with `penaltyDeath`.
-- Android: copying or sharing a very large body no longer crashes the app: the clipboard gets the first 100 KB with a note, and Share sends big text as a file.
-- Android: image, video and audio bodies keep only their size and type, shown as "Image, 340 KB (not kept)", and the amount of body text held scales with the device's memory class. Apps that share a client with an image loader no longer fill the heap.
-- An `appearance` setting on both platforms: `Auto` (the default), `Light` or `Dark`. A light-only app sets `Light`, so Bugeye no longer opens dark over it when the phone is in dark mode. On iOS, Auto now also honours the app's window style override and `UIUserInterfaceStyle` in Info.plist.
-- An `appearance` setting on both platforms: `Light` (the default), `Dark` or `Auto`. Auto follows the app's mode; on iOS it honours the app's window style override and `UIUserInterfaceStyle` in Info.plist, not only the system setting.
-- A sun/moon button at the top right of Bugeye's home: tap to switch between light and dark, long-press for Auto, Light or Dark. The choice is saved on the device in Bugeye's own storage.
-
-### Changed
-
 - Bugeye opens light by default on both platforms, so it no longer turns dark over a light-only app when the phone is in dark mode. Set `appearance` to Auto to follow the app's mode as before, or pick dark with the new toggle.
 - Dark is true black on both platforms: a `#000000` background, with cards and wells a step up (`#121214`, `#1C1C1F`) and hairline borders. Accent, status and syntax colours are unchanged.
-### Changed
-
 - Home opens with the app's own launcher icon, its name, version (build) and package or bundle id, and a strip with the build type, device and system. Apps without an icon keep the initial.
 - Share session is Home's primary action: a full-width button pinned at the bottom on both platforms. It replaces the Share session tile on Android and the share icon in the top bar on iOS.
 - Android: the floating bubble reads its saved position off the main thread, so showing it no longer waits on the disk or trips StrictMode.
@@ -51,6 +28,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: when your session's delegate takes more than 100 ms to decide on a redirect, it no longer also gets the 3xx as the final response. Bugeye now waits up to a second, so a refused redirect arrives up to a second later.
 - iOS: while your session decides on a redirect, at most 1 MiB of the 3xx body is held, and a refused redirect delivers that much.
 - iOS: image, video and audio bodies keep only their size and type, shown as "Image, 340.0 KB (not kept)", as on Android. An app that loads images through URLSession no longer holds up to 1 MiB of each in memory.
+
+### Fixed
+
+- Android: tapping the bubble no longer crashes on screens with hardware bitmaps (Coil and Glide's default); the screenshot now includes them, and a capture that fails opens the tools without one.
+- Android: tools opened from the notification or the launcher shortcut now offer a screenshot in Share session, of the app screen last in front, as the bubble, shake and `Bugeye.open()` do.
+- Android: a mock rule with a header OkHttp rejects (a non-ASCII or multi-line value, a name with a space) no longer crashes the app on every matching call. The bad header is dropped, the editor flags it, and import skips it.
+- Android: calling `Bugeye.configure()` from a background thread no longer risks a `ConcurrentModificationException`; the work now runs on the main thread.
+- Android: an event property that holds a map or list which contains itself, even indirectly, no longer overflows the stack; it is logged as "<nested too deep>".
+- Android: `LaunchTimer` no longer reads the window in the host's `onCreate`, so a host that calls `requestWindowFeature` or `setTheme` after `super.onCreate()` is not affected.
+- Android: a signing interceptor after Bugeye now receives your original `FormBody`, not a wrapper, so `request.body as FormBody` keeps working.
+- Android: Bugeye's startup can no longer crash your app: a failure is logged instead, and in direct-boot apps it waits until the user unlocks the device.
+- Android: the tools no longer read the cache directory or load their font on the main thread, which tripped StrictMode with `penaltyDeath`.
+- Android: copying or sharing a very large body no longer crashes the app: the clipboard gets the first 100 KB with a note, and Share sends big text as a file.
+- Android: image, video and audio bodies keep only their size and type, shown as "Image, 340 KB (not kept)", and the amount of body text held scales with the device's memory class. Apps that share a client with an image loader no longer fill the heap.
+- An `appearance` setting on both platforms: `Auto` (the default), `Light` or `Dark`. A light-only app sets `Light`, so Bugeye no longer opens dark over it when the phone is in dark mode. On iOS, Auto now also honours the app's window style override and `UIUserInterfaceStyle` in Info.plist.
+- An `appearance` setting on both platforms: `Light` (the default), `Dark` or `Auto`. Auto follows the app's mode; on iOS it honours the app's window style override and `UIUserInterfaceStyle` in Info.plist, not only the system setting.
+- A sun/moon button at the top right of Bugeye's home: tap to switch between light and dark, long-press for Auto, Light or Dark. The choice is saved on the device in Bugeye's own storage.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

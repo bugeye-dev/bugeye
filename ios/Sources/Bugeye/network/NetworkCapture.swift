@@ -49,7 +49,8 @@ final class NetworkCapture: URLProtocol {
     }
 
     override class func canInit(with task: URLSessionTask) -> Bool {
-        if task is URLSessionWebSocketTask { return false }
+        // An upload sent through a protocol loses its progress and can't resend its body for an auth retry.
+        if task is URLSessionWebSocketTask || task is URLSessionUploadTask { return false }
         guard let request = task.currentRequest ?? task.originalRequest else { return false }
         return canInit(with: request)
     }

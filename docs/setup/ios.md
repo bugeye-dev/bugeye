@@ -237,6 +237,8 @@ it over.
 What Bugeye leaves alone:
 
 - WebSocket tasks.
+- Upload tasks (`uploadTask(with:from:)`, `fromFile:` and streamed): through a protocol they report no
+  upload progress and can't resend their body for an auth retry or a 307.
 - Background sessions (`URLSessionConfiguration.background`): iOS doesn't run custom protocols for them.
 - Traffic from inside `WKWebView`, which WebKit sends from its own process.
 - Anything not on `URLSession`, such as a raw `Network.framework` connection.

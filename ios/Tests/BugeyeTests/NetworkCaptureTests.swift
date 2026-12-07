@@ -249,6 +249,17 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertTrue(NetworkCapture.canInit(with: data))
     }
 
+    func testUploadTasksAreLeftToURLSession() throws {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let request = URLRequest(url: URL(string: "https://a.test/up")!)
+        let file = makeTempDirectory().appendingPathComponent("upload.bin")
+        try Data(count: 8).write(to: file)
+        XCTAssertFalse(NetworkCapture.canInit(with: session.uploadTask(with: request, fromFile: file)))
+        XCTAssertFalse(NetworkCapture.canInit(with: session.uploadTask(with: request, from: Data(count: 8))))
+        XCTAssertTrue(NetworkCapture.canInit(with: session.dataTask(with: request)))
+    }
+
     // MARK: - Authentication challenges
 
     func testBasicAuthChallengeReachesTheAppsDelegateOnceAndTheCallSucceeds() throws {

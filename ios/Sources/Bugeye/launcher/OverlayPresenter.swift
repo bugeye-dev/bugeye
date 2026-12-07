@@ -127,6 +127,7 @@ final class OverlayPresenter {
         }
         guard window == nil else { return }
         guard let host = resolver.resolve() else { return }
+        ToolsOnScreen.shared.set(true)
         sweepOldExportsOnce()
         // Before the tools cover the app: this is the picture "Share session" attaches.
         appScreenshot = AppSnapshot.capture(in: host)
@@ -217,6 +218,7 @@ final class OverlayPresenter {
         openOrigin = nil
         appScreenshot = nil
         previousKeyWindow?.makeKey()
+        ToolsOnScreen.shared.set(false)
         FloatingBubble.shared.setHiddenWhileToolsVisible(false, animated: true)
     }
 

@@ -182,6 +182,85 @@ final class PerfTests: XCTestCase {
         XCTAssertTrue(store.records.isEmpty, "a breakpoint pause must not be recorded")
     }
 
+    func testAFreezeWhileTheToolsAreOpenIsNotRecorded() {
+        let store = CrashLog(fileURL: fileURL)
+        settle()
+        let detector = HangWatcher(store: store, debuggerAttached: { false }, toolsShown: { _ in true })
+        detector.start()
+        defer { detector.stop() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+
+        let captured = Box(false)
+        detector.onFreezeCaptured = { _ in captured.value = true }
+        bugeyeTestBusyMainThread(seconds: 0.4, until: { captured.value })
+        XCTAssertTrue(captured.value, "the watchdog never saw the stall")
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertTrue(store.records.isEmpty, "Bugeye's own screens are not the app's freeze")
+    }
+
+    func testAFreezeInBugeyesOwnCodeIsNotTheApps() {
+        func frame(_ symbol: String, app: Bool = true) -> StackFrame {
+            StackFrame(
+                index: 0, address: 0, image: "MyApp", symbol: symbol, symbolOffset: 0, imageOffset: 0, isAppCode: app)
+        }
+        let system = frame("mach_msg2_trap", app: false)
+        XCTAssertTrue(HangWatcher.isBugeyesOwn([system, frame("Bugeye.TrafficView.body.getter : some SwiftUI.View")]))
+        XCTAssertTrue(
+            HangWatcher.isBugeyesOwn([
+                frame(
+                    "closure #1 () -> () in Bugeye.OverlayPresenter.presentWindow(from: Swift.Optional<__C.CGPoint>) -> ()"
+                )
+            ]))
+        XCTAssertTrue(
+            HangWatcher.isBugeyesOwn([
+                frame(
+                    "protocol witness for SwiftUI.View.body.getter : A.Body in conformance Bugeye.RootView : SwiftUI.View in Bugeye"
+                )
+            ]))
+        XCTAssertTrue(
+            HangWatcher.isBugeyesOwn([frame("(extension in Bugeye):SwiftUI.View.bugeyeChrome() -> some SwiftUI.View")]))
+        XCTAssertFalse(
+            HangWatcher.isBugeyesOwn([
+                frame("MyApp.Home.load(config: Bugeye.BugeyeConfig) -> ()"), frame("Bugeye.Bugeye.start() -> ()")
+            ]))
+        XCTAssertFalse(HangWatcher.isBugeyesOwn([frame("BugeyeExample.ContentView.body.getter : some SwiftUI.View")]))
+        XCTAssertFalse(HangWatcher.isBugeyesOwn([system]))
+    }
+
+    func testTheToolsCountAsShownForAFreezeThatOverlapsThem() {
+        let tools = ToolsOnScreen()
+        let start = Date()
+        XCTAssertFalse(tools.wereShown(since: start))
+        tools.set(true, at: start.addingTimeInterval(1))
+        XCTAssertTrue(tools.isShown)
+        tools.set(false, at: start.addingTimeInterval(2))
+        XCTAssertFalse(tools.isShown)
+        XCTAssertTrue(tools.wereShown(since: start))
+        XCTAssertFalse(tools.wereShown(since: start.addingTimeInterval(3)))
+    }
+
+    func testFramesDrawnWhileTheToolsAreUpAreNotCounted() {
+        var shown = false
+        let counter = FrameCounter(toolsShown: { shown })
+        var time: CFTimeInterval = 100
+        func run(_ seconds: Double) {
+            for _ in 0..<Int(seconds * 60) {
+                time += 1.0 / 60
+                counter.count(frameAt: time)
+            }
+        }
+        run(1.1)
+        XCTAssertEqual(Double(counter.framesLastSecond ?? 0), 60, accuracy: 2)
+        shown = true
+        run(1.1)
+        XCTAssertNil(counter.framesLastSecond)
+        shown = false
+        run(0.5)
+        XCTAssertNil(counter.framesLastSecond, "the count starts over once the tools close")
+        run(0.6)
+        XCTAssertEqual(Double(counter.framesLastSecond ?? 0), 60, accuracy: 2)
+    }
+
     func testFreezeRecordWithNoAppFrameSaysSo() {
         let record = HangWatcher.record(
             duration: 0.3, startedAt: Date(), stack: [],

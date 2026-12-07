@@ -82,11 +82,16 @@ final class PerfMonitor: ObservableObject {
 }
 
 final class FrameCounter: NSObject {
+    private let toolsShown: () -> Bool
     private var link: CADisplayLink?
     private let lock = NSLock()
     private var frames = 0
     private var windowStart: CFTimeInterval = 0
     private var lastCount: Int?
+
+    init(toolsShown: @escaping () -> Bool = { ToolsOnScreen.shared.isShown }) {
+        self.toolsShown = toolsShown
+    }
 
     var framesLastSecond: Int? {
         lock.lock()
@@ -113,15 +118,26 @@ final class FrameCounter: NSObject {
         }
     }
 
-    @objc private func tick(_ link: CADisplayLink) {
-        if windowStart == 0 { windowStart = link.timestamp }
+    @objc private func tick(_ link: CADisplayLink) { count(frameAt: link.timestamp) }
+
+    /// Main thread. Frames drawn while Bugeye's screens are up are not the app's, so they start the count over.
+    func count(frameAt timestamp: CFTimeInterval) {
+        guard !toolsShown() else {
+            frames = 0
+            windowStart = 0
+            lock.lock()
+            lastCount = nil
+            lock.unlock()
+            return
+        }
+        if windowStart == 0 { windowStart = timestamp }
         frames += 1
-        let elapsed = link.timestamp - windowStart
+        let elapsed = timestamp - windowStart
         guard elapsed >= 1 else { return }
         lock.lock()
         lastCount = Int((Double(frames) / elapsed).rounded())
         lock.unlock()
         frames = 0
-        windowStart = link.timestamp
+        windowStart = timestamp
     }
 }

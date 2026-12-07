@@ -48,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: a request body sent as a stream is read only when its Content-Length is 1 MiB or less, and is then sent whole even when its bytes arrive slowly. A larger or unsized stream goes out untouched and shows "Not captured: streamed body", instead of being read into memory.
 - iOS: upload tasks are left to URLSession, so their progress callbacks, auth retries and redirects work as without Bugeye. They no longer show in the network list.
 - iOS: captured and mocked responses reach your session on its loading thread, in order, and never after the request is cancelled.
+- iOS: when your session's delegate takes more than 100 ms to decide on a redirect, it no longer also gets the 3xx as the final response. Bugeye now waits up to a second, so a refused redirect arrives up to a second later.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

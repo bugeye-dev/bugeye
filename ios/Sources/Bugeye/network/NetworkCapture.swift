@@ -6,8 +6,8 @@ final class NetworkCapture: URLProtocol {
     private static let redirectedFromKey = "dev.bugeye.redirectedFrom"
     // Chunked responses report Content-Length -1, so bound what we keep.
     static let bodyCap = 1_048_576
-    // A 3xx sent as the app follows can leak into its response, so let the loader stop us first.
-    static let redirectGrace: TimeInterval = 0.1
+    // A 3xx sent as the app follows can leak into its response, so give a busy delegate time to answer.
+    static let redirectGrace: TimeInterval = 1
 
     private struct PendingRedirect {
         let request: URLRequest

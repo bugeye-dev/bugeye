@@ -5,14 +5,21 @@ import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.bugeye.BugeyeAppearance
 
 /** Reads are snapshot-aware, so changing the accent or night mode recomposes any screen showing. */
 internal object BugeyeTheme {
 
     private var resolved: AccentResolver.Result = AccentResolver.resolve(config = null, host = null)
     private var night = false
+    private var hostNight = false
+    private var configured = BugeyeAppearance.Auto
 
     var colors: BugeyeColors by mutableStateOf(BugeyeColors.of(resolved, night))
+        private set
+
+    /** The toggle's saved choice; Auto means none, so the config decides. */
+    var chosen: BugeyeAppearance by mutableStateOf(BugeyeAppearance.Auto)
         private set
 
     /** Applies the accent convention: [config] first, then [host], then cyan. */
@@ -28,8 +35,15 @@ internal object BugeyeTheme {
     }
 
     /** [host]'s configuration already carries any in-app night override (AppCompat sets it per activity). */
-    fun resolveNight(host: Context) {
-        setNight(host.resources.configuration.isNight())
+    fun resolveNight(host: Context, configured: BugeyeAppearance) {
+        hostNight = host.resources.configuration.isNight()
+        this.configured = configured
+        choose(chosen)
+    }
+
+    fun choose(value: BugeyeAppearance) {
+        chosen = value
+        setNight(Appearance.night(value, configured, hostNight))
     }
 
     private fun rebuild() {

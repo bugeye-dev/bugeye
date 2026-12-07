@@ -52,6 +52,9 @@ internal object BugeyeMotion {
     /** A live list takes new rows at most this often, about four times a second. */
     const val LIVE_BATCH_MS = 250L
 
+    /** Light and dark cross-fading into each other. */
+    const val THEME_FADE = 220
+
     /** One sweep of the in-flight shimmer. */
     const val SHIMMER_MS = 1200
 

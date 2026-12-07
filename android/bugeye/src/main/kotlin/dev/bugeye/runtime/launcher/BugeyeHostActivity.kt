@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import dev.bugeye.runtime.R
@@ -20,24 +21,7 @@ internal class BugeyeHostActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         current = this
-        // Edge-to-edge is mandatory at recent target SDKs. Bar icons follow the theme: dark icons on light.
-        val night = BugeyeTheme.colors.night
-        enableEdgeToEdge(
-            statusBarStyle = if (night) {
-                SystemBarStyle.dark(
-                    Color.TRANSPARENT,
-                )
-            } else {
-                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-            },
-            navigationBarStyle = if (night) {
-                SystemBarStyle.dark(
-                    Color.TRANSPARENT,
-                )
-            } else {
-                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-            },
-        )
+        applyBars(BugeyeTheme.colors.night)
         super.onCreate(savedInstanceState)
         // The notification and shortcut start the tools directly, with no picture of the app yet.
         if (savedInstanceState == null && !intent.getBooleanExtra(EXTRA_CAPTURED, false)) {
@@ -45,8 +29,20 @@ internal class BugeyeHostActivity : ComponentActivity() {
         }
         labelTaskCard()
         setContent {
+            val night = BugeyeTheme.colors.night
+            LaunchedEffect(night) { applyBars(night) }
             HubScreen()
         }
+    }
+
+    /** Edge-to-edge is mandatory at recent target SDKs. Bar icons follow the theme: dark icons on light. */
+    private fun applyBars(night: Boolean) {
+        val style = if (night) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     /** Recents otherwise shows the host app's icon and no name for this task. */

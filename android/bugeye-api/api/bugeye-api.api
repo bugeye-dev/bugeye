@@ -30,11 +30,21 @@ public final class dev/bugeye/Bugeye {
 	public static final fun setLinks (Ljava/util/List;)V
 }
 
+public final class dev/bugeye/BugeyeAppearance : java/lang/Enum {
+	public static final field Auto Ldev/bugeye/BugeyeAppearance;
+	public static final field Dark Ldev/bugeye/BugeyeAppearance;
+	public static final field Light Ldev/bugeye/BugeyeAppearance;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/bugeye/BugeyeAppearance;
+	public static fun values ()[Ldev/bugeye/BugeyeAppearance;
+}
+
 public final class dev/bugeye/BugeyeConfig {
-	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZZLjava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/Integer;Ljava/lang/String;ZZZZZLjava/util/List;Ldev/bugeye/BugeyeAppearance;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccent ()Ljava/lang/Integer;
 	public final fun getAddAppShortcut ()Z
+	public final fun getAppearance ()Ldev/bugeye/BugeyeAppearance;
 	public final fun getBadgeText ()Ljava/lang/String;
 	public final fun getCaptureUncaughtExceptions ()Z
 	public final fun getOpenOnShake ()Z
@@ -49,6 +59,7 @@ public final class dev/bugeye/BugeyeConfig$Builder {
 	public fun <init> ()V
 	public final fun accent (Ljava/lang/Integer;)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun addAppShortcut (Z)Ldev/bugeye/BugeyeConfig$Builder;
+	public final fun appearance (Ldev/bugeye/BugeyeAppearance;)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun badgeText (Ljava/lang/String;)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun build ()Ldev/bugeye/BugeyeConfig;
 	public final fun captureUncaughtExceptions (Z)Ldev/bugeye/BugeyeConfig$Builder;

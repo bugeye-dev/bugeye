@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -86,11 +87,32 @@ internal class AppIdentity(val name: String, val version: String, val buildType:
 @Composable
 internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit) {
     val facts = rememberToolFacts()
+    Column(modifier = Modifier.fillMaxSize()) {
+        HomeTopBar()
+        HomeBody(identity, tiles, facts, onOpen)
+    }
+}
+
+/** Only the appearance toggle, at the trailing end; its glyph lines up with the cards below. */
+@Composable
+private fun HomeTopBar() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp).testTag(HOME_TOP_BAR_TAG),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        AppearanceToggle()
+    }
+}
+
+internal const val HOME_TOP_BAR_TAG = "bugeye.homeTopBar"
+
+@Composable
+private fun HomeBody(identity: AppIdentity, tiles: List<Tool>, facts: ToolFacts, onOpen: (Tool) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 32.dp),
+            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         IdentityCard(identity.monogram, identity.name, identity.version, identity.buildType)

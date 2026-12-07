@@ -68,6 +68,7 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.Screen
 import dev.bugeye.runtime.theme.TabContent
 import dev.bugeye.runtime.theme.Tabs
+import dev.bugeye.runtime.theme.ThemeFadeHost
 import dev.bugeye.runtime.theme.backGestureTransition
 import dev.bugeye.runtime.theme.rememberReducedMotion
 import dev.bugeye.runtime.theme.routeTransition
@@ -178,124 +179,126 @@ internal fun HubScreen(identity: AppIdentity? = null) {
     // Remembered, so Home can skip when the hub recomposes for a route change.
     val tiles = remember(tileIds) { tileIds.mapNotNull(Tool::byId) }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.colors.canvas) {
-        // Insets are applied once here, and the Surface stays edge-to-edge so the bars match the canvas.
-        Box(modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-            val holder = rememberSaveableStateHolder()
-            val reduced = rememberReducedMotion()
-            rememberTransition(routeState, label = "route").AnimatedContent(
-                transitionSpec = {
-                    if (gestureBack) {
-                        backGestureTransition()
-                    } else {
-                        routeTransition(forward = routeDepth(targetState) >= routeDepth(initialState), reduced)
-                    }
-                },
-            ) { target ->
-                // Each route keeps its own saved state, so a list is where it was left after a detail and back.
-                holder.SaveableStateProvider(target) {
-                    BackGestureFrame(
-                        active = { gestureBack },
-                        incoming = { target == routeState.targetState },
-                        reduced = reduced,
-                    ) {
-                        if (target == ROUTE_HOME) {
-                            HomeScreen(
-                                identity = identity ?: remember { AppIdentity.cached(context) },
-                                tiles = tiles,
-                                onOpen = { tool ->
-                                    usage.recordOpen(tool)
-                                    route = routeOf(tool)
-                                },
-                            )
-                        } else if (target == ROUTE_NETWORK_DETAIL) {
-                            ExchangeDetailScreen(
-                                exchangeId = selectedExchangeId,
-                                onBack = goBack,
-                                onMockThisCall = {
-                                    editingRuleId = null
-                                    prefillExchangeId = selectedExchangeId
-                                    route = ROUTE_MOCK_EDIT
-                                },
-                            )
-                        } else if (target == ROUTE_NETWORK) {
-                            TrafficListScreen(
-                                onBack = goBack,
-                                onSelect = { id ->
-                                    selectedExchangeId = id
-                                    route = ROUTE_NETWORK_DETAIL
-                                },
-                            )
+    ThemeFadeHost {
+        Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.colors.canvas) {
+            // Insets are applied once here, and the Surface stays edge-to-edge so the bars match the canvas.
+            Box(modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                val holder = rememberSaveableStateHolder()
+                val reduced = rememberReducedMotion()
+                rememberTransition(routeState, label = "route").AnimatedContent(
+                    transitionSpec = {
+                        if (gestureBack) {
+                            backGestureTransition()
                         } else {
-                            Screen(title = titleFor(target, editingRuleId, crashDetailTitle), onBack = goBack) {
-                                when (target) {
-                                    ROUTE_MOCKS -> MockListScreen(
-                                        onEdit = { id ->
-                                            editingRuleId = id
-                                            prefillExchangeId = -1L
-                                            route = ROUTE_MOCK_EDIT
-                                        },
-                                    )
+                            routeTransition(forward = routeDepth(targetState) >= routeDepth(initialState), reduced)
+                        }
+                    },
+                ) { target ->
+                    // Each route keeps its own saved state, so a list is where it was left after a detail and back.
+                    holder.SaveableStateProvider(target) {
+                        BackGestureFrame(
+                            active = { gestureBack },
+                            incoming = { target == routeState.targetState },
+                            reduced = reduced,
+                        ) {
+                            if (target == ROUTE_HOME) {
+                                HomeScreen(
+                                    identity = identity ?: remember { AppIdentity.cached(context) },
+                                    tiles = tiles,
+                                    onOpen = { tool ->
+                                        usage.recordOpen(tool)
+                                        route = routeOf(tool)
+                                    },
+                                )
+                            } else if (target == ROUTE_NETWORK_DETAIL) {
+                                ExchangeDetailScreen(
+                                    exchangeId = selectedExchangeId,
+                                    onBack = goBack,
+                                    onMockThisCall = {
+                                        editingRuleId = null
+                                        prefillExchangeId = selectedExchangeId
+                                        route = ROUTE_MOCK_EDIT
+                                    },
+                                )
+                            } else if (target == ROUTE_NETWORK) {
+                                TrafficListScreen(
+                                    onBack = goBack,
+                                    onSelect = { id ->
+                                        selectedExchangeId = id
+                                        route = ROUTE_NETWORK_DETAIL
+                                    },
+                                )
+                            } else {
+                                Screen(title = titleFor(target, editingRuleId, crashDetailTitle), onBack = goBack) {
+                                    when (target) {
+                                        ROUTE_MOCKS -> MockListScreen(
+                                            onEdit = { id ->
+                                                editingRuleId = id
+                                                prefillExchangeId = -1L
+                                                route = ROUTE_MOCK_EDIT
+                                            },
+                                        )
 
-                                    ROUTE_MOCK_EDIT -> MockEditorScreen(
-                                        ruleId = editingRuleId,
-                                        prefillFromExchangeId = prefillExchangeId,
-                                        onDone = { route = mockEditorExit },
-                                        onCancel = goBack,
-                                        onDirtyChange = { mockEditorDirty = it },
-                                    )
+                                        ROUTE_MOCK_EDIT -> MockEditorScreen(
+                                            ruleId = editingRuleId,
+                                            prefillFromExchangeId = prefillExchangeId,
+                                            onDone = { route = mockEditorExit },
+                                            onCancel = goBack,
+                                            onDirtyChange = { mockEditorDirty = it },
+                                        )
 
-                                    ROUTE_ACTIVITY -> ActivityScreen(
-                                        tab = activityTab,
-                                        onTabChange = { activityTab = it },
-                                        onSelectEvent = { id ->
-                                            selectedLogId = id
-                                            route = ROUTE_EVENT_DETAIL
-                                        },
-                                        onSelectCrash = { id ->
-                                            selectedCrashId = id
-                                            crashDetailBack = ROUTE_ACTIVITY
-                                            route = ROUTE_CRASH_DETAIL
-                                        },
-                                        onOpenGlobalProperties = { route = ROUTE_GLOBAL_PROPERTIES },
-                                    )
+                                        ROUTE_ACTIVITY -> ActivityScreen(
+                                            tab = activityTab,
+                                            onTabChange = { activityTab = it },
+                                            onSelectEvent = { id ->
+                                                selectedLogId = id
+                                                route = ROUTE_EVENT_DETAIL
+                                            },
+                                            onSelectCrash = { id ->
+                                                selectedCrashId = id
+                                                crashDetailBack = ROUTE_ACTIVITY
+                                                route = ROUTE_CRASH_DETAIL
+                                            },
+                                            onOpenGlobalProperties = { route = ROUTE_GLOBAL_PROPERTIES },
+                                        )
 
-                                    ROUTE_GLOBAL_PROPERTIES -> GlobalPropertiesScreen()
+                                        ROUTE_GLOBAL_PROPERTIES -> GlobalPropertiesScreen()
 
-                                    ROUTE_EVENT_DETAIL -> EventDetailScreen(selectedLogId)
+                                        ROUTE_EVENT_DETAIL -> EventDetailScreen(selectedLogId)
 
-                                    ROUTE_CRASH_DETAIL -> CrashDetailScreen(selectedCrashId)
+                                        ROUTE_CRASH_DETAIL -> CrashDetailScreen(selectedCrashId)
 
-                                    ROUTE_WEB_TRAIL -> WebTrailScreen(
-                                        onSelect = { id ->
-                                            selectedWebVisitId = id
-                                            route = ROUTE_WEB_DETAIL
-                                        },
-                                    )
+                                        ROUTE_WEB_TRAIL -> WebTrailScreen(
+                                            onSelect = { id ->
+                                                selectedWebVisitId = id
+                                                route = ROUTE_WEB_DETAIL
+                                            },
+                                        )
 
-                                    ROUTE_WEB_DETAIL -> WebVisitDetailScreen(selectedWebVisitId)
+                                        ROUTE_WEB_DETAIL -> WebVisitDetailScreen(selectedWebVisitId)
 
-                                    ROUTE_LINKS -> LinkLauncherScreen()
+                                        ROUTE_LINKS -> LinkLauncherScreen()
 
-                                    ROUTE_LAUNCH_STATS -> LaunchStatsScreen()
+                                        ROUTE_LAUNCH_STATS -> LaunchStatsScreen()
 
-                                    ROUTE_PERF -> PerfScreen(
-                                        onSelect = { id ->
-                                            selectedCrashId = id
-                                            crashDetailBack = ROUTE_PERF
-                                            route = ROUTE_CRASH_DETAIL
-                                        },
-                                    )
+                                        ROUTE_PERF -> PerfScreen(
+                                            onSelect = { id ->
+                                                selectedCrashId = id
+                                                crashDetailBack = ROUTE_PERF
+                                                route = ROUTE_CRASH_DETAIL
+                                            },
+                                        )
 
-                                    ROUTE_FLAGS -> FlagsScreen()
+                                        ROUTE_FLAGS -> FlagsScreen()
 
-                                    ROUTE_PREFS -> PrefsEditorScreen()
+                                        ROUTE_PREFS -> PrefsEditorScreen()
 
-                                    ROUTE_CONNECTIVITY -> ConnectivityScreen()
+                                        ROUTE_CONNECTIVITY -> ConnectivityScreen()
 
-                                    ROUTE_SHARE -> ShareSessionScreen()
+                                        ROUTE_SHARE -> ShareSessionScreen()
 
-                                    else -> Unit
+                                        else -> Unit
+                                    }
                                 }
                             }
                         }

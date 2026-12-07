@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -128,6 +129,13 @@ internal abstract class ScreenshotTest {
         val scale = if (fontScale == 1f) "" else "_font$fontScale"
         val theme = if (BugeyeTheme.colors.night) "_dark" else ""
         rule.onRoot().captureRoboImage("$BASELINES/$name$theme$scale.png", options)
+    }
+
+    /** Like [capture], for the node tagged [tag] only. */
+    protected fun captureNode(tag: String, name: String) {
+        rule.waitForIdle()
+        val theme = if (BugeyeTheme.colors.night) "_dark" else ""
+        rule.onNodeWithTag(tag).captureRoboImage("$BASELINES/$name$theme.png", options)
     }
 
     private companion object {

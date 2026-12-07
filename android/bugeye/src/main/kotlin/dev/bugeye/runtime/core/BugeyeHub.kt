@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import dev.bugeye.BugeyeAppearance
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
@@ -23,6 +24,7 @@ import dev.bugeye.runtime.launcher.BubbleOrigin
 import dev.bugeye.runtime.launcher.BubblePosition
 import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.launcher.EarlyLifecycle
+import dev.bugeye.runtime.launcher.EntryIo
 import dev.bugeye.runtime.launcher.EntryPoints
 import dev.bugeye.runtime.launcher.PanelRequest
 import dev.bugeye.runtime.mocking.MockBook
@@ -32,9 +34,11 @@ import dev.bugeye.runtime.perf.FreezeWatchdog
 import dev.bugeye.runtime.perf.HostFrameRate
 import dev.bugeye.runtime.perf.PerfAttention
 import dev.bugeye.runtime.perf.PerfMonitor
+import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.storage.PrefsSource
+import dev.bugeye.runtime.theme.AppearanceStore
 import dev.bugeye.runtime.theme.BugeyeMotion
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.HostAccent
@@ -63,6 +67,8 @@ internal class BugeyeHub(private val application: Application, private val state
     val config: BugeyeConfig get() = state.config
 
     private val entryPoints = EntryPoints(application, onBackground = ::flushStores)
+    private val appearance = AppearanceStore(BugeyeStorage.uiPreferences(application))
+    private var appearanceChosen = false
 
     /** Flushes the coalescing stores, since the process may be killed in the background. */
     private fun flushStores() {
@@ -73,6 +79,11 @@ internal class BugeyeHub(private val application: Application, private val state
     override fun start() {
         instance = this
         refreshAccent(entryPoints.hostActivity)
+        // Read off the main thread, like the rest of start; a choice made in the meantime wins.
+        EntryIo.run {
+            val saved = appearance.chosen
+            mainThread.run { if (!appearanceChosen) BugeyeTheme.choose(saved) }
+        }
         entryPoints.start(config)
         FreezeWatchdog.install(application, crashLog, EarlyLifecycle.snapshot(), hostFrames)
         ExitRecorder.start(application, crashLog)
@@ -97,7 +108,14 @@ internal class BugeyeHub(private val application: Application, private val state
             null
         }
         BugeyeTheme.resolveAccent(config.accent, host)
-        BugeyeTheme.resolveNight(front?.takeUnless { it is BugeyeHostActivity } ?: application)
+        BugeyeTheme.resolveNight(front?.takeUnless { it is BugeyeHostActivity } ?: application, config.appearance)
+    }
+
+    /** Saves the toggle's [choice] and applies it at once. */
+    fun chooseAppearance(choice: BugeyeAppearance) {
+        appearanceChosen = true
+        appearance.chosen = choice
+        BugeyeTheme.choose(choice)
     }
 
     fun refreshNotification() = entryPoints.refreshNotification()

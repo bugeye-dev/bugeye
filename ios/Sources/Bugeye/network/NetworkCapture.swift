@@ -399,7 +399,9 @@ extension NetworkCapture: URLSessionDataDelegate {
             if remaining > 0 {
                 accumulated.append(data.prefix(remaining))
             }
-            pendingRedirect?.body.append(data)
+            if let held = pendingRedirect?.body.count, held < Self.bodyCap {
+                pendingRedirect?.body.append(data.prefix(Self.bodyCap - held))
+            }
             return pendingRedirect == nil && !isStopped
         }
         // Capture must never alter real traffic.

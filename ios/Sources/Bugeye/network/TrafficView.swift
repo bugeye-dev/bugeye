@@ -291,7 +291,11 @@ struct ExchangeRow: View {
 
     private var detail: String {
         var parts = [call.method]
-        if let duration = call.durationMs { parts.append(formatDuration(ms: duration)) }
+        if let duration = call.durationMs {
+            parts.append(formatDuration(ms: duration))
+        } else if call.state == .inFlight {
+            parts.append("In flight")
+        }
         if call.isRedirectHop { parts.append("redirect") }
         if call.isMocked { parts.append(call.mockReachedNetwork ? "delayed" : "mocked") }
         return parts.joined(separator: " · ")

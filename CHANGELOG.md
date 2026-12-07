@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- iOS: a mock rule matches only the request the app made, as on Android. A rule for a redirect's target no longer answers the redirected call.
 - Android: a redirect hop's body reads "dropped by OkHttp" instead of looking empty, and only the first exchange of a redirect chain carries the mock rule that matched it.
 - iOS: `badgeText` is now optional and unset by default, as on Android, so the bubble shows no "DEV" label unless the host sets one.
 - iOS: sizes read "119 B", "1.5 KB" and "2.0 MB", the same as on Android.

@@ -135,12 +135,14 @@ private final class RedirectingServer {
         let parts = (head.components(separatedBy: "\r\n").first ?? "").split(separator: " ").map(String.init)
         let line = parts.prefix(2).joined(separator: " ")
         lock.lock(); lines.append(line); lock.unlock()
+        if line == "GET /drop" { return connection.cancel() }
         let (status, location, content): (String, String?, String)
         switch line {
         case "POST /start": (status, location, content) = ("302 Found", "/final?ok=1", "")
         case "POST /keep": (status, location, content) = ("307 Temporary Redirect", "/echo", "")
         case "GET /a": (status, location, content) = ("302 Found", "/b", "moved")
         case "GET /b": (status, location, content) = ("302 Found", "/c", "moved again")
+        case "GET /broken": (status, location, content) = ("302 Found", "/drop", "")
         case "POST /echo": (status, location, content) = ("200 OK", nil, String(decoding: body, as: UTF8.self))
         default: (status, location, content) = ("200 OK", nil, "ok")
         }
@@ -372,6 +374,7 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertEqual(all.map(\.statusCode), [302, 302, 200])
         XCTAssertEqual(all.map(\.state), [.completed, .completed, .completed])
         XCTAssertEqual(all.first?.responseHeader("Location"), "/b")
+        XCTAssertEqual(all.first?.responseBody, .captured(text: "moved", bytes: 5))
         for (leg, next) in zip(all, all.dropFirst()) {
             let duration = try XCTUnwrap(leg.durationMs)
             XCTAssertLessThanOrEqual(try XCTUnwrap(leg.timeToHeadersMs), duration)
@@ -463,27 +466,74 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertEqual(all.last?.requestBody, .captured(text: "a=1", bytes: 3))
     }
 
-    func testAMockForARedirectTargetStillApplies() throws {
+    private func withRules(_ rules: [MockRule], _ body: () throws -> Void) rethrows {
+        rules.forEach(MockBook.shared.upsert)
+        defer {
+            drainMain()
+            for rule in rules {
+                if let index = MockBook.shared.rules.firstIndex(where: { $0.id == rule.id }) {
+                    MockBook.shared.delete(at: [index])
+                }
+            }
+        }
+        try body()
+    }
+
+    func testAMockRuleMatchesOnlyTheRequestTheAppMade() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let watch = MockRule(
+            name: "first leg", url: .init(type: .exact, value: server.url("/a").absoluteString), action: .passthrough)
+        let target = MockRule(
+            name: "redirect target", url: .init(type: .exact, value: server.url("/c").absoluteString),
+            action: .respond(status: 200, headers: [], body: "mocked"))
+        try withRules([watch, target]) {
+            let loaded = load(URLRequest(url: server.url("/a")))
+            XCTAssertEqual(loaded.status, 200)
+            XCTAssertEqual(loaded.body, "ok")
+            XCTAssertEqual(server.requests, ["GET /a", "GET /b", "GET /c"])
+            let all = settledExchanges(3)
+            XCTAssertEqual(all.map(\.isRedirectHop), [true, true, false])
+            XCTAssertEqual(all.map(\.mockRuleId), [watch.id, nil, nil])
+        }
+    }
+
+    func testAMocked302IsTheAppsResponseAndIsNotFollowed() throws {
         let server = try RedirectingServer()
         defer { server.stop() }
         TrafficLog.shared.clear()
         let rule = MockRule(
-            name: "redirect target", url: .init(type: .exact, value: server.url("/c").absoluteString),
-            action: .respond(status: 200, headers: [], body: "mocked"))
-        MockBook.shared.upsert(rule)
-        defer {
-            drainMain()
-            if let index = MockBook.shared.rules.firstIndex(where: { $0.id == rule.id }) {
-                MockBook.shared.delete(at: [index])
-            }
+            name: "mocked redirect", url: .init(type: .exact, value: server.url("/a").absoluteString),
+            action: .respond(status: 302, headers: [MockHeader(name: "Location", value: "/b")], body: ""))
+        try withRules([rule]) {
+            let loaded = load(URLRequest(url: server.url("/a")))
+            XCTAssertNil(loaded.error)
+            XCTAssertEqual(loaded.status, 302)
+            XCTAssertEqual(loaded.location, "/b")
+            XCTAssertEqual(server.requests, [])
+            let only = try XCTUnwrap(settledExchanges(1).first)
+            XCTAssertEqual(TrafficLog.shared.transactions.count, 1)
+            XCTAssertFalse(only.isRedirectHop)
+            XCTAssertEqual(only.mockRuleId, rule.id)
         }
-        let loaded = load(URLRequest(url: server.url("/a")))
-        XCTAssertEqual(loaded.status, 200)
-        XCTAssertEqual(loaded.body, "mocked")
-        XCTAssertEqual(server.requests, ["GET /a", "GET /b"])
-        let all = settledExchanges(3)
-        XCTAssertEqual(all.map(\.isRedirectHop), [true, true, false])
-        XCTAssertEqual(all.map(\.mockRuleId), [nil, nil, rule.id])
+    }
+
+    func testAChainThatEndsInAnErrorKeepsItsHopsAndFailsTheLastRequest() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let loaded = load(URLRequest(url: server.url("/broken")))
+        XCTAssertNotNil(loaded.error)
+
+        let all = settledExchanges(2)
+        XCTAssertEqual(all.map(\.path), ["/broken", "/drop"])
+        XCTAssertEqual(all.map(\.isRedirectHop), [true, false])
+        XCTAssertEqual(all.map(\.state), [.completed, .failed])
+        XCTAssertEqual(all.first?.statusCode, 302)
+        let hop = try XCTUnwrap(all.first)
+        let end = hop.startedAt.addingTimeInterval(Double(try XCTUnwrap(hop.durationMs)) / 1000)
+        XCTAssertLessThanOrEqual(end, all[1].startedAt)
     }
 
     func testDuplicateSetCookieSurvivesIntoTheHarAsTwoHeadersAndTwoCookies() throws {

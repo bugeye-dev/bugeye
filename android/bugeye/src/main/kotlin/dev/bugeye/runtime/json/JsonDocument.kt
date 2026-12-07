@@ -80,6 +80,9 @@ internal class JsonDocument private constructor(
         out.toString()
     }
 
+    /** [text] with each character case-folded on its own, so offsets still line up. */
+    val folded: String by lazy { JsonSearch.fold(text) }
+
     /** The row holding offset [containing], by binary search. */
     fun row(containing: Int): Int {
         var low = 0

@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.network
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.runtime.Composable
@@ -16,12 +18,20 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.json.CODE_ADVANCE_EM
+import dev.bugeye.runtime.json.FindBar
+import dev.bugeye.runtime.json.FindEffect
+import dev.bugeye.runtime.json.FindState
 import dev.bugeye.runtime.json.JsonDocument
 import dev.bugeye.runtime.json.JsonLoading
 import dev.bugeye.runtime.json.JsonNote
@@ -43,14 +53,19 @@ import dev.bugeye.runtime.theme.SectionHeader
 import dev.bugeye.runtime.theme.VGap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A captured body prepared for the call detail: its document, once ready. */
+/** A captured body prepared for the call detail: its document, once ready, and Find in body. */
 @Stable
 internal class BodyView(val text: String) {
     var document by mutableStateOf(JsonDocument.ready(text))
     var slow by mutableStateOf(false)
+    val find = FindState()
+
+    /** The list index of the first row; set as the list is built. */
+    var firstRowIndex = 0
 }
 
 /** Null when the body has no text to show. */
@@ -68,10 +83,56 @@ internal fun rememberBodyView(body: BodyCapture): BodyView? {
             timer.cancel()
         }
     }
+    FindEffect(view.find, view.document)
     return view
 }
 
-/** A body as list items: its title and Copy, any note, then its rows in the well. */
+/**
+ * Brings the current match to about a third of the way down. One on screen glides there; a far one jumps to
+ * just short of it and glides the rest, so the rows in between are never laid out.
+ */
+@Composable
+internal fun FollowCurrentMatch(view: BodyView?, list: LazyListState, levels: Int, reduced: Boolean) {
+    val instant by rememberUpdatedState(reduced)
+    val density = LocalDensity.current
+    val line = with(density) { BugeyeType.code.lineHeight.toPx() }
+    val advance = with(density) { BugeyeType.code.fontSize.toPx() } * CODE_ADVANCE_EM
+    val inset = with(density) { 56.dp.toPx() }
+    LaunchedEffect(view, list, levels, line) {
+        if (view == null) return@LaunchedEffect
+        snapshotFlow { view.find.moves }.collectLatest {
+            val document = view.document ?: return@collectLatest
+            val matches = view.find.matches
+            if (matches.count == 0) return@collectLatest
+            val start = matches.start(view.find.current)
+            val row = document.row(containing = start)
+            val index = view.firstRowIndex + row
+            val info = list.layoutInfo
+            val viewport = info.viewportSize.height
+            // A long row wraps, so aim at the match's line, estimated from how many characters fit on one.
+            val indent = minOf(document.rowDepth(row), levels) * 2 * advance
+            val perLine = maxOf(1, ((info.viewportSize.width - inset - indent) / advance).toInt())
+            val top = ((start - document.rowStart(row)) / perLine * line).toInt() - viewport / 3
+            val shown = info.visibleItemsInfo.firstOrNull { it.index == index }
+            when {
+                instant -> list.scrollToItem(index, top)
+
+                shown != null -> list.animateScrollBy((shown.offset + top).toFloat())
+
+                else -> {
+                    val glide = if (index > list.firstVisibleItemIndex) viewport / 4 else -viewport / 4
+                    list.scrollToItem(index, top - glide)
+                    list.animateScrollBy(glide.toFloat())
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A body as list items: its title and Copy, any note, then Find in body pinned while its rows scroll by.
+ * [firstIndex] is the list index of the first item added here.
+ */
 internal fun LazyListScope.payloadItems(
     key: String,
     body: BodyCapture,
@@ -80,6 +141,7 @@ internal fun LazyListScope.payloadItems(
     contentType: String?,
     copy: Copier,
     levels: Int,
+    firstIndex: Int,
     shareBinary: ((label: String, bytes: ByteArray) -> Unit)? = null,
 ) {
     val document = view?.document
@@ -114,16 +176,23 @@ internal fun LazyListScope.payloadItems(
         item(key = "$key-loading") { JsonLoading(view.slow, Modifier.padding(horizontal = 16.dp)) }
         return
     }
+    stickyHeader(key = "$key-find") {
+        DisableSelection {
+            val pinned = Modifier.background(BugeyeTheme.colors.canvas)
+            FindBar(view.find, pinned.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 8.dp))
+        }
+    }
     item(key = "$key-top") { WellEdge(top = true) }
+    view.firstRowIndex = firstIndex + 3
     items(document.rowCount, key = { "$key-$it" }, contentType = { "row" }) { row ->
-        JsonRow(document, row, levels, Modifier.wellRow())
+        JsonRow(document, row, levels, Modifier.wellRow(), view.find)
     }
     item(key = "$key-bottom") { WellEdge(top = false) }
 }
 
 @Composable
 private fun Modifier.wellRow(): Modifier =
-    padding(horizontal = 16.dp).background(BugeyeTheme.colors.subtle).padding(horizontal = 12.dp)
+    graphicsLayer().padding(horizontal = 16.dp).background(BugeyeTheme.colors.subtle).padding(horizontal = 12.dp)
 
 /** The rounded top or bottom of the well that rows sit in. */
 @Composable

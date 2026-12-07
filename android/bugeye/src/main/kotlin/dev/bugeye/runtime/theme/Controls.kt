@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -446,12 +447,15 @@ internal fun SearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    /** The keyboard's search key; it leaves the keyboard up. */
+    onSearch: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = BugeyeTheme.colors
     val source = remember { MutableInteractionSource() }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(BugeyeRadius.pill)
+    val actions = if (onSearch == null) KeyboardActions.Default else KeyboardActions(onSearch = { onSearch() })
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -472,6 +476,7 @@ internal fun SearchField(
                 textStyle = BugeyeType.search.copy(color = colors.textPrimary),
                 cursorBrush = SolidColor(colors.accentText),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = actions,
                 interactionSource = source,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -35,6 +35,15 @@ class JsonBudgetTest {
     }
 
     @Test
+    fun searchesOneMegabyteWellInsideTheBudget() {
+        val document = JsonDocument.make(body)
+        document.folded
+        repeat(WARM_UPS) { JsonSearch.find(document, "Item 4") }
+        val best = List(RUNS) { millis { JsonSearch.find(document, "ITEM 4") } }.min()
+        assertTrue("1 MB searched in $best ms", best < BUDGET_MS / 3)
+    }
+
+    @Test
     fun tokenizesOneMegabyteWhileTypingWellInsideTheBudget() {
         repeat(WARM_UPS) { JsonTokenizer.scan(body) }
         val best = List(RUNS) { millis { JsonTokenizer.scan(body) } }.min()

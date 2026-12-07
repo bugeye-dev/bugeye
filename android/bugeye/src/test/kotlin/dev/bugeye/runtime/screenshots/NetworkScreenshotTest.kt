@@ -1,7 +1,11 @@
 package dev.bugeye.runtime.screenshots
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import dev.bugeye.runtime.network.ExchangeDetailScreen
 import dev.bugeye.runtime.network.TrafficListScreen
 import org.junit.Before
@@ -104,6 +108,26 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
         useDark()
         detail(id = 21)
         capture("body-nested")
+    }
+
+    private fun searchBody(query: String) {
+        detail(id = 21)
+        rule.onNode(hasSetTextAction()).performTextInput(query)
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(" of ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Next match").performClick()
+    }
+
+    @Test
+    fun bodySearch() {
+        searchBody("id")
+        capture("body-search")
+    }
+
+    @Test
+    fun bodySearchDark() {
+        useDark()
+        searchBody("id")
+        capture("body-search")
     }
 
     @Test

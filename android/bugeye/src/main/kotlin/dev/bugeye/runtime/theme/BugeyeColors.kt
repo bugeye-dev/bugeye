@@ -161,8 +161,8 @@ internal class BugeyeColors(
                 codeNumber = if (night) c(0x6EE7B7) else c(0x047857),
                 codeLiteral = if (night) c(0x93C5FD) else c(0x1D4ED8),
                 codePunctuation = if (night) c(0xA8A4BC) else c(0x676480),
-                searchMatch = c(0xFEBB10).copy(alpha = 0.4f),
-                searchMatchActive = c(0xFEBB10),
+                searchMatch = subtleAccent,
+                searchMatchActive = fill.copy(alpha = 0.35f),
                 shadowInk = c(0x01073C),
             )
         }

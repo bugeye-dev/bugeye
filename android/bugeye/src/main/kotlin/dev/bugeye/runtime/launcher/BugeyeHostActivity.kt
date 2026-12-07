@@ -39,6 +39,10 @@ internal class BugeyeHostActivity : ComponentActivity() {
             },
         )
         super.onCreate(savedInstanceState)
+        // The notification and shortcut start the tools directly, with no picture of the app yet.
+        if (savedInstanceState == null && !intent.getBooleanExtra(EXTRA_CAPTURED, false)) {
+            ExportLifecycle.onToolsStarted(application)
+        }
         labelTaskCard()
         setContent {
             HubScreen()
@@ -77,5 +81,8 @@ internal class BugeyeHostActivity : ComponentActivity() {
         /** The open tools, for [dev.bugeye.Bugeye.close]. Main thread only. */
         var current: BugeyeHostActivity? = null
             private set
+
+        /** Set when the app was pictured before the tools started. */
+        const val EXTRA_CAPTURED = "dev.bugeye.extra.CAPTURED"
     }
 }

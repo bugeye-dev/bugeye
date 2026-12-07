@@ -82,10 +82,13 @@ internal class EntryPoints(private val application: Application, onBackground: (
         controller.onStopped()
         ExportLifecycle.onHostStopped(application)
     }
-    override fun onActivityResumed(activity: Activity) = controller.onResumed(activity)
+    override fun onActivityResumed(activity: Activity) {
+        controller.onResumed(activity)
+        ExportLifecycle.onHostResumed(activity)
+    }
     override fun onActivityPaused(activity: Activity) = controller.onPaused(activity)
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-    override fun onActivityDestroyed(activity: Activity) = Unit
+    override fun onActivityDestroyed(activity: Activity) = ExportLifecycle.onHostDestroyed(activity)
 }

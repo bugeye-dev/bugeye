@@ -2,8 +2,10 @@ package dev.bugeye.runtime.export
 
 import android.app.Activity
 import android.content.Context
+import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.persist.BugeyeStorage
 import java.io.File
+import java.lang.ref.WeakReference
 
 internal object ExportLifecycle {
 
@@ -12,9 +14,27 @@ internal object ExportLifecycle {
 
     fun onStart(context: Context) = sweepLater(ExportFiles.directory(context))
 
+    /** The app screen last in front. Main thread only. */
+    private var lastHost: WeakReference<Activity>? = null
+
+    fun onHostResumed(activity: Activity) {
+        if (activity !is BugeyeHostActivity) lastHost = WeakReference(activity)
+    }
+
+    fun onHostDestroyed(activity: Activity) {
+        if (lastHost?.get() === activity) lastHost = null
+    }
+
+    /** Opened from inside the app; [host] is the screen in front, when known. */
     fun onToolsOpening(context: Context, host: Activity?) {
         sweepLater(ExportFiles.directory(context))
-        AppSnapshot.capture(host)
+        if (host != null) AppSnapshot.capture(host) else AppSnapshot.capture(lastHost?.get(), live = false)
+    }
+
+    /** Opened from the notification or shortcut: the paused screen's window may still show the bubble, so it is drawn. */
+    fun onToolsStarted(context: Context) {
+        sweepLater(ExportFiles.directory(context))
+        AppSnapshot.capture(lastHost?.get(), live = false)
     }
 
     /** The receiver of a share has probably had its turn. */

@@ -117,7 +117,9 @@ internal class BugeyeHub(private val application: Application, private val state
         refreshAccent(host as? Activity ?: entryPoints.hostActivity)
         ExportLifecycle.onToolsOpening(application, host as? Activity ?: entryPoints.hostActivity)
         host.startActivity(
-            Intent(host, BugeyeHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(host, BugeyeHostActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(BugeyeHostActivity.EXTRA_CAPTURED, true),
             options,
         )
     }

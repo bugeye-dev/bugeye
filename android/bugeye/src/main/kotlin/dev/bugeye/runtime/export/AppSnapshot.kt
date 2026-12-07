@@ -51,13 +51,16 @@ internal object AppSnapshot {
         availability = ScreenshotAvailability.AVAILABLE
     }
 
-    /** Never throws: if the capture fails, the tools open without a screenshot. */
-    fun capture(host: Activity?) {
+    /**
+     * Never throws: if the capture fails, the tools open without a screenshot.
+     * [live] is false for a screen that has left the front, which is drawn rather than copied.
+     */
+    fun capture(host: Activity?, live: Boolean = true) {
         if (Looper.myLooper() != Looper.getMainLooper()) return
         // Whatever was held belongs to an earlier open.
         discard()
         try {
-            take(host)
+            take(host, live)
         } catch (e: Exception) {
             skip(e)
         } catch (e: OutOfMemoryError) {
@@ -70,8 +73,8 @@ internal object AppSnapshot {
         Log.w(TAG, "screenshot skipped: $reason")
     }
 
-    private fun take(host: Activity?) {
-        if (host == null || host is BugeyeHostActivity || host.isFinishing) return
+    private fun take(host: Activity?, live: Boolean) {
+        if (host == null || host is BugeyeHostActivity || host.isFinishing || host.isDestroyed) return
         val window = host.window ?: return
         if (isSecure(window.attributes.flags)) {
             markBlocked()
@@ -80,7 +83,7 @@ internal object AppSnapshot {
         val decor = window.decorView as? ViewGroup ?: return
         if (decor.width <= 0 || decor.height <= 0) return
         val bubbles = (0 until decor.childCount).map { decor.getChildAt(it) }.filterIsInstance<BubbleView>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bubbles.isEmpty()) {
+        if (live && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bubbles.isEmpty()) {
             val target = createBitmap(decor.width, decor.height)
             val mine = ++generation
             try {

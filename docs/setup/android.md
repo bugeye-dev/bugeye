@@ -3,7 +3,7 @@
 This guide covers everything you need to add Bugeye to an Android app. You can hand it to an AI coding
 assistant as is: the last section has step-by-step instructions written for one.
 
-Version in this guide: `0.1.0-alpha02`. The API may still change before `0.1.0`.
+Version in this guide: `0.1.0-alpha03`. The API may still change before `0.1.0`.
 
 ## What you get
 
@@ -105,7 +105,7 @@ Make sure `mavenCentral()` is in your repositories (it is in every new Android p
 
 ```toml
 [versions]
-bugeye = "0.1.0-alpha02"
+bugeye = "0.1.0-alpha03"
 
 [libraries]
 bugeye-api = { module = "io.github.bugeye-dev:bugeye-api", version.ref = "bugeye" }
@@ -128,9 +128,9 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha02")
-    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha02")
-    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha02")
+    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha03")
+    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha03")
+    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha03")
 }
 ```
 
@@ -138,9 +138,9 @@ Groovy `build.gradle`:
 
 ```groovy
 dependencies {
-    implementation "io.github.bugeye-dev:bugeye-api:0.1.0-alpha02"
-    implementation "io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha02"
-    debugImplementation "io.github.bugeye-dev:bugeye:0.1.0-alpha02"
+    implementation "io.github.bugeye-dev:bugeye-api:0.1.0-alpha03"
+    implementation "io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha03"
+    debugImplementation "io.github.bugeye-dev:bugeye:0.1.0-alpha03"
 }
 ```
 
@@ -422,7 +422,7 @@ fails, and writing behind the app's back would leave its in-memory copy stale. S
 `DataStore<Preferences>` the app creates. Add the artifact:
 
 ```kotlin
-implementation("io.github.bugeye-dev:bugeye-datastore:0.1.0-alpha02")
+implementation("io.github.bugeye-dev:bugeye-datastore:0.1.0-alpha03")
 ```
 
 Then register each instance once, for example in `Application.onCreate`:
@@ -526,7 +526,7 @@ This should list `bugeye-api`, `bugeye-okhttp` and `bugeye-datastore` only, neve
 
 To ship the tools in a non-debuggable internal build, such as a `qa` build type:
 
-1. Add the runtime to that variant only: `"qaImplementation"("io.github.bugeye-dev:bugeye:0.1.0-alpha02")`.
+1. Add the runtime to that variant only: `"qaImplementation"("io.github.bugeye-dev:bugeye:0.1.0-alpha03")`.
 2. Allow it in that variant's manifest only, `src/qa/AndroidManifest.xml`:
 
 ```xml

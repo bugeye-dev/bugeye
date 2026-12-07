@@ -92,8 +92,8 @@ configure(libraryProjects.map { project(it) }) {
                     isCanBeConsumed = false
                     isCanBeResolved = true
                 }
-                dependencies.add(abiTool.name, "org.ow2.asm:asm:9.6")
-                dependencies.add(abiTool.name, "org.ow2.asm:asm-tree:9.6")
+                dependencies.add(abiTool.name, "org.ow2.asm:asm:9.11.1")
+                dependencies.add(abiTool.name, "org.ow2.asm:asm-tree:9.11.1")
                 dependencies.add(abiTool.name, "org.jetbrains.kotlin:kotlin-metadata-jvm:${versionOf("kotlin")}")
 
                 val compileRelease = tasks.named<KotlinCompile>("compileReleaseKotlin")

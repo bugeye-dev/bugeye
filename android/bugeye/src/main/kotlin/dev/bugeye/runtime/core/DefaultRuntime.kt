@@ -11,6 +11,7 @@ import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.EventValues
@@ -18,6 +19,7 @@ import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.webview.NavigationPhase
+import kotlinx.coroutines.flow.update
 
 /** Buffers calls until [start] builds the hub, dropping the oldest past a count and size cap. */
 internal class DefaultRuntime(val state: RuntimeState, private val hubFactory: (RuntimeState) -> RuntimeHub) :
@@ -181,6 +183,13 @@ internal class DefaultRuntime(val state: RuntimeState, private val hubFactory: (
 
     override fun setLinks(links: List<DevLink>) {
         state.links.value = links
+    }
+
+    // A name registered again replaces its store, so a recreated DataStore never shows twice.
+    override fun registerPreferenceStore(store: PreferenceStore) {
+        state.preferenceStores.update { stores ->
+            if (store in stores) stores else stores.filterNot { it.name == store.name } + store
+        }
     }
 
     override fun recordWebVisit(

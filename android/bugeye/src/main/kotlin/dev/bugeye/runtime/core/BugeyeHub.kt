@@ -10,6 +10,7 @@ import android.view.View
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.events.EventEntry
@@ -58,6 +59,7 @@ internal class BugeyeHub(private val application: Application, private val state
     val flagBoard: FlagBoard get() = state.flagBoard
     val links: StateFlow<List<DevLink>> get() = state.links
     val prefsSource: StateFlow<PrefsSource?> get() = state.prefsSource
+    val preferenceStores: StateFlow<List<PreferenceStore>> get() = state.preferenceStores
     val config: BugeyeConfig get() = state.config
 
     private val entryPoints = EntryPoints(application, onBackground = ::flushStores)

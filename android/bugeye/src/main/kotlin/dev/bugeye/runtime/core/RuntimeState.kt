@@ -3,6 +3,7 @@ package dev.bugeye.runtime.core
 import android.app.Application
 import dev.bugeye.BugeyeConfig
 import dev.bugeye.links.DevLink
+import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
@@ -26,4 +27,5 @@ internal class RuntimeState(val flagBoard: FlagBoard, val mockBook: MockBook, va
 
     val links = MutableStateFlow<List<DevLink>>(emptyList())
     val prefsSource = MutableStateFlow<PrefsSource?>(null)
+    val preferenceStores = MutableStateFlow<List<PreferenceStore>>(emptyList())
 }

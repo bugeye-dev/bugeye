@@ -7,6 +7,7 @@ import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.webview.NavigationPhase
 
@@ -39,6 +40,8 @@ public interface BugeyeRuntime {
     public fun addFlagsListener(listener: FlagsListener): AutoCloseable
 
     public fun setLinks(links: List<DevLink>)
+
+    public fun registerPreferenceStore(store: PreferenceStore) {}
 
     public fun recordWebVisit(
         title: String,

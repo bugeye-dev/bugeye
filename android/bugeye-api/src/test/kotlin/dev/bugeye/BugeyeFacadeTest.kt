@@ -8,6 +8,7 @@ import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
 import dev.bugeye.webview.NavigationPhase
@@ -31,6 +32,11 @@ class BugeyeFacadeTest {
         val flagSets = mutableListOf<Pair<String, Boolean>>()
         val errors = mutableListOf<Triple<Throwable, ErrorOutcome, String?>>()
         val breadcrumbs = mutableListOf<String>()
+        val stores = mutableListOf<PreferenceStore>()
+
+        override fun registerPreferenceStore(store: PreferenceStore) {
+            stores += store
+        }
 
         override fun configure(config: BugeyeConfig) {
             receivedConfig = config
@@ -92,6 +98,14 @@ class BugeyeFacadeTest {
         override fun recordLaunchSample(metric: LaunchMetric, durationMillis: Long) = Unit
     }
 
+    private class NamedStore(override val name: String) : PreferenceStore {
+        override val kind = "Test"
+        override fun observe(listener: (Map<String, Any>) -> Unit) = AutoCloseable { }
+        override suspend fun put(key: String, value: Any) = Unit
+        override suspend fun remove(key: String) = Unit
+        override suspend fun clear() = Unit
+    }
+
     @Before
     fun resetFacade() {
         Bugeye.resetForTest(runtimePresent = true)
@@ -113,6 +127,7 @@ class BugeyeFacadeTest {
         Bugeye.setLinks(listOf(DevLink("Home", "app://home")))
         val registration = Bugeye.addFlagsListener { }
         registration.close()
+        Bugeye.registerPreferenceStore(NamedStore("settings"))
 
         assertTrue(Bugeye.isEnabled(on.key))
         assertTrue(Bugeye.isEnabled("on"))
@@ -123,6 +138,7 @@ class BugeyeFacadeTest {
         assertTrue(runtime.receivedFlags.isEmpty())
         assertNull(runtime.receivedLinks)
         assertTrue(runtime.listeners.isEmpty())
+        assertTrue(runtime.stores.isEmpty())
     }
 
     @Test
@@ -159,6 +175,24 @@ class BugeyeFacadeTest {
 
         Bugeye.logEvent("recorded")
         assertEquals(1, runtime.events)
+    }
+
+    @Test
+    fun storesRegisteredBeforeAttachAreReplayedOncePerName() {
+        val replaced = NamedStore("settings")
+        val settings = NamedStore("settings")
+        val session = NamedStore("session")
+        Bugeye.registerPreferenceStore(replaced)
+        Bugeye.registerPreferenceStore(settings)
+        Bugeye.registerPreferenceStore(session)
+
+        val runtime = FakeRuntime()
+        Bugeye.attachRuntime(runtime)
+        assertEquals(listOf(settings, session), runtime.stores)
+
+        val later = NamedStore("later")
+        Bugeye.registerPreferenceStore(later)
+        assertEquals(later, runtime.stores.last())
     }
 
     @Test

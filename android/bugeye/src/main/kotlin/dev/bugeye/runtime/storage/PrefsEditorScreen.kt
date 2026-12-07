@@ -53,20 +53,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 internal fun PrefsEditorScreen() {
-    val source by (BugeyeHub.instance?.prefsSource ?: MutableStateFlow(null)).collectAsState()
+    val hub = BugeyeHub.instance
+    val source by (hub?.prefsSource ?: MutableStateFlow(null)).collectAsState()
     val current = source
-    if (current == null) {
+    if (hub == null || current == null) {
         EmptyState(Symbol.Storage, "No preferences", "The app's SharedPreferences could not be read.")
         return
     }
-    PrefsEditorContent(current)
+    val viewModel = viewModel(key = current.toString()) { PrefsEditorViewModel(current, hub.preferenceStores) }
+    val state by viewModel.state.collectAsState()
+    PrefsEditorContent(state, viewModel::dispatch)
 }
 
 @Composable
-private fun PrefsEditorContent(source: PrefsSource) {
-    val viewModel = viewModel(key = source.toString()) { PrefsEditorViewModel(source) }
-    val state by viewModel.state.collectAsState()
-    val dispatch = viewModel::dispatch
+internal fun PrefsEditorContent(state: PrefsEditorState, dispatch: (PrefsEditorIntent) -> Unit) {
     val colors = BugeyeTheme.colors
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -98,6 +98,8 @@ private fun PrefsEditorContent(source: PrefsSource) {
         )
 
         val (system, app) = state.filtered.partition { it.isSystem }
+        val (shared, inStores) = app.partition { it.store == null }
+        val stores = inStores.groupBy { it.store!! }
         var systemOpen by rememberSaveable { mutableStateOf(false) }
         val showSystem = systemOpen || state.query.isNotBlank()
         LazyColumn(
@@ -105,9 +107,21 @@ private fun PrefsEditorContent(source: PrefsSource) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (app.isNotEmpty()) {
+            if (shared.isNotEmpty()) {
                 item(key = "app") {
-                    PrefGroup(app, state.revealedKeys, dispatch)
+                    PrefGroup(
+                        shared,
+                        state.revealed,
+                        dispatch,
+                        label = "SharedPreferences".takeIf {
+                            stores.isNotEmpty()
+                        },
+                    )
+                }
+            }
+            stores.forEach { (store, entries) ->
+                item(key = "store/${store.name}") {
+                    PrefGroup(entries, state.revealed, dispatch, label = "${store.kind} · ${store.name}")
                 }
             }
             if (system.isNotEmpty()) {
@@ -118,7 +132,7 @@ private fun PrefsEditorContent(source: PrefsSource) {
                     )
                 }
                 if (showSystem) {
-                    item(key = "system") { PrefGroup(system, state.revealedKeys, dispatch) }
+                    item(key = "system") { PrefGroup(system, state.revealed, dispatch) }
                 }
             }
             if (state.filtered.isEmpty()) {
@@ -151,10 +165,20 @@ private fun PrefsEditorContent(source: PrefsSource) {
 }
 
 @Composable
-private fun PrefGroup(entries: List<PrefEntry>, revealedKeys: Set<String>, dispatch: (PrefsEditorIntent) -> Unit) {
-    ListCard {
-        entries.forEachIndexed { index, entry ->
-            PrefRow(entry, entry.key in revealedKeys, dispatch, divider = index < entries.lastIndex)
+private fun PrefGroup(
+    entries: List<PrefEntry>,
+    revealed: Set<Pair<String?, String>>,
+    dispatch: (PrefsEditorIntent) -> Unit,
+    label: String? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (label != null) {
+            BugeyeText(label, BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary, maxLines = 1)
+        }
+        ListCard {
+            entries.forEachIndexed { index, entry ->
+                PrefRow(entry, entry.id in revealed, dispatch, divider = index < entries.lastIndex)
+            }
         }
     }
 }
@@ -171,7 +195,7 @@ private fun PrefRow(entry: PrefEntry, revealed: Boolean, dispatch: (PrefsEditorI
             trailing = { Tag(entry.type.label, colors.tagNeutral) },
             chevron = false,
             divider = divider && !revealed,
-            onClick = { dispatch(PrefsEditorIntent.ToggleReveal(entry.key)) },
+            onClick = { dispatch(PrefsEditorIntent.ToggleReveal(entry)) },
         )
         if (revealed) {
             if (entry.type == PrefType.STRING && JsonFormatter.looksLikeJson(entry.text)) {
@@ -187,7 +211,7 @@ private fun PrefRow(entry: PrefEntry, revealed: Boolean, dispatch: (PrefsEditorI
                     }, style = ButtonStyle.Ghost, size = ButtonSize.Small, leading = Symbol.Edit)
                 }
                 BugeyeButton("Delete", {
-                    dispatch(PrefsEditorIntent.Delete(entry.key))
+                    dispatch(PrefsEditorIntent.Delete(entry))
                 }, style = ButtonStyle.Ghost, size = ButtonSize.Small, leading = Symbol.Delete, destructive = true)
             }
             if (divider) Divider(modifier = Modifier.padding(start = 12.dp))
@@ -199,7 +223,7 @@ private fun PrefRow(entry: PrefEntry, revealed: Boolean, dispatch: (PrefsEditorI
 private fun EditDialog(editing: PrefEditing, dispatch: (PrefsEditorIntent) -> Unit) {
     val type = editing.entry.type
     BugeyeDialog(
-        title = editing.entry.key,
+        title = editing.entry.path,
         confirmLabel = "Save",
         onConfirm = { dispatch(PrefsEditorIntent.SaveEdit) },
         onDismiss = { dispatch(PrefsEditorIntent.CancelEdit) },

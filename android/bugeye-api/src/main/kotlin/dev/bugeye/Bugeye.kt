@@ -9,6 +9,7 @@ import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
+import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
 import dev.bugeye.webview.NavigationPhase
@@ -37,6 +38,7 @@ public object Bugeye {
     private val pendingFlags = LinkedHashMap<String, Flag>()
     private val pendingFlagStates = LinkedHashMap<String, Boolean>()
     private var pendingLinks: List<DevLink>? = null
+    private val pendingStores = LinkedHashMap<String, PreferenceStore>()
     private val flagRegistrations = CopyOnWriteArrayList<FlagsRegistration>()
 
     /** The version of this Bugeye build. Exported sessions record it. */
@@ -87,6 +89,7 @@ public object Bugeye {
             if (pendingFlags.isNotEmpty()) runtime.registerFlags(pendingFlags.values.toList())
             pendingFlagStates.forEach { (key, enabled) -> runtime.setFlag(key, enabled) }
             pendingLinks?.let(runtime::setLinks)
+            pendingStores.values.forEach(runtime::registerPreferenceStore)
             flagRegistrations.forEach { it.attach(runtime) }
         }
     }
@@ -206,6 +209,17 @@ public object Bugeye {
         }
     }
 
+    /** Lists [store] on the Preferences screen. Without the runtime it returns at once and keeps nothing. */
+    @BugeyeInternalApi
+    @JvmStatic
+    public fun registerPreferenceStore(store: PreferenceStore) {
+        if (!runtimePresent) return
+        synchronized(lock) {
+            pendingStores[store.name] = store
+            runtime?.registerPreferenceStore(store)
+        }
+    }
+
     /** Opens a WebView visit that later storage writes and navigations attach to. */
     @BugeyeInternalApi
     @JvmStatic
@@ -279,6 +293,7 @@ public object Bugeye {
             pendingFlags.clear()
             pendingFlagStates.clear()
             pendingLinks = null
+            pendingStores.clear()
             flagRegistrations.clear()
         }
     }

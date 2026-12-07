@@ -6,6 +6,7 @@ import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
+import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.events.EventEntry
@@ -95,6 +96,30 @@ class DefaultRuntimeTest {
         ),
         durationMillis = 1,
     )
+
+    private class NamedStore(override val name: String) : PreferenceStore {
+        override val kind = "DataStore"
+        override fun observe(listener: (Map<String, Any>) -> Unit) = AutoCloseable { }
+        override suspend fun put(key: String, value: Any) = Unit
+        override suspend fun remove(key: String) = Unit
+        override suspend fun clear() = Unit
+    }
+
+    @Test
+    fun aNameRegisteredAgainReplacesItsStoreAndTheSameStoreIsKeptOnce() {
+        val (runtime, _) = runtime()
+        val first = NamedStore("settings")
+        val account = NamedStore("account")
+        val second = NamedStore("settings")
+
+        runtime.registerPreferenceStore(first)
+        runtime.registerPreferenceStore(account)
+        runtime.registerPreferenceStore(account)
+        assertEquals(listOf(first, account), runtime.state.preferenceStores.value)
+
+        runtime.registerPreferenceStore(second)
+        assertEquals(listOf(account, second), runtime.state.preferenceStores.value)
+    }
 
     @Test
     fun callsBeforeStartAreReplayedInOrder() {

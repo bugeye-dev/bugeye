@@ -20,6 +20,8 @@ final class PerfMonitor: ObservableObject {
     @Published private(set) var peakFootprintMB: Double = 0
     @Published private(set) var memoryWarnings: [Date] = []
     @Published private(set) var thermalState = ProcessInfo.processInfo.thermalState
+    /// The last frame rate measured over the app, held while Bugeye is open.
+    @Published private(set) var appFrameRate: Int?
 
     var latest: Sample? { history.last }
 
@@ -70,7 +72,9 @@ final class PerfMonitor: ObservableObject {
         let sample = Sample(
             date: Date(), cpu: MachStats.totalCPU(threads), footprintMB: footprint,
             availableMB: available, fps: frameCounter.framesLastSecond)
+        let appFrameRate = frameCounter.lastAppFramesPerSecond
         DispatchQueue.main.async {
+            if self.appFrameRate != appFrameRate { self.appFrameRate = appFrameRate }
             self.threads = threads
             self.peakFootprintMB = max(self.peakFootprintMB, footprint)
             self.history.append(sample)
@@ -88,6 +92,7 @@ final class FrameCounter: NSObject {
     private var frames = 0
     private var windowStart: CFTimeInterval = 0
     private var lastCount: Int?
+    private var lastAppCount: Int?
 
     init(toolsShown: @escaping () -> Bool = { ToolsOnScreen.shared.isShown }) {
         self.toolsShown = toolsShown
@@ -97,6 +102,13 @@ final class FrameCounter: NSObject {
         lock.lock()
         defer { lock.unlock() }
         return lastCount
+    }
+
+    /// The last rate measured over the app. It holds while Bugeye is open and after the counter stops.
+    var lastAppFramesPerSecond: Int? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastAppCount
     }
 
     func start() {
@@ -136,6 +148,7 @@ final class FrameCounter: NSObject {
         guard elapsed >= 1 else { return }
         lock.lock()
         lastCount = Int((Double(frames) / elapsed).rounded())
+        lastAppCount = lastCount
         lock.unlock()
         frames = 0
         windowStart = timestamp

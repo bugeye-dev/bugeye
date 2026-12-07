@@ -15,6 +15,10 @@ Maintainer checklist. Android goes to Maven Central; iOS is the git tag itself.
    - `ORG_GRADLE_PROJECT_signingInMemoryKey`: the armored private key
    - `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword`: its passphrase
 
+## Dry run
+
+To test the secrets and signing without releasing anything, run the **Release** workflow by hand (Actions → Release → Run workflow). It uploads a throwaway `-dryrun.N` version; check it validates in the Central Portal under Deployments, then **Drop** it.
+
 ## Each release
 
 1. Set `VERSION_NAME` in `android/gradle.properties` and `Bugeye.version` in `ios/Sources/Bugeye/core/Bugeye.swift` to the same `X.Y.Z`.

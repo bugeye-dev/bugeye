@@ -3,6 +3,13 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # A dry run: uploads a throwaway version to test the secrets and signing. Drop it in the portal.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Throwaway version, never released (must end in -dryrun.N)"
+        required: true
+        default: "0.0.1-dryrun.1"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -22,6 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the tag, both platform versions and the changelog
+        if: github.event_name == 'push'
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -60,10 +68,19 @@ jobs:
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.ORG_GRADLE_PROJECT_mavenCentralPassword }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKey }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.ORG_GRADLE_PROJECT_signingInMemoryKeyPassword }}
-        run: ./gradlew publishToMavenCentral --no-configuration-cache
+          EVENT: ${{ github.event_name }}
+          DRY_VERSION: ${{ inputs.version }}
+        run: |
+          extra=""
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            [[ "$DRY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dryrun\.[0-9]+$ ]] || { echo "::error::dry-run version must end in -dryrun.N"; exit 1; }
+            extra="-PVERSION_NAME=$DRY_VERSION"
+          fi
+          ./gradlew publishToMavenCentral --no-configuration-cache $extra
 
   github-release:
     needs: publish
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

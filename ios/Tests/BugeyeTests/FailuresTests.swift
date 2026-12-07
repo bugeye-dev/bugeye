@@ -47,6 +47,19 @@ final class FailuresTests: XCTestCase {
         XCTAssertFalse(Failures.isFailure(crash(.handledError, "T", at: 0, details: ["outcome": "suppressed"])))
     }
 
+    func testTheActivityBadgeCountsOnlyFailures() {
+        XCTAssertNil(crashBadge((0..<10).map { crash(.breadcrumb, "Tap", at: Double($0)) }))
+        let records = [
+            crash(.uncaught, "NSRangeException", at: 0),
+            crash(.hang, "Freeze", at: 1),
+            crash(.breadcrumb, "Tap", at: 2),
+            crash(.diagnostic, "MetricKit", at: 3),
+            crash(.handledError, "Decoding", at: 4, details: ["outcome": "suppressed"])
+        ]
+        XCTAssertEqual(crashBadge(records), "2 crashes")
+        XCTAssertEqual(crashBadge([crash(.handledError, "Decoding", at: 0)]), "1 crash")
+    }
+
     func testThePeekTakesTheLastThreeNewestFirstAcrossCallsAndCrashes() {
         let calls = [
             call(method: "POST", path: "/cart?x=1", code: 500, at: 10), call(path: "/ok", code: 200, at: 50),

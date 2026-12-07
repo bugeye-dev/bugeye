@@ -194,3 +194,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: "Discard changes?" is an alert that shows both Discard and Keep editing.
 - iOS: the bubble is fully opaque while you drag it, so the hide target's × no longer shows through it. The target stays dark and sits below the bubble.
 - iOS: in dark mode the in-flight shimmer is clearly visible on its tile. The band was the surface colour, which vanished on the dark tile; it is now a faint white.
+- iOS: the Activity tile on the hub counts crashes, freezes and handled errors only, and reads "2 crashes" as on Android. Breadcrumbs and suppressed errors used to read as crashes.

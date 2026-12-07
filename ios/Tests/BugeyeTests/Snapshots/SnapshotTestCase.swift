@@ -31,6 +31,8 @@ class SnapshotTestCase: XCTestCase {
     override func setUp() {
         super.setUp()
         Shimmer.fixedPhase = 0.45
+        RootView.pinnedApp = SessionManifest.App(
+            id: "com.example.fernway", name: "Fernway", version: "2.4.0", build: "512")
         // Times are formatted in the default zone, so pin it to UTC.
         zone = NSTimeZone.default
         NSTimeZone.default = TimeZone(identifier: "UTC")!
@@ -47,6 +49,7 @@ class SnapshotTestCase: XCTestCase {
     override func tearDown() {
         resetStores()
         NSTimeZone.default = zone
+        RootView.pinnedApp = nil
         super.tearDown()
     }
 

@@ -51,6 +51,9 @@ enum Motion {
     static let fadeIn = Animation.easeOut(duration: 0.15)
     static let fadeOut = Animation.easeIn(duration: 0.1)
 
+    /// One sweep of the in-flight shimmer.
+    static let shimmerSweep: TimeInterval = 1.2
+
     /// How long a Copy control keeps its check.
     static let copiedHold: TimeInterval = 1.2
 

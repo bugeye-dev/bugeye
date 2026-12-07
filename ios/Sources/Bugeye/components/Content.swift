@@ -61,25 +61,27 @@ struct ToolSquare: View {
     }
 }
 
-/// The status code as a 40 pt tile (48 on the call header): tinted red on failure, accent when mocked.
+/// The status code as a 40 pt tile (48 on the call header): tinted red on failure, accent when mocked, a shimmer in flight.
 struct StatusTile: View {
     enum Kind { case neutral, success, failure, mocked }
 
     let text: String
     var kind = Kind.neutral
     var size: CGFloat = 40
+    var inFlight = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The code rolls in and the colour settles when this row's call finishes; a row scrolled into view
     /// is built once and never animates.
     var body: some View {
-        Text(text).font(.bugeye(size > 40 ? .titleLarge : .bodyStrong)).monospacedDigit()
+        Text(inFlight ? "" : text).font(.bugeye(size > 40 ? .titleLarge : .bodyStrong)).monospacedDigit()
             .contentTransition(reduceMotion ? .opacity : .numericText())
             .foregroundColor(ink).minimumScaleFactor(0.6).lineLimit(1)
             .frame(width: size, height: size)
             .background(fill, in: RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
-            .animation(Motion.respecting(reduceMotion, Motion.spatial), value: text)
+            .modifier(Shimmer(active: inFlight))
+            .animation(Motion.respecting(reduceMotion, Motion.spatial), value: inFlight ? "" : text)
             .animation(Motion.effects, value: kind)
     }
 

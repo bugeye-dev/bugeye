@@ -270,7 +270,7 @@ struct ExchangeRow: View {
 
     var body: some View {
         HStack(spacing: Space.s12) {
-            StatusTile(text: call.statusText, kind: kind)
+            StatusTile(text: call.statusText, kind: kind, inFlight: call.state == .inFlight)
             VStack(alignment: .leading, spacing: Space.s2) {
                 Text(call.path).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(2)
                 Text(detail).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()

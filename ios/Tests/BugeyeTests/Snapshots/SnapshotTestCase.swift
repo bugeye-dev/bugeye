@@ -30,6 +30,7 @@ class SnapshotTestCase: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        Shimmer.fixedPhase = 0.45
         // Times are formatted in the default zone, so pin it to UTC.
         zone = NSTimeZone.default
         NSTimeZone.default = TimeZone(identifier: "UTC")!

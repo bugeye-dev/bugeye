@@ -77,7 +77,7 @@ struct ExchangeDetailView: View {
     private func summary(_ call: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: Space.s12) {
             HStack(spacing: Space.s12) {
-                StatusTile(text: call.statusText, kind: tileKind(call), size: 48)
+                StatusTile(text: call.statusText, kind: tileKind(call), size: 48, inFlight: call.state == .inFlight)
                 VStack(alignment: .leading, spacing: Space.s2) {
                     Text(statusTitle(call)).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)
                         .lineLimit(2)

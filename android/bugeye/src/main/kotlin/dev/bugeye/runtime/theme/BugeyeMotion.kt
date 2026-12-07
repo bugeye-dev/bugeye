@@ -6,6 +6,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 /** Durations, easings and springs from the design system. */
@@ -83,5 +84,9 @@ internal object BugeyeMotion {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 }
 
+/** Read once per call site: a settings read per row on every recomposition adds up in a long list. */
 @Composable
-internal fun rememberReducedMotion(): Boolean = BugeyeMotion.reduced(LocalContext.current)
+internal fun rememberReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { BugeyeMotion.reduced(context) }
+}

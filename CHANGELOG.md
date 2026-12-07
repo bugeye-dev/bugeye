@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Android: long lists open, filter and go back faster. A row sets up its fold-in, status roll, colour and crossfade animations only when it is new or changes.
 - Android: the panel opens with less work on the main thread. Its font, the app's name and version, and the tile counts load in the background once the app is idle.
 - Android: the bubble's peek card wears Bugeye's own look and follows its light and dark theme: the surface colour, Onest type and a status tile on each row (the code, or a glyph for a crash or freeze). The row under your finger takes the accent tint of a selected pill.
 - Android: Home's failure pills (failed calls, crashes, new freezes) use the error colour instead of the host accent, as on iOS. Other counts, such as mock rules on, keep the accent.

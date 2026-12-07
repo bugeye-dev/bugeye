@@ -2,9 +2,12 @@ package dev.bugeye.runtime.theme
 
 import android.view.View
 import android.widget.Button
+import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -204,20 +208,22 @@ internal fun ListRow(
             if (leading != null) leading()
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BugeyeText(title, BugeyeType.bodyStrong, maxLines = titleMaxLines)
-                if (subtitle !=
-                    null
-                ) {
-                    AnimatedContent(
-                        subtitle,
-                        transitionSpec = { fadeIn(BugeyeMotion.fadeIn()) togetherWith fadeOut(BugeyeMotion.fadeOut()) },
-                        label = "subtitle",
-                    ) { line ->
-                        BugeyeText(
-                            line,
-                            BugeyeType.supporting,
-                            color = colors.textSecondary,
-                            maxLines = subtitleMaxLines,
-                        )
+                if (subtitle != null) {
+                    val line: @Composable (String) -> Unit = {
+                        BugeyeText(it, BugeyeType.supporting, color = colors.textSecondary, maxLines = subtitleMaxLines)
+                    }
+                    val settled = rememberSettled(subtitle)
+                    if (settled.still(subtitle)) {
+                        line(subtitle)
+                    } else {
+                        val state = remember { MutableTransitionState(settled.first) }
+                        state.targetState = subtitle
+                        rememberTransition(state, label = "subtitle").AnimatedContent(
+                            transitionSpec = {
+                                fadeIn(BugeyeMotion.fadeIn()) togetherWith
+                                    fadeOut(BugeyeMotion.fadeOut())
+                            },
+                        ) { line(it) }
                     }
                 }
             }
@@ -243,9 +249,13 @@ internal fun StatusTile(
         StatusKind.Mocked -> colors.accentSubtle to colors.accentText
         StatusKind.Neutral -> colors.subtle to colors.textPrimary
     }
-    val fill by animateColorAsState(target, BugeyeMotion.effects(), label = "statusFill")
-    val ink by animateColorAsState(targetInk, BugeyeMotion.effects(), label = "statusInk")
     val reduced = rememberReducedMotion()
+    val style = (if (size > 40.dp) BugeyeType.titleLarge else BugeyeType.supportingStrong).tnum
+    // A finished call never changes, so only a tile that has changed pays for the colour and roll animations.
+    val settled = rememberSettled(text to kind)
+    val still = settled.still(text to kind)
+    val fill = if (still) target else settledColor(settled.first.second, target, colors)
+    val ink = if (still) targetInk else settledColor(settled.first.second, targetInk, colors, ink = true)
     Box(
         modifier = modifier.size(size).clip(
             RoundedCornerShape(
@@ -260,17 +270,32 @@ internal fun StatusTile(
         ).background(fill).shimmer(inFlight),
         contentAlignment = Alignment.Center,
     ) {
-        // The code rolls in when a call finishes; a row scrolling back into view does not replay it.
-        AnimatedContent(text, transitionSpec = { statusRoll(reduced) }, label = "statusText") { shown ->
-            BugeyeText(
-                shown,
-                (if (size > 40.dp) BugeyeType.titleLarge else BugeyeType.supportingStrong).tnum,
-                color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-            )
+        if (still) {
+            BugeyeText(text, style, color = ink, maxLines = 1, overflow = TextOverflow.Clip)
+        } else {
+            // The code rolls in when a call finishes; a row scrolling back into view does not replay it.
+            val state = remember { MutableTransitionState(settled.first.first) }
+            state.targetState = text
+            rememberTransition(state, label = "statusText").AnimatedContent(
+                transitionSpec = { statusRoll(reduced) },
+            ) { shown ->
+                BugeyeText(shown, style, color = ink, maxLines = 1, overflow = TextOverflow.Clip)
+            }
         }
     }
+}
+
+/** Animates from the colour [first] stood for to [target], once the tile has changed. */
+@Composable
+private fun settledColor(first: StatusKind, target: Color, colors: BugeyeColors, ink: Boolean = false): Color {
+    val from = when (first) {
+        StatusKind.Failed -> if (ink) colors.dangerText else colors.dangerSubtle
+        StatusKind.Mocked -> if (ink) colors.accentText else colors.accentSubtle
+        StatusKind.Neutral -> if (ink) colors.textPrimary else colors.subtle
+    }
+    val color = remember { Animatable(from) }
+    LaunchedEffect(target) { color.animateTo(target, BugeyeMotion.effects()) }
+    return color.value
 }
 
 internal enum class StatusKind { Neutral, Failed, Mocked }

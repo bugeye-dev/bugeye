@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Android: calling `Bugeye.configure()` from a background thread no longer risks a `ConcurrentModificationException`; the work now runs on the main thread.
+- Android: an event property that holds a map or list which contains itself, even indirectly, no longer overflows the stack; it is logged as "<nested too deep>".
 
 ## [0.1.0-alpha03] - 2026-12-07
 

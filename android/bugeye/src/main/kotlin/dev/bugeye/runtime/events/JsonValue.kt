@@ -186,7 +186,7 @@ internal object EventValues {
         collapsed: Boolean,
         build: ((Any?) -> JsonValue) -> JsonValue,
     ): JsonValue {
-        if (level > MAX_TEXT_DEPTH) return JsonValue.Str(raw.toString())
+        if (level > MAX_TEXT_DEPTH) return JsonValue.Str("<nested too deep>")
         val deep = collapsed || level > MAX_DEPTH
         val built = build { child -> convert(child, level + 1, deep) }
         return if (level > MAX_DEPTH && !collapsed) JsonValue.Str(jsonText(built.toJson())) else built

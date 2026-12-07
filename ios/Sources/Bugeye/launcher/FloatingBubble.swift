@@ -299,7 +299,7 @@ final class FloatingBubble {
         }
     }
 
-    /// Carries the fling into a soft spring onto the projected edge.
+    /// Carries the fling into a soft spring onto where it was heading, on the nearer edge.
     private func settle(_ window: UIWindow, _ bubble: BubbleView, velocity: CGPoint) {
         let target = BubbleGeometry.landing(
             from: window.center, velocity: velocity, in: sceneBounds, safeArea: safeArea)

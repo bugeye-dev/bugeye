@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: Bugeye text uses Onest, bundled as one variable font (SIL OFL 1.1). It scales with the system font size and never changes the host app's fonts. Below Android 8 it keeps the system font.
 - iOS: Bugeye text uses Onest (SIL OFL 1.1), bundled with the package and registered for the process at first use. It scales with Dynamic Type and falls back to the system font if registration fails. Monospace text is unchanged.
 - iOS: new calls and events fold in at the top of a live list, opening their space as they fade in, instead of cross-fading. Under Reduce Motion they only fade.
+- iOS: a fling carries the bubble up or down as well as sideways, like picture-in-picture video: it lands where the throw was heading 0.2 s ahead, kept clear of the Dynamic Island and the home indicator.
 
 ### Fixed
 

@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import UIKit
 
-/// Where the bubble rests: the side nearest to where a fling would land, the height kept inside the safe area.
+/// Where the bubble rests: where a fling would land, on the nearer side and inside the safe area.
 enum BubbleGeometry {
     static let diameter: CGFloat = 52
     static let margin: CGFloat = 8
@@ -11,7 +11,7 @@ enum BubbleGeometry {
     /// How far ahead, in seconds, the release velocity looks to find the landing point.
     static let projection: CGFloat = 0.2
 
-    static func projectedX(_ x: CGFloat, velocity: CGFloat) -> CGFloat { x + projection * velocity }
+    static func projected(_ position: CGFloat, velocity: CGFloat) -> CGFloat { position + projection * velocity }
 
     /// The resting centre for a release at `center` moving at `velocity` (points per second).
     /// `safeArea` keeps it off the Dynamic Island and the home indicator, which sit at the sides in landscape.
@@ -23,10 +23,9 @@ enum BubbleGeometry {
         let maxY = bounds.maxY - half - max(bottomInset, safeArea.bottom)
         let leftX = bounds.minX + half + margin + safeArea.left
         let rightX = bounds.maxX - half - margin - safeArea.right
-        let projected = projectedX(center.x, velocity: velocity.x)
-        return CGPoint(
-            x: projected < bounds.midX ? leftX : rightX,
-            y: min(max(center.y, minY), max(minY, maxY)))
+        let x = projected(center.x, velocity: velocity.x)
+        let y = projected(center.y, velocity: velocity.y)
+        return CGPoint(x: x < bounds.midX ? leftX : rightX, y: min(max(y, minY), max(minY, maxY)))
     }
 }
 

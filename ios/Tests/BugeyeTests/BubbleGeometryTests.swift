@@ -31,14 +31,39 @@ final class BubbleGeometryTests: XCTestCase {
     }
 
     func testTheProjectionLooksTwoTenthsOfASecondAhead() {
-        XCTAssertEqual(BubbleGeometry.projectedX(100, velocity: 500), 200)
+        XCTAssertEqual(BubbleGeometry.projected(100, velocity: 500), 200)
     }
 
     func testTheHeightIsKeptAndClampedInsideTheSafeArea() {
-        XCTAssertEqual(
-            BubbleGeometry.landing(from: CGPoint(x: 300, y: 500), velocity: CGPoint(x: 0, y: -2000), in: bounds).y, 500)
+        XCTAssertEqual(BubbleGeometry.landing(from: CGPoint(x: 300, y: 500), in: bounds).y, 500)
         XCTAssertEqual(BubbleGeometry.landing(from: CGPoint(x: 300, y: 5), in: bounds).y, 86)
         XCTAssertEqual(BubbleGeometry.landing(from: CGPoint(x: 300, y: 799), in: bounds).y, 730)
+    }
+
+    func testAVerticalFlingCarriesTheHeightTwoTenthsOfASecondAhead() {
+        let up = BubbleGeometry.landing(from: CGPoint(x: 300, y: 500), velocity: CGPoint(x: 0, y: -1000), in: bounds)
+        XCTAssertEqual(up.y, 300)
+        let down = BubbleGeometry.landing(from: CGPoint(x: 60, y: 300), velocity: CGPoint(x: 0, y: 1500), in: bounds)
+        XCTAssertEqual(down, CGPoint(x: 34, y: 600))
+    }
+
+    func testAVerticalFlingStopsShortOfTheIslandAndTheHomeIndicator() {
+        let insets = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        let up = BubbleGeometry.landing(
+            from: CGPoint(x: 300, y: 200), velocity: CGPoint(x: 0, y: -4000), in: bounds, safeArea: insets)
+        XCTAssertEqual(up.y, 26 + 60)
+        let down = BubbleGeometry.landing(
+            from: CGPoint(x: 300, y: 600), velocity: CGPoint(x: 0, y: 4000), in: bounds, safeArea: insets)
+        XCTAssertEqual(down.y, 800 - 26 - 44)
+        let tall = UIEdgeInsets(top: 80, left: 0, bottom: 60, right: 0)
+        XCTAssertEqual(
+            BubbleGeometry.landing(
+                from: CGPoint(x: 300, y: 200), velocity: CGPoint(x: 0, y: -4000), in: bounds, safeArea: tall
+            ).y, 26 + 80)
+        XCTAssertEqual(
+            BubbleGeometry.landing(
+                from: CGPoint(x: 300, y: 600), velocity: CGPoint(x: 0, y: 4000), in: bounds, safeArea: tall
+            ).y, 800 - 26 - 60)
     }
 
     func testVelocityComesFromTheLastTenthOfASecond() {

@@ -175,7 +175,8 @@ internal fun HubScreen(identity: AppIdentity? = null) {
     val usage = remember { ToolUsage(context) }
     // Ranked once as the panel opens: tiles never move while it is showing.
     var tileIds by rememberSaveable { mutableStateOf(usage.rankOnOpen().map { it.id }) }
-    val tiles = tileIds.mapNotNull(Tool::byId)
+    // Remembered, so Home can skip when the hub recomposes for a route change.
+    val tiles = remember(tileIds) { tileIds.mapNotNull(Tool::byId) }
 
     Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.colors.canvas) {
         // Insets are applied once here, and the Surface stays edge-to-edge so the bars match the canvas.

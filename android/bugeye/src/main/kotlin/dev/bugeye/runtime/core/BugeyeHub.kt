@@ -28,6 +28,7 @@ import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
 import dev.bugeye.runtime.perf.ExitRecorder
 import dev.bugeye.runtime.perf.FreezeWatchdog
+import dev.bugeye.runtime.perf.HostFrameRate
 import dev.bugeye.runtime.perf.PerfAttention
 import dev.bugeye.runtime.perf.PerfMonitor
 import dev.bugeye.runtime.startup.LaunchSample
@@ -49,6 +50,7 @@ internal class BugeyeHub(private val application: Application, private val state
     val launchStats = LaunchStats(application)
     val webTrail = WebTrail(application)
     val perf by lazy { PerfMonitor() }
+    val hostFrames = HostFrameRate()
     val perfAttention by lazy { PerfAttention.of(application) }
 
     val mockBook: MockBook get() = state.mockBook
@@ -70,7 +72,7 @@ internal class BugeyeHub(private val application: Application, private val state
         instance = this
         refreshAccent(entryPoints.hostActivity)
         entryPoints.start(config)
-        FreezeWatchdog.install(application, crashLog, EarlyLifecycle.snapshot())
+        FreezeWatchdog.install(application, crashLog, EarlyLifecycle.snapshot(), hostFrames)
         ExitRecorder.start(application, crashLog)
         ExportLifecycle.onStart(application)
         PanelWarmup.schedule(application)

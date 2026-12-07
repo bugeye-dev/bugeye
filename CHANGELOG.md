@@ -35,7 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: `WebViewTracker.track(_:navigationDelegate:)` records page starts, redirects, commits, loads and blocked navigations, and forwards every call to the app's own delegate.
 - Android: main-thread freezes of 250 ms or more are recorded in the crash log with the main thread's stack, as on iOS.
 - Android 11+: the previous process's ANR, native crash, low-memory kill, excessive resource use or initialization failure is recorded once as an abnormal exit on the next launch. User stops and Java crashes are not.
-- Android: a Performance screen with live CPU, memory and frame rate (sampled only while it is open), recent freezes and exits, and a hub badge that counts new freezes and abnormal exits since you last looked.
+- Android: a Performance screen with live CPU and memory (sampled only while it is open), the app's frame rate from just before Bugeye opened, recent freezes and exits, and a hub badge that counts new freezes and abnormal exits since you last looked.
 - Android: Bugeye wears the host app's `colorPrimary` when `accent` is not set, falling back to teal for greys and colours that look like a status, and lifting dark colours until they are readable.
 - iOS: Bugeye wears your app's accent (`AccentColor` in the asset catalog, else the window tint) when `accent` is not set, with the same grey, status-colour and legibility rules as Android.
 
@@ -83,6 +83,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: the Performance screen's frame rate is your app's, measured just before Bugeye opened, instead of Bugeye's own screen.
 - Android: Bugeye no longer records its own freezes as the app's. Nothing is recorded while the panel or any Bugeye screen is in front, until it has fully closed, and a freeze with only Bugeye's code on the main thread is dropped.
 - Android: in dark mode the in-flight shimmer is clearly visible, with its band peaking at 12 % white over the tile. It used to sweep a band darker than the tile.
 - Android: on OkHttp 5.4 or later, a redirect chain that ends in a network error keeps its hops, and the failed call shows the last request sent instead of the original.

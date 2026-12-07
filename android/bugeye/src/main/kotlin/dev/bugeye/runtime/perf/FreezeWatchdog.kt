@@ -113,7 +113,12 @@ internal class FreezeWatchdog(
          * Idle in the background, and until the first activity resumes, since launch work is not a freeze.
          * [early] is what the activities did before this ran, so a late install starts with the right count.
          */
-        fun install(application: Application, crashLog: CrashLog, early: EarlyState): FreezeWatchdog {
+        fun install(
+            application: Application,
+            crashLog: CrashLog,
+            early: EarlyState,
+            hostFrames: HostFrameRate,
+        ): FreezeWatchdog {
             val main = Handler(Looper.getMainLooper())
             val watchdog = FreezeWatchdog(
                 mainThread = Looper.getMainLooper().thread,
@@ -121,35 +126,40 @@ internal class FreezeWatchdog(
                 onFreeze = { if (!FreezeRecords.isBugeyesOwn(it.stack)) crashLog.record(FreezeRecords.of(it)) },
             )
             val tracker = ForegroundTracker(early.started, early.resumed)
-            watchdog.setActive(tracker.active)
-            application.registerActivityLifecycleCallbacks(Foreground(watchdog, tracker, main))
+            // The frame rate follows the same rule: only the app's own time in front counts.
+            val setActive = { active: Boolean ->
+                watchdog.setActive(active)
+                hostFrames.setActive(active)
+            }
+            setActive(tracker.active)
+            application.registerActivityLifecycleCallbacks(Foreground(setActive, tracker, main))
             watchdog.start()
             return watchdog
         }
     }
 
     private class Foreground(
-        private val watchdog: FreezeWatchdog,
+        private val setActive: (Boolean) -> Unit,
         private val tracker: ForegroundTracker,
         private val main: Handler,
     ) : Application.ActivityLifecycleCallbacks {
 
-        override fun onActivityStarted(activity: Activity) = watchdog.setActive(tracker.onStarted())
+        override fun onActivityStarted(activity: Activity) = setActive(tracker.onStarted())
 
         override fun onActivityStopped(activity: Activity) {
             // Sent behind another screen it stops counting; closing, it counts until it is torn down.
             if (activity is BugeyeHostActivity && !activity.isFinishing) tracker.onBugeyeGone(activity)
-            watchdog.setActive(tracker.onStopped())
+            setActive(tracker.onStopped())
         }
 
         override fun onActivityResumed(activity: Activity) {
             if (activity is BugeyeHostActivity) tracker.onBugeyeShown(activity)
-            watchdog.setActive(tracker.onResumed())
+            setActive(tracker.onResumed())
         }
 
         override fun onActivityDestroyed(activity: Activity) {
             // Its views are torn down after this callback, in the same message, so wait for the next one.
-            if (activity is BugeyeHostActivity) main.post { watchdog.setActive(tracker.onBugeyeGone(activity)) }
+            if (activity is BugeyeHostActivity) main.post { setActive(tracker.onBugeyeGone(activity)) }
         }
 
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit

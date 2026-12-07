@@ -43,16 +43,17 @@ class PerfMetersTest {
     }
 
     @Test
-    fun fpsCountsFramesOverTheWindowAndResets() {
-        var clock = 0L
-        val meter = FrameMeter { clock }
+    fun fpsCountsFramesOverEachFullSecond() {
+        val meter = FrameMeter()
+        val readings = (0..60).map { meter.onFrame(5_000L + it * 1_000_000_000L / 60) }
+        assertEquals(listOf(60), readings.filterNotNull())
+
+        // A main thread stuck for three seconds shows as one frame over them.
+        assertEquals(0, meter.onFrame(1_000_005_000L + 3_000_000_000L))
+
         meter.reset()
-        repeat(60) { meter.onFrame() }
-        clock = 1_000_000_000L
-        assertEquals(60, meter.fps())
-        repeat(5) { meter.onFrame() }
-        clock += 100_000_000L
-        assertNull(meter.fps())
+        assertNull(meter.onFrame(0L))
+        assertNull(meter.onFrame(16_666_667L))
     }
 
     @Test

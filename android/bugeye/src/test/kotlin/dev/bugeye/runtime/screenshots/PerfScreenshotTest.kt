@@ -14,13 +14,13 @@ internal class PerfScreenshotTest : ScreenshotTest() {
         val monitor = PerfMonitor(read = { PerfReading(0f, 0f, 0f, 0f) })
         (0 until 60).forEach { i ->
             val wave = (i % 12) / 12f
-            monitor.publish(PerfReading(18f + wave * 30f, 212f + wave * 14f, 96f + wave * 10f, 256f), fps = 58)
+            monitor.publish(PerfReading(18f + wave * 30f, 212f + wave * 14f, 96f + wave * 10f, 256f))
         }
         return monitor
     }
 
     private fun screen(records: List<dev.bugeye.runtime.crashes.CrashRecord>) =
-        show("Performance") { PerfContent(monitor(), records, onSelect = {}) }
+        show("Performance") { PerfContent(monitor(), hostFps = 58, records, onSelect = {}) }
 
     @Test
     fun withFreezes() {

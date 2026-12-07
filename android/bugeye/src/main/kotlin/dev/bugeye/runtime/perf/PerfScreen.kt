@@ -93,12 +93,12 @@ internal fun PerfScreen(onSelect: (String) -> Unit) {
     }
 
     val records by hub.crashLog.records.collectAsState()
-    PerfContent(monitor, records, onSelect)
+    PerfContent(monitor, hub.hostFrames.last, records, onSelect)
 }
 
 /** Stateless apart from the monitor it reads, so a test can feed it readings and records. */
 @Composable
-internal fun PerfContent(monitor: PerfMonitor, records: List<CrashRecord>, onSelect: (String) -> Unit) {
+internal fun PerfContent(monitor: PerfMonitor, hostFps: Int?, records: List<CrashRecord>, onSelect: (String) -> Unit) {
     val allFreezes = remember(records) { records.filter { it.kind == CrashKind.HANG } }
     val freezes = remember(allFreezes) { allFreezes.filterNot { FreezeRecords.isShort(it) } }
     val shortFreezes = remember(allFreezes) { allFreezes.filter { FreezeRecords.isShort(it) } }
@@ -120,7 +120,7 @@ internal fun PerfContent(monitor: PerfMonitor, records: List<CrashRecord>, onSel
             BugeyeType.supporting,
             color = BugeyeTheme.colors.textSecondary,
         )
-        Gauges(monitor)
+        Gauges(monitor, hostFps)
         Charts(monitor)
         RecordSection(
             title = "Freezes (${freezes.size})",
@@ -165,28 +165,29 @@ private fun SampleWhileResumed(monitor: PerfMonitor) {
 }
 
 @Composable
-private fun Gauges(monitor: PerfMonitor) {
+private fun Gauges(monitor: PerfMonitor, hostFps: Int?) {
     Row(
         modifier = Modifier.height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Gauge(
             "CPU",
-            value = { monitor.now?.cpuPercent?.let { "%.0f%%".format(it) } ?: "-" },
+            value = { monitor.now?.cpuPercent?.let { "%.0f%%".format(it) } ?: "—" },
             caption = { "of one core" },
             warn = { (monitor.now?.cpuPercent ?: 0f) > CPU_WARN },
         )
         Gauge(
             "Memory",
-            value = { monitor.now?.let { "%.0f MB".format(it.memoryMb) } ?: "-" },
+            value = { monitor.now?.let { "%.0f MB".format(it.memoryMb) } ?: "—" },
             caption = { monitor.now?.let { "heap %.0f of %.0f MB".format(it.heapUsedMb, it.heapMaxMb) } ?: "" },
             warn = { monitor.now?.let { it.heapUsedMb > it.heapMaxMb * HEAP_WARN } ?: false },
         )
         Gauge(
             "Frame rate",
-            value = { monitor.now?.fps?.let { "$it fps" } ?: "-" },
-            caption = { "smooth is 60 or more" },
-            warn = { (monitor.now?.fps ?: Int.MAX_VALUE) < FPS_WARN },
+            // Bugeye's own screens are not the app's, so this is the app's rate as Bugeye opened.
+            value = { hostFps?.let { "$it fps" } ?: "—" },
+            caption = { "Your app, before Bugeye" },
+            warn = { (hostFps ?: Int.MAX_VALUE) < FPS_WARN },
         )
     }
 }
@@ -205,7 +206,7 @@ private fun RowScope.Gauge(title: String, value: () -> String, caption: () -> St
         )
         VGap.H2()
         BugeyeText(title, BugeyeType.supportingStrong, maxLines = 1)
-        BugeyeText(caption(), BugeyeType.supporting, color = colors.textSecondary, maxLines = 2)
+        BugeyeText(caption(), BugeyeType.supporting, color = colors.textSecondary, maxLines = 3)
     }
 }
 

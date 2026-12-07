@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -139,7 +140,7 @@ internal fun TrafficListScreen(onBack: () -> Unit, onSelect: (Long) -> Unit) {
 }
 
 @Composable
-private fun TrafficContent(
+internal fun TrafficContent(
     exchanges: List<HttpExchange>,
     store: TrafficLog,
     onBack: () -> Unit,
@@ -290,8 +291,11 @@ private fun TrafficContent(
                     item(key = "g$minute") {
                         ListCard {
                             calls.forEachIndexed { i, call ->
-                                ArrivalRow(call.id, arrivals) {
-                                    ExchangeRow(call, divider = i < calls.lastIndex) { onSelect(call.id) }
+                                // Keyed, so a call arriving above does not hand every row below a new call.
+                                key(call.id) {
+                                    ArrivalRow(call.id, arrivals) {
+                                        ExchangeRow(call, divider = i < calls.lastIndex) { onSelect(call.id) }
+                                    }
                                 }
                             }
                         }

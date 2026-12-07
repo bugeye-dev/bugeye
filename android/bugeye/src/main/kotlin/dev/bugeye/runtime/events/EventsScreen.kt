@@ -146,8 +146,10 @@ internal fun EventsList(onSelect: (Long) -> Unit, onOpenGlobalProperties: () -> 
                     val shown = filtered.take(visibleCount)
                     ListCard {
                         shown.forEachIndexed { index, event ->
-                            ArrivalRow(event.id, arrivals) {
-                                EventRow(event, divider = index < shown.lastIndex) { onSelect(event.id) }
+                            key(event.id) {
+                                ArrivalRow(event.id, arrivals) {
+                                    EventRow(event, divider = index < shown.lastIndex) { onSelect(event.id) }
+                                }
                             }
                         }
                     }

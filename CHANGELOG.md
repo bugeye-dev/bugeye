@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A Setup section in the README that links the guides, and an `llms.txt` that lists the docs for AI tools.
 ### Fixed
 
+- Android: long header names break only after a hyphen, never inside a word, and a name that still does not fit the key column sits above its value at full width, as on iOS.
 - iOS: at the largest text sizes the call stats stack instead of cutting off the time, and outlined buttons such as Copy no longer draw stray edges.
 
 ## [0.1.0-alpha01] - 2026-12-07

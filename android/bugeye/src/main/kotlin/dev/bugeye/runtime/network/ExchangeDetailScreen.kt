@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.mocking.MockAction
@@ -56,6 +59,7 @@ import dev.bugeye.runtime.theme.Callout
 import dev.bugeye.runtime.theme.Card
 import dev.bugeye.runtime.theme.Copier
 import dev.bugeye.runtime.theme.CopyButton
+import dev.bugeye.runtime.theme.Divider
 import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.FooterBar
 import dev.bugeye.runtime.theme.InfoCard
@@ -398,18 +402,68 @@ private fun HeadersSection(
                             Modifier
                         },
                     ) {
-                        InfoRow(
+                        HeaderRow(
                             name,
                             if (hidden) Redactor.MASK + "  Tap to reveal" else value,
-                            mono = true,
-                            divider =
-                                index < headers.lastIndex,
+                            divider = index < headers.lastIndex,
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** A name breaks only after a hyphen; one that still doesn't fit the key column goes above its value. */
+@Composable
+private fun HeaderRow(name: String, value: String, divider: Boolean) {
+    val colors = BugeyeTheme.colors
+    val measurer = rememberTextMeasurer()
+    val style = BugeyeType.supporting
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val keyWidth = with(LocalDensity.current) { 104.dp.roundToPx() }
+        val fullWidth = constraints.maxWidth
+        val (keyed, full) = remember(name, style, keyWidth, fullWidth) {
+            val width = { text: String -> measurer.measure(text, style, softWrap = false).size.width }
+            breakAfterHyphens(name, keyWidth, width) to breakAfterHyphens(name, fullWidth, width)
+        }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (keyed != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    BugeyeText(keyed, style, color = colors.textSecondary, modifier = Modifier.width(104.dp))
+                    HeaderValue(value, Modifier.weight(1f))
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    BugeyeText(full ?: name, style, color = colors.textSecondary)
+                    HeaderValue(value, Modifier.fillMaxWidth())
+                }
+            }
+            if (divider) Divider()
+        }
+    }
+}
+
+@Composable
+private fun HeaderValue(value: String, modifier: Modifier) =
+    BugeyeText(value, BugeyeType.mono, modifier = modifier, overflow = TextOverflow.Visible)
+
+/** [name] with a line break after hyphens wherever the next part would pass [maxWidth], or null if a part can't fit. */
+internal fun breakAfterHyphens(name: String, maxWidth: Int, width: (String) -> Int): String? {
+    val parts = Regex("[^-]*-+|[^-]+$").findAll(name).map { it.value }.toList()
+    if (parts.any { width(it) > maxWidth }) return null
+    val lines = mutableListOf<String>()
+    for (part in parts) {
+        val last = lines.lastOrNull()
+        if (last != null && width(last + part) <= maxWidth) lines[lines.lastIndex] = last + part else lines += part
+    }
+    return lines.joinToString("\n")
 }
 
 @Composable

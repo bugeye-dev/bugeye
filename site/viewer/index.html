@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Session viewer · Bugeye</title>
+<meta name="description" content="Open a Bugeye session or a HAR file in your browser. Nothing is uploaded.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFF8F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14110F" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="viewer.css">
+<script src="viewer.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>Bugeye</a>
+  <span class="crumb" id="crumb">Session viewer</span>
+  <span class="grow"></span>
+  <button class="ghost small" type="button" id="open-another" hidden>Open a file</button>
+  <a class="back" href="../">Back to Bugeye</a>
+</header>
+
+<div class="banner" id="banner" role="alert" hidden><span id="banner-text"></span><button type="button" id="banner-close" aria-label="Dismiss">×</button></div>
+
+<main id="landing" class="landing">
+  <div class="drop" id="drop">
+    <h1>Open a Bugeye session</h1>
+    <p class="sub">Drop a <code>.bugeye</code> or <code>.har</code> file here to see its calls, events, crashes and more, the way Bugeye shows them.</p>
+    <div class="cta">
+      <button class="btn" type="button" id="choose">Choose a file</button>
+      <button class="btn ghost" type="button" id="sample">Try a sample session</button>
+    </div>
+    <input type="file" id="file" accept=".bugeye,.har,.zip,application/zip,application/json" hidden>
+    <div class="error" id="error" role="alert" hidden><b id="error-title"></b><span id="error-text"></span></div>
+  </div>
+  <p class="private old">This viewer needs a recent Chrome, Edge, Firefox or Safari.</p>
+  <p class="private"><span class="lock" aria-hidden="true"></span>Everything stays in your browser. The file is never uploaded, and this page makes no requests to anyone.</p>
+</main>
+
+<div id="session" class="session" hidden>
+  <section class="head" id="head" aria-label="Session"></section>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Session sections"></nav>
+  <div class="views" id="views"></div>
+</div>
+
+<div class="dropping" id="dropping" hidden><div>Drop to open</div></div>
+<noscript><p class="private">The viewer needs JavaScript. It still never uploads anything.</p></noscript>
+</body>
+</html>

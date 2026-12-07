@@ -41,7 +41,10 @@ final class DemoTourTests: ExampleUITestCase {
         find.typeText("\n")
         hold(1.4)
         find.typeText("\n")
-        hold(1.8)
+        hold(0.4)
+        // The third match sits a third of the way down; tapping it puts the keyboard away.
+        touch(at: CGVector(dx: 0.3, dy: 0.303))
+        hold(1.6)
         cut()
     }
 
@@ -84,8 +87,74 @@ final class DemoTourTests: ExampleUITestCase {
         cut()
     }
 
+    /// Quick looks at the other tools; the edit keeps about a second and a half of each.
+    func test4Montage() {
+        launchShop()
+        Thread.sleep(forTimeInterval: 1.5)
+        openTools()
+        action("montage")
+        hold(0.6)
+        touch(card("logs"))
+        hold(0.9)
+        let event = app.buttons.matching(
+            NSPredicate(format: "identifier == 'bugeye.analytics.event' AND label CONTAINS 'add_to_cart'")
+        ).firstMatch
+        touchRow(event)
+        hold(2.0)
+        back()
+        back()
+        hold(0.5)
+        touch(card("preferences"))
+        hold(2.0)
+        back()
+        drag(from: 0.78, to: 0.4)
+        hold(0.5)
+        touch(card("flags"))
+        hold(0.9)
+        touch(app.switches["Express checkout"])
+        hold(1.6)
+        back()
+        hold(0.5)
+        touch(card("links"))
+        hold(2.0)
+        back()
+        drag(from: 0.4, to: 0.78)
+        hold(0.5)
+        touch(card("network"))
+        let products = call("/v1/products")
+        XCTAssertTrue(products.waitForExistence(timeout: 5))
+        touchRow(products)
+        hold(0.8)
+        touch(app.buttons["Mock this call"])
+        hold(1.0)
+        drag(from: 0.78, to: 0.36)
+        hold(0.6)
+        touch(app.buttons["Fail"])
+        hold(0.8)
+        touch(
+            app.buttons.matching(
+                NSPredicate(
+                    format: "label == 'Error' OR label CONTAINS 'Connection lost' OR value == 'Connection lost'")
+            ).firstMatch)
+        hold(0.6)
+        touch(app.buttons["Timeout"])
+        hold(1.6)
+        app.buttons["bugeye.mock.cancel"].tap()
+        app.buttons["Discard"].tap()
+        back()
+        back()
+        drag(from: 0.78, to: 0.4)
+        hold(0.5)
+        // Last, as the HUD it turns on stays over everything after it.
+        touch(card("performance"))
+        hold(1.4)
+        touch(app.descendants(matching: .any)["bugeye.performance.hud"].firstMatch)
+        hold(2.4)
+        cut()
+    }
+
     /// record.sh crashes the shop once before this runs; on its own the Crashes list is empty.
-    func test4Crash() {
+    func test5Crash() {
         launchShop()
         Thread.sleep(forTimeInterval: 1.5)
         openTools()
@@ -103,7 +172,7 @@ final class DemoTourTests: ExampleUITestCase {
         cut()
     }
 
-    func test5Share() {
+    func test6Share() {
         launchShop()
         Thread.sleep(forTimeInterval: 1.5)
         openTools()
@@ -119,7 +188,7 @@ final class DemoTourTests: ExampleUITestCase {
     }
 
     /// The tools in another host app's accent; record.sh photographs it in light and dark.
-    func test6Theme() {
+    func test7Theme() {
         let accent = ProcessInfo.processInfo.environment["DEMO_ACCENT"] ?? "8B5CF6"
         launchShop(["-demoAccent", accent])
         Thread.sleep(forTimeInterval: 1.5)
@@ -160,6 +229,12 @@ final class DemoTourTests: ExampleUITestCase {
         let frame = element.frame
         log("tap \(frame.midX) \(frame.midY)")
         element.tap()
+    }
+
+    private func touch(at point: CGVector) {
+        let window = app.windows.firstMatch.frame
+        log("tap \(window.width * point.dx) \(window.height * point.dy)")
+        app.coordinate(withNormalizedOffset: point).tap()
     }
 
     private func touchRow(_ row: XCUIElement) {

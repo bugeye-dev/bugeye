@@ -1,12 +1,12 @@
 #!/bin/sh
 # Films the demo tour on a simulator, one clip per beat, with the tap log the edit needs.
-# Usage: record.sh OUT_DIR [BEAT...]   Beats: open network mock crash share theme (default: all).
+# Usage: record.sh OUT_DIR [BEAT...]   Beats: open network mock montage crash share theme (default: all).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 out=${1:?usage: record.sh OUT_DIR [BEAT...]}
 shift
-beats=${*:-open network mock crash share theme}
+beats=${*:-open network mock montage crash share theme}
 device=${DEVICE:-iPhone 17 Pro}
 derived=${DERIVED_DATA:-$out/derived}
 cues="$out/cues"
@@ -49,7 +49,7 @@ film_theme() {
         rm -f "$cues"/theme.*
         xcrun simctl uninstall "$udid" dev.bugeye.example 2>/dev/null || true
         TEST_RUNNER_DEMO_CUE_DIR="$cues" TEST_RUNNER_DEMO_ACCENT="$accent" xcodebuild test-without-building "$@" \
-            -only-testing:BugeyeExampleUITests/DemoTourTests/test6Theme > "$out/theme-$accent.test.log" 2>&1 &
+            -only-testing:BugeyeExampleUITests/DemoTourTests/test7Theme > "$out/theme-$accent.test.log" 2>&1 &
         tester=$!
         wait_for "$cues/theme.ready" "" 240 || { echo "theme never got ready" >&2; exit 1; }
         sleep 0.6
@@ -64,7 +64,7 @@ for beat in $beats; do
     if [ "$beat" = theme ]; then film_theme "$@"; continue; fi
     case $beat in
         open) test=test1Open ;; network) test=test2Network ;; mock) test=test3Mock ;;
-        crash) test=test4Crash ;; share) test=test5Share ;;
+        montage) test=test4Montage ;; crash) test=test5Crash ;; share) test=test6Share ;;
         *) echo "Unknown beat $beat" >&2; exit 1 ;;
     esac
     echo "Filming $beat"

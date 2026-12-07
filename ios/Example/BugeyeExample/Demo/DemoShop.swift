@@ -38,6 +38,26 @@ enum Demo {
             $0.badgeText = "Debug"
             $0.accent = hex.map(color) ?? accent
         }
+        // Fernway's own settings, flags and links, for the tools that list them.
+        let defaults = UserDefaults.standard
+        defaults.set("USD", forKey: "currency")
+        defaults.set(true, forKey: "onboarding_done")
+        defaults.set("c-3317", forKey: "cart_id")
+        defaults.set("WINTER24", forKey: "last_coupon")
+        defaults.set(defaults.integer(forKey: "launch_count") + 1, forKey: "launch_count")
+        Bugeye.setGlobalProperties(["app_version": "2.4.0", "platform": "ios"])
+        Bugeye.registerFlags([
+            Flag(key: "express_checkout", title: "Express checkout", summary: "One tap to pay with the saved card."),
+            Flag(
+                key: "new_search", title: "New search", summary: "Typo-tolerant product search.", defaultEnabled: true),
+            Flag(key: "winter_sale", title: "Winter sale banner", defaultEnabled: true)
+        ])
+        Bugeye.setLinks([
+            DevLink(title: "Camp stove", url: "fernway://product/p-412"),
+            DevLink(title: "Cart", url: "fernway://cart"),
+            DevLink(title: "Order o-9921", url: "fernway://orders/o-9921"),
+            DevLink(title: "Winter sale", url: "https://fernway.example/sale/winter")
+        ])
         if ProcessInfo.processInfo.arguments.contains("-demoCrash") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { CheckoutFlow.applyCoupon("WINTER24") }
         }
@@ -79,7 +99,13 @@ final class DemoShopModel: ObservableObject {
         started = true
         Bugeye.logEvent("app_open", properties: ["cold": true], category: "lifecycle")
         Bugeye.logEvent("screen_view", properties: ["screen": "home"], category: "navigation")
-        Bugeye.logEvent("add_to_cart", properties: ["product": "p-204", "price": 129.0], category: "commerce")
+        Bugeye.logEvent(
+            "add_to_cart", properties: ["product": "p-204", "price": 129.0, "currency": "USD", "qty": 1],
+            category: "commerce",
+            deliveries: [
+                EventDelivery(destination: "Analytics"),
+                EventDelivery(destination: "Warehouse", status: .sentWithChanges, droppedKeys: ["currency"])
+            ])
         get("/v1/session")
         get("/v1/products?page=1&limit=20") { [weak self] data, _ in
             if let page = try? JSONDecoder().decode(ProductPage.self, from: data) { self?.products = page.items }

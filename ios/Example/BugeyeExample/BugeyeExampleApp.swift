@@ -9,11 +9,11 @@ struct BugeyeExampleApp: App {
     init() {
         if Demo.isOn {
             Demo.install()
-        } else {
-            Bugeye.install {
-                $0.badgeText = "Example"
-                $0.probeHosts = ["httpbin.org"]
-            }
+            return
+        }
+        Bugeye.install {
+            $0.badgeText = "Example"
+            $0.probeHosts = ["httpbin.org"]
         }
         // Something for the Preferences tool to show.
         let defaults = UserDefaults.standard

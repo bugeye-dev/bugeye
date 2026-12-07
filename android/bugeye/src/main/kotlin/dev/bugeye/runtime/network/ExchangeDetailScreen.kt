@@ -207,11 +207,7 @@ private const val TAB_RESPONSE = 2
 @Composable
 private fun CallHeader(exchange: HttpExchange) {
     val colors = BugeyeTheme.colors
-    val kind = when {
-        exchange.isFailure -> StatusKind.Failed
-        exchange.isMocked -> StatusKind.Mocked
-        else -> StatusKind.Neutral
-    }
+    val kind = exchange.tileKind()
     Card(padding = 14.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             StatusTile(
@@ -385,11 +381,20 @@ private fun shareText(context: Context, text: String) {
     context.startActivity(Intent.createChooser(intent, "Send cURL"))
 }
 
-/** The status code, or a marker while there is none yet (empty in flight: the tile shimmers). */
-internal fun HttpExchange.statusLabel(): String = responseCode?.toString() ?: when (state) {
-    HttpExchange.State.IN_FLIGHT -> ""
-    HttpExchange.State.FAILED -> "ERR"
-    HttpExchange.State.COMPLETED -> "—"
+/** The status code, or a marker. Blank in flight, even once headers bring a code, so the code rolls in when it lands. */
+internal fun HttpExchange.statusLabel(): String = when {
+    state == HttpExchange.State.IN_FLIGHT -> ""
+    responseCode != null -> responseCode.toString()
+    state == HttpExchange.State.FAILED -> "ERR"
+    else -> "—"
+}
+
+/** The status tile's fill: neutral while in flight, then the call's colour. */
+internal fun HttpExchange.tileKind(): StatusKind = when {
+    state == HttpExchange.State.IN_FLIGHT -> StatusKind.Neutral
+    isFailure -> StatusKind.Failed
+    isMocked -> StatusKind.Mocked
+    else -> StatusKind.Neutral
 }
 
 internal enum class StatusTone { SUCCESS, NEUTRAL, WARNING, ERROR }

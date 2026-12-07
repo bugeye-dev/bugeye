@@ -341,7 +341,7 @@ private fun HttpExchange.responseSizeBytes(): Long? = when (val b = responseBody
 }
 
 private fun HttpExchange.statusTitle(): String = when {
-    !responseMessage.isNullOrBlank() -> responseMessage.orEmpty()
+    reasonPhrase() != null -> reasonPhrase().orEmpty()
     error != null -> "Request failed"
     state == HttpExchange.State.IN_FLIGHT -> "In flight"
     else -> state.label()
@@ -355,7 +355,7 @@ private fun Overview(exchange: HttpExchange, modifier: Modifier = Modifier) {
         InfoRow("State", exchange.state.label())
         InfoRow(
             "Status",
-            listOfNotNull(exchange.responseCode?.toString(), exchange.responseMessage).joinToString(" ").ifBlank {
+            listOfNotNull(exchange.responseCode?.toString(), exchange.reasonPhrase()).joinToString(" ").ifBlank {
                 "—"
             },
         )

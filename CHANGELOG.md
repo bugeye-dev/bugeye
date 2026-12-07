@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: the call detail titles a response by its standard reason phrase when the server sent none, such as "OK" or "Too Many Requests" on HTTP/2, instead of "Completed". Unknown codes read as their class, such as "Server error".
 - Android: long header names break only after a hyphen, never inside a word, and a name that still does not fit the key column sits above its value at full width, as on iOS.
 - iOS: at the largest text sizes the call stats stack instead of cutting off the time, and outlined buttons such as Copy no longer draw stray edges.
 ### Fixed

@@ -103,6 +103,36 @@ Bugeye.leaveBreadcrumb("opened cart")
 let observation = Bugeye.addFlagsListener { enabled in refresh(enabled) }  // main thread; stops when released
 ```
 
+**Home Screen quick action.** Bugeye adds "Open Bugeye" to your app's quick actions, after your own; `addQuickAction = false` turns it off. iOS hands the tap to your app, so pass it on from your scene delegate:
+
+```swift
+func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+    if let item = options.shortcutItem { Bugeye.handleQuickAction(item) }  // cold launch
+}
+
+func windowScene(_ windowScene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
+                 completionHandler: @escaping (Bool) -> Void) {
+    completionHandler(Bugeye.handleQuickAction(item))                      // already running
+}
+```
+
+A SwiftUI app gets that scene delegate from an app delegate:
+
+```swift
+@UIApplicationDelegateAdaptor private var appDelegate: AppDelegate  // in your App
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        configuration.delegateClass = SceneDelegate.self  // UIResponder, UIWindowSceneDelegate, the two methods above
+        return configuration
+    }
+}
+```
+
+Apps without scenes call it from `application(_:performActionFor:completionHandler:)`, and at launch with `launchOptions?[.shortcutItem]`.
+
 A runnable app that uses every feature is in [`ios/Example`](ios/Example).
 
 `Bugeye.install` does nothing in App Store builds unless the config sets `allowsAppStoreBuilds`.

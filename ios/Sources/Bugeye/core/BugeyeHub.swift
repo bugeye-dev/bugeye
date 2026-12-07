@@ -130,7 +130,7 @@ enum BugeyeHub {
             OverlayPresenter.shared.onFirstActiveScene { _ in HangWatcher.shared.start() }
         }
         PerfOverlay.shared.restoreOnFirstActiveScene()
-        QuickActionTrigger.register()
+        if config.addQuickAction { QuickActionTrigger.register() } else { QuickActionTrigger.unregister() }
         if ProcessInfo.processInfo.arguments.contains(config.autoOpenArgument) {
             OverlayPresenter.shared.openOnFirstActiveScene()
         }

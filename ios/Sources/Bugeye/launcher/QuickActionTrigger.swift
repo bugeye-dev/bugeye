@@ -9,28 +9,28 @@ enum QuickActionTrigger {
         let config = BugeyeHub.config
         let item = UIApplicationShortcutItem(
             type: config.quickActionType,
-            localizedTitle: "Bugeye",
+            localizedTitle: "Open Bugeye",
             localizedSubtitle: config.badgeText,
             icon: UIApplicationShortcutIcon(systemImageName: "ladybug"),
             userInfo: nil
         )
-        DispatchQueue.main.async {
-            let current = UIApplication.shared.shortcutItems ?? []
-            let merged = merged(current, adding: item)
-            let signature: ([UIApplicationShortcutItem]) -> [String] = {
-                $0.map { "\($0.type)|\($0.localizedSubtitle ?? "")" }
-            }
-            if signature(merged) != signature(current) { UIApplication.shared.shortcutItems = merged }
-        }
+        update { merged($0, adding: item) }
     }
 
-    /// Dynamic shortcuts persist across launches, so a build that no longer starts Bugeye must clear it.
+    /// Dynamic shortcuts persist across launches, so turning it off, or a build that refuses to start, must clear it.
     static func unregister() {
         let types: Set<String> = [BugeyeHub.config.quickActionType, "dev.bugeye.open"]
+        update { removed($0, types: types) }
+    }
+
+    private static func update(_ change: @escaping ([UIApplicationShortcutItem]) -> [UIApplicationShortcutItem]) {
         DispatchQueue.main.async {
             let current = UIApplication.shared.shortcutItems ?? []
-            let kept = current.filter { !types.contains($0.type) }
-            if kept.count != current.count { UIApplication.shared.shortcutItems = kept }
+            let next = change(current)
+            let signature: ([UIApplicationShortcutItem]) -> [String] = {
+                $0.map { "\($0.type)|\($0.localizedTitle)|\($0.localizedSubtitle ?? "")" }
+            }
+            if signature(next) != signature(current) { UIApplication.shared.shortcutItems = next }
         }
     }
 
@@ -46,6 +46,11 @@ enum QuickActionTrigger {
         }
         guard existing.count < maxItems else { return existing }
         return existing + [item]
+    }
+
+    /// Removes only Bugeye's items and keeps the app's own in their order.
+    static func removed(_ existing: [UIApplicationShortcutItem], types: Set<String>) -> [UIApplicationShortcutItem] {
+        existing.filter { !types.contains($0.type) }
     }
 
     @discardableResult

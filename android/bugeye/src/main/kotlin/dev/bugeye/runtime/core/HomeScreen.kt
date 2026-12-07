@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.launcher.Failures
 import dev.bugeye.runtime.launcher.LauncherNotification
 import dev.bugeye.runtime.perf.rememberPerfUnseen
 import dev.bugeye.runtime.theme.BugeyeButton
@@ -158,7 +160,7 @@ private fun rememberToolFacts(): ToolFacts {
             Tool.ACTIVITY to
                 ToolFact(
                     counted(events.size, "event"),
-                    if (crashes.isNotEmpty()) counted(crashes.size, "crash", "crashes") else null,
+                    crashBadge(crashes),
                 ),
             Tool.WEB_TRAIL to ToolFact(counted(visits.size, "visit")),
             Tool.LINKS to ToolFact(counted(links.size, "link")),
@@ -171,6 +173,10 @@ private fun rememberToolFacts(): ToolFacts {
         ),
     )
 }
+
+/** Counts failures only, so breadcrumbs and suppressed errors never read as crashes. */
+internal fun crashBadge(records: List<CrashRecord>): String? =
+    records.count(Failures::isFailure).takeIf { it > 0 }?.let { counted(it, "crash", "crashes") }
 
 /** Android 13+ needs this grant before the entry notification can appear. */
 @Composable

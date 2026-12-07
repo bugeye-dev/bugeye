@@ -94,6 +94,31 @@ private final class AuthDelegate: FinishingDelegate {
     }
 }
 
+private final class EveryMethodHost: NSObject, WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) { decisionHandler(.allow) }
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+        decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+    ) { decisionHandler(.allow) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {}
+    func webView(
+        _ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    ) { completionHandler(.performDefaultHandling, nil) }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {}
+    func webView(
+        _ webView: WKWebView, authenticationChallenge challenge: URLAuthenticationChallenge,
+        shouldAllowDeprecatedTLS decisionHandler: @escaping (Bool) -> Void
+    ) { decisionHandler(true) }
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {}
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {}
+}
+
 private final class ChallengeSender: NSObject, URLAuthenticationChallengeSender {
     func use(_ credential: URLCredential, for challenge: URLAuthenticationChallenge) {}
     func continueWithoutCredential(for challenge: URLAuthenticationChallenge) {}
@@ -176,15 +201,11 @@ final class WebViewTrackingTests: XCTestCase {
         XCTAssertEqual(phases(), [.started, .committed, .finished])
     }
 
-    func testAMethodTheProxyDoesNotImplementStillReachesTheHost() throws {
+    func testAMethodOnlyTheHostImplementsStillReachesIt() throws {
         let host = AuthDelegate()
         let webView = makeWebView()
         WebViewTracker.track(webView, navigationDelegate: host, store: store)
         let proxy = try XCTUnwrap(webView.navigationDelegate)
-
-        XCTAssertFalse(
-            TrackingNavigationDelegate.instancesRespond(to: authChallenge),
-            "the proxy itself must not implement it")
         XCTAssertTrue(proxy.responds(to: authChallenge))
 
         let space = URLProtectionSpace(
@@ -206,6 +227,44 @@ final class WebViewTrackingTests: XCTestCase {
         WebViewTracker.track(webView, navigationDelegate: FinishingDelegate(), store: store)
         let proxy = try XCTUnwrap(webView.navigationDelegate)
         XCTAssertFalse(proxy.responds(to: authChallenge), "WebKit must keep its own default handling")
+    }
+
+    func testEveryCallbackStillCompletesOnceTheHostIsGone() throws {
+        let server = try RedirectServer()
+        defer { server.stop() }
+        let webView = makeWebView()
+        weak var gone: EveryMethodHost?
+        try autoreleasepool {
+            let host = EveryMethodHost()
+            gone = host
+            WebViewTracker.track(webView, navigationDelegate: host, store: store)
+            let proxy = try XCTUnwrap(webView.navigationDelegate)
+            for selector in TrackingNavigationDelegate.hostOnly {
+                XCTAssertTrue(TrackingNavigationDelegate.instancesRespond(to: selector), "\(selector)")
+                XCTAssertEqual(proxy.responds(to: selector), host.responds(to: selector), "\(selector)")
+            }
+        }
+        XCTAssertNil(gone)
+        let proxy = try XCTUnwrap(webView.navigationDelegate as? TrackingNavigationDelegate)
+
+        let space = URLProtectionSpace(
+            host: "a.test", port: 443, protocol: "https", realm: nil,
+            authenticationMethod: NSURLAuthenticationMethodServerTrust)
+        let challenge = URLAuthenticationChallenge(
+            protectionSpace: space, proposedCredential: nil, previousFailureCount: 0, failureResponse: nil,
+            error: nil, sender: ChallengeSender())
+        var answers: [String] = []
+        proxy.webView(webView, didReceive: challenge) { disposition, _ in answers.append("\(disposition.rawValue)") }
+        proxy.webView(webView, authenticationChallenge: challenge) { answers.append("tls \($0)") }
+        proxy.webView(webView, didFailProvisionalNavigation: nil, withError: URLError(.cancelled))
+        proxy.webView(webView, didFail: nil, withError: URLError(.cancelled))
+        proxy.webViewWebContentProcessDidTerminate(webView)
+        XCTAssertEqual(
+            answers, ["\(URLSession.AuthChallengeDisposition.rejectProtectionSpace.rawValue)", "tls false"])
+
+        // WebKit raises if a policy handler is never called or called twice.
+        webView.load(URLRequest(url: server.url("/new")))
+        waitForFinish(of: server.url("/new"))
     }
 
     func testTheProxyLivesAndDiesWithTheWebView() {

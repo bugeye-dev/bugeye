@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Share session is Home's primary action: a full-width button pinned at the bottom on both platforms. It replaces the Share session tile on Android and the share icon in the top bar on iOS.
 - Android: the floating bubble reads its saved position off the main thread, so showing it no longer waits on the disk or trips StrictMode.
 - iOS: an event or global property that contains itself, such as an `NSMutableArray` added to itself, no longer crashes the app. The repeat, and anything nested past 64 levels, is recorded as `<nested too deep>`.
+- iOS: a web view whose navigation delegate is freed before the web view no longer crashes on the next delegate call, such as a failed load, an auth challenge or a content process crash. Each question then gets WebKit's default answer.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

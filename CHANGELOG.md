@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- iOS: `badgeText` is now optional and unset by default, as on Android, so the bubble shows no "DEV" label unless the host sets one.
 - iOS: sizes read "119 B", "1.5 KB" and "2.0 MB", the same as on Android.
 - iOS: the tools follow a new design system. They are light by default and follow the host app's light or dark appearance, with Onest type, a top bar on every screen, and the accent kept for fills.
 - iOS: the home screen shows an info card for the host app, four large tiles and the other tools as small squares. After 20 opens, the four most-opened tools take the tiles; they re-rank only when the tools open, and a tool must beat the fourth by 20 %.

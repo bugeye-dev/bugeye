@@ -88,7 +88,7 @@ struct RootView: View {
         case (let version?, let build?): return "\(version) (\(build))"
         case (let version?, nil): return version
         case (nil, let build?): return "build \(build)"
-        default: return BugeyeHub.config.badgeText
+        default: return "—"
         }
     }
 

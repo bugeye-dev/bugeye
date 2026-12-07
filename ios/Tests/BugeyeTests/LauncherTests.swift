@@ -87,6 +87,10 @@ final class LauncherTests: XCTestCase {
         XCTAssertTrue(BugeyeConfig().addQuickAction)
     }
 
+    func testThereIsNoBadgeUntilTheHostSetsOne() {
+        XCTAssertNil(BugeyeConfig().badgeText)
+    }
+
     @MainActor
     func testQuickActionIgnoresItemsThatAreNotOurs() {
         XCTAssertFalse(Bugeye.handleQuickAction(item("com.example.compose")))

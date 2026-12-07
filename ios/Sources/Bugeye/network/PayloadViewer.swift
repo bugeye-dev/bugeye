@@ -116,7 +116,8 @@ struct PayloadViewer: View {
 
     private func binaryView(bytes: Int) -> some View {
         VStack(alignment: .leading, spacing: Space.s12) {
-            Text("Binary, \(bytes) bytes").font(.bugeye(.body)).foregroundColor(BugeyeTheme.textSecondary)
+            Text(state.notKeptNote ?? "Binary, \(bytes) bytes").font(.bugeye(.body)).foregroundColor(
+                BugeyeTheme.textSecondary)
             if let data = state.binaryData {
                 BugeyeButton(
                     title: "Share bytes (not masked)", symbol: "square.and.arrow.up", kind: .outline, small: true,

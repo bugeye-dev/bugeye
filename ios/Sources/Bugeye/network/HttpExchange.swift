@@ -24,8 +24,16 @@ enum PayloadState: Equatable {
         case .captured(_, let bytes): return HttpExchange.formatBytes(bytes)
         case .tooLarge(let bytes): return "Too large to display (\(HttpExchange.formatBytes(bytes)))"
         case .notReadable(let reason): return "Not captured: \(reason)"
-        case .binary(let bytes, _, _): return "Binary, \(bytes) bytes"
+        case .binary(let bytes, _, _): return notKeptNote ?? "Binary, \(bytes) bytes"
         }
+    }
+
+    /// "Image, 340.0 KB (not kept)" for a media body kept as its size only.
+    var notKeptNote: String? {
+        guard case .binary(let bytes, _, let reason?) = self, reason.hasPrefix("not kept: ") else { return nil }
+        let kind = reason.dropFirst("not kept: ".count).prefix { $0 != "/" }
+        guard let first = kind.first else { return nil }
+        return "\(first.uppercased())\(kind.dropFirst()), \(HttpExchange.formatBytes(bytes)) (not kept)"
     }
 
     var capturedText: String? {

@@ -50,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: captured and mocked responses reach your session on its loading thread, in order, and never after the request is cancelled.
 - iOS: when your session's delegate takes more than 100 ms to decide on a redirect, it no longer also gets the 3xx as the final response. Bugeye now waits up to a second, so a refused redirect arrives up to a second later.
 - iOS: while your session decides on a redirect, at most 1 MiB of the 3xx body is held, and a refused redirect delivers that much.
+- iOS: image, video and audio bodies keep only their size and type, shown as "Image, 340.0 KB (not kept)", as on Android. An app that loads images through URLSession no longer holds up to 1 MiB of each in memory.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

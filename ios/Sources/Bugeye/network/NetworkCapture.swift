@@ -23,6 +23,7 @@ final class NetworkCapture: URLProtocol {
     private var accumulated = Data()
     private var totalBytes = 0
     private var isStopped = false
+    private var keepsResponseBytes = true
     // A second terminal callback to `client` is undefined behaviour.
     private var isFinalized = false
     private var clientThread: Thread?
@@ -214,10 +215,23 @@ final class NetworkCapture: URLProtocol {
         if let name = remainingEncoding(header: contentEncoding, data: data) {
             return .binary(bytes: totalBytes, base64: base64, reason: "encoded: \(name)")
         }
+        if bodyKind(contentType: contentType) != .text, let media = notKeptMedia(contentType: contentType) {
+            return .binary(bytes: totalBytes, base64: nil, reason: "not kept: \(media)")
+        }
         let isText = bodyKind(contentType: contentType) == .text || looksLikeText(data)
         if !isText { return .binary(bytes: totalBytes, base64: base64) }
         if totalBytes > bodyCap { return .tooLarge(bytes: totalBytes) }
         return .captured(text: String(decoding: data, as: UTF8.self), bytes: totalBytes)
+    }
+
+    /// Images, video and audio are most of an app's bytes and unreadable here, so only their size is kept.
+    static func notKeptMedia(contentType: String?) -> String? {
+        guard
+            let essence = contentType?.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased(),
+            let slash = essence.firstIndex(of: "/"), ["image", "video", "audio"].contains(essence[..<slash]),
+            essence.index(after: slash) < essence.endIndex
+        else { return nil }
+        return essence
     }
 
     private static func elapsedMs(since start: Date) -> Int {
@@ -379,6 +393,8 @@ extension NetworkCapture: URLSessionDataDelegate {
     ) {
         if let http = response as? HTTPURLResponse {
             let headers = HeaderPair.pairs(fromResponseFields: http.allHeaderFields)
+            let keeps = Self.notKeptMedia(contentType: http.value(forHTTPHeaderField: "Content-Type")) == nil
+            withLock { keepsResponseBytes = keeps }
             updateRecord { transaction in
                 transaction.statusCode = http.statusCode
                 transaction.responseHeaders = headers
@@ -396,7 +412,7 @@ extension NetworkCapture: URLSessionDataDelegate {
         let relay: Bool = withLock {
             totalBytes += data.count
             let remaining = Self.bodyCap - accumulated.count
-            if remaining > 0 {
+            if keepsResponseBytes, remaining > 0 {
                 accumulated.append(data.prefix(remaining))
             }
             if let held = pendingRedirect?.body.count, held < Self.bodyCap {

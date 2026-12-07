@@ -672,9 +672,9 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertEqual(cookies[1]["path"] as? String, "/x")
     }
 
-    func testImageBytesBecomeABinaryStateAndAHarBase64Content() throws {
+    func testBinaryBytesBecomeABinaryStateAndAHarBase64Content() throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0xFF])
-        let record = try capture(.init(contentType: "image/png", body: png))
+        let record = try capture(.init(contentType: "application/octet-stream", body: png))
         XCTAssertEqual(record.responseBody, .binary(bytes: png.count, base64: png.base64EncodedString()))
         XCTAssertEqual(record.responseBody.binaryData, png)
         XCTAssertEqual(record.responseBody.summary, "Binary, 10 bytes")
@@ -683,6 +683,30 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertEqual(content["encoding"] as? String, "base64")
         XCTAssertEqual(content["text"] as? String, png.base64EncodedString())
         XCTAssertEqual(content["size"] as? Int, png.count)
+    }
+
+    func testImageVideoAndAudioBodiesKeepOnlyTheirSizeAndType() throws {
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) + Data(count: 348_152)
+        let record = try capture(.init(contentType: "image/png", body: png))
+        XCTAssertEqual(record.responseBody, .binary(bytes: png.count, base64: nil, reason: "not kept: image/png"))
+        XCTAssertEqual(record.responseBody.heldBytes, 0)
+        XCTAssertEqual(record.responseBody.summary, "Image, 340.0 KB (not kept)")
+        let content = try XCTUnwrap((try harEntry(record)["response"] as? [String: Any])?["content"] as? [String: Any])
+        XCTAssertNil(content["text"])
+        XCTAssertEqual(content["size"] as? Int, png.count)
+
+        let bytes = Data([0, 1, 2])
+        for (type, reason) in [
+            ("video/MP4; codecs=avc1", "not kept: video/mp4"), ("audio/mpeg", "not kept: audio/mpeg")
+        ] {
+            XCTAssertEqual(
+                NetworkCapture.payloadState(of: bytes, totalBytes: 3, contentType: type),
+                .binary(bytes: 3, base64: nil, reason: reason))
+        }
+        let svg = Data("<svg/>".utf8)
+        XCTAssertEqual(
+            NetworkCapture.payloadState(of: svg, totalBytes: svg.count, contentType: "image/svg+xml"),
+            .captured(text: "<svg/>", bytes: svg.count), "SVG is text")
     }
 
     func testBinaryOverOneMiBKeepsOnlyTheSize() throws {
@@ -731,7 +755,7 @@ final class NetworkCaptureTests: XCTestCase {
 
     func testPngBytesStayBinaryWhateverTheType() {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D])
-        for type in ["image/png", "application/octet-stream", nil] as [String?] {
+        for type in ["application/octet-stream", nil] as [String?] {
             XCTAssertEqual(
                 NetworkCapture.payloadState(of: png, totalBytes: png.count, contentType: type),
                 .binary(bytes: png.count, base64: png.base64EncodedString()), type ?? "none")

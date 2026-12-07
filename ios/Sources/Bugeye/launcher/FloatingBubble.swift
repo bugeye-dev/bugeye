@@ -297,7 +297,8 @@ final class FloatingBubble {
 
     /// Carries the fling into a soft spring onto the projected edge.
     private func settle(_ window: UIWindow, _ bubble: BubbleView, velocity: CGPoint) {
-        let target = BubbleGeometry.landing(from: window.center, velocity: velocity, in: sceneBounds)
+        let target = BubbleGeometry.landing(
+            from: window.center, velocity: velocity, in: sceneBounds, safeArea: safeArea)
         let finish = { [weak self] in
             self?.storeCenter(target)
             self?.scheduleIdleFade()
@@ -357,6 +358,17 @@ final class FloatingBubble {
         host?.bounds ?? UIScreen.main.bounds
     }
 
+    /// The app's safe area, from a full-size window: the bubble's own is tiny and can be the key one.
+    private var safeArea: UIEdgeInsets {
+        switch host {
+        case .window(let window)?: return window.safeAreaInsets
+        case .scene(let scene)?:
+            let full = scene.windows.filter { !$0.isHidden && $0.bounds.size == scene.coordinateSpace.bounds.size }
+            return (full.first { $0.isKeyWindow } ?? full.first)?.safeAreaInsets ?? .zero
+        case nil: return .zero
+        }
+    }
+
     private static func frame(centeredAt center: CGPoint) -> CGRect {
         CGRect(
             x: center.x - windowSide / 2, y: center.y - windowSide / 2,
@@ -364,7 +376,7 @@ final class FloatingBubble {
     }
 
     private func snappedToEdge(_ center: CGPoint, in bounds: CGRect) -> CGPoint {
-        BubbleGeometry.landing(from: center, in: bounds)
+        BubbleGeometry.landing(from: center, in: bounds, safeArea: safeArea)
     }
 
     private func storedCenter(in bounds: CGRect) -> CGPoint {

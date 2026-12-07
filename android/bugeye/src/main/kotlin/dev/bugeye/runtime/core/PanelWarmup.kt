@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import dev.bugeye.runtime.launcher.EntryIo
+import dev.bugeye.runtime.theme.BugeyeCodeFont
 import dev.bugeye.runtime.theme.BugeyeFont
 
 /**
@@ -31,5 +32,6 @@ internal object PanelWarmup {
         listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).forEach {
             fonts.resolve(BugeyeFont, it)
         }
+        fonts.resolve(BugeyeCodeFont)
     }
 }

@@ -5,13 +5,20 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,6 +40,8 @@ import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.formatDuration
 import dev.bugeye.runtime.export.ExportSharing
+import dev.bugeye.runtime.json.JsonDocument
+import dev.bugeye.runtime.json.guideLevels
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.BugeyeButton
 import dev.bugeye.runtime.theme.BugeyeText
@@ -57,7 +66,6 @@ import dev.bugeye.runtime.theme.StatsStrip
 import dev.bugeye.runtime.theme.StatusKind
 import dev.bugeye.runtime.theme.StatusTile
 import dev.bugeye.runtime.theme.Symbol
-import dev.bugeye.runtime.theme.TabContent
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
@@ -95,6 +103,9 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
     val copy = rememberCopier()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_RESPONSE) }
+    val list = rememberLazyListState()
+    val requestView = rememberBodyView(exchange.requestBody)
+    val responseView = rememberBodyView(exchange.responseBody)
 
     val shareMenu = listOf(
         MenuItem("Copy cURL", { copy("cURL", exchange.toCurlCommand()) }, Symbol.ContentCopy),
@@ -103,7 +114,8 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
             "Copy response",
             {
                 exchange.responseBody.textOrNull()?.let {
-                    copy("Response", Redactor.maskBody(it, exchange.responseHeader("content-type")))
+                    val shown = JsonDocument.load(it).copyText
+                    copy("Response", Redactor.maskBody(shown, exchange.responseHeader("content-type")))
                 }
             },
             Symbol.ContentCopy,
@@ -130,74 +142,115 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
             FooterBar { BugeyeButton("Mock this call", onMockThisCall, modifier = Modifier.fillMaxWidth()) }
         },
     ) {
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            CallHeader(exchange)
-
-            exchange.mock?.let { mock ->
-                val rule = mock.ruleName.ifBlank { "unnamed" }
-                Callout(
-                    symbol = Symbol.Rule,
-                    tone = ToneKind.Accent,
-                    title = if (mock.action == MockAction.PASSTHROUGH) "Matched a mock rule" else "Mocked",
-                    message = when (mock.action) {
-                        MockAction.RESPOND -> "Served by mock rule \"$rule\". It never reached the network."
-                        MockAction.FAIL -> "Failed by mock rule \"$rule\". It never reached the network."
-                        MockAction.PASSTHROUGH -> "Matched mock rule \"$rule\", which let it through to the network."
-                    },
-                )
+        BoxWithConstraints {
+            val levels = guideLevels(maxWidth - 56.dp, BugeyeType.code.fontSize.value)
+            // A new tab starts at its top, under the tabs, rather than wherever the last one was scrolled to.
+            LaunchedEffect(selectedTab) {
+                if (list.firstVisibleItemIndex > TABS_INDEX) list.scrollToItem(TABS_INDEX)
             }
-            exchange.error?.let {
-                Callout(Symbol.Error, ToneKind.Danger, "The call threw", it)
-            }
-            if (exchange.redirectHop) {
-                Callout(Symbol.Info, ToneKind.Blue, "Redirect hop", "The response that sent the call on.")
-            }
+            SelectionContainer {
+                LazyColumn(state = list, contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
+                    plainItem("header") { CallHeader(exchange) }
+                    plainItem("callouts") { Callouts(exchange) }
+                    plainItem("tabs") {
+                        Tabs(
+                            labels = listOf("Overview", "Request", "Response"),
+                            selected = selectedTab,
+                            onSelect = { selectedTab = it },
+                            modifier = Modifier.padding(top = 16.dp),
+                        )
+                    }
+                    when (selectedTab) {
+                        TAB_OVERVIEW -> plainItem("overview") { Overview(exchange, Modifier.padding(top = 16.dp)) }
 
-            Tabs(
-                labels = listOf("Overview", "Request", "Response"),
-                selected = selectedTab,
-                onSelect = { selectedTab = it },
-            )
-
-            TabContent(selectedTab) { tab ->
-                when (tab) {
-                    TAB_OVERVIEW -> Overview(exchange)
-
-                    TAB_REQUEST -> {
-                        Card {
-                            PayloadViewer(
+                        TAB_REQUEST -> {
+                            payloadItems(
+                                "request",
                                 exchange.requestBody,
+                                requestView,
                                 "Request body",
                                 exchange.requestHeader("content-type"),
                                 copy,
+                                levels,
                                 shareBinary,
                             )
+                            plainItem("request-headers") {
+                                HeadersSection(
+                                    "Request headers",
+                                    exchange.requestHeaders,
+                                    copy,
+                                    Modifier.padding(top = 16.dp),
+                                )
+                            }
                         }
-                        HeadersSection("Request headers", exchange.requestHeaders, copy)
-                    }
 
-                    else -> {
-                        Card {
-                            PayloadViewer(
+                        else -> {
+                            payloadItems(
+                                "response",
                                 exchange.responseBody,
+                                responseView,
                                 "Response body",
                                 exchange.responseHeader("content-type"),
                                 copy,
+                                levels,
                                 shareBinary,
                             )
+                            plainItem("response-headers") {
+                                HeadersSection(
+                                    "Response headers",
+                                    exchange.responseHeaders,
+                                    copy,
+                                    Modifier.padding(top = 16.dp),
+                                )
+                            }
                         }
-                        HeadersSection("Response headers", exchange.responseHeaders, copy)
                     }
                 }
             }
         }
     }
 }
+
+/** Items outside the body keep their old, unselectable text. */
+private fun LazyListScope.plainItem(key: String, content: @Composable () -> Unit) {
+    item(key = key) {
+        DisableSelection { Box(modifier = Modifier.padding(horizontal = 16.dp)) { content() } }
+    }
+}
+
+@Composable
+private fun Callouts(exchange: HttpExchange) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        exchange.mock?.let { mock ->
+            val rule = mock.ruleName.ifBlank { "unnamed" }
+            Callout(
+                symbol = Symbol.Rule,
+                tone = ToneKind.Accent,
+                title = if (mock.action == MockAction.PASSTHROUGH) "Matched a mock rule" else "Mocked",
+                message = when (mock.action) {
+                    MockAction.RESPOND -> "Served by mock rule \"$rule\". It never reached the network."
+                    MockAction.FAIL -> "Failed by mock rule \"$rule\". It never reached the network."
+                    MockAction.PASSTHROUGH -> "Matched mock rule \"$rule\", which let it through to the network."
+                },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+        exchange.error?.let {
+            Callout(Symbol.Error, ToneKind.Danger, "The call threw", it, modifier = Modifier.padding(top = 16.dp))
+        }
+        if (exchange.redirectHop) {
+            Callout(
+                Symbol.Info,
+                ToneKind.Blue,
+                "Redirect hop",
+                "The response that sent the call on.",
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+}
+
+private const val TABS_INDEX = 2
 
 private const val TAB_OVERVIEW = 0
 private const val TAB_REQUEST = 1
@@ -275,8 +328,8 @@ private fun HttpExchange.statusTitle(): String = when {
 }
 
 @Composable
-private fun Overview(exchange: HttpExchange) {
-    InfoCard {
+private fun Overview(exchange: HttpExchange, modifier: Modifier = Modifier) {
+    InfoCard(modifier) {
         InfoRow("URL", exchange.url, mono = true, copyable = true)
         InfoRow("Method", exchange.method)
         InfoRow("State", exchange.state.label())
@@ -295,8 +348,13 @@ private fun Overview(exchange: HttpExchange) {
 }
 
 @Composable
-private fun HeadersSection(title: String, headers: List<Pair<String, String>>, copy: Copier) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun HeadersSection(
+    title: String,
+    headers: List<Pair<String, String>>,
+    copy: Copier,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(
             title = title,
             trailing = headerCopyAction(headers, title, copy),

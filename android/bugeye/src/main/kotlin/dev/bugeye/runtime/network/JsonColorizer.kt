@@ -78,5 +78,5 @@ private const val NULL = "null"
 private val JsonKeyColor: Color get() = BugeyeTheme.colors.codeKey
 private val JsonStringColor: Color get() = BugeyeTheme.colors.codeString
 private val JsonNumberColor: Color get() = BugeyeTheme.colors.codeNumber
-private val JsonKeywordColor: Color get() = BugeyeTheme.colors.codeKeyword
+private val JsonKeywordColor: Color get() = BugeyeTheme.colors.codeLiteral
 private val JsonPunctuationColor: Color get() = BugeyeTheme.colors.codePunctuation

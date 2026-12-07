@@ -143,6 +143,36 @@ internal object ScreenshotData {
         ),
     )
 
+    /** Nested JSON with a long string, so guides and the hanging indent show. */
+    fun nestedCall(): HttpExchange = exchange(
+        id = 21,
+        method = "GET",
+        path = "/v1/orders/o-9921",
+        code = 200,
+        message = "OK",
+        secondsAgo = 8,
+        durationMillis = 212,
+        responseBody = json(
+            """{"orderId":"o-9921","status":"confirmed","total":2598.0,"paid":true,"coupon":null,""" +
+                """"customer":{"id":"u-42","name":"Ann Lee","address":{"line1":"12 Lake View Road, """ +
+                """Bandra West, near the old clock tower","city":"Mumbai","pin":"400050"}},""" +
+                """"items":[{"id":"p-101","qty":2,"price":1299,"tags":["gift","fragile"]},""" +
+                """{"id":"p-207","qty":1,"price":0,"tags":[]}],"notes":{}}""",
+        ),
+    )
+
+    /** A body cut off mid-object, as a broken server might send it. */
+    fun invalidCall(): HttpExchange = exchange(
+        id = 22,
+        method = "GET",
+        path = "/v1/cart",
+        code = 200,
+        message = "OK",
+        secondsAgo = 5,
+        durationMillis = 97,
+        responseBody = json("""{"cartId":"c-7","items":[{"id":"p-101","qty":2},{"id":"p-207" "qty":1}]}"""),
+    )
+
     private const val RULE_ID = "0000000a-0000-4000-8000-00000000000a"
 
     /** A response with a delay, a failure that is switched off, and a pass-through. */

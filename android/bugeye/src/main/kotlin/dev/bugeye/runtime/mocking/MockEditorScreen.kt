@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import dev.bugeye.Bugeye
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.json.JsonText
 import dev.bugeye.runtime.network.BodySearchBar
 import dev.bugeye.runtime.network.findOccurrences
 import dev.bugeye.runtime.network.formatJsonOrNull
@@ -599,20 +600,9 @@ private fun PairEditor(
 
 private const val STACK_FONT_SCALE = 1.3f
 
-private const val PREVIEW_CHARS = 1_200
-
 @Composable
 private fun ResponseBodyPreview(body: String, isJson: Boolean, onEdit: () -> Unit) {
     val colors = BugeyeTheme.colors
-    val preview = remember(body) {
-        if (body.isBlank()) {
-            AnnotatedString(
-                "No response body. Tap to add one.",
-            )
-        } else {
-            highlightJson(body.take(PREVIEW_CHARS))
-        }
-    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -635,20 +625,24 @@ private fun ResponseBodyPreview(body: String, isJson: Boolean, onEdit: () -> Uni
         )
     }
     VGap.H8()
-    Box(
-        modifier = Modifier.fillMaxWidth().clip(
-            RoundedCornerShape(BugeyeRadius.sm),
-        ).background(colors.subtle).clickable(onClick = onEdit).padding(12.dp),
-    ) {
-        BugeyeText(
-            preview,
-            BugeyeType.mono,
-            color = if (body.isBlank()) MockOnSurfaceMuted else MockOnSurface,
-            maxLines = 12,
-            overflow = TextOverflow.Ellipsis,
+    if (body.isBlank()) {
+        Box(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(BugeyeRadius.sm))
+                .background(colors.subtle).clickable(onClick = onEdit).padding(12.dp),
+        ) {
+            BugeyeText("No response body. Tap to add one.", BugeyeType.code, color = MockOnSurfaceMuted)
+        }
+    } else {
+        JsonText(
+            body,
+            Modifier.clickable(onClick = onEdit),
+            maxRows = PREVIEW_ROWS,
+            selectable = false,
         )
     }
 }
+
+private const val PREVIEW_ROWS = 12
 
 @Composable
 private fun FullScreenBodyEditor(

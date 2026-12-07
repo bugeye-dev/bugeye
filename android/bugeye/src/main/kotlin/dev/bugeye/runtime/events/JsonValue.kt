@@ -62,10 +62,42 @@ internal sealed class JsonValue {
         is Arr, is Obj -> toJson().toString()
     }
 
+    /** Containers as compact JSON with sorted keys, since a property map has no order of its own. */
     fun displayText(): String = when (this) {
-        is Arr -> SpecJson.text(toJson() as JSONArray, 2)
-        is Obj -> SpecJson.text(toJson() as JSONObject, 2)
+        is Arr, is Obj -> StringBuilder().also { writeSorted(it) }.toString()
         else -> searchText()
+    }
+
+    private fun writeSorted(out: StringBuilder) {
+        when (this) {
+            is Null -> out.append("null")
+
+            is Str -> quote(text, out)
+
+            is Bool -> out.append(value)
+
+            is Num -> out.append(runCatching { JSONObject.numberToString(number) }.getOrDefault(number.toString()))
+
+            is Arr -> {
+                out.append('[')
+                items.forEachIndexed { index, item ->
+                    if (index > 0) out.append(',')
+                    item.writeSorted(out)
+                }
+                out.append(']')
+            }
+
+            is Obj -> {
+                out.append('{')
+                fields.toSortedMap().entries.forEachIndexed { index, (key, value) ->
+                    if (index > 0) out.append(',')
+                    quote(key, out)
+                    out.append(':')
+                    value.writeSorted(out)
+                }
+                out.append('}')
+            }
+        }
     }
 
     override fun equals(other: Any?): Boolean = other is JsonValue && toJson().toString() == other.toJson().toString()
@@ -180,4 +212,20 @@ internal object EventValues {
     } catch (_: LinkageError) {
         null
     }
+}
+
+private fun quote(text: String, out: StringBuilder) {
+    out.append('"')
+    for (c in text) {
+        when {
+            c == '"' -> out.append("\\\"")
+            c == '\\' -> out.append("\\\\")
+            c == '\n' -> out.append("\\n")
+            c == '\r' -> out.append("\\r")
+            c == '\t' -> out.append("\\t")
+            c < ' ' -> out.append(String.format(Locale.ROOT, "\\u%04x", c.code))
+            else -> out.append(c)
+        }
+    }
+    out.append('"')
 }

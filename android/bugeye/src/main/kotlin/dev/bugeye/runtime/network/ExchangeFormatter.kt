@@ -7,8 +7,6 @@ import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal const val BODY_PAGE_SIZE = 4_000
-
 internal fun formatJsonOrNull(raw: String): String? {
     val trimmed = raw.trim()
     return runCatching {
@@ -45,9 +43,6 @@ internal fun HttpExchange.toCurlCommand(masked: Boolean = true): String {
 
 /** A single quote can't be escaped inside single quotes, so close, escape and reopen. */
 private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
-
-internal fun paginate(text: String, pageSize: Int = BODY_PAGE_SIZE): List<String> =
-    if (text.length <= pageSize) listOf(text) else text.chunked(pageSize)
 
 /** One character on a 1 MB body would otherwise give hundreds of thousands of offsets. */
 internal const val MAX_BODY_MATCHES = 500

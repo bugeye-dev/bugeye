@@ -16,8 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 
-/** A soft lighter band sweeping across while [active]; static under reduced motion. Reads "In flight". */
-internal fun Modifier.shimmer(active: Boolean): Modifier = if (!active) {
+/** A soft lighter band sweeping across while [active]; static under reduced motion. Reads [label]. */
+internal fun Modifier.shimmer(active: Boolean, label: String = "In flight"): Modifier = if (!active) {
     this
 } else {
     composed {
@@ -25,7 +25,7 @@ internal fun Modifier.shimmer(active: Boolean): Modifier = if (!active) {
         val phase = if (reduced) null else shimmerPhase()
         // White peaks at 70 % on the light tile; the dark tile needs far less to read.
         val band = Color.White.copy(alpha = if (BugeyeTheme.colors.night) DARK_PEAK else LIGHT_PEAK)
-        Modifier.clearAndSetSemantics { contentDescription = "In flight" }.drawWithContent {
+        Modifier.clearAndSetSemantics { contentDescription = label }.drawWithContent {
             drawContent()
             if (phase == null) return@drawWithContent
             val width = size.width

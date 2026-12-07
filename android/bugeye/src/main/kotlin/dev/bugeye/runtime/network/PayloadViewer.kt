@@ -1,162 +1,186 @@
 package dev.bugeye.runtime.network
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.json.JsonDocument
+import dev.bugeye.runtime.json.JsonLoading
+import dev.bugeye.runtime.json.JsonNote
+import dev.bugeye.runtime.json.JsonRow
+import dev.bugeye.runtime.json.LOADER_DELAY_MS
 import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeRadius
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.ButtonStyle
-import dev.bugeye.runtime.theme.CodeBlock
+import dev.bugeye.runtime.theme.Card
 import dev.bugeye.runtime.theme.Copier
-import dev.bugeye.runtime.theme.Tabs
+import dev.bugeye.runtime.theme.CopyButton
+import dev.bugeye.runtime.theme.SectionHeader
 import dev.bugeye.runtime.theme.VGap
-import dev.bugeye.runtime.theme.tnum
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/** A captured body prepared for the call detail: its document, once ready. */
+@Stable
+internal class BodyView(val text: String) {
+    var document by mutableStateOf(JsonDocument.ready(text))
+    var slow by mutableStateOf(false)
+}
+
+/** Null when the body has no text to show. */
 @Composable
-internal fun PayloadViewer(
+internal fun rememberBodyView(body: BodyCapture): BodyView? {
+    val text = body.textOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+    val view = remember(text) { BodyView(text) }
+    if (view.document == null) {
+        LaunchedEffect(view) {
+            val timer = launch {
+                delay(LOADER_DELAY_MS)
+                view.slow = true
+            }
+            view.document = withContext(Dispatchers.Default) { JsonDocument.load(text) }
+            timer.cancel()
+        }
+    }
+    return view
+}
+
+/** A body as list items: its title and Copy, any note, then its rows in the well. */
+internal fun LazyListScope.payloadItems(
+    key: String,
     body: BodyCapture,
+    view: BodyView?,
     label: String,
-    contentType: String? = null,
+    contentType: String?,
     copy: Copier,
+    levels: Int,
     shareBinary: ((label: String, bytes: ByteArray) -> Unit)? = null,
 ) {
-    val colors = BugeyeTheme.colors
-    val raw = body.textOrNull()
-    if (raw == null) {
-        when (body) {
-            is BodyCapture.Absent -> Note("No body")
-
-            is BodyCapture.TooLarge ->
-                Note(
-                    "Not captured: ${counted(body.byteCount, "byte")} exceeds the 1 MB buffer limit. " +
-                        "Large uploads are streamed straight through.",
-                    warn = true,
+    val document = view?.document
+    item(key = "$key-title") {
+        DisableSelection {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SectionHeader(
+                    title = label,
+                    trailing = view?.let {
+                        {
+                            CopyButton(copy.copied == label) {
+                                val shown = it.document?.copyText ?: it.text
+                                copy(label, Redactor.maskBody(shown, contentType))
+                            }
+                        }
+                    },
                 )
-
-            is BodyCapture.NotReadable -> Note("Not readable (${body.reason})", warn = true)
-
-            is BodyCapture.Pending -> Note("Still being received")
-
-            is BodyCapture.Binary -> {
-                val encoded = body.reason?.let { " ($it)" }.orEmpty()
-                Note("Binary, ${counted(body.byteCount, "byte")}$encoded")
-                val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
-                if (bytes != null && shareBinary != null) {
-                    VGap.H8()
-                    ActionButton("Share bytes (not masked)") { shareBinary(label, bytes) }
+                if (view == null) {
+                    Card { CaptureNote(body, label, shareBinary) }
+                } else {
+                    CaptureNote(body, label, shareBinary = null)
+                    view.document?.note?.let { JsonNote(it) }
                 }
             }
-
-            else -> Unit
         }
+    }
+    if (view == null) return
+    if (document == null) {
+        item(key = "$key-loading") { JsonLoading(view.slow, Modifier.padding(horizontal = 16.dp)) }
         return
     }
-
-    if (raw.isEmpty()) {
-        Note("No body")
-        return
+    item(key = "$key-top") { WellEdge(top = true) }
+    items(document.rowCount, key = { "$key-$it" }, contentType = { "row" }) { row ->
+        JsonRow(document, row, levels, Modifier.wellRow())
     }
+    item(key = "$key-bottom") { WellEdge(top = false) }
+}
 
-    when (body) {
-        is BodyCapture.Truncated ->
-            Note(
-                "Showing the first ${counted(raw.length, "character")} of ${counted(body.byteCount, "byte")}.",
-                warn = true,
-            )
+@Composable
+private fun Modifier.wellRow(): Modifier =
+    padding(horizontal = 16.dp).background(BugeyeTheme.colors.subtle).padding(horizontal = 12.dp)
 
-        is BodyCapture.Incomplete ->
-            Note("Closed before the end: ${counted(body.byteCount, "byte")} read.", warn = true)
-
-        else -> Unit
-    }
-
-    val formatted = remember(raw) { formatJsonOrNull(raw) }
-    var prettyPrint by rememberSaveable(raw) { mutableStateOf(formatted != null) }
-    val shownText = if (prettyPrint && formatted != null) formatted else raw
-
-    val pages = remember(shownText) { paginate(shownText) }
-    var pageIndex by rememberSaveable(pages) { mutableIntStateOf(0) }
-
-    var search by rememberSaveable(raw) { mutableStateOf("") }
-    val matches = remember(shownText, search) { findOccurrences(shownText, search.trim()) }
-    var matchIndex by rememberSaveable(matches) { mutableIntStateOf(0) }
-
-    // Offsets index the whole body, so the page must follow the match.
-    LaunchedEffect(matches, matchIndex) {
-        matches.getOrNull(matchIndex)?.let { pageIndex = it / BODY_PAGE_SIZE }
-    }
-
-    if (formatted != null) {
-        Tabs(
-            labels = listOf("Formatted", "Raw"),
-            selected = if (prettyPrint) 0 else 1,
-            onSelect = { prettyPrint = it == 0 },
-            fillWidth = false,
-        )
-        VGap.H12()
-    }
-
-    BodySearchBar(
-        query = search,
-        onQueryChange = { search = it },
-        matchCount = matches.size,
-        matchIndex = matchIndex,
-        onPrev = { matchIndex-- },
-        onNext = { matchIndex++ },
-    )
-    VGap.H8()
-
-    val page = pages[pageIndex]
-    val base = if (prettyPrint && formatted != null) {
-        remember(page) { highlightJson(page) }
+/** The rounded top or bottom of the well that rows sit in. */
+@Composable
+private fun WellEdge(top: Boolean) {
+    val radius = BugeyeRadius.sm
+    val shape = if (top) {
+        RoundedCornerShape(topStart = radius, topEnd = radius)
     } else {
-        remember(page) { AnnotatedString(page) }
+        RoundedCornerShape(bottomStart = radius, bottomEnd = radius)
     }
-    val text = remember(base, matches, matchIndex, pageIndex, search) {
-        base.withMatchesHighlighted(
-            matches = matches,
-            activeIndex = matchIndex,
-            needleLength = search.trim().length,
-            pageStart = pageIndex * BODY_PAGE_SIZE,
-        )
-    }
-    CodeBlock(
-        text = text,
-        title = label,
-        onCopy = { copy(label, Redactor.maskBody(shownText, contentType)) },
-        copied = copy.copied == label,
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .height(12.dp)
+            .background(BugeyeTheme.colors.subtle, shape),
     )
+}
 
-    if (pages.size > 1) {
-        VGap.H12()
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActionButton("Prev", enabled = pageIndex > 0) { pageIndex-- }
-            BugeyeText(
-                "Page ${pageIndex + 1} of ${pages.size}",
-                BugeyeType.supportingStrong.tnum,
-                color = colors.textSecondary,
-                modifier = Modifier.weight(1f),
-            )
-            ActionButton("Next", enabled = pageIndex < pages.lastIndex) { pageIndex++ }
+/** What was captured, when it isn't the whole text: absent, too large, binary, cut short. */
+@Composable
+private fun CaptureNote(body: BodyCapture, label: String, shareBinary: ((String, ByteArray) -> Unit)?) {
+    val raw = body.textOrNull()
+    when (body) {
+        is BodyCapture.Absent -> Note("No body")
+
+        is BodyCapture.TooLarge -> Note(
+            "Not captured: ${counted(body.byteCount, "byte")} exceeds the 1 MB buffer limit. " +
+                "Large uploads are streamed straight through.",
+            warn = true,
+        )
+
+        is BodyCapture.NotReadable -> Note("Not readable (${body.reason})", warn = true)
+
+        is BodyCapture.Pending -> Note("Still being received")
+
+        is BodyCapture.Binary -> {
+            val encoded = body.reason?.let { " ($it)" }.orEmpty()
+            Note("Binary, ${counted(body.byteCount, "byte")}$encoded")
+            val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
+            if (bytes != null && shareBinary != null) {
+                VGap.H8()
+                ActionButton("Share bytes (not masked)") { shareBinary(label, bytes) }
+            }
         }
+
+        is BodyCapture.Truncated -> Note(
+            "Showing the first ${counted(raw.orEmpty().length, "character")} of ${counted(body.byteCount, "byte")}.",
+            warn = true,
+        )
+
+        is BodyCapture.Incomplete -> Note(
+            "Closed before the end: ${counted(body.byteCount, "byte")} read.",
+            warn = true,
+        )
+
+        else -> if (raw.isNullOrEmpty()) Note("No body")
     }
 }
 
@@ -167,7 +191,7 @@ private fun Note(text: String, warn: Boolean = false) {
         text,
         BugeyeType.supporting,
         color = if (warn) colors.warningText else colors.textSecondary,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+        overflow = TextOverflow.Visible,
     )
 }
 

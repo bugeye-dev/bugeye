@@ -68,6 +68,8 @@ configure(libraryProjects.map { project(it) }) {
                 abortOnError = true
                 // Dependency versions are chosen on purpose, so version-bump advice is not a failure.
                 disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+                // AndroidX ships lint jars built for older lint; the newest AGP skips them with a warning.
+                disable += "ObsoleteLintCustomCheck"
             }
         }
 

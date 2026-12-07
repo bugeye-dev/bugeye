@@ -76,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Android: on OkHttp 5.4 or later, a redirect chain that ends in a network error keeps its hops, and the failed call shows the last request sent instead of the original.
+- iOS: at the largest text sizes, segmented pills, status codes and stat labels shrink to fit instead of breaking mid-word or showing "2…".
 - iOS 26: you can swipe back from anywhere on a Bugeye screen, as in system apps, not only from the edge.
 - Android: a call still in flight shows a muted "···" in the network list instead of "ERR".
 - iOS: a call still in flight shows "···" as its status, matching Android.

@@ -77,7 +77,7 @@ struct StatusTile: View {
     var body: some View {
         Text(inFlight ? "" : text).font(.bugeye(size > 40 ? .titleLarge : .bodyStrong)).monospacedDigit()
             .contentTransition(reduceMotion ? .opacity : .numericText())
-            .foregroundColor(ink).minimumScaleFactor(0.6).lineLimit(1)
+            .foregroundColor(ink).minimumScaleFactor(0.4).lineLimit(1)
             .frame(width: size, height: size)
             .background(fill, in: RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
             .modifier(Shimmer(active: inFlight))
@@ -133,6 +133,7 @@ struct StatsStrip: View {
                             .font(.bugeye(.titleLarge)).monospacedDigit().foregroundColor(BugeyeTheme.textPrimary)
                             .lineLimit(1).minimumScaleFactor(0.5)
                         Text(cell.label).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                            .lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .padding(.horizontal, Space.s4).padding(.vertical, Space.s12).frame(maxWidth: .infinity)
                     .contentShape(Rectangle())

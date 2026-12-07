@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the tools no longer read the cache directory or load their font on the main thread, which tripped StrictMode with `penaltyDeath`.
 - Android: copying or sharing a very large body no longer crashes the app: the clipboard gets the first 100 KB with a note, and Share sends big text as a file.
 - Android: image, video and audio bodies keep only their size and type, shown as "Image, 340 KB (not kept)", and the amount of body text held scales with the device's memory class. Apps that share a client with an image loader no longer fill the heap.
+- An `appearance` setting on both platforms: `Auto` (the default), `Light` or `Dark`. A light-only app sets `Light`, so Bugeye no longer opens dark over it when the phone is in dark mode. On iOS, Auto now also honours the app's window style override and `UIUserInterfaceStyle` in Info.plist.
+- A sun/moon button at the top right of Bugeye's home: tap to switch between light and dark, long-press for Auto, Light or Dark. The choice is saved on the device in Bugeye's own storage.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

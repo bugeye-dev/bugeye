@@ -194,6 +194,7 @@ Every option is optional.
 | `openOnShake(Boolean)` | `true` | Shaking the device opens the panel while the app is in the foreground. |
 | `showBubble(Boolean)` | `true` | Draggable floating bubble on every activity. |
 | `probeHosts(List<String>)` | empty | Hosts the Connectivity screen offers. Empty means it asks for one. |
+| `appearance(BugeyeAppearance)` | `Auto` | Light or dark. `Auto` follows the app's resolved night mode, which a light-only Compose app usually leaves at the system's, so such an app sets `Light`. The sun/moon button on Bugeye's home overrides it until set back to Auto. |
 
 All options at once:
 
@@ -207,6 +208,7 @@ Bugeye.configure {
     openOnShake(true)
     showBubble(true)
     probeHosts(listOf("api.example.com"))
+    appearance(BugeyeAppearance.Auto)
 }
 ```
 
@@ -655,7 +657,9 @@ Follow these steps in order. Use only the APIs shown in this guide.
 7. **In `Application.onCreate`:** call `LaunchTimer.install(this, <LauncherActivity>::class.java)` as
    the first line, before `super.onCreate()`. The launcher activity is the one with the `MAIN` and
    `LAUNCHER` intent filter. Add one `Bugeye.configure { }` only if the user asked for settings, or the
-   app's UI is Compose-only (then set `accent` to the app's primary colour).
+   app's UI is Compose-only (then set `accent` to the app's primary colour). If the app is light-only or
+   dark-only (no night resources, a fixed `MaterialTheme`, or `setDefaultNightMode` pinned to one mode),
+   set `appearance` to match: `appearance(BugeyeAppearance.Light)` or `appearance(BugeyeAppearance.Dark)`.
 8. **Add optional hooks only where the code already has the matching thing:**
    - an analytics wrapper: add `Bugeye.logEvent(name, properties)` next to its send call;
    - calls that report caught errors to a crash reporter: add `Bugeye.logError(e, ErrorOutcome.REPORTED)`;

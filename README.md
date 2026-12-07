@@ -26,7 +26,7 @@
 - **Debug-only and masked**: Android release builds get a small no-op facade, and iOS switches Bugeye off in App Store builds. Secrets are masked in the UI, in copies and in exports.
 - **Performance, WebView and links**: live CPU, memory and frame rate, recent freezes and abnormal exits, launch timings and time to full display; each tracked web view's visits and `localStorage` writes; a launcher for your deep links; and how the device reaches a host.
 
-A floating bubble opens it from anywhere. Press and hold the bubble to peek at the latest failures. Bugeye takes your app's accent colour and follows its light or dark mode, so it looks at home in your build.
+A floating bubble opens it from anywhere. Press and hold the bubble to peek at the latest failures. Bugeye takes your app's accent colour and follows its light or dark mode, so it looks at home in your build; a light-only app sets `appearance` to light, and a sun/moon button on Bugeye's home switches it at any time.
 
 ## Quick start
 

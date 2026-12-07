@@ -41,6 +41,7 @@ struct RootView: View {
                 .padding(.horizontal, Space.gutter).padding(.bottom, Space.s32)
             }
             .safeAreaInset(edge: .top, spacing: 0) { topRow }
+            .safeAreaInset(edge: .bottom, spacing: 0) { shareBar }
             .background(BugeyeTheme.canvas.ignoresSafeArea())
             .bugeyeChrome()
             .sheet(isPresented: $sharingSession) {
@@ -66,12 +67,29 @@ struct RootView: View {
             IconButton(symbol: "xmark", label: "Close Bugeye", action: onClose)
             Spacer()
             AppearanceButton()
-            IconButton(
-                symbol: "square.and.arrow.up", label: "Share session", identifier: "bugeye.shareSession"
-            ) { sharingSession = true }
         }
         .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)
         .background(BugeyeTheme.canvas)
+    }
+
+    /// Home's one primary action; the tiles scroll under a short fade into it.
+    private var shareBar: some View {
+        BugeyeButton(
+            title: "Share session", symbol: "square.and.arrow.up", tall: true, identifier: "bugeye.shareSession"
+        ) { sharingSession = true }
+        .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)
+        .background(alignment: .top) {
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [BugeyeTheme.canvas.opacity(0), BugeyeTheme.canvas], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: Space.s24)
+                BugeyeTheme.canvas
+            }
+            .padding(.top, -Space.s24)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
     }
 
     // MARK: Identity

@@ -8,13 +8,16 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +29,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -111,7 +116,15 @@ internal class AppIdentity(
 
 /** The home: the app header, four large tiles, then the rest as small squares. */
 @Composable
-internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit) {
+internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit, onShare: () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        HomeContent(identity, tiles, onOpen)
+        ShareBar(onShare, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun HomeContent(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit) {
     val facts = rememberToolFacts()
     Column(modifier = Modifier.fillMaxSize()) {
         HomeTopBar()
@@ -138,7 +151,8 @@ private fun HomeBody(identity: AppIdentity, tiles: List<Tool>, facts: ToolFacts,
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 32.dp),
+            // Clears the share bar: its fade, the 52 dp button and its margin.
+            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         AppHeader(identity)
@@ -184,6 +198,33 @@ private fun HomeBody(identity: AppIdentity, tiles: List<Tool>, facts: ToolFacts,
     }
 }
 
+/** Home's one primary action, pinned; the tiles scroll under a short fade into it. */
+@Composable
+private fun ShareBar(onShare: () -> Unit, modifier: Modifier = Modifier) {
+    val canvas = BugeyeTheme.colors.canvas
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp)
+                .background(Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas))),
+        )
+        BugeyeButton(
+            label = "Share session",
+            onClick = onShare,
+            leading = Symbol.IosShare,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(canvas)
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                .heightIn(min = 52.dp)
+                .testTag(SHARE_TAG),
+        )
+    }
+}
+
+internal const val SHARE_TAG = "bugeye.shareSession"
+
 /** A tool's quiet line, and a pill only when something needs a look; [failing] pills count failures. */
 internal class ToolFact(val line: String, val attention: String? = null, val failing: Boolean = false)
 
@@ -226,7 +267,6 @@ private fun rememberToolFacts(): ToolFacts {
             Tool.FLAGS to ToolFact("$flagsOn of ${registered.size} on"),
             Tool.PREFS to ToolFact("View and edit"),
             Tool.CONNECTIVITY to ToolFact("Reach a host"),
-            Tool.SHARE to ToolFact("Bundle and send"),
         ),
     )
 }

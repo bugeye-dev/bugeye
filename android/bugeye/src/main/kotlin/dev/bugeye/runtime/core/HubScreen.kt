@@ -209,6 +209,7 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                         usage.recordOpen(tool)
                                         route = routeOf(tool)
                                     },
+                                    onShare = { route = ROUTE_SHARE },
                                 )
                             } else if (target == ROUTE_NETWORK_DETAIL) {
                                 ExchangeDetailScreen(
@@ -341,7 +342,6 @@ private fun routeOf(tool: Tool): String = when (tool) {
     Tool.FLAGS -> ROUTE_FLAGS
     Tool.PREFS -> ROUTE_PREFS
     Tool.CONNECTIVITY -> ROUTE_CONNECTIVITY
-    Tool.SHARE -> ROUTE_SHARE
 }
 
 private fun titleFor(route: String, editingRuleId: String?, crashDetailTitle: String): String = when (route) {

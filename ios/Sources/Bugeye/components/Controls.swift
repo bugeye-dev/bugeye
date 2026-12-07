@@ -15,6 +15,8 @@ struct BugeyeButton: View {
     var arrow = false
     var kind = Kind.primary
     var small = false
+    /// 52 pt, for the one primary action pinned at the bottom of a screen.
+    var tall = false
     var identifier: String?
     /// Changes of the title cross-fade with a small scale, as Copy does for "Copied".
     var swaps = false
@@ -34,7 +36,7 @@ struct BugeyeButton: View {
             content
                 .foregroundColor(foreground)
                 .padding(.horizontal, small ? Space.s16 : Space.s24).padding(.vertical, small ? Space.s6 : Space.s12)
-                .frame(minHeight: small ? 32 : 44)
+                .frame(minHeight: small ? 32 : (tall ? 52 : 44))
                 .frame(maxWidth: small ? nil : .infinity)
                 .background(background, in: Self.shape)
                 .overlay(

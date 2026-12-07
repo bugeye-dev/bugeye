@@ -134,6 +134,8 @@ The vectors carry `accentTextLight` and `accentTextDark` next to the existing fi
 - Beside it: the app name (page title, up to two lines), "version (build)" with tabular digits, and the package or bundle id, middle-truncated, both `textSecondary`.
 - Below: Build, Device and System side by side, an uppercase overline over a bold value, split by hairlines. Build is Debug or Release (TestFlight on iOS), Device the model (`Build.MODEL`, the iOS machine id), System "Android 15" or "iOS 26.1". From 150 % text (iOS accessibility sizes) they stack, one "Label value" per line.
 
+**Share session on Home** (UI convention, both platforms): Home's one primary action is a full-width accent button, "Share session" with a share glyph, 52 dp (pt) tall, pinned 16 dp (8 pt above the home indicator) from the bottom with the gutter at each side. The tiles scroll under a 24 dp (pt) fade from transparent to `canvas`, and the scrolling content is inset by the bar, so nothing hides behind it. It opens the Share session flow, with the primary button's press and confirm haptic. It is not a tool tile and has no top-bar icon; the top bar's trailing slot holds the sun/moon button (see Appearance).
+
 **Home tiles** (UI convention, both platforms): four tools get a large tile, the rest sit in "More tools" in their default order. The default four are Network, Mock rules, Activity and Preferences.
 - Each time a tool opens, its count rises and is saved on the device.
 - Below 20 opens in total, the defaults stay.

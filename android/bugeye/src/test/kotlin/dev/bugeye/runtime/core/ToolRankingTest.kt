@@ -27,8 +27,8 @@ class ToolRankingTest {
 
     @Test
     fun tiesFollowTheDefaultOrder() {
-        val c = counts(Tool.PREFS to 5, Tool.FLAGS to 5, Tool.LINKS to 5, Tool.SHARE to 5)
-        assertEquals(listOf(Tool.LINKS, Tool.FLAGS, Tool.PREFS, Tool.SHARE), ToolRanking.rank(c, null))
+        val c = counts(Tool.PREFS to 5, Tool.FLAGS to 5, Tool.LINKS to 5, Tool.CONNECTIVITY to 5)
+        assertEquals(listOf(Tool.LINKS, Tool.FLAGS, Tool.PREFS, Tool.CONNECTIVITY), ToolRanking.rank(c, null))
     }
 
     @Test
@@ -57,7 +57,6 @@ class ToolRankingTest {
                 Tool.LAUNCH_STATS,
                 Tool.PREFS,
                 Tool.CONNECTIVITY,
-                Tool.SHARE,
             ),
             more,
         )

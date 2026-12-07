@@ -18,7 +18,6 @@ internal enum class Tool(val id: String, val title: String, val symbol: Symbol, 
     FLAGS("flags", "Flags", Symbol.Flag, ToneKind.Green),
     PREFS("prefs", "Preferences", Symbol.Storage, ToneKind.Violet),
     CONNECTIVITY("connectivity", "Connectivity", Symbol.NetworkCheck, ToneKind.Blue),
-    SHARE("share", "Share session", Symbol.IosShare, ToneKind.Accent),
     ;
 
     companion object {

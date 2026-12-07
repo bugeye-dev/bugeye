@@ -58,6 +58,7 @@ struct FindTextField: UIViewRepresentable {
                 ?? .systemFont(ofSize: TypeRole.search.size))
         field.font = font
         field.adjustsFontForContentSizeCategory = true
+        field.setContentHuggingPriority(.required, for: .vertical)
         field.text = initial
         field.textColor = UIColor(BugeyeTheme.textPrimary)
         field.tintColor = UIColor(BugeyeTheme.accentText)

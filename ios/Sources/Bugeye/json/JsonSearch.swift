@@ -105,6 +105,7 @@ final class BodyFind: ObservableObject {
     private(set) var typed = ""
     private var document: JsonDocument?
     private var pending: Task<Void, Never>?
+    private var keepPlace = false
 
     static let debounce: UInt64 = 120_000_000
 
@@ -119,10 +120,11 @@ final class BodyFind: ObservableObject {
         return "\((current + 1).formatted()) of \(matches.count.formatted())\(matches.capped ? "+" : "")"
     }
 
-    /// Searches `document` for what was typed, at once.
-    func attach(_ document: JsonDocument) {
+    /// Searches `document` for what was typed. `keepingPlace` holds the current match still, for text being edited.
+    func attach(_ document: JsonDocument, keepingPlace: Bool = false) {
         guard self.document !== document else { return }
         self.document = document
+        keepPlace = keepingPlace
         pending?.cancel()
         if Self.isSmall(document) {
             publish(JsonSearch.find(typed, in: document), for: typed)
@@ -134,6 +136,7 @@ final class BodyFind: ObservableObject {
     func type(_ text: String) {
         guard text != typed else { return }
         typed = text
+        keepPlace = false
         schedule(after: Self.debounce)
     }
 
@@ -165,9 +168,13 @@ final class BodyFind: ObservableObject {
 
     private func publish(_ found: JsonMatches, for query: String) {
         matches = found
-        current = 0
         isActive = !query.trimmingCharacters(in: .whitespaces).isEmpty
-        if !found.isEmpty { scrollRequest += 1 }
+        if keepPlace {
+            current = min(current, max(found.count - 1, 0))
+        } else {
+            current = 0
+            if !found.isEmpty { scrollRequest += 1 }
+        }
     }
 
     /// Small bodies are searched on the spot; hopping threads would cost more than the search.

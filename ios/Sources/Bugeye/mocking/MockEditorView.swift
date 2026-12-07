@@ -225,7 +225,12 @@ struct MockEditorView: View {
                 if isDirty { confirmingDiscard = true } else { dismiss() }
             }
         }
-        .onAppear { if baseline == nil { baseline = assembledRule() } }
+        .onAppear {
+            guard baseline == nil else { return }
+            // JSON is always shown formatted, so format it before taking the baseline; it is not an edit.
+            if bodyEncoding == .utf8, let formatted = JsonFormatter.formattedText(mockBody) { mockBody = formatted }
+            baseline = assembledRule()
+        }
         .interactiveDismissDisabled(isDirty)
         .alert("Discard changes?", isPresented: $confirmingDiscard) {
             Button("Discard", role: .destructive) { dismiss() }
@@ -241,12 +246,6 @@ struct MockEditorView: View {
     @ViewBuilder
     private var bodyTools: some View {
         let isBlank = mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if !isBlank {
-            let isJSON = JsonFormatter.looksLikeJSON(mockBody) && JsonFormatter.validate(mockBody) == nil
-            Text(isJSON ? "Valid JSON" : "Not JSON")
-                .font(.bugeye(.supportingStrong))
-                .foregroundColor(isJSON ? BugeyeTheme.successText : BugeyeTheme.dangerText)
-        }
         Button(isBlank ? "Add body" : "Edit") { editingBody = true }
             .font(.bugeye(.labelSmall))
             .foregroundColor(BugeyeTheme.accentText)

@@ -21,7 +21,10 @@ struct RootView: View {
                 VStack(alignment: .leading, spacing: Space.s24) {
                     AppHeader(
                         name: appName, version: appVersion, bundleId: app.id, icon: appIcon,
-                        facts: [("Build", buildType), ("Device", device.model), ("System", "iOS \(device.osVersion)")]
+                        facts: [
+                            ("Build", buildType), ("Device", DeviceNames.name(for: device.model)),
+                            ("System", "iOS \(device.osVersion)")
+                        ]
                     )
                     .padding(.top, Space.s8)
                     VStack(spacing: Space.s12) {

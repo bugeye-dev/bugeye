@@ -44,7 +44,7 @@ struct AppHeader: View {
     }
 
     private var factStrip: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(Array(facts.enumerated()), id: \.offset) { index, fact in
                 if index > 0 {
                     Rectangle().fill(BugeyeTheme.border).frame(width: 1).padding(.vertical, Space.s6)

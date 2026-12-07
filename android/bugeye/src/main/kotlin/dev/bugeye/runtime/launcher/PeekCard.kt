@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.StrictMode
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -194,7 +195,12 @@ internal class PeekCard(context: Context, private val failures: List<Failure>) :
 
         /** Null below API 26, where the variable font cannot vary; the system font stands in. */
         fun onest(context: Context): Typeface? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            runCatching { ResourcesCompat.getFont(context, R.font.bugeye_onest) }.getOrNull()
+            val policy = StrictMode.allowThreadDiskReads()
+            try {
+                runCatching { ResourcesCompat.getFont(context, R.font.bugeye_onest) }.getOrNull()
+            } finally {
+                StrictMode.setThreadPolicy(policy)
+            }
         } else {
             null
         }

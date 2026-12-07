@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: `LaunchTimer` no longer reads the window in the host's `onCreate`, so a host that calls `requestWindowFeature` or `setTheme` after `super.onCreate()` is not affected.
 - Android: a signing interceptor after Bugeye now receives your original `FormBody`, not a wrapper, so `request.body as FormBody` keeps working.
 - Android: Bugeye's startup can no longer crash your app: a failure is logged instead, and in direct-boot apps it waits until the user unlocks the device.
+- Android: the tools no longer read the cache directory or load their font on the main thread, which tripped StrictMode with `penaltyDeath`.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

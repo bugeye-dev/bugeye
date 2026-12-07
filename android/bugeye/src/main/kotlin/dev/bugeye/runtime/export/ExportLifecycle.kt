@@ -12,7 +12,7 @@ internal object ExportLifecycle {
     @Volatile
     internal var clock: () -> Long = System::currentTimeMillis
 
-    fun onStart(context: Context) = sweepLater(ExportFiles.directory(context))
+    fun onStart(context: Context) = sweepLater(context)
 
     /** The app screen last in front. Main thread only. */
     private var lastHost: WeakReference<Activity>? = null
@@ -27,28 +27,28 @@ internal object ExportLifecycle {
 
     /** Opened from inside the app; [host] is the screen in front, when known. */
     fun onToolsOpening(context: Context, host: Activity?) {
-        sweepLater(ExportFiles.directory(context))
+        sweepLater(context)
         if (host != null) AppSnapshot.capture(host) else AppSnapshot.capture(lastHost?.get(), live = false)
     }
 
     /** Opened from the notification or shortcut: the paused screen's window may still show the bubble, so it is drawn. */
     fun onToolsStarted(context: Context) {
-        sweepLater(ExportFiles.directory(context))
+        sweepLater(context)
         AppSnapshot.capture(lastHost?.get(), live = false)
     }
 
     /** The receiver of a share has probably had its turn. */
-    fun onHostStopped(context: Context) = sweepLater(ExportFiles.directory(context))
+    fun onHostStopped(context: Context) = sweepLater(context)
 
     fun onShared(context: Context, file: File) {
-        val directory = ExportFiles.directory(context)
         val wait = file.parentFile?.let(ExportFiles::maxAgeMs) ?: ExportFiles.MAX_AGE_MS
-        BugeyeStorage.postDelayed(wait + SWEEP_SLACK_MS) { sweepNow(directory) }
+        BugeyeStorage.postDelayed(wait + SWEEP_SLACK_MS) { sweepNow(ExportFiles.directory(context)) }
     }
 
     fun sweepNow(directory: File) = ExportFiles.sweep(directory, clock())
 
-    private fun sweepLater(directory: File) = BugeyeStorage.post { sweepNow(directory) }
+    /** The cache directory is resolved on the storage thread; asking for it can touch the disk. */
+    private fun sweepLater(context: Context) = BugeyeStorage.post { sweepNow(ExportFiles.directory(context)) }
 
     fun onToolsClosed() = AppSnapshot.discard()
 

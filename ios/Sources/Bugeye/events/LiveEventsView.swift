@@ -141,7 +141,7 @@ private struct LiveEventsList: View {
                             LiveEventRow(record: record).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .transition(.opacity)
+                        .liveRowTransition()
                         .accessibilityIdentifier("bugeye.live.event")
                     }
                 }

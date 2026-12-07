@@ -67,7 +67,7 @@ struct EventsView: View {
                                     EventRow(record: record).contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
-                                .transition(.opacity)
+                                .liveRowTransition()
                                 .accessibilityIdentifier("bugeye.analytics.event")
                             }
                         }

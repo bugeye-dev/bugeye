@@ -102,6 +102,7 @@ struct LiveScroll<Row: Identifiable, Content: View>: View {
                                     key: TopOffset.self, value: geometry.frame(in: .named(Self.space)).minY)
                             })
                     content(window.rows)
+                        .environment(\.liveRowsAnimate, batch <= LiveWindow.burst)
                 }
                 .animation(insertAnimation, value: window.rows.map(\.id))
             }
@@ -132,9 +133,72 @@ struct LiveScroll<Row: Identifiable, Content: View>: View {
         }
     }
 
+    /// The rows below move with the fold; under Reduce Motion they jump and the new row only fades.
     private var insertAnimation: Animation? {
-        if batch > LiveWindow.burst { return nil }
-        return Motion.respecting(reduceMotion, Motion.spatial)
+        if batch > LiveWindow.burst || reduceMotion { return nil }
+        return Motion.fold
+    }
+}
+
+private struct LiveRowsAnimate: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    fileprivate var liveRowsAnimate: Bool {
+        get { self[LiveRowsAnimate.self] }
+        set { self[LiveRowsAnimate.self] = newValue }
+    }
+}
+
+extension View {
+    /// For a row of a `LiveScroll`: it folds open as it fades in, only fades under Reduce Motion,
+    /// and appears at once in a burst.
+    func liveRowTransition() -> some View { modifier(LiveRowTransition()) }
+}
+
+private struct LiveRowTransition: ViewModifier {
+    @Environment(\.liveRowsAnimate) private var animates
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.transition(transition)
+    }
+
+    private var transition: AnyTransition {
+        guard animates else { return .identity }
+        let fade = AnyTransition.opacity.animation(Motion.foldFade)
+        guard !reduceMotion else { return fade }
+        let fold = AnyTransition.modifier(active: Fold(progress: 0), identity: Fold(progress: 1))
+        return .asymmetric(insertion: fold.animation(Motion.fold).combined(with: fade), removal: .opacity)
+    }
+}
+
+/// Shows the top `progress` of its content, so a row can open from nothing.
+private struct Fold: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        FoldLayout(progress: progress) { content }.clipped()
+    }
+}
+
+private struct FoldLayout: Layout {
+    let progress: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let size = child.sizeThatFits(proposal)
+        return CGSize(width: size.width, height: size.height * max(0, progress))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: proposal)
     }
 }
 

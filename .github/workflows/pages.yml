@@ -3,7 +3,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**"]
+    paths: ["site/**", "docs/assets/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -32,9 +32,17 @@ jobs:
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
+      # The demo video and poster live in docs/assets, so copy them in instead of keeping a second copy.
+      - name: Stage the site
+        run: |
+          out="$RUNNER_TEMP/site"
+          mkdir -p "$out"
+          cp -R site/. "$out/"
+          cp docs/assets/demo.mp4 docs/assets/demo-poster.jpg "$out/assets/"
+
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: ${{ runner.temp }}/site
 
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

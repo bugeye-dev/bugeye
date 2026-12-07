@@ -12,107 +12,209 @@
 <meta property="og:title" content="Bugeye: in-app devtools for Android and iOS">
 <meta property="og:description" content="Network, crashes, performance and mocks, right on the device.">
 <meta property="og:url" content="https://bugeye-dev.github.io/bugeye/">
-<meta property="og:image" content="https://bugeye-dev.github.io/bugeye/assets/screens.png">
+<meta property="og:image" content="https://bugeye-dev.github.io/bugeye/assets/demo-poster.jpg">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add("js")</script>
 <style>
 @font-face{font-family:Onest;src:url(assets/Onest.ttf) format("truetype");font-weight:100 900;font-display:swap}
 :root{
   --bg:#FFF8F1;--ink:#1B1612;--muted:#6B5F55;--line:#EADFD3;--card:#FFFFFF;--code:#FBEFE3;
-  --accent:#FB923C;--accent-ink:#9A3F00;--on-accent:#1B1612;
+  --accent:#FB923C;--accent-ink:#9A3F00;--on-accent:#1B1612;--raised:#FFFFFF;
+  --lift:0 1px 2px rgba(60,30,0,.06),0 30px 70px -30px rgba(60,30,0,.28);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#14110F;--ink:#F6EEE6;--muted:#B3A79B;--line:#2B2420;--card:#1C1713;--code:#221B16;--accent-ink:#FDBA74}
+  :root{--bg:#14110F;--ink:#F6EEE6;--muted:#B3A79B;--line:#2B2420;--card:#1C1713;--code:#221B16;--accent-ink:#FDBA74;--raised:#3A302A;
+    --lift:0 30px 70px -30px rgba(0,0,0,.7)}
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 Onest,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:880px;margin:0 auto;padding:0 24px}
+.wrap{max-width:880px;margin:0 auto;padding:0 24px}
 a{color:var(--accent-ink);text-underline-offset:3px}
-a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:8px}
+code{font:.88em var(--mono)}
+[hidden]{display:none!important}
+
 .brand{display:flex;align-items:center;gap:10px;padding:32px 0 0;font-weight:600;font-size:20px}
 .dot{width:14px;height:14px;border-radius:50%;background:var(--accent)}
-.hero{padding:72px 0 40px}
-h1{margin:0;font-size:clamp(36px,6.4vw,64px);line-height:1.08;letter-spacing:-.02em;font-weight:700}
-.sub{margin:20px 0 0;font-size:clamp(18px,2.4vw,22px);color:var(--muted);max-width:30em}
+
+.hero{padding:80px 0 0;text-align:center}
+.eyebrow{margin:0 0 20px;color:var(--muted);font-size:15px;font-weight:500}
+h1{margin:0 auto;max-width:12em;text-wrap:balance;font-size:clamp(38px,6.6vw,68px);line-height:1.06;letter-spacing:-.025em;font-weight:700}
+.sub{margin:20px auto 0;max-width:28em;text-wrap:balance;font-size:clamp(18px,2.4vw,22px);color:var(--muted)}
 .sub strong{color:var(--ink);font-weight:600}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
-.btn{display:inline-block;padding:12px 22px;border-radius:999px;font-weight:600;text-decoration:none;background:var(--accent);color:var(--on-accent);border:0;font:inherit;font-weight:600;cursor:pointer}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:32px}
+.btn{display:inline-block;padding:12px 24px;border-radius:999px;text-decoration:none;background:var(--accent);color:var(--on-accent);border:0;font:inherit;font-weight:600;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
-.shotwrap{margin-top:24px;overflow-x:auto;border-radius:20px}
-.shot{display:block;width:100%;height:auto}
-h2{margin:72px 0 16px;font-size:28px;letter-spacing:-.01em}
-.features{list-style:none;margin:0;padding:0;display:grid;gap:14px}
-.features li{padding-left:22px;position:relative}
-.features li::before{content:"";position:absolute;left:0;top:.7em;width:8px;height:8px;border-radius:50%;background:var(--accent)}
-.features b{font-weight:600}
-.installs{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-.install{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
-.install h3{margin:0 0 12px;font-size:16px}
-pre{margin:0;padding:14px 16px;background:var(--code);border-radius:10px;overflow-x:auto;font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.note{color:var(--muted);font-size:15px;margin:12px 0 0}
-.teams{margin-top:72px;padding:32px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+
+.demo{position:relative;max-width:1040px;margin:56px auto 0;padding:0 24px}
+.demo video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:22px;background:var(--code);box-shadow:var(--lift)}
+.demo button{position:absolute;display:grid;place-items:center;border:0;border-radius:50%;cursor:pointer;color:#fff;background:rgba(20,17,15,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.demo svg{width:40%;height:40%;fill:currentColor}
+.vplay{width:76px;height:76px;left:50%;top:50%;transform:translate(-50%,-50%)}
+.vplay svg{margin-left:6%}
+.vtoggle{width:36px;height:36px;right:40px;bottom:16px;opacity:.85}
+.vtoggle:hover{opacity:1}
+.vtoggle .i-play,.vtoggle[data-paused="true"] .i-pause{display:none}
+.vtoggle[data-paused="true"] .i-play{display:block}
+
+section{margin-top:112px}
+h2{margin:0 0 24px;font-size:30px;line-height:1.2;letter-spacing:-.015em}
+
+.tabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 16px;border-radius:999px;background:var(--code)}
+.tabs button{padding:7px 20px;border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--raised);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+html:not(.js) .tabs{display:none}
+html:not(.js) .panel+.panel{margin-top:24px}
+.block{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line);color:var(--muted);font:13px var(--mono)}
+.copy{padding:5px 14px;border:0;border-radius:999px;background:var(--code);color:var(--ink);font:600 13px Onest,system-ui,sans-serif;cursor:pointer}
+html:not(.js) .copy{display:none}
+pre{margin:0;padding:16px;overflow-x:auto;font:13.5px/1.7 var(--mono)}
+pre code{font:inherit}
+.note{margin:14px 0 0;color:var(--muted);font-size:15px}
+.note a{font-weight:500}
+
+.ai{margin-top:32px;padding:20px 24px;border-radius:16px;background:var(--code)}
+.ai p{margin:0;font-size:16px}
+.ai b{display:block;margin-bottom:4px;font-weight:600}
+.ai i{font-style:normal;font-weight:500;color:var(--ink)}
+
+.grid{list-style:none;margin:0;padding:0;display:grid;gap:32px 48px}
+.grid li{padding-top:18px;border-top:1px solid var(--line)}
+.grid h3{margin:0 0 4px;font-size:17px;font-weight:600}
+.grid p{margin:0;color:var(--muted);font-size:16px}
+
+.grid+.note{margin-top:32px}
+.privacy p{margin:0;max-width:36em;color:var(--muted)}
+.privacy b{color:var(--ink);font-weight:600}
+
+.teams{padding:32px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
 .teams h2{margin:0 0 8px}
 .teams p{margin:0 0 20px;color:var(--muted)}
-.promise{margin:72px 0 0;font-size:20px;font-weight:500}
-footer{margin:72px 0 0;padding:24px 0 56px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--muted);font-size:15px}
+
+.promise{margin:112px 0 0;font-size:22px;font-weight:500;letter-spacing:-.01em}
+footer{margin:56px 0 0;padding:24px 0 56px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--muted);font-size:15px}
 footer a{color:var(--muted)}
-[hidden]{display:none!important}
+
+@media (min-width:700px){.grid{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){
   body{font-size:16px}
-  .hero{padding-top:48px}
-  h2{margin-top:56px}
+  .wrap{padding:0 20px}
+  .hero{padding-top:56px}
+  .demo{margin-top:40px;padding:0 12px}
+  .demo video{border-radius:14px}
+  .vplay{width:60px;height:60px}
+  .vtoggle{right:22px;bottom:10px;width:32px;height:32px}
+  section{margin-top:80px}
+  h2{font-size:26px}
   .teams{padding:24px}
-  .shot{min-width:620px}
+  .promise{margin-top:80px;font-size:20px}
 }
 </style>
 </head>
 <body>
-<main>
+<div class="wrap">
   <div class="brand"><span class="dot" aria-hidden="true"></span>Bugeye</div>
 
   <header class="hero">
+    <p class="eyebrow">Free and open source · 0.1.0-alpha01</p>
     <h1>In-app devtools for Android and iOS</h1>
     <p class="sub"><strong>Network, crashes, performance and mocks,</strong> right on the device.</p>
     <div class="cta">
-      <a class="btn" href="#install">Install</a>
-      <a class="btn ghost" href="https://github.com/bugeye-dev/bugeye">View on GitHub</a>
+      <a class="btn" href="#install">Get started</a>
+      <a class="btn ghost" href="https://github.com/bugeye-dev/bugeye">GitHub</a>
     </div>
-    <div class="shotwrap"><img class="shot" src="assets/screens.png" width="2620" height="1000" alt="Bugeye on a phone: the home screen, the network list and one call's detail, in light and dark"></div>
   </header>
+</div>
+
+<figure class="demo">
+  <video id="demo" autoplay muted loop playsinline preload="metadata" poster="assets/demo-poster.jpg" width="1920" height="1080" aria-label="A short demo of Bugeye inside an app">
+    <source src="assets/demo.mp4" type="video/mp4">
+  </video>
+  <button class="vplay" id="demo-play" type="button" hidden aria-label="Play the demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></button>
+  <button class="vtoggle" id="demo-toggle" type="button" hidden aria-label="Pause the demo"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></button>
+</figure>
+<script>
+// Runs before the video can autoplay, so Reduce Motion gets the poster and a play button.
+(() => {
+  const video = document.getElementById("demo");
+  const play = document.getElementById("demo-play");
+  const toggle = document.getElementById("demo-toggle");
+  const sync = () => {
+    toggle.dataset.paused = video.paused;
+    toggle.setAttribute("aria-label", video.paused ? "Play the demo" : "Pause the demo");
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    video.removeAttribute("autoplay");
+    video.pause();
+    play.hidden = false;
+  } else {
+    toggle.hidden = false;
+  }
+  play.addEventListener("click", () => { play.hidden = true; toggle.hidden = false; video.play(); });
+  toggle.addEventListener("click", () => video.paused ? video.play() : video.pause());
+  video.addEventListener("play", sync);
+  video.addEventListener("pause", sync);
+  sync();
+})();
+</script>
+
+<main class="wrap">
+  <section id="install" aria-labelledby="i">
+    <h2 id="i">Install</h2>
+    <div class="tabs" role="tablist" aria-label="Platform">
+      <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="true" data-guide="android">Android</button>
+      <button type="button" role="tab" id="tab-ios" aria-controls="panel-ios" aria-selected="false" tabindex="-1" data-guide="ios">iOS</button>
+    </div>
+
+    <div class="panel" id="panel-android" role="tabpanel" aria-labelledby="tab-android">
+      <div class="block">
+        <div class="bar"><span>app/build.gradle.kts</span><button class="copy" type="button">Copy</button></div>
+<pre><code>dependencies {
+    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha01")
+    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha01")
+    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha01")
+}</code></pre>
+      </div>
+      <p class="note">Add <code>BugeyeInterceptor()</code> to your OkHttp client. Bugeye starts itself in debug builds. <a href="https://github.com/bugeye-dev/bugeye/blob/main/docs/setup/android.md">Android setup guide</a></p>
+    </div>
+
+    <div class="panel" id="panel-ios" role="tabpanel" aria-labelledby="tab-ios">
+      <div class="block">
+        <div class="bar"><span>Package.swift</span><button class="copy" type="button">Copy</button></div>
+<pre><code>.package(url: "https://github.com/bugeye-dev/bugeye", exact: "0.1.0-alpha01")</code></pre>
+      </div>
+      <p class="note">Or in Xcode: File → Add Package Dependencies, then call <code>Bugeye.install()</code> at launch. iOS 16 or later. <a href="https://github.com/bugeye-dev/bugeye/blob/main/docs/setup/ios.md">iOS setup guide</a></p>
+    </div>
+
+    <div class="ai">
+      <p><b>Hand it to your AI</b>Give <a id="ai-guide" href="https://github.com/bugeye-dev/bugeye/blob/main/docs/setup/android.md"><code>docs/setup/android.md</code></a> to your AI assistant: <i>“Integrate Bugeye into this app by following this guide.”</i></p>
+    </div>
+  </section>
 
   <section aria-labelledby="f">
     <h2 id="f">What it does</h2>
-    <ul class="features">
-      <li><b>Network.</b> Every call with its timing, headers and body. Copy it as cURL, find repeated calls, export HAR.</li>
-      <li><b>Mock rules.</b> Canned responses, errors and latency, without touching the backend.</li>
-      <li><b>Activity.</b> Your analytics events and crashes, with stacks and breadcrumbs.</li>
-      <li><b>Performance and launch stats.</b> Frame rate, freezes, and cold, warm and hot starts.</li>
-      <li><b>More.</b> WebView history, connectivity, links, feature flags and stored preferences.</li>
+    <ul class="grid">
+      <li><h3>Network</h3><p>Every call with its timing, headers and body. Search, filter, copy as cURL and spot repeated calls.</p></li>
+      <li><h3>Mock rules</h3><p>Canned responses, network errors and latency, without touching the backend.</p></li>
+      <li><h3>Events</h3><p>Your analytics events, with typed properties and what each destination received.</p></li>
+      <li><h3>Crashes and freezes</h3><p>Crashes, handled errors and breadcrumbs, and main-thread freezes with the stack.</p></li>
+      <li><h3>Performance</h3><p>Live CPU, memory and frame rate, plus launch timings and time to full display.</p></li>
+      <li><h3>Flags, links and preferences</h3><p>Flip your feature flags, open your deep links, and edit stored preferences live.</p></li>
+      <li><h3>WebView and connectivity</h3><p>Each web view's visits and <code>localStorage</code> writes, and how the device reaches a host.</p></li>
+      <li><h3>Export and share</h3><p>The network log as HAR, or the whole session as one file. Masked by default.</p></li>
     </ul>
     <p class="note">A floating bubble opens it from anywhere. Bugeye takes your app's accent colour, so it looks at home in your build.</p>
   </section>
 
-  <section id="install" aria-labelledby="i">
-    <h2 id="i">Install</h2>
-    <div class="installs">
-      <div class="install">
-        <h3>Android (Gradle)</h3>
-<pre><code>dependencies {
-  implementation(
-    "io.github.bugeye-dev:bugeye-api:&lt;version&gt;")
-  debugImplementation(
-    "io.github.bugeye-dev:bugeye:&lt;version&gt;")
-}</code></pre>
-      </div>
-      <div class="install">
-        <h3>iOS (Swift Package Manager)</h3>
-<pre><code>.package(
-  url: "https://github.com/bugeye-dev/bugeye",
-  from: "&lt;version&gt;")</code></pre>
-      </div>
-    </div>
-    <p class="note">Bugeye starts itself in debuggable Android builds and switches itself off in App Store builds. Setup details are in the <a href="https://github.com/bugeye-dev/bugeye#readme">README</a>.</p>
+  <section class="privacy" aria-label="Privacy">
+    <p><b>Debug builds only.</b> Android release builds get a no-op facade, and iOS switches Bugeye off in App Store builds. No server, no account, and secrets are masked on screen and in exports.</p>
   </section>
 
   <section class="teams" id="teams" hidden aria-labelledby="t">
@@ -125,6 +227,7 @@ footer a{color:var(--muted)}
 
   <footer>
     <a href="https://github.com/bugeye-dev/bugeye">GitHub</a>
+    <a href="https://github.com/bugeye-dev/bugeye/blob/main/CHANGELOG.md">Changelog</a>
     <a href="https://github.com/bugeye-dev/bugeye/issues">Issues</a>
     <a href="https://github.com/bugeye-dev/bugeye/blob/main/LICENSE">Apache 2.0</a>
     <span>Font: Onest, <a href="assets/OFL.txt">SIL OFL</a></span>
@@ -137,6 +240,45 @@ const WAITLIST_URL = "WAITLIST_URL_PLACEHOLDER";
 if (WAITLIST_URL !== "WAITLIST_URL_PLACEHOLDER") {
   document.getElementById("waitlist").href = WAITLIST_URL;
   document.getElementById("teams").hidden = false;
+}
+
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const aiGuide = document.getElementById("ai-guide");
+function select(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  }
+  const guide = `docs/setup/${tab.dataset.guide}.md`;
+  aiGuide.href = `https://github.com/bugeye-dev/bugeye/blob/main/${guide}`;
+  aiGuide.firstElementChild.textContent = guide;
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => select(tab));
+  tab.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    select(next);
+    next.focus();
+  });
+});
+select(tabs[0]);
+
+for (const button of document.querySelectorAll(".copy")) {
+  button.addEventListener("click", async () => {
+    const text = button.closest(".block").querySelector("code").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Selected";
+      getSelection().selectAllChildren(button.closest(".block").querySelector("code"));
+    }
+    setTimeout(() => (button.textContent = "Copy"), 1600);
+  });
 }
 </script>
 </body>

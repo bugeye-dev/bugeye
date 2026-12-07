@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.theme
 
+import android.widget.Toast
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -52,15 +54,45 @@ internal class Copier(
     }
 }
 
+internal const val CLIPBOARD_CHAR_LIMIT = 100_000
+
+internal const val CLIPBOARD_CUT_NOTE = "Copied the first 100 KB; use Share for the full body"
+
+/** A huge clip can overflow the binder and kill the process, so cut it and keep failures in here. */
+internal fun writeClip(text: String, set: (String) -> Unit, note: (String) -> Unit) {
+    val cut = text.length > CLIPBOARD_CHAR_LIMIT
+    try {
+        set(if (cut) text.take(CLIPBOARD_CHAR_LIMIT) else text)
+    } catch (_: Exception) {
+        return
+    }
+    if (cut) note(CLIPBOARD_CUT_NOTE)
+}
+
+@Composable
+internal fun rememberClipWriter(): (String) -> Unit {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    return remember(clipboard, context) {
+        { text ->
+            writeClip(
+                text,
+                set = { clipboard.setText(AnnotatedString(it)) },
+                note = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
+            )
+        }
+    }
+}
+
 @Composable
 internal fun rememberCopier(): Copier {
-    val clipboard = LocalClipboardManager.current
+    val write = rememberClipWriter()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    return remember(clipboard, haptic, scope) {
+    return remember(write, haptic, scope) {
         Copier(
             scope,
-            write = { clipboard.setText(AnnotatedString(it)) },
+            write = write,
             confirm = { haptic.performHapticFeedback(HapticFeedbackType.Confirm) },
         )
     }

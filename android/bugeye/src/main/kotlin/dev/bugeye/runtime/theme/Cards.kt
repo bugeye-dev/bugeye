@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -416,7 +415,7 @@ internal fun InfoRow(
     divider: Boolean = true,
 ) {
     val colors = BugeyeTheme.colors
-    val clipboard = LocalClipboardManager.current
+    val writeClip = rememberClipWriter()
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -424,7 +423,7 @@ internal fun InfoRow(
                 .then(
                     if (copyable) {
                         Modifier.clickable(role = Role.Button) {
-                            clipboard.setText(AnnotatedString(value))
+                            writeClip(value)
                         }
                     } else {
                         Modifier

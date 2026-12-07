@@ -81,6 +81,7 @@ import dev.bugeye.runtime.theme.rememberReducedMotion
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -130,7 +131,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
             Symbol.ContentCopy,
             enabled = exchange.responseBody.textOrNull() != null,
         ),
-        MenuItem("Share call", { shareText(context, exchange.toCurlCommand()) }, Symbol.IosShare),
+        MenuItem("Share call", { shareText(context, scope, exchange.toCurlCommand()) }, Symbol.IosShare),
         MenuItem("Copy cURL, unmasked", {
             copy("Unmasked cURL", exchange.toCurlCommand(masked = false))
         }, Symbol.ContentCopy),
@@ -501,13 +502,28 @@ internal fun KeyValue(key: String, value: String) {
     }
 }
 
-private fun shareText(context: Context, text: String) {
+/** Text over the intent limit goes out as a file, since a big extra overflows the binder. */
+private fun shareText(context: Context, scope: CoroutineScope, text: String) {
+    if (text.length > SHARE_TEXT_LIMIT) {
+        scope.launch {
+            ExportSharing.share(context, "call.txt", text.toByteArray(Charsets.UTF_8), "text/plain")?.let {
+                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            }
+        }
+        return
+    }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(intent, "Send cURL"))
+    try {
+        context.startActivity(Intent.createChooser(intent, "Send cURL"))
+    } catch (_: RuntimeException) {
+        Toast.makeText(context, "No app can receive the call.", Toast.LENGTH_SHORT).show()
+    }
 }
+
+private const val SHARE_TEXT_LIMIT = 100_000
 
 /** What made the client follow up, for a hop: a redirect, an auth retry or another retry. */
 internal fun HttpExchange.hopLabel(): String? {

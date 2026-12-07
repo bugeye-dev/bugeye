@@ -61,6 +61,8 @@ internal object ExportSharing {
         "No app can receive the file."
     } catch (error: IllegalArgumentException) {
         "Could not share the file: ${error.message ?: "bad path"}."
+    } catch (error: RuntimeException) {
+        "Could not share the file: ${error::class.java.simpleName}."
     }
 }
 

@@ -131,7 +131,8 @@ Bugeye.logEvent("purchase", properties);
 
 For OkHttp add `.addInterceptor(new BugeyeInterceptor())` to the client; for a WebView use
 `webView.webViewClient = WebViewTracker.client()`, `WebViewTracker.trackLoad(title, url, url, webView = webView)`
-before `loadUrl` and `webView.setLocalStorageTracked(json, key)`.
+before `loadUrl` and `webView.setLocalStorageTracked(json, key)`
+(or `webView.recordLocalStorageWrite(key, value)` if your app writes `localStorage` itself).
 
 Without the `bugeye` runtime, every call into `bugeye-api` that feeds the tools is a no-op, so the
 same code runs in release. `bugeye-api` depends only on `androidx.annotation` and the Kotlin

@@ -276,7 +276,7 @@ Phases each platform records today. A reader must accept every phase from either
 | `historyUpdated` | `doUpdateVisitedHistory` | |
 | `openedExternally` | the app's client handled the URL itself | |
 
-Storage: Android records the writes the host makes through `setLocalStorageTracked` and `clearLocalStorageTracked`. iOS records every localStorage write the page makes, through a script added by `WebViewTracker.attach`.
+Storage: Android records the writes the host makes through `setLocalStorageTracked` and `clearLocalStorageTracked`, or reports with `recordLocalStorageWrite` (records only, runs no script). iOS records every localStorage write the page makes, through a script added by `WebViewTracker.attach`.
 
 Android's `LocalStorageEntry` with key `"localStorage.clear()"` becomes `{op: "clear", timestamp}` (no key, no value).
 

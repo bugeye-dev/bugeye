@@ -390,6 +390,7 @@ listener.close() // to stop listening
 
 ```kotlin
 import dev.bugeye.webview.WebViewTracker
+import dev.bugeye.webview.recordLocalStorageWrite
 import dev.bugeye.webview.setLocalStorageTracked
 
 webView.webViewClient = WebViewTracker.client(existingClient) // or WebViewTracker.client()
@@ -397,6 +398,10 @@ WebViewTracker.trackLoad(title = "Checkout", requestedUrl = url, loadedUrl = url
 webView.loadUrl(url)
 
 webView.setLocalStorageTracked(json = """{"theme":"dark"}""", key = "settings")
+
+// Your app already writes localStorage itself? Keep that code and report each write.
+webView.evaluateJavascript("localStorage.setItem('token', 'abc')", null)
+webView.recordLocalStorageWrite(key = "token", value = "abc")
 ```
 
 - `client(delegate)` records navigation and forwards every callback to your own `WebViewClient`. Set it
@@ -405,6 +410,8 @@ webView.setLocalStorageTracked(json = """{"theme":"dark"}""", key = "settings")
   the token is never exported.
 - `setLocalStorageTracked` writes to `localStorage` and records the write. It writes in release too.
   `clearLocalStorageTracked()` clears it.
+- `recordLocalStorageWrite(key, value)` only records a write your own code made and runs no script. JSON
+  shows formatted, anything else as text. It does nothing in release.
 
 ### Preferences
 
@@ -639,7 +646,8 @@ Follow these steps in order. Use only the APIs shown in this guide.
    - an analytics wrapper: add `Bugeye.logEvent(name, properties)` next to its send call;
    - calls that report caught errors to a crash reporter: add `Bugeye.logError(e, ErrorOutcome.REPORTED)`;
    - deep-link intent filters in the manifest: add a few `DevLink`s with `Bugeye.setLinks`;
-   - WebViews: wrap the existing client with `WebViewTracker.client(existingClient)`;
+   - WebViews: wrap the existing client with `WebViewTracker.client(existingClient)`; if the app writes
+     `localStorage` itself, keep that code and call `recordLocalStorageWrite(key, value)` after each write;
    - Preferences DataStore (`preferencesDataStore(` or `PreferenceDataStoreFactory.create(`): register
      each instance once with `BugeyeDataStore.register(name, dataStore)`, using its file name. Skip
      Proto DataStore.

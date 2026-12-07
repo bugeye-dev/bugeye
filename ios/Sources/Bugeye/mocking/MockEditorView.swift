@@ -28,6 +28,7 @@ struct MockEditorView: View {
     private let original: MockRule
     private let wasEnabled: Bool
     private let onSave: (MockRule) -> Void
+    private let bodyNote: String?
 
     struct PairRow: Identifiable, Equatable {
         let id = UUID()
@@ -44,7 +45,8 @@ struct MockEditorView: View {
 
     private static let methods = ["ANY", "GET", "POST", "PUT", "PATCH", "DELETE"]
 
-    init(rule: MockRule, onSave: @escaping (MockRule) -> Void) {
+    init(rule: MockRule, bodyNote: String? = nil, onSave: @escaping (MockRule) -> Void) {
+        self.bodyNote = bodyNote
         self.ruleId = rule.id
         self.original = rule
         self.wasEnabled = rule.enabled
@@ -179,6 +181,11 @@ struct MockEditorView: View {
                             }
                             FieldGroup(label: "Response body", accessory: { bodyTools }) {
                                 bodyPreview
+                                if let bodyNote {
+                                    Text(bodyNote)
+                                        .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                                        .accessibilityIdentifier("bugeye.mock.bodyNote")
+                                }
                                 if !bodyIsValid {
                                     Text("The body is not valid base64. Fix it to save.")
                                         .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.dangerText)

@@ -11,6 +11,7 @@ struct ExchangeDetailView: View {
     @State private var part = Part.response
     @StateObject private var copier = Copier()
     @State private var mockDraft: MockRule?
+    @State private var mockNote: String?
     /// The footer steps aside while the keyboard is up, so more of the body shows.
     @State private var keyboardUp = false
 
@@ -31,7 +32,7 @@ struct ExchangeDetailView: View {
             }
         }
         .sheet(item: $mockDraft) { draft in
-            MockEditorView(rule: draft) { saved in
+            MockEditorView(rule: draft, bodyNote: mockNote) { saved in
                 MockBook.shared.upsert(saved)
             }
         }
@@ -48,6 +49,7 @@ struct ExchangeDetailView: View {
             if !keyboardUp {
                 FooterBar {
                     BugeyeButton(title: "Mock this call", symbol: "checklist", identifier: "bugeye.call.mock") {
+                        mockNote = MockRule.prefillNote(for: call)
                         mockDraft = MockRule.prefilled(from: call)
                     }
                 }
@@ -125,6 +127,7 @@ struct ExchangeDetailView: View {
                         ? "The call still went to the network." : "Never reached the network.",
                     linkTitle: editableRule(call) == nil ? nil : "Edit"
                 ) {
+                    mockNote = nil
                     mockDraft = editableRule(call)
                 }
             }

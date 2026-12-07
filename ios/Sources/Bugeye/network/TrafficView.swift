@@ -14,6 +14,7 @@ struct TrafficView: View {
     @State private var selected: SelectedExchange?
     @State private var confirmingClear = false
     @State private var mockDraft: MockRule?
+    @State private var mockNote: String?
     @State private var toast: String?
     @StateObject private var copier = Copier()
     @State private var showingRepeats = false
@@ -47,7 +48,7 @@ struct TrafficView: View {
             RepeatCallsView().bugeyeScreen(title: "Repeats", subtitle: "Duplicate calls to the same endpoint")
         }
         .sheet(item: $mockDraft) { draft in
-            MockEditorView(rule: draft) { saved in
+            MockEditorView(rule: draft, bodyNote: mockNote) { saved in
                 MockBook.shared.upsert(saved)
                 toast = "Mock rule saved — matching calls are now served by it"
             }
@@ -245,6 +246,7 @@ struct TrafficView: View {
         .accessibilityIdentifier("bugeye.network.call")
         .contextMenu {
             Button {
+                mockNote = MockRule.prefillNote(for: call)
                 mockDraft = MockRule.prefilled(from: call)
             } label: {
                 Label("Mock this call", systemImage: "checklist")

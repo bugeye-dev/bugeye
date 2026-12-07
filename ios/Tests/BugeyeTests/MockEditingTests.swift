@@ -23,7 +23,7 @@ final class MockEditingTests: XCTestCase {
             rule.action,
             .respond(
                 status: 404,
-                headers: [MockHeader(name: "Content-Type", value: "application/problem+json")],
+                headers: [MockHeader(name: "content-type", value: "application/problem+json")],
                 body: #"{"error":"none"}"#))
         XCTAssertTrue(rule.matches(method: "GET", url: "https://api.example.test/api/v1/items/upcoming?userId=1"))
     }
@@ -60,6 +60,68 @@ final class MockEditingTests: XCTestCase {
             .respond(
                 status: 200,
                 headers: [MockHeader(name: "Content-Type", value: "application/json")], body: ""))
+    }
+
+    private func call(_ configure: (inout HttpExchange) -> Void) -> HttpExchange {
+        var call = HttpExchange(request: URLRequest(url: URL(string: "https://x.test/a")!), requestBody: .absent)
+        call.statusCode = 200
+        configure(&call)
+        return call
+    }
+
+    func testMockThisCallKeepsEveryHeaderExceptUnsafeOnes() {
+        let rule = MockRule.prefilled(
+            from: call {
+                $0.responseHeaders = [
+                    HeaderPair(name: "Content-Type", value: "text/plain"),
+                    HeaderPair(name: "Content-Length", value: "9"),
+                    HeaderPair(name: "Set-Cookie", value: "a=1"),
+                    HeaderPair(name: "Transfer-Encoding", value: "chunked"),
+                    HeaderPair(name: "Set-Cookie", value: "b=2"),
+                    HeaderPair(name: "Content-Encoding", value: "gzip"),
+                    HeaderPair(name: "Connection", value: "keep-alive"),
+                    HeaderPair(name: "Keep-Alive", value: "timeout=5"),
+                    HeaderPair(name: "ETag", value: "x")
+                ]
+                $0.durationMs = 900
+            })
+        guard case .respond(_, let headers, _, _) = rule.action else { return XCTFail("expected a response") }
+        XCTAssertEqual(
+            headers.map { "\($0.name)=\($0.value)" },
+            ["Content-Type=text/plain", "Set-Cookie=a=1", "Set-Cookie=b=2", "ETag=x"])
+        XCTAssertEqual(rule.delayMs, 0)
+        XCTAssertTrue(rule.match.query.isEmpty && rule.match.headers.isEmpty)
+    }
+
+    func testMockThisCallOnABinaryBodyUsesBase64() {
+        let rule = MockRule.prefilled(from: call { $0.responseBody = .binary(bytes: 3, base64: "AAEC") })
+        XCTAssertEqual(
+            rule.action,
+            .respond(
+                status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "AAEC",
+                bodyEncoding: .base64))
+    }
+
+    func testMockThisCallOnATooLargeBodyLeavesItEmptyAndSaysSo() {
+        let big = call { $0.responseBody = .tooLarge(bytes: 3 * 1024 * 1024) }
+        guard case .respond(_, _, let body, _) = MockRule.prefilled(from: big).action else { return XCTFail() }
+        XCTAssertEqual(body, "")
+        XCTAssertEqual(MockRule.prefillNote(for: big), "Body was too large to capture (3072 KB)")
+        XCTAssertNil(MockRule.prefillNote(for: call { $0.responseBody = .captured(text: "{}", bytes: 2) }))
+    }
+
+    func testMockThisCallOnAFailedCallBecomesAFailure() {
+        let timedOut = call {
+            $0.statusCode = nil
+            $0.state = .failed
+            $0.errorDescription = "The request timed out."
+        }
+        let rule = MockRule.prefilled(from: timedOut)
+        XCTAssertEqual(rule.action, .fail(error: .timeout, message: "The request timed out."))
+        XCTAssertEqual(MockFailure(describing: "The Internet connection appears to be offline."), .offline)
+        XCTAssertEqual(MockFailure(describing: "A server with the specified hostname could not be found."), .dnsFailure)
+        XCTAssertEqual(MockFailure(describing: "Could not connect to the server."), .cannotConnect)
+        XCTAssertEqual(MockFailure(describing: "something odd"), .connectionLost)
     }
 
     private func tokens(_ json: String) -> [String] {

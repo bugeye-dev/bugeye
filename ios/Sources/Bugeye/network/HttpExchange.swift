@@ -38,6 +38,11 @@ enum PayloadState: Equatable {
         return nil
     }
 
+    var isStillEncoded: Bool {
+        if case .binary(_, _, let reason?) = self { return reason.hasPrefix("encoded") }
+        return false
+    }
+
     var heldBytes: Int {
         switch self {
         case .captured(let text, _): return text.utf8.count

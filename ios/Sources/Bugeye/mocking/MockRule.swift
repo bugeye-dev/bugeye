@@ -49,6 +49,26 @@ enum MockFailure: String, CaseIterable, Identifiable {
     case timeout, offline, connectionLost, cannotConnect, dnsFailure, tls, cancelled, custom
     var id: String { rawValue }
 
+    /// The kind that best fits a recorded error description; anything unknown reads as a lost connection.
+    init(describing description: String) {
+        let text = description.lowercased()
+        if text.contains("timed out") {
+            self = .timeout
+        } else if text.contains("offline") {
+            self = .offline
+        } else if text.contains("hostname") || text.contains("host name") || text.contains("resolve") {
+            self = .dnsFailure
+        } else if text.contains("could not connect") || text.contains("refused") {
+            self = .cannotConnect
+        } else if text.contains("ssl") || text.contains("secure connection") || text.contains("certificate") {
+            self = .tls
+        } else if text.contains("cancel") {
+            self = .cancelled
+        } else {
+            self = .connectionLost
+        }
+    }
+
     var label: String {
         switch self {
         case .timeout: return "Timeout"
@@ -228,23 +248,43 @@ struct MockRule: Identifiable, Equatable {
 
     /// A path of `/` or empty would prefix-match every call on the host, so match the full URL.
     static func prefilled(from transaction: HttpExchange) -> MockRule {
-        let contentType = transaction.responseHeader("Content-Type")
         let path = transaction.path.components(separatedBy: "?").first ?? transaction.path
         let withoutQuery = String(transaction.url.prefix { $0 != "?" && $0 != "#" })
         let isRoot = path.isEmpty || path == "/"
+        let url =
+            isRoot
+            ? URLMatch(type: .exact, value: transaction.url)
+            : URLMatch(type: .prefix, value: withoutQuery)
+        let name = "Mock \(path.prefix(40))"
+        if transaction.statusCode == nil, transaction.state == .failed, let description = transaction.errorDescription {
+            return MockRule(
+                name: name, method: transaction.method, url: url,
+                action: .fail(error: MockFailure(describing: description), message: description))
+        }
+        var headers = transaction.responseHeaders
+            .filter { !unsafeResponseHeaders.contains($0.name.lowercased()) }
+            .map { MockHeader(name: $0.name, value: $0.value) }
+        if headers.isEmpty { headers = [MockHeader(name: "Content-Type", value: "application/json")] }
+        let body = transaction.responseBody
+        let isBinary = body.binaryData != nil && !body.isStillEncoded
         return MockRule(
-            name: "Mock \(path.prefix(40))",
-            method: transaction.method,
-            url: isRoot
-                ? URLMatch(type: .exact, value: transaction.url)
-                : URLMatch(type: .prefix, value: withoutQuery),
+            name: name, method: transaction.method, url: url,
             action: .respond(
-                status: transaction.statusCode ?? 200,
-                headers: [MockHeader(name: "Content-Type", value: contentType ?? "application/json")],
-                body: transaction.responseBody.capturedText ?? transaction.responseBody.binaryData?
-                    .base64EncodedString() ?? "",
-                bodyEncoding: transaction.responseBody.binaryData == nil ? .utf8 : .base64))
+                status: transaction.statusCode ?? 200, headers: headers,
+                body: body.capturedText ?? (isBinary ? body.binaryData?.base64EncodedString() : nil) ?? "",
+                bodyEncoding: isBinary ? .base64 : .utf8))
     }
+
+    /// Set when the capture limit kept none of the body, so the editor can say why it is empty.
+    static func prefillNote(for transaction: HttpExchange) -> String? {
+        guard case .tooLarge(let bytes) = transaction.responseBody else { return nil }
+        return "Body was too large to capture (\(bytes / 1024) KB)"
+    }
+
+    // The stored body is decoded and re-sized, so these would be wrong on a mock.
+    private static let unsafeResponseHeaders: Set<String> = [
+        "content-length", "transfer-encoding", "content-encoding", "connection", "keep-alive"
+    ]
 
     var outcomeSummary: String { action.summary }
 

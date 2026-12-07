@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0-alpha01] - 2026-12-07
+
+First preview. Install it from Maven Central and SwiftPM; the API may still change before 0.1.0.
+
 ### Added
 
 - iOS: `addQuickAction`, like Android's `addAppShortcut`, turns the "Open Bugeye" Home Screen quick action on or off; off removes it. The README shows how to pass the tap to `Bugeye.handleQuickAction` from a UIKit or SwiftUI app, and the example app does.

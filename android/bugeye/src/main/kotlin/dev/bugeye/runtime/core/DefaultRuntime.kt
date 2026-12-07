@@ -22,10 +22,17 @@ import dev.bugeye.webview.NavigationPhase
 import kotlinx.coroutines.flow.update
 
 /** Buffers calls until [start] builds the hub, dropping the oldest past a count and size cap. */
-internal class DefaultRuntime(val state: RuntimeState, private val hubFactory: (RuntimeState) -> RuntimeHub) :
-    BugeyeRuntime {
+internal class DefaultRuntime(
+    val state: RuntimeState,
+    private val maxPendingWeight: Long = MAX_PENDING_WEIGHT,
+    private val hubFactory: (RuntimeState) -> RuntimeHub,
+) : BugeyeRuntime {
 
-    constructor(application: Application) : this(RuntimeState(application), { BugeyeHub(application, it) })
+    constructor(application: Application) : this(
+        RuntimeState(application),
+        MemoryBudget.forDevice(application, MAX_PENDING_WEIGHT),
+        { BugeyeHub(application, it) },
+    )
 
     private class Pending(val weight: Long, val call: (RuntimeHub) -> Unit)
 
@@ -93,7 +100,7 @@ internal class DefaultRuntime(val state: RuntimeState, private val hubFactory: (
                 pending.addLast(Pending(weight, call))
                 pendingWeight += weight
                 // Keep the newest call even if it alone is over the byte budget.
-                while (pending.size > MAX_PENDING || (pendingWeight > MAX_PENDING_WEIGHT && pending.size > 1)) {
+                while (pending.size > MAX_PENDING || (pendingWeight > maxPendingWeight && pending.size > 1)) {
                     pendingWeight -= pending.removeFirst().weight
                 }
                 null

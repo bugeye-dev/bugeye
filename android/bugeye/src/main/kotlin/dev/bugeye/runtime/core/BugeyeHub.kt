@@ -45,7 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 internal class BugeyeHub(private val application: Application, private val state: RuntimeState) : RuntimeHub {
 
-    val traffic = TrafficLog()
+    val traffic = TrafficLog(byteBudget = MemoryBudget.forDevice(application, TrafficLog.DEFAULT_BYTE_BUDGET))
     val eventLog = EventLog()
     val globalProperties = GlobalProperties()
     val launchStats = LaunchStats(application)

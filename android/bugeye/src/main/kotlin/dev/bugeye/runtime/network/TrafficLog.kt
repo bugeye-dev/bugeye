@@ -53,8 +53,8 @@ internal class TrafficLog(
 
     fun findById(id: Long): HttpExchange? = _exchanges.value.firstOrNull { it.id == id }
 
-    private companion object {
-        const val DEFAULT_CAPACITY = 500
+    companion object {
+        private const val DEFAULT_CAPACITY = 500
         const val DEFAULT_BYTE_BUDGET = 32L * 1024 * 1024
     }
 }

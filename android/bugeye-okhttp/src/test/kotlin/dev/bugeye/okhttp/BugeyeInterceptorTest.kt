@@ -132,7 +132,7 @@ class BugeyeInterceptorTest {
     }
 
     @Test
-    fun binaryResponseIsStoredAsBinaryNotDecoded() {
+    fun imageResponsesKeepOnlyTheirSize() {
         val bytes = ByteArray(2048) { (it * 7).toByte() }
         server.enqueue(
             MockResponse.Builder().body(okio.Buffer().write(bytes)).addHeader("Content-Type", "image/png").build()
@@ -141,7 +141,7 @@ class BugeyeInterceptorTest {
             .use { it.body.bytes() }
 
         assertArrayEquals(bytes, received)
-        assertEquals(BodyCapture.Binary(2048, okio.Buffer().write(bytes).readByteString().base64()), host.only().responseBody)
+        assertEquals(BodyCapture.Binary(2048, null, "not kept: image/png"), host.only().responseBody)
     }
 
     @Test

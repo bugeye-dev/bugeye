@@ -92,7 +92,7 @@ internal fun captureBody(
         whole = complete && whole && inflated.complete && size <= MAX_CAPTURED_BODY_BYTES
     }
     val text = type.isTextType() || looksLikeText(bytes, moreFollows = size > bytes.size)
-    if (!text) return if (complete) binary(bytes, size, null) else BodyCapture.Incomplete("", size)
+    if (!text) return if (complete) binary(bytes, size, null, type) else BodyCapture.Incomplete("", size)
     val content = String(bytes, type.charsetOrUtf8())
     return when {
         !complete -> BodyCapture.Incomplete(content, size)
@@ -101,10 +101,17 @@ internal fun captureBody(
     }
 }
 
-private fun binary(bytes: ByteArray, size: Long, reason: String?): BodyCapture.Binary =
+/** Media files are the bulk of an app's traffic and useless as text, so only their size is kept. */
+private fun MediaType.isMedia(): Boolean = type.lowercase() in setOf("image", "video", "audio")
+
+private fun binary(bytes: ByteArray, size: Long, reason: String?, type: MediaType? = null): BodyCapture.Binary {
+    if (reason == null && type != null && type.isMedia()) {
+        return BodyCapture.Binary(size, null, "not kept: ${type.type}/${type.subtype}")
+    }
     // okio's encoder, because java.util.Base64 needs API 26.
-    BodyCapture.Binary(
+    return BodyCapture.Binary(
         size,
         if (size <= MAX_CAPTURED_BODY_BYTES && bytes.size.toLong() == size) bytes.toByteString().base64() else null,
         reason,
     )
+}

@@ -230,8 +230,13 @@ private fun CaptureNote(body: BodyCapture, label: String, shareBinary: ((String,
         is BodyCapture.Pending -> Note("Still being received")
 
         is BodyCapture.Binary -> {
-            val encoded = body.reason?.let { " ($it)" }.orEmpty()
-            Note("Binary, ${counted(body.byteCount, "byte")}$encoded")
+            val kept = body.notKeptKind()
+            if (kept != null) {
+                Note("$kept, ${formatSize(body.byteCount)} (not kept)")
+            } else {
+                val encoded = body.reason?.let { " ($it)" }.orEmpty()
+                Note("Binary, ${counted(body.byteCount, "byte")}$encoded")
+            }
             val bytes = remember(body) { body.base64?.let(Base64Codec::decode) }
             if (bytes != null && shareBinary != null) {
                 VGap.H8()
@@ -267,4 +272,11 @@ private fun Note(text: String, warn: Boolean = false) {
 @Composable
 internal fun ActionButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     BugeyeButton(text, onClick, style = ButtonStyle.Ghost, size = ButtonSize.Small, enabled = enabled)
+}
+
+/** "Image", "Video" or "Audio" for a media body kept as a size only, else null. */
+internal fun BodyCapture.Binary.notKeptKind(): String? {
+    val media = reason?.removePrefix("not kept: ")?.takeIf { reason != it } ?: return null
+    val kind = media.substringBefore('/')
+    return kind.replaceFirstChar { it.uppercase() }.takeIf { it.isNotEmpty() }
 }

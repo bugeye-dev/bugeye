@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: Bugeye's startup can no longer crash your app: a failure is logged instead, and in direct-boot apps it waits until the user unlocks the device.
 - Android: the tools no longer read the cache directory or load their font on the main thread, which tripped StrictMode with `penaltyDeath`.
 - Android: copying or sharing a very large body no longer crashes the app: the clipboard gets the first 100 KB with a note, and Share sends big text as a file.
+- Android: image, video and audio bodies keep only their size and type, shown as "Image, 340 KB (not kept)", and the amount of body text held scales with the device's memory class. Apps that share a client with an image loader no longer fill the heap.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

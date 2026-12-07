@@ -325,7 +325,7 @@ private fun CallHeader(exchange: HttpExchange) {
 
 private fun isoFormat() = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)
 
-private fun formatSize(bytes: Long): String = when {
+internal fun formatSize(bytes: Long): String = when {
     bytes < 1_024 -> "$bytes B"
     bytes < 1_048_576 -> String.format(Locale.US, "%.1f KB", bytes / 1_024.0)
     else -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)

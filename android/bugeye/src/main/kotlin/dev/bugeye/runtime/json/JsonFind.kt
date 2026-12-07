@@ -63,15 +63,15 @@ internal class FindState {
         moves++
     }
 
-    /** Keeps the place: the new current match is the first at or after the old one. */
-    fun publish(result: JsonMatches, query: String) {
+    /** Keeps the place: the new current match is the first at or after the old one; [follow] scrolls to it. */
+    fun publish(result: JsonMatches, query: String, follow: Boolean = true) {
         val anchor = if (current < matches.count) matches.start(current) else 0
         var index = 0
         while (index < result.count && result.start(index) < anchor) index++
         matches = result
         searched = query
         current = if (index < result.count) index else 0
-        moves++
+        if (follow) moves++
     }
 }
 

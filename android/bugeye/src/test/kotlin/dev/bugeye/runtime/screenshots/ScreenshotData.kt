@@ -175,6 +175,23 @@ internal object ScreenshotData {
 
     private const val RULE_ID = "0000000a-0000-4000-8000-00000000000a"
 
+    private const val BROKEN_RULE_ID = "0000000b-0000-4000-8000-00000000000b"
+
+    fun brokenRuleId() = BROKEN_RULE_ID
+
+    /** A response whose body misses a comma, for the body editor's error line. */
+    fun brokenRule() = MockRule(
+        id = BROKEN_RULE_ID,
+        name = "Order with a typo",
+        match = MockRule.Match(method = "GET", url = MockRule.UrlMatch(MockMatchType.CONTAINS, "/v1/orders")),
+        action = MockRule.Action.Respond(
+            status = 200,
+            headers = listOf(MockHeader("Content-Type", "application/json")),
+            body = "{\n  \"orderId\": \"o-9921\",\n  \"status\": \"confirmed\"\n  \"total\": 2598.0,\n" +
+                "  \"paid\": true,\n  \"items\": [\n    {\"id\": \"p-101\", \"qty\": 2}\n  ]\n}",
+        ),
+    )
+
     /** A response with a delay, a failure that is switched off, and a pass-through. */
     fun rules(): List<MockRule> = listOf(
         MockRule(

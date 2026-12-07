@@ -143,6 +143,24 @@ internal object ScreenshotData {
         ),
     )
 
+    /** Long header names, so the names break after hyphens or sit above their values. */
+    fun longHeadersCall(): HttpExchange = exchange(
+        id = 23,
+        method = "PUT",
+        path = "/v1/uploads/avatar.png",
+        code = 200,
+        message = "OK",
+        secondsAgo = 20,
+        durationMillis = 212,
+        responseHeaders = listOf(
+            "etag" to "\"5d8c72a5\"",
+            "access-control-allow-credentials" to "true",
+            "x-amz-server-side-encryption-customer-algorithm" to "AES256",
+            "x-amz-server-side-encryption-customer-key-md5" to "ZjQyNzFiYjU0ODQ2NmE4OQ==",
+            "strict-transport-security" to "max-age=31536000; includeSubDomains",
+        ),
+    )
+
     /** Nested JSON with a long string, so guides and the hanging indent show. */
     fun nestedCall(): HttpExchange = exchange(
         id = 21,

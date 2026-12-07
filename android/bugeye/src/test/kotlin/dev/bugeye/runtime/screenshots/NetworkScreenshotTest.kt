@@ -19,6 +19,7 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
         hub.traffic.add(ScreenshotData.detailCall())
         hub.traffic.add(ScreenshotData.nestedCall())
         hub.traffic.add(ScreenshotData.invalidCall())
+        hub.traffic.add(ScreenshotData.longHeadersCall())
     }
 
     private fun list(fontScale: Float = 1f) {
@@ -53,6 +54,21 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
         useDark()
         list()
         capture("network-list")
+    }
+
+    @Test
+    fun callDetailLongHeaders() {
+        detail(LONG_HEADERS_SCALE, id = 23)
+        scrollToEnd()
+        capture("call-detail-long-headers", LONG_HEADERS_SCALE)
+    }
+
+    @Test
+    fun callDetailLongHeadersDark() {
+        useDark()
+        detail(LONG_HEADERS_SCALE, id = 23)
+        scrollToEnd()
+        capture("call-detail-long-headers", LONG_HEADERS_SCALE)
     }
 
     @Test
@@ -153,5 +169,10 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
     fun callDetailFont2_0() {
         detail(2f)
         capture("call-detail-request", 2f)
+    }
+
+    private companion object {
+        // Large text, so short names keep the key column and long ones sit above their values.
+        const val LONG_HEADERS_SCALE = 2f
     }
 }

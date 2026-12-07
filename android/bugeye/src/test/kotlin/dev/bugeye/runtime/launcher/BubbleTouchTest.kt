@@ -26,8 +26,8 @@ import org.robolectric.annotation.Config
 internal class BubbleTouchTest {
 
     private val failures = listOf(
-        Failure("c3", 3, "500 POST /cart", FailureTarget.Call(3)),
-        Failure("k1", 2, "Crash: Boom", FailureTarget.Crash("k1")),
+        Failure("c3", 3, "500", "POST /cart", FailureTarget.Call(3)),
+        Failure("k1", 2, null, "Crash: Boom", FailureTarget.Crash("k1")),
     )
 
     private var opened: FailureTarget? = null

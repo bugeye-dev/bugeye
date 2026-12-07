@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
  * Material Symbols Rounded (Apache 2.0), weight 400, as path data, so no icon font or
  * material-icons-extended dependency ships with the library.
  */
-internal enum class Symbol(private val path: String) {
+internal enum class Symbol(val path: String) {
     Add(
         "M450-450H230q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h220v-220q0-12.75 8.68-21.38 8.67-8.62 21.5-8.62 12.82 0 21.32 8.62 8.5 8.63 8.5 21.38v220h220q12.75 0 21.38 8.68 8.62 8.67 8.62 21.5 0 12.82-8.62 21.32-8.63 8.5-21.38 8.5H510v220q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-220Z",
     ),

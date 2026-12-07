@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Android: the bubble's peek card wears Bugeye's own look and follows its light and dark theme: the surface colour, Onest type and a status tile on each row (the code, or a glyph for a crash or freeze). The row under your finger takes the accent tint of a selected pill.
 - Android: Home's failure pills (failed calls, crashes, new freezes) use the error colour instead of the host accent, as on iOS. Other counts, such as mock rules on, keep the accent.
 - Android: the bubble's hide target is a dark disc with a white cross in light and dark, as on iOS. It no longer turns red; it grows a little and its rim brightens while it holds the bubble, and the bubble always covers the cross.
 - iOS: a mock rule matches only the request the app made, as on Android. A rule for a redirect's target no longer answers the redirected call.

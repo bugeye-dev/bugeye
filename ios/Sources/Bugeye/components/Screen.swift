@@ -116,13 +116,40 @@ extension View {
     }
 }
 
-/// A cover, not a push: a rebuilt row tears down a NavigationLink and pops the screen mid-inspection.
+/// A sheet's own stack, whose Back closes the sheet.
 struct CoverNavigation<Content: View>: View {
     let onBack: () -> Void
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         NavigationStack { content() }.environment(\.bugeyeBack, onBack)
+    }
+}
+
+/// Pushes a detail while `item` is set. It hangs off the list, not a row, so rebuilt live rows never pop it.
+private struct PushedDetail<Item: Identifiable, Detail: View>: ViewModifier {
+    @Binding var item: Item?
+    let detail: (Item) -> Detail
+    /// Keeps the screen drawn while it slides out after `item` clears.
+    @State private var shown: Item?
+
+    func body(content: Content) -> some View {
+        content
+            .navigationDestination(isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } })) {
+                if let current = item ?? shown { detail(current) }
+            }
+            .onChange(of: item?.id) { _ in
+                if let item { shown = item }
+            }
+    }
+}
+
+extension View {
+    /// Pushes `detail` for the selected item, with the native slide and edge swipe back.
+    func pushedDetail<Item: Identifiable, Detail: View>(
+        item: Binding<Item?>, @ViewBuilder detail: @escaping (Item) -> Detail
+    ) -> some View {
+        modifier(PushedDetail(item: item, detail: detail))
     }
 }
 

@@ -44,6 +44,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: a mock rule matches only the request the app made, as on Android. A rule for a redirect's target no longer answers the redirected call.
 - Android: a redirect hop's body reads "dropped by OkHttp" instead of looking empty, and only the first exchange of a redirect chain carries the mock rule that matched it.
 - iOS: `badgeText` is now optional and unset by default, as on Android, so the bubble shows no "DEV" label unless the host sets one.
+- iOS: call, event, crash and web visit details slide in from the side like every other screen, and the edge swipe takes you back. They used to rise from the bottom with no swipe back.
 - iOS: sizes read "119 B", "1.5 KB" and "2.0 MB", the same as on Android.
 - iOS: the tools follow a new design system. They are light by default and follow the host app's light or dark appearance, with Onest type, a top bar on every screen, and the accent kept for fills.
 - iOS: the home screen shows an info card for the host app, four large tiles and the other tools as small squares. After 20 opens, the four most-opened tools take the tiles; they re-rank only when the tools open, and a tool must beat the fourth by 20 %.

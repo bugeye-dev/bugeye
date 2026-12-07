@@ -78,13 +78,7 @@ struct PerfView: View {
                     ProfileView()
                 })
         }
-        .fullScreenCover(item: $openRecord) { record in
-            CoverNavigation(
-                onBack: { openRecord = nil },
-                content: {
-                    CrashDetailView(record: record)
-                })
-        }
+        .pushedDetail(item: $openRecord) { CrashDetailView(record: $0) }
     }
 
     // MARK: - Sections

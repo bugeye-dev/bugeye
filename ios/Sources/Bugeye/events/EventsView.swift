@@ -92,20 +92,8 @@ struct EventsView: View {
             Text("Discards all \(counted(store.records.count, "captured event")).")
         }
         // Covers, not NavigationLinks: events keep arriving and a rebuilt row pops a pushed screen.
-        .fullScreenCover(item: $selected) { record in
-            CoverNavigation(
-                onBack: { selected = nil },
-                content: {
-                    EventDetailView(record: record)
-                })
-        }
-        .fullScreenCover(isPresented: $showingGlobalProperties) {
-            CoverNavigation(
-                onBack: { showingGlobalProperties = false },
-                content: {
-                    GlobalPropertiesView()
-                })
-        }
+        .pushedDetail(item: $selected) { EventDetailView(record: $0) }
+        .navigationDestination(isPresented: $showingGlobalProperties) { GlobalPropertiesView() }
     }
 }
 

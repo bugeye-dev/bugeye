@@ -61,13 +61,7 @@ struct LiveEventsView: View {
         } message: {
             Text("Discards all \(counted(live.count, "captured event")). Nothing is unsent.")
         }
-        .fullScreenCover(item: $selected) { record in
-            CoverNavigation(
-                onBack: { selected = nil },
-                content: {
-                    LiveEventDetailView(record: record)
-                })
-        }
+        .pushedDetail(item: $selected) { LiveEventDetailView(record: $0) }
     }
 
     private var statusBar: some View {

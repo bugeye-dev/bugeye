@@ -96,13 +96,7 @@ struct CrashListView: View {
                 "Discards all \(counted(store.records.count, "entry", many: "entries")) and deletes the file they are persisted in. This is the one log that survives restarts."
             )
         }
-        .fullScreenCover(item: $selected) { record in
-            CoverNavigation(
-                onBack: { selected = nil },
-                content: {
-                    CrashDetailView(record: record)
-                })
-        }
+        .pushedDetail(item: $selected) { CrashDetailView(record: $0) }
     }
 
     static let scopeNote = """

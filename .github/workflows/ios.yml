@@ -3,7 +3,21 @@ name: iOS
 on:
   push:
     branches: [main]
+    paths:
+      - "ios/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - ".swift-format"
+      - "spec/**"
+      - ".github/workflows/ios.yml"
   pull_request:
+    paths:
+      - "ios/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - ".swift-format"
+      - "spec/**"
+      - ".github/workflows/ios.yml"
 
 concurrency:
   group: ios-${{ github.ref }}

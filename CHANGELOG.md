@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Android: tapping the bubble no longer crashes on screens with hardware bitmaps (Coil and Glide's default); the screenshot now includes them, and a capture that fails opens the tools without one.
+
 ## [0.1.0-alpha03] - 2026-12-07
 
 ### Added

@@ -4,8 +4,15 @@ import UIKit
 
 enum BugeyeFont {
     /// Registers the bundled Onest once for this process; false means the system font is used.
-    static let isAvailable: Bool = {
-        guard let url = Bundle.module.url(forResource: "Onest", withExtension: "ttf", subdirectory: "Fonts") else {
+    static let isAvailable: Bool = register("Onest", postScriptName: postScriptName(.regular))
+
+    /// Registers the bundled JetBrains Mono for JSON; false means the system monospaced font is used.
+    static let isCodeAvailable: Bool = register("JetBrainsMono-Regular", postScriptName: codePostScriptName)
+
+    static let codePostScriptName = "JetBrainsMono-Regular"
+
+    private static func register(_ file: String, postScriptName: String) -> Bool {
+        guard let url = Bundle.module.url(forResource: file, withExtension: "ttf", subdirectory: "Fonts") else {
             return false
         }
         var error: Unmanaged<CFError>?
@@ -13,8 +20,8 @@ enum BugeyeFont {
             let code = error.map { CFErrorGetCode($0.takeRetainedValue()) }
             if code != CTFontManagerError.alreadyRegistered.rawValue { return false }
         }
-        return UIFont(name: postScriptName(.regular), size: 12) != nil
-    }()
+        return UIFont(name: postScriptName, size: 12) != nil
+    }
 
     static func postScriptName(_ weight: Font.Weight) -> String {
         switch weight {

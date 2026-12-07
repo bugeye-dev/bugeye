@@ -3,6 +3,7 @@ import SwiftUI
 /// A soft lighter band sweeping across the view while `active` and on screen; static under Reduce Motion.
 struct Shimmer: ViewModifier {
     let active: Bool
+    var label = "In flight"
 
     /// Snapshot tests pin the band here instead of reading the clock.
     nonisolated(unsafe) static var fixedPhase: Double?
@@ -19,7 +20,7 @@ struct Shimmer: ViewModifier {
             content
                 .overlay(band)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("In flight")
+                .accessibilityLabel(label)
                 .onAppear { onScreen = true }
                 .onDisappear { onScreen = false }
         } else {

@@ -106,7 +106,7 @@ struct PreferencesView: View {
             if open {
                 Group {
                     if !entry.type.isEditable, !entry.text.isEmpty {
-                        CodeBlock(text: AttributedString(entry.text))
+                        JsonText(text: entry.text, source: .indented)
                     }
                     if let editing, editing.id == entry.id {
                         editor(entry, editing: editing)

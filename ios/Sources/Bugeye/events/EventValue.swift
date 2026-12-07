@@ -179,6 +179,13 @@ enum EventValue: Equatable, Sendable {
         }
     }
 
+    var isContainer: Bool {
+        switch self {
+        case .array, .object: return true
+        default: return false
+        }
+    }
+
     var typeName: String {
         switch self {
         case .null: return "null"

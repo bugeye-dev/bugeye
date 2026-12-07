@@ -242,7 +242,7 @@ struct MockEditorView: View {
     private var bodyTools: some View {
         let isBlank = mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if !isBlank {
-            let isJSON = JsonColorizer.prettyPrintedIfJSON(mockBody) != nil
+            let isJSON = JsonFormatter.looksLikeJSON(mockBody) && JsonFormatter.validate(mockBody) == nil
             Text(isJSON ? "Valid JSON" : "Not JSON")
                 .font(.bugeye(.supportingStrong))
                 .foregroundColor(isJSON ? BugeyeTheme.successText : BugeyeTheme.dangerText)
@@ -253,9 +253,15 @@ struct MockEditorView: View {
             .accessibilityIdentifier("bugeye.mock.editBody")
     }
 
+    /// More rows than the preview shows. Big bodies are never short, so they skip formatting here.
     private var bodyIsLong: Bool {
-        mockBody.count > Self.previewCharacters
-            || mockBody.split(separator: "\n", omittingEmptySubsequences: false).count > Self.previewLines
+        guard let document = JsonDocument.ready(mockBody) else { return true }
+        return document.rowCount > Self.previewRows
+    }
+
+    private var bodyIsCut: Bool {
+        guard let document = JsonDocument.ready(mockBody) else { return true }
+        return document.rowCount > Self.expandedRows
     }
 
     /// Read-only, since an editable field nested in this form's scroll would fight it.
@@ -264,23 +270,17 @@ struct MockEditorView: View {
             Button {
                 editingBody = true
             } label: {
-                Group {
-                    if mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("No response body. Tap to add one.")
-                            .foregroundColor(BugeyeTheme.textSecondary)
-                    } else {
-                        Text(
-                            JsonColorizer.highlighted(
-                                String(mockBody.prefix(bodyExpanded ? Self.expandedCharacters : Self.previewCharacters))
-                            )
-                        )
-                        .lineLimit(bodyExpanded ? nil : Self.previewLines)
-                    }
+                if mockBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("No response body. Tap to add one.")
+                        .font(.bugeye(.mono))
+                        .foregroundColor(BugeyeTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(Space.s12)
+                        .background(
+                            BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
+                } else {
+                    JsonText(text: mockBody, maxRows: bodyExpanded ? Self.expandedRows : Self.previewRows)
                 }
-                .font(.bugeye(.mono))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Space.s12)
-                .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
             }
             .buttonStyle(.plain)
             if bodyIsLong {
@@ -288,8 +288,8 @@ struct MockEditorView: View {
                     .font(.bugeye(.supportingStrong))
                     .foregroundColor(BugeyeTheme.accentText)
                     .accessibilityIdentifier("bugeye.mock.expandBody")
-                if bodyExpanded, mockBody.count > Self.expandedCharacters {
-                    Text("Showing the first \(Self.expandedCharacters) characters. Edit to see the rest.")
+                if bodyExpanded, bodyIsCut {
+                    Text("Showing the first \(Self.expandedRows) lines. Edit to see the rest.")
                         .font(.bugeye(.supporting))
                         .foregroundColor(BugeyeTheme.textSecondary)
                 }
@@ -297,9 +297,8 @@ struct MockEditorView: View {
         }
     }
 
-    private static let previewCharacters = 1_200
-    private static let previewLines = 12
-    private static let expandedCharacters = 12_000
+    private static let previewRows = 12
+    private static let expandedRows = 300
 
     private func pairEditor(
         _ rows: Binding<[PairRow]>, addLabel: String,

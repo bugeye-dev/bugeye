@@ -84,6 +84,14 @@ enum SnapshotFixtures {
             ))
     }
 
+    /// A JSON response cut off mid-way, so it no longer parses.
+    static func invalidBodyCall() -> HttpExchange {
+        exchange(
+            "GET", "/v1/orders/9921", code: 200, reason: "OK", secondsAgo: 20, ms: 96,
+            responseBody: captured(
+                #"{"orderId":"o-9921","status":"confirmed","items":[{"id":"p-101","qty":2},{"id":"p-204","qty":"#))
+    }
+
     /// A response with a delay, a failure that is switched off, and a pass-through.
     static func rules() -> [MockRule] {
         [

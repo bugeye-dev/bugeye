@@ -48,12 +48,12 @@ struct ExchangeDetailView: View {
                     case .request:
                         PayloadViewer(
                             title: "Request body", state: call.requestBody, contentType: call.requestContentType,
-                            copier: copier)
+                            cacheKey: "\(call.id)/request", copier: copier)
                         HeaderSection(title: "Request headers", headers: call.requestHeaders, copier: copier)
                     case .response:
                         PayloadViewer(
                             title: "Response body", state: call.responseBody, contentType: call.responseContentType,
-                            copier: copier)
+                            cacheKey: "\(call.id)/response", copier: copier)
                         HeaderSection(title: "Response headers", headers: call.responseHeaders, copier: copier)
                     }
                 }

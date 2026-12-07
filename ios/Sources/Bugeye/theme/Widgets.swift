@@ -41,6 +41,15 @@ struct TypedValueList: View {
     let pairs: [(key: String, value: EventValue)]
 
     var body: some View {
-        InfoCard(rows: pairs.map { InfoItem(label: $0.key, value: $0.value.displayText, mono: true) })
+        InfoCard(
+            rows: pairs.map {
+                InfoItem(label: $0.key, value: Self.shown($0.value), mono: true, json: $0.value.isContainer)
+            })
+    }
+
+    /// Arrays and objects as the JSON view shows them, so a tap copies what is on screen.
+    private static func shown(_ value: EventValue) -> String {
+        guard value.isContainer else { return value.displayText }
+        return JsonFormatter.formattedText(value.displayText) ?? value.displayText
     }
 }

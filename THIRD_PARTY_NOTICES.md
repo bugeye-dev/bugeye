@@ -13,6 +13,16 @@ Bugeye's own code is under Apache-2.0 (see `LICENSE`).
 
 The font is bundled unmodified and is not sold on its own.
 
+## JetBrains Mono (font)
+
+- Used for: JSON in the iOS debug UI.
+- Files: `ios/Sources/Bugeye/Fonts/JetBrainsMono-Regular.ttf`, `fonts/ttf/JetBrainsMono-Regular.ttf` from the JetBrains Mono repository (https://github.com/JetBrains/JetBrainsMono)
+- Copyright: 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+- Licence: SIL Open Font License 1.1, no Reserved Font Name
+- Licence text: `ios/Sources/Bugeye/Fonts/JetBrainsMono-OFL.txt` (ships in the Swift package bundle). If the font file moves, the licence text moves with it.
+
+The font is bundled unmodified and is not sold on its own.
+
 ## Material Symbols Rounded (icon paths)
 
 - Used for: the icons in the Android debug UI, copied as vector path data.

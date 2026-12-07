@@ -14,6 +14,13 @@ final class NetworkSnapshotTests: SnapshotTestCase {
         assertScreen(ExchangeDetailView(transactionId: call.id), named: "callDetail", styles: [.light, .dark])
     }
 
+    func testInvalidJSONBody() {
+        let call = SnapshotFixtures.invalidBodyCall()
+        TrafficLog.shared.insert(call)
+        assertScreen(
+            ExchangeDetailView(transactionId: call.id), named: "callDetailInvalidJSON", styles: [.light, .dark])
+    }
+
     func testFailedCallDetail() {
         let call = SnapshotFixtures.traffic()[4]
         TrafficLog.shared.insert(call)

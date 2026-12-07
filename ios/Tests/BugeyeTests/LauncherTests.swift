@@ -77,6 +77,22 @@ final class LauncherTests: XCTestCase {
         XCTAssertEqual(result[1].localizedSubtitle, "new")
     }
 
+    func testQuickActionRemovalKeepsTheAppsItemsInOrder() {
+        let existing = [item("a"), item("bugeye"), item("c")]
+        XCTAssertEqual(QuickActionTrigger.removed(existing, types: ["bugeye"]).map(\.type), ["a", "c"])
+        XCTAssertEqual(QuickActionTrigger.removed([item("a"), item("b")], types: ["bugeye"]).map(\.type), ["a", "b"])
+    }
+
+    func testQuickActionIsOnByDefault() {
+        XCTAssertTrue(BugeyeConfig().addQuickAction)
+    }
+
+    @MainActor
+    func testQuickActionIgnoresItemsThatAreNotOurs() {
+        XCTAssertFalse(Bugeye.handleQuickAction(item("com.example.compose")))
+        XCTAssertFalse(QuickActionTrigger.handle(item("com.example.compose")))
+    }
+
     func testResolverFallsBackToAppWindowWhenThereAreNoScenes() {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 200))
         let host = PresentationHostResolver(scenes: { [] }, appWindow: { window }).resolve()

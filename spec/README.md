@@ -126,6 +126,8 @@ The vectors carry `accentTextLight` and `accentTextDark` next to the existing fi
 - From 20, the four tiles are the most-opened tools, but they are chosen only when the tools open, never while they are showing.
 - A tool outside the four takes the place of the weakest tile only if its count is at least 20 % higher than that tile's.
 
+**App shortcut** (both platforms): `addAppShortcut` on Android and `addQuickAction` on iOS, on by default, add one "Open Bugeye" entry to the app's launcher shortcuts (an Android dynamic shortcut, an iOS Home Screen quick action). It goes after the app's own entries and is skipped when every slot is taken. Turning the flag off removes Bugeye's entry and nothing else. On iOS the host passes taps to `Bugeye.handleQuickAction`, which returns false for any other item.
+
 **Preferences** (UI convention, both platforms): the host app's own key-value store, live, sorted by key without case, with a search on the key.
 - **Android** lists every SharedPreferences file, keys as `file/key`, with framework files in a collapsed "System" group. **iOS** lists the app's own `UserDefaults` domain plus the suites in `preferenceSuites`, suite keys as `suite/key`. It never shows the global domain or the keys Apple's frameworks write into the app's domain.
 - Bugeye's own store is never listed: `dev.bugeye.` files on Android, `dev.bugeye` suites and `bugeye.` keys on iOS.

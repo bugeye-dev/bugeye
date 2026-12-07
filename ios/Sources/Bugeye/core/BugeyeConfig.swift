@@ -33,6 +33,9 @@ public struct BugeyeConfig: Sendable {
     /// Launch argument that opens the tools at startup. iOS only.
     public var autoOpenArgument = "-bugeyeOpen"
 
+    /// Adds an "Open Bugeye" Home Screen quick action; pass its taps to `Bugeye.handleQuickAction`. Off removes it.
+    public var addQuickAction = true
+
     /// Type of the Home Screen quick action. iOS only.
     public var quickActionType = "dev.bugeye.open"
 

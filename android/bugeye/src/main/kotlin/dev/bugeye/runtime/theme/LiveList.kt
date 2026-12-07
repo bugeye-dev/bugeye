@@ -81,7 +81,13 @@ internal fun rememberAtTop(state: LazyListState): State<Boolean> =
 @Composable
 internal fun ColumnScope.ArrivalRow(id: Long, arrivals: Arrivals, content: @Composable () -> Unit) {
     val reduced = rememberReducedMotion()
-    val visible = remember(id) { MutableTransitionState(reduced || !arrivals.isNew(id)) }
+    // Rows already on screen skip the unfold's machinery, which a long list would pay for on every row.
+    val arriving = remember(id) { !reduced && arrivals.isNew(id) }
+    if (!arriving) {
+        content()
+        return
+    }
+    val visible = remember(id) { MutableTransitionState(false) }
     visible.targetState = true
     AnimatedVisibility(
         visibleState = visible,

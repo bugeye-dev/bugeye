@@ -38,6 +38,9 @@ internal fun Modifier.pressable(
 
             pressed -> scale.animateTo(sink, BugeyeMotion.snappy())
 
+            // Never pressed: nothing to settle, and a list that appears starts no animation per row.
+            scale.value == 1f && scale.targetValue == 1f -> Unit
+
             else -> {
                 delay(BugeyeMotion.MIN_PRESS_HOLD)
                 if (button) {

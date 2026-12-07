@@ -59,7 +59,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -355,7 +355,11 @@ internal fun Tabs(
                 Box(
                     modifier = Modifier
                         .then(if (fillWidth) Modifier.weight(1f) else Modifier)
-                        .onGloballyPositioned { xs[i] = it.positionInParent().x to it.size.width.toFloat() }
+                        .onPlaced {
+                            // Written only on a real change: a screen sliding in moved every pill each frame.
+                            val bounds = it.positionInParent().x to it.size.width.toFloat()
+                            if (xs[i] != bounds) xs[i] = bounds
+                        }
                         .clip(shape)
                         .clickable(role = Role.Tab) {
                             if (i != selected) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)

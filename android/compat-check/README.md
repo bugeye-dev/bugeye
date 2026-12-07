@@ -5,7 +5,7 @@ AGP 8.7, Kotlin 2.1, compileSdk 35, minSdk 21, a JDK 17 toolchain, OkHttp 4.12 a
 that the library metadata is readable by those tools, that the AAR metadata allows compileSdk 35, and
 that `BugeyeInterceptor` works on OkHttp 4.x at runtime.
 
-It resolves `dev.bugeye:*` from `mavenLocal()`, so publish first. From the `android/` directory:
+It resolves `io.github.bugeye-dev:*` from `mavenLocal()`, so publish first. From the `android/` directory:
 
 ```sh
 ./gradlew publishToMavenLocal

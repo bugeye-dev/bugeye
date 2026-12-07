@@ -35,6 +35,7 @@ import dev.bugeye.runtime.crashes.CrashRecord
 import dev.bugeye.runtime.launcher.Failures
 import dev.bugeye.runtime.launcher.LauncherNotification
 import dev.bugeye.runtime.perf.rememberPerfUnseen
+import dev.bugeye.runtime.theme.BadgeTone
 import dev.bugeye.runtime.theme.BugeyeButton
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
@@ -103,6 +104,7 @@ internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool)
                             title = tool.title,
                             subtitle = fact.line,
                             badge = fact.attention,
+                            badgeTone = if (fact.failing) BadgeTone.Danger else BadgeTone.Accent,
                             modifier = Modifier.weight(1f),
                             onClick = { onOpen(tool) },
                         )
@@ -129,8 +131,8 @@ internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool)
     }
 }
 
-/** A tool's quiet line, and a pill only when something needs a look. */
-internal class ToolFact(val line: String, val attention: String? = null)
+/** A tool's quiet line, and a pill only when something needs a look; [failing] pills count failures. */
+internal class ToolFact(val line: String, val attention: String? = null, val failing: Boolean = false)
 
 internal class ToolFacts(private val byTool: Map<Tool, ToolFact>) {
     fun of(tool: Tool): ToolFact = byTool[tool] ?: ToolFact("")
@@ -154,18 +156,20 @@ private fun rememberToolFacts(): ToolFacts {
     val flagsOn = registered.count { overrides[it.key] ?: it.defaultEnabled }
     return ToolFacts(
         mapOf(
-            Tool.NETWORK to ToolFact(counted(calls.size, "call"), if (failed > 0) "$failed failed" else null),
+            Tool.NETWORK to
+                ToolFact(counted(calls.size, "call"), if (failed > 0) "$failed failed" else null, failing = true),
             Tool.MOCKS to
                 ToolFact("$rulesOn of ${counted(rules.size, "rule")}", if (rulesOn > 0) "$rulesOn on" else null),
             Tool.ACTIVITY to
                 ToolFact(
                     counted(events.size, "event"),
                     crashBadge(crashes),
+                    failing = true,
                 ),
             Tool.WEB_TRAIL to ToolFact(counted(visits.size, "visit")),
             Tool.LINKS to ToolFact(counted(links.size, "link")),
             Tool.LAUNCH_STATS to ToolFact("Cold, warm, hot"),
-            Tool.PERF to ToolFact("CPU, memory, frames", if (perfNew > 0) "$perfNew new" else null),
+            Tool.PERF to ToolFact("CPU, memory, frames", if (perfNew > 0) "$perfNew new" else null, failing = true),
             Tool.FLAGS to ToolFact("$flagsOn of ${registered.size} on"),
             Tool.PREFS to ToolFact("View and edit"),
             Tool.CONNECTIVITY to ToolFact("Reach a host"),

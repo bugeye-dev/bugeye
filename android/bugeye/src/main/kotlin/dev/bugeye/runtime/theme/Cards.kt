@@ -128,6 +128,7 @@ internal fun Tile(
     subtitle: String,
     modifier: Modifier = Modifier,
     badge: String? = null,
+    badgeTone: BadgeTone = BadgeTone.Accent,
     onClick: () -> Unit,
 ) {
     val colors = BugeyeTheme.colors
@@ -135,7 +136,7 @@ internal fun Tile(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             IconTile(symbol, tone)
             Box(modifier = Modifier.weight(1f))
-            if (badge != null) CountBadge(badge)
+            if (badge != null) CountBadge(badge, tone = badgeTone)
         }
         VGap.H12()
         BugeyeText(title, BugeyeType.bodyStrong, maxLines = 1)

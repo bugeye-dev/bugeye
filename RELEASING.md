@@ -24,9 +24,8 @@ To test the secrets and signing without releasing anything, run the **Release** 
 1. Set `VERSION_NAME` in `android/gradle.properties` and `Bugeye.version` in `ios/Sources/Bugeye/core/Bugeye.swift` to the same `X.Y.Z`.
 2. Rename `[Unreleased]` in `CHANGELOG.md` to `[X.Y.Z]` and add a fresh `[Unreleased]` above it.
 3. Commit, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. The Release workflow checks the tag against both versions and the changelog, uploads to the Central Portal, and creates the GitHub Release from the changelog section.
-5. In the Central Portal, open Deployments, check the upload, and press Publish.
-6. Bump both platforms to the next `X.Y.Z-SNAPSHOT` and commit.
+4. The Release workflow checks the tag against both versions and the changelog, publishes to Maven Central (no manual step; it is live within about 30 minutes), and creates the GitHub Release from the changelog section.
+5. Bump both platforms to the next `X.Y.Z-SNAPSHOT` and commit.
 
 ## Notes
 

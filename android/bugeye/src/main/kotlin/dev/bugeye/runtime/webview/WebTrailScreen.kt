@@ -28,9 +28,8 @@ import androidx.compose.ui.unit.dp
 import dev.bugeye.Bugeye
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.json.JsonText
 import dev.bugeye.runtime.mocking.masked
-import dev.bugeye.runtime.network.highlightJson
-import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.storage.WipeDataButton
 import dev.bugeye.runtime.theme.BugeyeButton
@@ -62,8 +61,6 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import org.json.JSONArray
-import org.json.JSONObject
 
 @Composable
 internal fun WebTrailScreen(onSelect: (String) -> Unit) {
@@ -306,7 +303,6 @@ internal fun WebVisitDetailScreen(sessionId: String) {
 
 @Composable
 private fun WebStorageEntry(entry: WebSession.StorageWrite, copied: Boolean, onCopy: () -> Unit) {
-    val pretty = remember(entry.value) { entry.text.prettyJsonOrRaw() }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -329,7 +325,7 @@ private fun WebStorageEntry(entry: WebSession.StorageWrite, copied: Boolean, onC
             }
             CopyButton(copied, onCopy = onCopy)
         }
-        BugeyeText(highlightJson(pretty), BugeyeType.mono, overflow = TextOverflow.Visible)
+        if (entry.text.isNotEmpty()) JsonText(entry.text)
     }
 }
 
@@ -344,18 +340,6 @@ private fun WebSection(title: String, action: (@Composable () -> Unit)? = null, 
 @Composable
 private fun WebEmptyState(title: String, detail: String) {
     EmptyState(Symbol.Public, title, detail)
-}
-
-/** Pretty-prints JSON values and leaves bare strings like `"1"` untouched. */
-private fun String.prettyJsonOrRaw(): String {
-    val trimmed = trim()
-    return runCatching {
-        when {
-            trimmed.startsWith("{") -> SpecJson.text(JSONObject(trimmed), 2)
-            trimmed.startsWith("[") -> SpecJson.text(JSONArray(trimmed), 2)
-            else -> trimmed
-        }
-    }.getOrDefault(trimmed)
 }
 
 /** Splits the raw string, not `Uri`, so a malformed URL still shows what it carries. */

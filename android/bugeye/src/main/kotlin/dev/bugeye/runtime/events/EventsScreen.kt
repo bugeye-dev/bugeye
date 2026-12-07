@@ -68,6 +68,7 @@ import dev.bugeye.runtime.theme.Tag
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.rememberCopier
 import dev.bugeye.runtime.theme.tnum
+import dev.bugeye.runtime.json.JsonText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -328,7 +329,7 @@ internal fun LogTypedValue(key: String, value: JsonValue) {
                 BugeyeText(key, BugeyeType.supportingStrong, modifier = Modifier.weight(1f, fill = false))
                 Tag(value.typeName, BugeyeTheme.colors.tagNeutral)
             }
-            BugeyeText(value.displayText().ifEmpty { "\"\"" }, BugeyeType.mono, overflow = TextOverflow.Visible)
+            JsonText(value.displayText().ifEmpty { "\"\"" }, well = false)
         }
         Divider()
     }

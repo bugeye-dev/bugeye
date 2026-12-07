@@ -13,6 +13,8 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
     fun fillTraffic() {
         ScreenshotData.traffic().forEach(hub.traffic::add)
         hub.traffic.add(ScreenshotData.detailCall())
+        hub.traffic.add(ScreenshotData.nestedCall())
+        hub.traffic.add(ScreenshotData.invalidCall())
     }
 
     private fun list(fontScale: Float = 1f) {
@@ -21,8 +23,8 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
         show(null, fontScale) { TrafficListScreen(onBack = {}, onSelect = {}) }
     }
 
-    private fun detail(fontScale: Float = 1f) =
-        show(null, fontScale) { ExchangeDetailScreen(exchangeId = 20, onBack = {}, onMockThisCall = {}) }
+    private fun detail(fontScale: Float = 1f, id: Long = 20) =
+        show(null, fontScale) { ExchangeDetailScreen(exchangeId = id, onBack = {}, onMockThisCall = {}) }
 
     @Test
     fun networkList() {
@@ -92,11 +94,29 @@ internal class NetworkScreenshotTest : ScreenshotTest() {
     }
 
     @Test
-    fun callDetailResponseRaw() {
-        detail()
-        rule.onNodeWithText("Raw").performClick()
-        scrollToEnd()
-        capture("call-detail-response-raw")
+    fun bodyNested() {
+        detail(id = 21)
+        capture("body-nested")
+    }
+
+    @Test
+    fun bodyNestedDark() {
+        useDark()
+        detail(id = 21)
+        capture("body-nested")
+    }
+
+    @Test
+    fun bodyInvalid() {
+        detail(id = 22)
+        capture("body-invalid")
+    }
+
+    @Test
+    fun bodyInvalidDark() {
+        useDark()
+        detail(id = 22)
+        capture("body-invalid")
     }
 
     @Test

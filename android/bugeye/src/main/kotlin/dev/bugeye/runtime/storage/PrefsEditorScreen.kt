@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.core.counted
+import dev.bugeye.runtime.json.JsonFormatter
+import dev.bugeye.runtime.json.JsonText
 import dev.bugeye.runtime.theme.BugeyeButton
 import dev.bugeye.runtime.theme.BugeyeConfirmDialog
 import dev.bugeye.runtime.theme.BugeyeDialog
@@ -172,6 +174,9 @@ private fun PrefRow(entry: PrefEntry, revealed: Boolean, dispatch: (PrefsEditorI
             onClick = { dispatch(PrefsEditorIntent.ToggleReveal(entry.key)) },
         )
         if (revealed) {
+            if (entry.type == PrefType.STRING && JsonFormatter.looksLikeJson(entry.text)) {
+                JsonText(entry.text, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

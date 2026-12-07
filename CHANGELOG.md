@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Android: JSON is always formatted; the Formatted and Raw switch is gone. Bodies, event properties, Preferences strings that hold JSON, WebView storage values and the mock body preview share one view: 2-space indent, keys in their original order, numbers exactly as received, the bundled JetBrains Mono at 13 sp, fixed syntax colours that are never the host accent, a hanging indent when a line wraps and faint indent guides. Text that isn't JSON is shown as received, and JSON that doesn't parse says so in one quiet line. Copy copies what you see; HAR, cURL and exports stay byte-exact. Big bodies are formatted once, off the main thread, and drawn row by row instead of in pages.
 - Android: long lists open, filter and go back faster. A row sets up its fold-in, status roll, colour and crossfade animations only when it is new or changes.
 - Android: the panel opens with less work on the main thread. Its font, the app's name and version, and the tile counts load in the background once the app is idle.
 - Android: the bubble's peek card wears Bugeye's own look and follows its light and dark theme: the surface colour, Onest type and a status tile on each row (the code, or a glyph for a crash or freeze). The row under your finger takes the accent tint of a selected pill.

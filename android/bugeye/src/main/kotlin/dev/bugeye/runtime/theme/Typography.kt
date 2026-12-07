@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +37,9 @@ internal val BugeyeFont: FontFamily =
     } else {
         FontFamily.Default
     }
+
+/** Bundled JetBrains Mono Regular (SIL OFL 1.1, see `JETBRAINS_MONO_OFL.txt`), for bodies and other code. */
+internal val BugeyeCodeFont: FontFamily = FontFamily(Font(R.font.bugeye_jetbrains_mono, FontWeight.Normal))
 
 /** The type scale from the design system. Numbers that should line up add [tnum]. */
 internal object BugeyeType {
@@ -68,6 +72,15 @@ internal object BugeyeType {
     val labelSmall = style(12, 16f, FontWeight.Bold)
     val link = style(12, 18f, FontWeight.Bold)
     val mono = style(12, 18f, FontWeight.Normal, family = FontFamily.Monospace)
+
+    /** Bodies and other JSON: rows exactly 1.5 times the size tall, so indent guides meet. */
+    val code = TextStyle(
+        fontFamily = BugeyeCodeFont,
+        fontSize = 13.sp,
+        lineHeight = 19.5.sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
     val overline = style(11, 15f, FontWeight.Bold, 2f)
     val tab = style(11, 16.5f, FontWeight.Medium)
     val badge = style(10, 14f, FontWeight.SemiBold, 0.6f)

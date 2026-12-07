@@ -1,6 +1,6 @@
 # Bugeye
 
-**In-app devtools for Android and iOS.** Network, crashes, performance and mocks, right on the device.
+**Devtools that live inside your app.** Inspect and mock network calls, check analytics events and flip feature flags on iOS and Android. No proxy, no certificates, no desktop app.
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.bugeye-dev/bugeye)](https://central.sonatype.com/artifact/io.github.bugeye-dev/bugeye)
 [![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue)](LICENSE)
@@ -11,31 +11,20 @@
 
 ## Why Bugeye
 
-- **Native on both platforms.** Jetpack Compose on Android, SwiftUI on iOS: two libraries that feel at home on each, sharing one data spec.
-- **Everything stays on the device.** No server and no account. Open it from a floating bubble or a shake, in the build you're testing.
-- **Out of production by default.** Android release builds get a small no-op facade, and iOS switches Bugeye off in App Store builds. Secrets are masked in the UI, in copies and in exports.
-
-The on-device tools are free and open source, and will stay that way.
+- **Test error states without the backend.** Mock any call with a status and body, a timeout, going offline or added latency, from the device. "Mock this call" turns a recorded call into a rule.
+- **QA shares one file with everything.** A `.bugeye` session holds the network log, events, crashes, flags, mock rules and an optional screenshot, masked by default.
+- **No proxy, no certificates, no desktop app.** Bugeye records calls inside the app (OkHttp on Android, `URLSession` on iOS), so there's no proxy to point the device at and no certificate to trust.
 
 ## Features
 
-**Capture**
-
-- **Network**: every call with its timing, headers and body, redirect hops and calls still in flight. Search, filter by Failed, Slow or Mocked, copy as cURL, and spot repeated calls. OkHttp on Android, `URLSession` on iOS.
-- **Activity**: your analytics events, with typed properties and what each destination received.
+- **Mock rules**: match a call by method, URL, query and headers, then answer it with a status, headers and body, fail it with a timeout, offline or another network error, or let it through with added latency. Rules persist, and import and export as JSON.
+- **Share a session**: one `.bugeye` file with the network log, events, crashes, WebView history, launch stats, flags, mock rules and an optional screenshot. The network log also exports as HAR 1.2. Exports are masked by default and go through the system share sheet.
+- **Network**: OkHttp calls on Android and `URLSession` calls on iOS, with timing, headers and body, redirect hops and calls still in flight. Search, filter by Failed, Slow or Mocked, copy as cURL, and spot repeated calls.
+- **Analytics events**: each event with typed properties, and what each destination received.
 - **Crashes and freezes**: uncaught exceptions (then passed on to your crash reporter), handled errors, breadcrumbs, and main-thread freezes of 250 ms or more with the main thread's stack.
-- **Performance and launch stats**: live CPU, memory and frame rate, recent freezes and abnormal exits, launch timings and time to full display.
-- **Preferences**: view and edit what the app stores in SharedPreferences or UserDefaults, live.
-- **WebView history, connectivity and links**: each tracked web view's visits and `localStorage` writes, how the device reaches a host, and a launcher for your deep links.
-
-**Control**
-
-- **Mock rules**: canned responses, network errors and latency, without touching the backend. "Mock this call" turns any recorded call into a rule.
-- **Feature flags**: flags you register appear as switches, and your code reads them with `Bugeye.isEnabled`.
-
-**Export and share**
-
-- The network log as HAR 1.2, or the whole session as one `.bugeye` file. Exports are masked by default.
+- **Flags and preferences**: flags you register appear as switches, and your code reads them with `Bugeye.isEnabled`. View and edit SharedPreferences or UserDefaults, live.
+- **Debug-only and masked**: Android release builds get a small no-op facade, and iOS switches Bugeye off in App Store builds. Secrets are masked in the UI, in copies and in exports.
+- **Performance, WebView and links**: live CPU, memory and frame rate, recent freezes and abnormal exits, launch timings and time to full display; each tracked web view's visits and `localStorage` writes; a launcher for your deep links; and how the device reaches a host.
 
 A floating bubble opens it from anywhere. Press and hold the bubble to peek at the latest failures. Bugeye takes your app's accent colour and follows its light or dark mode, so it looks at home in your build.
 

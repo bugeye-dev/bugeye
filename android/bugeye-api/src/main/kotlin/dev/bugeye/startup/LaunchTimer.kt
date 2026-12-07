@@ -78,8 +78,12 @@ public object LaunchTimer {
         )
     }
 
-    private class TrackerCallbacks(private val launcherActivity: Class<out Activity>) :
+    internal class TrackerCallbacks(private val launcherActivity: Class<out Activity>) :
         Application.ActivityLifecycleCallbacks {
+
+        private class Start(val metric: LaunchMetric, val mark: Long)
+
+        private val starting = HashMap<Activity, Start>()
 
         private fun Activity.isLauncher() = launcherActivity.isInstance(this)
 
@@ -95,15 +99,25 @@ public object LaunchTimer {
                 metric = LaunchMetric.WARM_START
                 startMark = SystemClock.elapsedRealtime()
             }
-            awaitFirstFrame(activity) { report(metric, SystemClock.elapsedRealtime() - startMark) }
+            // The decor view is touched on resume: the host may still change its window in onCreate.
+            starting[activity] = Start(metric, startMark)
+        }
+
+        override fun onActivityResumed(activity: Activity) {
+            val start = starting.remove(activity) ?: return
+            runCatching {
+                firstFrameWaiter(activity) { report(start.metric, SystemClock.elapsedRealtime() - start.mark) }
+            }
         }
 
         override fun onActivityStarted(activity: Activity) {
             if (!activity.isLauncher() || !wasStopped) return
             wasStopped = false
             val startMark = SystemClock.elapsedRealtime()
-            awaitFirstFrame(activity) {
-                report(LaunchMetric.HOT_START, SystemClock.elapsedRealtime() - startMark)
+            runCatching {
+                firstFrameWaiter(activity) {
+                    report(LaunchMetric.HOT_START, SystemClock.elapsedRealtime() - startMark)
+                }
             }
         }
 
@@ -111,9 +125,11 @@ public object LaunchTimer {
             if (activity.isLauncher()) wasStopped = true
         }
 
-        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityDestroyed(activity: Activity) {
+            starting.remove(activity)
+        }
+
         override fun onActivityPaused(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 }

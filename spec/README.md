@@ -95,7 +95,7 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 - `failed`: transport failure; `durationMs` and `error` (string) required, `response` absent.
 - `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`). `redirectHop` is true for an intermediate redirect response. Hops are separate exchanges, oldest first, before the final one; the final exchange's `request` is the last request actually sent (its URL and method after redirects), not the original.
 
-**Status tone** (UI convention, both platforms): 2xx success; 3xx and in-flight muted (an in-flight call shows `···` as its status, never an error marker); 4xx warning; 5xx and transport failures error.
+**Status tone** (UI convention, both platforms): 2xx success; 3xx and in-flight muted (an in-flight call shows a shimmer in its status slot, never text or an error marker); 4xx warning; 5xx and transport failures error.
 
 **Accent** (UI convention, both platforms): Bugeye wears the host app's colour, so it feels like part of the app. The first match wins:
 1. `accent` in the config, as the developer set it.
@@ -284,6 +284,8 @@ A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version:
 Behaviour both platforms share. Springs and easings follow each platform's own idiom; these rules do not.
 
 **Reduce Motion.** When the system asks for reduced motion (Android: animator duration scale 0; iOS: Reduce Motion), nothing slides, scales, rolls or flies. State changes are instant or a short cross-fade, the bubble jumps to its resting place, and haptics stay. Idle screens never animate, and every animation can be interrupted by the next touch.
+
+**In-flight shimmer.** An in-flight call's status slot (the network list tile, and the call detail tile if an in-flight call can be opened) shows a shimmer: the tile's neutral fill with a soft lighter band sweeping across, about 1.2 s per sweep, linear, repeating, and no text. Screen readers hear "In flight". Under Reduce Motion, or an animator duration scale of 0, the tile is static: the neutral fill, no band. The shimmer stops the moment the call finishes, and the code rolls in as before. It runs only while the row is on screen. The bubble peek lists failures only, so it never shows one.
 
 **Failures.** A failure is a call that threw or came back 5xx, or a crash, freeze, abnormal exit or handled error. Mocked calls, suppressed records, 4xx responses and breadcrumbs are not failures. Peek and the new-failure signal both use this definition.
 

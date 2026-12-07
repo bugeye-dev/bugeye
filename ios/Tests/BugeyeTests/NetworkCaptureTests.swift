@@ -506,6 +506,75 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertEqual(all.last?.requestBody, .captured(text: "a=1", bytes: 3))
     }
 
+    func testAStreamOverTheCapOrOfUnknownSizeIsNeverOpened() {
+        for length in [String(NetworkCapture.bodyCap + 1), nil] {
+            let stream = InputStream(data: Data(count: 16))
+            var request = URLRequest(url: URL(string: "https://a.test/up")!)
+            request.httpMethod = "POST"
+            request.httpBodyStream = stream
+            request.setValue(length, forHTTPHeaderField: "Content-Length")
+            let inner = (request as NSURLRequest).mutableCopy() as! NSMutableURLRequest
+            XCTAssertEqual(
+                NetworkCapture.extractBody(from: request, substitutingInto: inner),
+                .notReadable(reason: "streamed body"))
+            XCTAssertEqual(stream.streamStatus, .notOpen, "length \(length ?? "unknown")")
+            XCTAssertTrue(inner.httpBodyStream === stream)
+        }
+    }
+
+    func testALargeStreamIsSentUnreadAndWhole() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let body = Data((0..<(2 * NetworkCapture.bodyCap)).map { UInt8(ascii: "a") + UInt8($0 % 26) })
+        var request = URLRequest(url: server.url("/echo"))
+        request.httpMethod = "POST"
+        request.httpBodyStream = InputStream(data: body)
+        request.setValue(String(body.count), forHTTPHeaderField: "Content-Length")
+        let loaded = load(request)
+        XCTAssertNil(loaded.error)
+        XCTAssertEqual(loaded.body.utf8.count, body.count)
+        XCTAssertTrue(loaded.body == String(decoding: body, as: UTF8.self), "the server got the bytes the app sent")
+        XCTAssertEqual(settledExchanges(1).last?.requestBody, .notReadable(reason: "streamed body"))
+    }
+
+    func testASmallStreamThatArrivesSlowlyIsCapturedAndSentWhole() throws {
+        let server = try RedirectingServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let body = Data((0..<100_000).map { UInt8(ascii: "a") + UInt8($0 % 26) })
+        var input: InputStream?
+        var output: OutputStream?
+        Stream.getBoundStreams(withBufferSize: 16_384, inputStream: &input, outputStream: &output)
+        let writer = Thread {
+            guard let output else { return }
+            output.open()
+            defer { output.close() }
+            for (index, chunk) in [body.prefix(50_000), body.dropFirst(50_000)].enumerated() {
+                if index == 1 { Thread.sleep(forTimeInterval: 0.3) }
+                let bytes = [UInt8](chunk)
+                var offset = 0
+                while offset < bytes.count {
+                    let written = bytes[offset...].withUnsafeBufferPointer {
+                        output.write($0.baseAddress!, maxLength: $0.count)
+                    }
+                    if written <= 0 { return }
+                    offset += written
+                }
+            }
+        }
+        var request = URLRequest(url: server.url("/echo"))
+        request.httpMethod = "POST"
+        request.httpBodyStream = input
+        request.setValue(String(body.count), forHTTPHeaderField: "Content-Length")
+        writer.start()
+        let loaded = load(request)
+        let text = String(decoding: body, as: UTF8.self)
+        XCTAssertNil(loaded.error)
+        XCTAssertTrue(loaded.body == text, "the server got all \(body.count) bytes, not \(loaded.body.utf8.count)")
+        XCTAssertEqual(settledExchanges(1).last?.requestBody, .captured(text: text, bytes: body.count))
+    }
+
     private func withRules(_ rules: [MockRule], _ body: () throws -> Void) rethrows {
         rules.forEach(MockBook.shared.upsert)
         settle()

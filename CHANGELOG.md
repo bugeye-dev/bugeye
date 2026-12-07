@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the floating bubble reads its saved position off the main thread, so showing it no longer waits on the disk or trips StrictMode.
 - iOS: an event or global property that contains itself, such as an `NSMutableArray` added to itself, no longer crashes the app. The repeat, and anything nested past 64 levels, is recorded as `<nested too deep>`.
 - iOS: a web view whose navigation delegate is freed before the web view no longer crashes on the next delegate call, such as a failed load, an auth challenge or a content process crash. Each question then gets WebKit's default answer.
+- iOS: a request body sent as a stream is read only when its Content-Length is 1 MiB or less, and is then sent whole even when its bytes arrive slowly. A larger or unsized stream goes out untouched and shows "Not captured: streamed body", instead of being read into memory.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

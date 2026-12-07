@@ -67,10 +67,12 @@ final class NetworkCapture: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.unknown))
             return
         }
-        let bodyState = Self.extractBody(from: request, substitutingInto: mutableRequest)
-        var transaction = HttpExchange(request: request, requestBody: bodyState)
         let previous = (URLProtocol.property(forKey: Self.redirectedFromKey, in: request) as? String)
             .flatMap(UUID.init(uuidString:))
+        // A data task still holds the body it was made with; a redirect leg may carry another.
+        let taskBody = previous == nil ? task?.originalRequest?.httpBody : nil
+        let bodyState = Self.extractBody(from: request, taskBody: taskBody, substitutingInto: mutableRequest)
+        var transaction = HttpExchange(request: request, requestBody: bodyState)
         // Rules match only the request the app made, as on Android, never a redirect leg.
         var rule: MockRule?
         if previous == nil {
@@ -321,29 +323,41 @@ final class NetworkCapture: URLProtocol {
 
     // MARK: - Request body capture
 
-    // CFNetwork turns `httpBody` into `httpBodyStream`, so read the stream and put the bytes back.
-    private static func extractBody(from request: URLRequest, substitutingInto inner: NSMutableURLRequest)
-        -> PayloadState
-    {
+    // CFNetwork hands `httpBody` over as a stream with a Content-Length, so small ones are read and put back.
+    static func extractBody(
+        from request: URLRequest, taskBody: Data? = nil, substitutingInto inner: NSMutableURLRequest
+    ) -> PayloadState {
         let contentType = request.value(forHTTPHeaderField: "Content-Type")
         if let body = request.httpBody, !body.isEmpty {
             return bodyState(from: body, contentType: contentType)
         }
         guard let stream = request.httpBodyStream else { return .absent }
+        let length = request.value(forHTTPHeaderField: "Content-Length")
+            .flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        if let taskBody, !taskBody.isEmpty, taskBody.count == length {
+            inner.httpBody = taskBody
+            return bodyState(from: taskBody, contentType: contentType)
+        }
+        // An unknown or large size is an upload or a live stream, so it goes out untouched.
+        guard let length, (0...bodyCap).contains(length) else { return .notReadable(reason: "streamed body") }
+        let data = read(stream, upTo: length)
+        inner.httpBodyStream = nil
+        inner.httpBody = data
+        return data.isEmpty ? .absent : bodyState(from: data, contentType: contentType)
+    }
+
+    // Blocking reads, so a writer that is slow to fill a bound stream pair is waited for, not cut short.
+    private static func read(_ stream: InputStream, upTo length: Int) -> Data {
         var data = Data()
         stream.open()
         defer { stream.close() }
-        let chunkSize = 65_536
-        var buffer = [UInt8](repeating: 0, count: chunkSize)
-        while stream.hasBytesAvailable {
-            let read = stream.read(&buffer, maxLength: chunkSize)
+        var buffer = [UInt8](repeating: 0, count: 65_536)
+        while data.count < length {
+            let read = stream.read(&buffer, maxLength: min(buffer.count, length - data.count))
             if read <= 0 { break }
             data.append(buffer, count: read)
         }
-        guard !data.isEmpty else { return .absent }
-        inner.httpBodyStream = nil
-        inner.httpBody = data
-        return bodyState(from: data, contentType: contentType)
+        return data
     }
 
     private static func bodyState(from data: Data, contentType: String?) -> PayloadState {

@@ -84,6 +84,16 @@ enum SnapshotFixtures {
             ))
     }
 
+    /// An order with several lines, for Find in body.
+    static func orderCall() -> HttpExchange {
+        exchange(
+            "GET", "/v1/orders/9921", code: 200, reason: "OK", secondsAgo: 20, ms: 96,
+            responseBody: captured(
+                #"{"orderId":"o-9921","items":[{"id":"p-101","name":"Canvas tote","qty":2},"#
+                    + #"{"id":"p-204","name":"Rain jacket","qty":1},{"id":"p-311","name":"Trail socks","qty":3}],"#
+                    + #""total":4096}"#))
+    }
+
     /// A JSON response cut off mid-way, so it no longer parses.
     static func invalidBodyCall() -> HttpExchange {
         exchange(

@@ -7,11 +7,28 @@ struct PayloadViewer: View {
     var contentType: String?
     /// Names this body in the formatted-document cache, so switching tabs never formats it twice.
     var cacheKey: String?
+    /// The screen's scroll view, so Find can bring the current match into view.
+    var scroller: ScrollViewProxy?
     @ObservedObject var copier: Copier
 
+    @StateObject private var find: BodyFind
     @State private var loaded: JsonDocument?
     @State private var slow = false
-    @State private var find = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// `find` opens with that text already searched.
+    init(
+        title: String, state: PayloadState, contentType: String? = nil, cacheKey: String? = nil,
+        scroller: ScrollViewProxy? = nil, find query: String = "", copier: Copier
+    ) {
+        self.title = title
+        self.state = state
+        self.contentType = contentType
+        self.cacheKey = cacheKey
+        self.scroller = scroller
+        self.copier = copier
+        _find = StateObject(wrappedValue: BodyFind(query: query))
+    }
 
     private var document: JsonDocument? {
         guard let text = state.capturedText else { return nil }
@@ -19,7 +36,20 @@ struct PayloadViewer: View {
         return JsonDocument.ready(text, key: cacheKey)
     }
 
+    /// The find field is a section header, so it stays pinned while the body scrolls under it.
     var body: some View {
+        Section {
+            card
+        } header: {
+            if state.capturedText != nil {
+                FindBar(find: find)
+                    .padding(.vertical, Space.s8)
+                    .background(BugeyeTheme.canvas.padding(.horizontal, -Space.gutter))
+            }
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: Space.s12) {
             // At the largest text sizes the title takes its own line and the size and Copy go below it.
             ViewThatFits(in: .horizontal) {
@@ -118,21 +148,20 @@ struct PayloadViewer: View {
     private func capturedView(text: String) -> some View {
         let document = document
         return VStack(alignment: .leading, spacing: Space.s8) {
-            findField
             if let note = document?.note { JsonNote(text: note) }
             Group {
                 if let document {
-                    if find.isEmpty {
-                        JsonRows(document: document)
-                    } else {
-                        matchesView(document)
-                    }
+                    JsonRows(
+                        document: document, matches: find.isActive ? find.matches : nil,
+                        current: find.isActive ? find.current : nil)
                 } else {
                     JsonLoading(slow: slow)
                 }
             }
             .modifier(JsonWell(enabled: true))
         }
+        .onAppear { if let document { find.attach(document) } }
+        .onChange(of: text) { _ in if let document { find.attach(document) } }
         .task(id: text) {
             guard document == nil else { return }
             slow = false
@@ -140,48 +169,21 @@ struct PayloadViewer: View {
                 try? await Task.sleep(nanoseconds: JsonLoading.delay)
                 if !Task.isCancelled { slow = true }
             }
-            loaded = await JsonDocument.load(text, key: cacheKey)
+            let ready = await JsonDocument.load(text, key: cacheKey)
             timer.cancel()
+            loaded = ready
             slow = false
+            find.attach(ready)
         }
+        .onChange(of: find.scrollRequest) { _ in scrollToCurrent() }
     }
 
-    private var findField: some View {
-        HStack(spacing: Space.s6) {
-            Image(systemName: "text.magnifyingglass").font(.bugeye(.supporting))
-                .foregroundColor(BugeyeTheme.textTertiary)
-            TextField("", text: $find)
-                .placeholder(shown: find.isEmpty, text: "Find in body")
-                .font(.bugeye(.supporting))
-                .foregroundColor(BugeyeTheme.textPrimary)
-                .tint(BugeyeTheme.accentText)
-                .autocapitalization(.none)
-                .disableAutocorrection(true)
-            if !find.isEmpty {
-                Button(action: { find = "" }) {
-                    Image(systemName: "xmark.circle.fill").font(.bugeye(.supporting))
-                        .foregroundColor(BugeyeTheme.textTertiary)
-                }
-                .accessibilityLabel("Clear")
-            }
-        }
-        .padding(Space.s8)
-        .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
-    }
-
-    private func matchesView(_ document: JsonDocument) -> some View {
-        let lines = document.copyText.components(separatedBy: "\n")
-            .filter { $0.range(of: find, options: .caseInsensitive) != nil }
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(counted(lines.count, "matching line"))
-                .font(.bugeye(.supporting))
-                .foregroundColor(BugeyeTheme.textSecondary)
-            Text(lines.prefix(300).joined(separator: "\n"))
-                .font(.bugeye(.mono))
-                .foregroundColor(BugeyeTheme.textPrimary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+    /// Brings the current match's row about a third of the way down the screen.
+    private func scrollToCurrent() {
+        guard let scroller, let document, let range = find.currentRange else { return }
+        let row = document.row(containing: range.lowerBound)
+        withAnimation(reduceMotion ? nil : Motion.easeInOut()) {
+            scroller.scrollTo(JsonRowID(row: row), anchor: UnitPoint(x: 0.5, y: 1.0 / 3))
         }
     }
 }

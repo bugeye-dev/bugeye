@@ -52,11 +52,15 @@ struct JsonRow: View, Equatable {
     let metrics: JsonMetrics
     /// The deepest indent drawn, so narrow screens keep room for the text.
     let levels: Int
+    /// Find matches in this row, and the current one if it is here.
+    var marks: [Range<Int>] = []
+    var current: Range<Int>?
 
     @Environment(\.displayScale) private var displayScale
 
     static func == (lhs: JsonRow, rhs: JsonRow) -> Bool {
         lhs.document === rhs.document && lhs.row == rhs.row && lhs.metrics == rhs.metrics && lhs.levels == rhs.levels
+            && lhs.marks == rhs.marks && lhs.current == rhs.current
     }
 
     var body: some View {
@@ -82,11 +86,27 @@ struct JsonRow: View, Equatable {
         guard !runs.isEmpty else { return AttributedString(" ") }
         var result = AttributedString()
         for run in runs {
-            var piece = AttributedString(String(decoding: document.bytes[run.range], as: UTF8.self))
-            piece.foregroundColor = JsonMetrics.color(run.token, json: document.isJSON)
-            result += piece
+            var cuts = marks.flatMap { [$0.lowerBound, $0.upperBound] }
+                .filter { $0 > run.range.lowerBound && $0 < run.range.upperBound }
+            cuts.append(run.range.upperBound)
+            var cursor = run.range.lowerBound
+            for cut in cuts.sorted() where cut > cursor {
+                result += piece(cursor..<cut, token: run.token)
+                cursor = cut
+            }
         }
         return result
+    }
+
+    private func piece(_ range: Range<Int>, token: JsonToken?) -> AttributedString {
+        var piece = AttributedString(String(decoding: document.bytes[range], as: UTF8.self))
+        piece.foregroundColor = JsonMetrics.color(token, json: document.isJSON)
+        if let current, current.contains(range.lowerBound) {
+            piece.backgroundColor = BugeyeTheme.accent.opacity(0.35)
+        } else if marks.contains(where: { $0.contains(range.lowerBound) }) {
+            piece.backgroundColor = BugeyeTheme.accentSubtle
+        }
+        return piece
     }
 }
 
@@ -110,6 +130,8 @@ struct IndentGuides: Shape {
 struct JsonRows: View {
     let document: JsonDocument
     var maxRows: Int?
+    var matches: JsonMatches?
+    var current: Int?
 
     @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 13
     @State private var width: CGFloat = 0
@@ -121,7 +143,14 @@ struct JsonRows: View {
         let levels = width > 0 ? max(1, Int((width - metrics.advance * 24) / metrics.indent)) : 12
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(0..<count, id: \.self) { row in
-                JsonRow(document: document, row: row, metrics: metrics, levels: levels).equatable()
+                let marks = matches?.marks(
+                    from: Int(document.rowStarts[row]), to: Int(document.rowEnds[row]), current: current)
+                JsonRow(
+                    document: document, row: row, metrics: metrics, levels: levels, marks: marks?.all ?? [],
+                    current: marks?.current
+                )
+                .equatable()
+                .id(JsonRowID(row: row))
             }
         }
         // Lazy stacks have no baseline of their own, so give labels beside the JSON its first line.
@@ -131,6 +160,11 @@ struct JsonRows: View {
         )
         .onPreferenceChange(JsonWidthKey.self) { width = $0 }
     }
+}
+
+/// Scroll target for a row, distinct from any other id on the screen.
+struct JsonRowID: Hashable {
+    let row: Int
 }
 
 private struct JsonWidthKey: PreferenceKey {

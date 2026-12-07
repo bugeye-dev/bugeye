@@ -21,6 +21,13 @@ final class NetworkSnapshotTests: SnapshotTestCase {
             ExchangeDetailView(transactionId: call.id), named: "callDetailInvalidJSON", styles: [.light, .dark])
     }
 
+    func testFindInBody() {
+        let call = SnapshotFixtures.orderCall()
+        TrafficLog.shared.insert(call)
+        assertScreen(
+            ExchangeDetailView(transactionId: call.id, find: "id"), named: "callDetailFind", styles: [.light, .dark])
+    }
+
     func testFailedCallDetail() {
         let call = SnapshotFixtures.traffic()[4]
         TrafficLog.shared.insert(call)

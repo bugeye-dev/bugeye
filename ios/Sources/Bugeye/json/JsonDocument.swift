@@ -114,6 +114,19 @@ final class JsonDocument: @unchecked Sendable {
 
     func isFor(_ text: String) -> Bool { received == text }
 
+    private let foldLock = NSLock()
+    private var foldedBytes: [UInt8]?
+
+    /// The bytes with letters in lower case, made on the first search.
+    var folded: [UInt8] {
+        foldLock.lock()
+        defer { foldLock.unlock() }
+        if let foldedBytes { return foldedBytes }
+        let out = JsonSearch.fold(bytes)
+        foldedBytes = out
+        return out
+    }
+
     func rowText(_ row: Int) -> String {
         String(decoding: bytes[Int(rowStarts[row])..<Int(rowEnds[row])], as: UTF8.self)
     }

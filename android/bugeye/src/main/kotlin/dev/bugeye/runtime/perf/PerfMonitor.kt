@@ -3,7 +3,6 @@ package dev.bugeye.runtime.perf
 import android.os.Debug
 import android.system.Os
 import android.system.OsConstants
-import android.view.Choreographer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,7 +22,6 @@ internal class PerfNow(
     val peakMemoryMb: Float,
     val heapUsedMb: Float,
     val heapMaxMb: Float,
-    val fps: Int?,
 )
 
 /** What one pass reads off the main thread. */
@@ -33,10 +31,7 @@ internal class PerfReading(val cpuPercent: Float?, val memoryMb: Float, val heap
  * Samples once a second, and only between [start] and [stop]. Reads run off the main thread. Results
  * are applied on main, one state per gauge group, so a reading never recomposes the whole screen.
  */
-internal class PerfMonitor(
-    private val read: () -> PerfReading = SystemReader()::read,
-    private val frames: FrameMeter = FrameMeter(),
-) {
+internal class PerfMonitor(private val read: () -> PerfReading = SystemReader()::read) {
     val cpu = Series(HISTORY)
     val memory = Series(HISTORY)
 
@@ -51,23 +46,9 @@ internal class PerfMonitor(
     fun start() {
         if (job != null) return
         job = scope.launch {
-            val choreographer = Choreographer.getInstance()
-            val callback = object : Choreographer.FrameCallback {
-                override fun doFrame(frameTimeNanos: Long) {
-                    frames.onFrame()
-                    choreographer.postFrameCallback(this)
-                }
-            }
-            frames.reset()
-            choreographer.postFrameCallback(callback)
-            try {
-                while (isActive) {
-                    val reading = withContext(Dispatchers.Default) { read() }
-                    publish(reading, frames.fps())
-                    delay(INTERVAL_MS)
-                }
-            } finally {
-                choreographer.removeFrameCallback(callback)
+            while (isActive) {
+                publish(withContext(Dispatchers.Default) { read() })
+                delay(INTERVAL_MS)
             }
         }
     }
@@ -77,7 +58,7 @@ internal class PerfMonitor(
         job = null
     }
 
-    internal fun publish(reading: PerfReading, fps: Int?) {
+    internal fun publish(reading: PerfReading) {
         peakMemory = maxOf(peakMemory, reading.memoryMb)
         reading.cpuPercent?.let(cpu::add)
         memory.add(reading.memoryMb)
@@ -87,7 +68,6 @@ internal class PerfMonitor(
             peakMemory,
             reading.heapUsedMb,
             reading.heapMaxMb,
-            fps,
         )
     }
 

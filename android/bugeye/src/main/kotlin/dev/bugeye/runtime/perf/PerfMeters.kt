@@ -45,32 +45,33 @@ internal class CpuMeter(
     }
 }
 
-/** Frames per second over the time since the last reading. Fed from a Choreographer callback on main. */
-internal class FrameMeter(private val nanoTime: () -> Long = System::nanoTime) {
+/** Frames per second over whole seconds of Choreographer frame times. */
+internal class FrameMeter {
     private var frames = 0
-    private var since = 0L
+    private var since = -1L
 
     fun reset() {
         frames = 0
-        since = nanoTime()
+        since = -1L
     }
 
-    fun onFrame() {
+    /** A reading each time a full second has passed since the last one, else null. */
+    fun onFrame(frameTimeNanos: Long): Int? {
+        if (since < 0) {
+            since = frameTimeNanos
+            return null
+        }
         frames++
-    }
-
-    /** Null when the window is too short to mean anything. */
-    fun fps(): Int? {
-        val now = nanoTime()
-        val seconds = (now - since) / 1e9
-        val count = frames
+        val elapsed = frameTimeNanos - since
+        if (elapsed < WINDOW_NANOS) return null
+        val fps = Math.round(frames * 1e9 / elapsed).toInt()
         frames = 0
-        since = now
-        return if (seconds < MIN_WINDOW_SECONDS) null else Math.round(count / seconds).toInt()
+        since = frameTimeNanos
+        return fps
     }
 
     private companion object {
-        const val MIN_WINDOW_SECONDS = 0.5
+        const val WINDOW_NANOS = 1_000_000_000L
     }
 }
 

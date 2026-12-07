@@ -123,7 +123,7 @@ A colour set in step 1 is the developer's explicit choice and is only adjusted f
 
 **Accent text** (`accentText`): the accent as text, icon or stroke, for the light and the dark set. The raw accent is only ever a fill.
 - **Light:** if the accent has less than 4.5:1 on any of these, lower its OKLCH lightness, keeping hue and chroma, in steps of 0.01 until it reaches 4.5:1 on all of them: `canvas` `#FAF8F5`, `surface` `#FFFFFF`, `subtle` `#ECE7F8`, the accent at 14 % over `surface` (`accentSubtle`), and the violet `#F1E5FF`, amber `#FDE68A`, green `#DDF6EC` and danger `#FBEAE9` tone fills.
-- **Dark:** the same, raising lightness, against `canvas` `#111017`, `surface` `#1B1A23`, `subtle` `#262431`, the accent at 22 % over `surface` (`accentSubtle`), and `bg.hero` `#1F1C33`.
+- **Dark:** the same, raising lightness, against `#111017`, `#1B1A23`, `#262431`, the accent at 22 % over `#1B1A23`, and `bg.hero` `#1F1C33`. This reference set predates the black palette and stays, so accents and vectors are unchanged; every dark surface (see Appearance) is darker than it, so accent text keeps 4.5:1 on all of them.
 - Out-of-gamut steps reduce chroma as in Legibility. An accent that already passes is kept.
 - Text on an accent fill stays black or white, as above.
 
@@ -146,6 +146,19 @@ So Bugeye opens light unless the user picks dark or the app opts in. An app sets
 - A long press offers Auto, Light and Dark, the current one checked. Auto forgets the saved choice, so the config decides again.
 - The choice is saved per install in Bugeye's own store (`dev.bugeye.ui` on Android, the `dev.bugeye` suite on iOS), never the host's, and survives restarts.
 - Switching cross-fades in about 220 ms, and is instant under Reduce Motion or an animator duration scale of 0. Everything Bugeye draws follows: every screen, sheets, the bubble and its peek.
+
+Dark is true black: the canvas is `#000000`, and cards and wells sit a step up so they still separate, with a hairline `border` on cards. The accent, status, tone and syntax colours do not change.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `canvas` | `#FAF8F5` | `#000000` | screen background |
+| `surface` | `#FFFFFF` | `#121214` | cards, sheets, the peek |
+| `subtle` | `#ECE7F8` | `#1C1C1F` | wells, tracks, neutral fills, the code well |
+| `border` | `#E8E5F2` | `#2A2A2E` | hairlines and card edges |
+| `borderStrong` | `#A8A4BC` | `#5A5A61` | control outlines, indent guides |
+| `textPrimary` | `#01073C` | `#F4F3F8` | 16.9:1 on dark `surface` |
+| `textSecondary` | `#6E6A88` | `#A8A4BC` | 7.0:1 or more on every dark surface |
+| `textTertiary` | `#A8A4BC` | `#6E6A88` | hints only, never the only label |
 
 **Badge text** (`badgeText`, both platforms): none by default; the host opts in with a short label such as a build variant. Android adds it to the entry notification's title. iOS shows it under the bubble's icon and as the quick action's subtitle.
 
@@ -341,16 +354,16 @@ Copy copies what you see: the formatted text with its indent, masked as before. 
 - Soft wrap with a hanging indent: a wrapped line continues at its own indent level, never at the left edge. A line may be drawn in chunks of about 1 KB, so one huge line never becomes one huge text layout.
 - Indent guides: one vertical hairline per level, centred under the first character of the line that opened the level, in `borderStrong` at 50 % (`border` is almost the well's own colour in light, so its guides vanish). Only formatted JSON has guides.
 - Text is selectable.
-- The code well is `subtle` (`#ECE7F8` light, `#262431` dark) with the small corner radius. Inline uses (an event property row) may sit on `surface`, where every token has more contrast than on the well.
+- The code well is `subtle` (`#ECE7F8` light, `#1C1C1F` dark) with the small corner radius. Inline uses (an event property row) may sit on `surface`, where every token has more contrast than on the well.
 - Syntax colours are fixed tokens, never the host accent. Punctuation is everything outside the other tokens: braces, brackets, commas and colons. Text that is not formatted JSON uses `textPrimary`.
 
 | Token | Light | Dark | Contrast on the well, light / dark |
 |---|---|---|---|
-| key | `#5B21B6` | `#C4B5FD` | 7.42 / 8.24 |
-| string | `#9A3412` | `#FDBA74` | 6.03 / 9.02 |
-| number | `#047857` | `#6EE7B7` | 4.53 / 9.98 |
-| `true`, `false`, `null` | `#1D4ED8` | `#93C5FD` | 5.53 / 8.44 |
-| punctuation | `#676480` | `#A8A4BC` | 4.67 / 6.30 |
+| key | `#5B21B6` | `#C4B5FD` | 7.42 / 9.20 |
+| string | `#9A3412` | `#FDBA74` | 6.03 / 10.08 |
+| number | `#047857` | `#6EE7B7` | 4.53 / 11.15 |
+| `true`, `false`, `null` | `#1D4ED8` | `#93C5FD` | 5.53 / 9.42 |
+| punctuation | `#676480` | `#A8A4BC` | 4.67 / 7.04 |
 
 **Find in body.**
 

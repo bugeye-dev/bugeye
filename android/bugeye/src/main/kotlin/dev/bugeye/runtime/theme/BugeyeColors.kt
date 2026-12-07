@@ -101,11 +101,11 @@ internal class BugeyeColors(
 
         fun of(accent: AccentResolver.Result, night: Boolean): BugeyeColors {
             val fill = Color(accent.accent)
-            val surface = if (night) c(0x1B1A23) else c(0xFFFFFF)
+            val surface = if (night) c(0x121214) else c(0xFFFFFF)
             val subtleAccent = fill.copy(alpha = if (night) 0.22f else 0.14f).compositeOver(surface)
             val accentText = Color(if (night) accent.accentTextDark else accent.accentTextLight)
             val ink = if (night) c(0xF4F3F8) else c(0x01073C)
-            val canvas = if (night) c(0x111017) else c(0xFAF8F5)
+            val canvas = if (night) c(0x000000) else c(0xFAF8F5)
             val danger = if (night) c(0xF2554A) else c(0xD92D20)
             val dangerFill = if (night) c(0x3F2C32) else c(0xFBEAE9)
             val dangerInk = if (night) c(0xFF8A7E) else c(0xD92D20)
@@ -117,10 +117,10 @@ internal class BugeyeColors(
                 night = night,
                 canvas = canvas,
                 surface = surface,
-                subtle = if (night) c(0x262431) else c(0xECE7F8),
+                subtle = if (night) c(0x1C1C1F) else c(0xECE7F8),
                 hero = if (night) c(0x1F1C33) else c(0x01073C),
-                border = if (night) c(0x2E2C3A) else c(0xE8E5F2),
-                borderStrong = if (night) c(0x5A566E) else c(0xA8A4BC),
+                border = if (night) c(0x2A2A2E) else c(0xE8E5F2),
+                borderStrong = if (night) c(0x5A5A61) else c(0xA8A4BC),
                 textPrimary = ink,
                 textSecondary = if (night) c(0xA8A4BC) else c(0x6E6A88),
                 textTertiary = if (night) c(0x6E6A88) else c(0xA8A4BC),

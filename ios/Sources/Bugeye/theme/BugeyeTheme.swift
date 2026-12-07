@@ -28,24 +28,27 @@ enum BugeyeTheme {
     static var accentSubtle: Color {
         .dynamic(
             light: AccentResolver.over(resolvedAccent.accent, 0xFFFFFF, alpha: 0.14),
-            dark: AccentResolver.over(resolvedAccent.accent, 0x1B1A23, alpha: 0.22))
+            dark: AccentResolver.over(resolvedAccent.accent, darkSurface, alpha: 0.22))
     }
 
     // MARK: Neutrals
 
-    static let canvas = Color.dynamic(light: 0xFAF8F5, dark: 0x111017)
-    static let surface = Color.dynamic(light: 0xFFFFFF, dark: 0x1B1A23)
-    static let subtle = Color.dynamic(light: 0xECE7F8, dark: 0x262431)
+    private static let darkSurface: UInt32 = 0x121214
+
+    /// Dark is true black, with cards and wells a step up so they still separate.
+    static let canvas = Color.dynamic(light: 0xFAF8F5, dark: 0x000000)
+    static let surface = Color.dynamic(light: 0xFFFFFF, dark: darkSurface)
+    static let subtle = Color.dynamic(light: 0xECE7F8, dark: 0x1C1C1F)
     static let hero = Color.dynamic(light: 0x01073C, dark: 0x1F1C33)
-    static let border = Color.dynamic(light: 0xE8E5F2, dark: 0x2E2C3A)
-    static let borderStrong = Color.dynamic(light: 0xA8A4BC, dark: 0x5A566E)
+    static let border = Color.dynamic(light: 0xE8E5F2, dark: 0x2A2A2E)
+    static let borderStrong = Color.dynamic(light: 0xA8A4BC, dark: 0x5A5A61)
     static let textPrimary = Color.dynamic(light: 0x01073C, dark: 0xF4F3F8)
     static let textSecondary = Color.dynamic(light: 0x6E6A88, dark: 0xA8A4BC)
     static let textTertiary = Color.dynamic(light: 0xA8A4BC, dark: 0x6E6A88)
 
     /// Ink pair for toasts, which sit above everything else.
     static let inverse = (
-        fill: Color.dynamic(light: 0x01073C, dark: 0xF4F3F8), on: Color.dynamic(light: 0xFFFFFF, dark: 0x111017)
+        fill: Color.dynamic(light: 0x01073C, dark: 0xF4F3F8), on: Color.dynamic(light: 0xFFFFFF, dark: 0x000000)
     )
 
     // MARK: Status
@@ -105,7 +108,7 @@ enum BugeyeTheme {
     static func identityGradient(_ scheme: ColorScheme) -> LinearGradient {
         let accent = resolvedAccent.accent
         if scheme == .dark {
-            return gradient([(AccentResolver.over(accent, 0x1B1A23, alpha: 0.22), 0), (0x1B1A23, 1)])
+            return gradient([(AccentResolver.over(accent, darkSurface, alpha: 0.22), 0), (darkSurface, 1)])
         }
         return gradient([
             (AccentResolver.over(accent, 0xFFFFFF, alpha: 0.18), 0),

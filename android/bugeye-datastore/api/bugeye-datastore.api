@@ -1,0 +1,5 @@
+public final class dev/bugeye/datastore/BugeyeDataStore {
+	public static final field INSTANCE Ldev/bugeye/datastore/BugeyeDataStore;
+	public static final fun register (Ljava/lang/String;Landroidx/datastore/core/DataStore;)V
+}
+

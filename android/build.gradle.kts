@@ -39,7 +39,7 @@ tasks.named<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
 
-val libraryProjects = listOf(":bugeye-api", ":bugeye", ":bugeye-okhttp")
+val libraryProjects = listOf(":bugeye-api", ":bugeye", ":bugeye-okhttp", ":bugeye-datastore")
 
 configure(libraryProjects.map { project(it) }) {
     val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")

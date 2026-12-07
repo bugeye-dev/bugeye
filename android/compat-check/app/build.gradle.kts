@@ -42,9 +42,12 @@ kotlin {
 dependencies {
     implementation("io.github.bugeye-dev:bugeye-api:$bugeyeVersion")
     implementation("io.github.bugeye-dev:bugeye-okhttp:$bugeyeVersion")
+    implementation("io.github.bugeye-dev:bugeye-datastore:$bugeyeVersion")
     debugImplementation("io.github.bugeye-dev:bugeye:$bugeyeVersion")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // The oldest DataStore bugeye-datastore supports.
+    implementation("androidx.datastore:datastore-preferences:1.0.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

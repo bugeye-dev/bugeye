@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A Setup section in the README that links the guides, and an `llms.txt` that lists the docs for AI tools.
 
 - A session viewer on the website: drop a `.bugeye` or `.har` file to see its calls, events, crashes, web views, flags, mock rules, launch times and screenshot. It runs in the browser and uploads nothing.
+- Android: Preferences DataStore on the Preferences screen. Add `bugeye-datastore` and call `BugeyeDataStore.register(name, dataStore)` for each instance; its keys show live in their own section and edit like SharedPreferences.
 ### Changed
 
 - README: a demo, a sharper pitch, features led by mocks and session sharing, a short quick start, iOS screenshots in light and dark, and an FAQ. The API notes move to a Reference section.

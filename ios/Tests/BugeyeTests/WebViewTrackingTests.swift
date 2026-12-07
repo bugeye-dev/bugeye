@@ -110,7 +110,7 @@ final class WebViewTrackingTests: XCTestCase {
     private func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        return WKWebView(frame: .zero, configuration: configuration)
+        return makeVisibleWebView(configuration: configuration)
     }
 
     private func phases() -> [NavigationPhase] { store.sessions.first?.navigations.map(\.phase) ?? [] }
@@ -198,7 +198,8 @@ final class WebViewTrackingTests: XCTestCase {
     func testTheProxyLivesAndDiesWithTheWebView() {
         weak var proxy: AnyObject?
         autoreleasepool {
-            let webView = makeWebView()
+            // Off screen, since a window would keep it alive.
+            let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
             WebViewTracker.track(webView, navigationDelegate: FinishingDelegate(), store: store)
             proxy = webView.navigationDelegate
             XCTAssertNotNil(proxy, "nothing else holds the proxy, so the web view must")

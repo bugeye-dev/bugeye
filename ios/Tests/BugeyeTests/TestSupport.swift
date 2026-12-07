@@ -1,4 +1,5 @@
 import XCTest
+import WebKit
 @testable import Bugeye
 
 extension XCTestCase {
@@ -32,5 +33,16 @@ extension XCTestCase {
         let defaults = UserDefaults(suiteName: name)!
         addTeardownBlock { defaults.removePersistentDomain(forName: name) }
         return defaults
+    }
+
+    /// Off screen, WebKit runs a web view's processes at background priority and a busy machine starves them.
+    @MainActor
+    func makeVisibleWebView(configuration: WKWebViewConfiguration) -> WKWebView {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let webView = WKWebView(frame: window.bounds, configuration: configuration)
+        window.addSubview(webView)
+        window.isHidden = false
+        addTeardownBlock { window.isHidden = true }
+        return webView
     }
 }

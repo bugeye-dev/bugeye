@@ -287,7 +287,7 @@ final class WebTrailTests: XCTestCase {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         let tracker = WebViewTracker.attach(to: configuration.userContentController, store: store)
-        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = makeVisibleWebView(configuration: configuration)
         let page = URL(string: "https://bugeye.test/")!
         tracker.started(url: page, authToken: nil)
 

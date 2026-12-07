@@ -226,6 +226,8 @@ Semantics:
 ### crash-log
 JSON Lines, oldest first on disk. Line 1 is the header `{"format":"bugeye/crash-log","version":1}`. Record: `{id, timestamp, kind, type, message?, stackTrace?, thread?, details?: {string: string}}`.
 
+`stackTrace` is stored and exported exactly as captured, mangled symbols included. Screens may demangle Swift and C++ symbols for display and for the copied text.
+
 `kind`: `uncaught`, `crash`, `handledError`, `breadcrumb`, `hang`, `abnormalExit`, `diagnostic`. **Fatal kinds are `uncaught`, `crash`, `abnormalExit`.** The log is capped at 200 records; when trimming, **both platforms protect the newest 50 fatal entries**: every other record, fatal or not, ages out oldest first. (Dropping all non-fatal records first would stop the log recording breadcrumbs once 200 crashes had piled up.) The outcome ("crashed the app", "handled", ...) is derived from `kind`; the one exception is a suppressed error, stored as `details.outcome = "suppressed"`.
 
 | Android raw | iOS raw | Spec `kind` |

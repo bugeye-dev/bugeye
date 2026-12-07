@@ -181,7 +181,7 @@ struct CrashDetailView: View {
             SectionHeader(title: "Summary")
             KeyValueList(pairs: summary)
 
-            if let stack = record.stackTrace, !stack.isEmpty {
+            if let stack = record.stackTrace.map(StackSymbols.demangled), !stack.isEmpty {
                 CodeBlock(title: "Stack trace", text: AttributedString(stack), copied: copier.isCopied("stack")) {
                     copier.copy(stack, as: "stack")
                 }
@@ -199,6 +199,24 @@ struct CrashDetailView: View {
         if let thread = record.threadName { pairs.append(("Thread", thread)) }
         pairs += record.details.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
         return pairs
+    }
+}
+
+/// Stacks are stored as captured; only what is shown and copied gets readable symbols.
+enum StackSymbols {
+    private static let mangled = try? NSRegularExpression(pattern: #"(?<![\w$])(?:_?\$[sS]|_Z)[\w$]+"#)
+
+    static func demangled(_ stack: String) -> String {
+        guard let mangled else { return stack }
+        let text = stack as NSString
+        var result = ""
+        var cursor = 0
+        for match in mangled.matches(in: stack, range: NSRange(location: 0, length: text.length)) {
+            result += text.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            result += MachStats.demangle(text.substring(with: match.range))
+            cursor = match.range.location + match.range.length
+        }
+        return result + text.substring(from: cursor)
     }
 }
 

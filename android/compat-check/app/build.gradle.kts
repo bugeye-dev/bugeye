@@ -1,10 +1,12 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
-val bugeyeVersion = java.util.Properties()
-    .apply { rootDir.resolve("../gradle.properties").inputStream().use(::load) }
+val bugeyeVersion = Properties()
+    .apply { rootDir.resolve("../gradle.properties").inputStream().use { load(it) } }
     .getProperty("VERSION_NAME")
 
 android {

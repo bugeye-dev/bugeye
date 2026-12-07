@@ -126,6 +126,8 @@ The vectors carry `accentTextLight` and `accentTextDark` next to the existing fi
 - From 20, the four tiles are the most-opened tools, but they are chosen only when the tools open, never while they are showing.
 - A tool outside the four takes the place of the weakest tile only if its count is at least 20 % higher than that tile's.
 
+**Badge text** (`badgeText`, both platforms): none by default; the host opts in with a short label such as a build variant. Android adds it to the entry notification's title. iOS shows it under the bubble's icon and as the quick action's subtitle.
+
 **App shortcut** (both platforms): `addAppShortcut` on Android and `addQuickAction` on iOS, on by default, add one "Open Bugeye" entry to the app's launcher shortcuts (an Android dynamic shortcut, an iOS Home Screen quick action). It goes after the app's own entries and is skipped when every slot is taken. Turning the flag off removes Bugeye's entry and nothing else. On iOS the host passes taps to `Bugeye.handleQuickAction`, which returns false for any other item.
 
 **Preferences** (UI convention, both platforms): the host app's own key-value store, live, sorted by key without case, with a search on the key.

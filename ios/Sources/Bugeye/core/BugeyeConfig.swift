@@ -12,8 +12,8 @@ public struct BugeyeConfig: Sendable {
 
     var accentOverride: Color?
 
-    /// Short label on the bubble and in the header.
-    public var badgeText = "DEV"
+    /// Short label under the bubble's icon and on the quick action, such as a build variant. None by default.
+    public var badgeText: String?
 
     /// Shows the floating bubble; shake and the quick action work either way.
     public var showBubble = true

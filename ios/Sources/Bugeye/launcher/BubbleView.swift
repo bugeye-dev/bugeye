@@ -6,7 +6,7 @@ final class BubbleView: UIButton {
     private(set) var failureCount = 0
     private var accent = UIColor.white
 
-    init(accent: UIColor, badgeText: String) {
+    init(accent: UIColor, badgeText: String?) {
         let diameter = BubbleGeometry.diameter
         super.init(frame: CGRect(x: 0, y: 0, width: diameter, height: diameter))
         self.accent = accent
@@ -26,6 +26,7 @@ final class BubbleView: UIButton {
 
         let label = UILabel()
         label.text = badgeText
+        label.isHidden = badgeText?.isEmpty ?? true
         label.font = .systemFont(ofSize: 9, weight: .semibold)
         label.textColor = .white
 

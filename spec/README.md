@@ -113,8 +113,8 @@ Then, whatever the source:
 A colour set in step 1 is the developer's explicit choice and is only adjusted for legibility.
 
 **Accent text** (`accentText`): the accent as text, icon or stroke, for the light and the dark set. The raw accent is only ever a fill.
-- **Light:** if the accent has less than 4.5:1 on any of these, lower its OKLCH lightness, keeping hue and chroma, in steps of 0.01 until it reaches 4.5:1 on all of them: `canvas` `#FAF8F5`, `surface` `#FFFFFF`, `subtle` `#ECE7F8`, the accent at 12 % over `surface`, and the violet `#F1E5FF`, amber `#FDE68A`, green `#DDF6EC` and danger `#FBEAE9` tone fills.
-- **Dark:** the same, raising lightness, against `canvas` `#111017`, `surface` `#1B1A23`, `subtle` `#262431`, the accent at 16 % over `surface`, and `bg.hero` `#1F1C33`.
+- **Light:** if the accent has less than 4.5:1 on any of these, lower its OKLCH lightness, keeping hue and chroma, in steps of 0.01 until it reaches 4.5:1 on all of them: `canvas` `#FAF8F5`, `surface` `#FFFFFF`, `subtle` `#ECE7F8`, the accent at 14 % over `surface` (`accentSubtle`), and the violet `#F1E5FF`, amber `#FDE68A`, green `#DDF6EC` and danger `#FBEAE9` tone fills.
+- **Dark:** the same, raising lightness, against `canvas` `#111017`, `surface` `#1B1A23`, `subtle` `#262431`, the accent at 22 % over `surface` (`accentSubtle`), and `bg.hero` `#1F1C33`.
 - Out-of-gamut steps reduce chroma as in Legibility. An accent that already passes is kept.
 - Text on an accent fill stays black or white, as above.
 

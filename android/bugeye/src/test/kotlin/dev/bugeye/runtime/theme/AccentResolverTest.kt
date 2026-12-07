@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.theme
 
+import androidx.compose.ui.graphics.luminance
 import java.io.File
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -48,5 +49,18 @@ class AccentResolverTest {
     @Test
     fun resultIsOpaque() {
         assertEquals(0xFF, AccentResolver.resolve(config = 0x00123456, host = null).accent ushr 24)
+    }
+
+    @Test
+    fun accentTextReadsOnAccentSubtle() {
+        for (accent in listOf(0x7C3AED, 0x16A34A, 0xF97316, 0xDB2777)) {
+            val result = AccentResolver.resolve(config = accent, host = null)
+            for (night in listOf(false, true)) {
+                val colors = BugeyeColors.of(result, night)
+                val hi = maxOf(colors.accentSubtle.luminance(), colors.accentText.luminance()) + 0.05f
+                val lo = minOf(colors.accentSubtle.luminance(), colors.accentText.luminance()) + 0.05f
+                assertTrue("${hex(accent)} night=$night", hi / lo >= 4.5f)
+            }
+        }
     }
 }

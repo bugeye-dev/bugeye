@@ -18,7 +18,7 @@ internal class TagColors(val fill: Color, val text: Color, val border: Color? = 
 
 /** The one place the second action colour (selected tabs and chips, ghost buttons, eyebrows) is defined. */
 @Immutable
-internal class Selection(val fill: Color, val on: Color)
+internal class Inverse(val fill: Color, val on: Color)
 
 @Immutable
 internal class BugeyeColors(
@@ -34,7 +34,7 @@ internal class BugeyeColors(
     val textTertiary: Color,
     val onHero: Color,
     val onHeroMuted: Color,
-    val selection: Selection,
+    val inverse: Inverse,
     val success: Color,
     val successSubtle: Color,
     val successText: Color,
@@ -102,7 +102,7 @@ internal class BugeyeColors(
         fun of(accent: AccentResolver.Result, night: Boolean): BugeyeColors {
             val fill = Color(accent.accent)
             val surface = if (night) c(0x1B1A23) else c(0xFFFFFF)
-            val subtleAccent = fill.copy(alpha = if (night) 0.16f else 0.12f).compositeOver(surface)
+            val subtleAccent = fill.copy(alpha = if (night) 0.22f else 0.14f).compositeOver(surface)
             val accentText = Color(if (night) accent.accentTextDark else accent.accentTextLight)
             val ink = if (night) c(0xF4F3F8) else c(0x01073C)
             val canvas = if (night) c(0x111017) else c(0xFAF8F5)
@@ -126,7 +126,7 @@ internal class BugeyeColors(
                 textTertiary = if (night) c(0x6E6A88) else c(0xA8A4BC),
                 onHero = Color.White,
                 onHeroMuted = Color.White.copy(alpha = 0.8f),
-                selection = Selection(fill = ink, on = if (night) canvas else surface),
+                inverse = Inverse(fill = ink, on = if (night) canvas else surface),
                 success = c(0x5BB98B),
                 successSubtle = if (night) c(0x2B3838) else c(0xDDF6EC),
                 successText = if (night) c(0x7ED3A6) else c(0x1E874B),
@@ -153,8 +153,8 @@ internal class BugeyeColors(
                 tagPurple = tag(0xEBD2F1, 0x4101F7, 0x332F46, 0xB4A0FF),
                 tagAccent = TagColors(subtleAccent, accentText),
                 tagNeutral = tag(0xE5E1DA, 0x01073C, 0x34323F, 0xF4F3F8),
-                tagOutline = TagColors(surface, ink, border = ink),
-                tagSolid = TagColors(ink, if (night) canvas else surface),
+                tagOutline = TagColors(surface, accentText, border = accentText),
+                tagSolid = TagColors(accentText, surface),
                 codeKey = if (night) c(0xB4A0FF) else c(0x4101F7),
                 codeString = if (night) c(0xF6CB5C) else c(0x77302F),
                 codeNumber = if (night) c(0x7ED3A6) else c(0x1E874B),

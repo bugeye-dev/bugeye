@@ -27,8 +27,8 @@ enum BugeyeTheme {
 
     static var accentSubtle: Color {
         .dynamic(
-            light: AccentResolver.over(resolvedAccent.accent, 0xFFFFFF, alpha: 0.12),
-            dark: AccentResolver.over(resolvedAccent.accent, 0x1B1A23, alpha: 0.16))
+            light: AccentResolver.over(resolvedAccent.accent, 0xFFFFFF, alpha: 0.14),
+            dark: AccentResolver.over(resolvedAccent.accent, 0x1B1A23, alpha: 0.22))
     }
 
     // MARK: Neutrals
@@ -43,8 +43,8 @@ enum BugeyeTheme {
     static let textSecondary = Color.dynamic(light: 0x6E6A88, dark: 0xA8A4BC)
     static let textTertiary = Color.dynamic(light: 0xA8A4BC, dark: 0x6E6A88)
 
-    /// The second action colour (selected tab and chip fills, ghost buttons, eyebrows). One line to swap.
-    static let selection = (
+    /// Ink pair for toasts, which sit above everything else.
+    static let inverse = (
         fill: Color.dynamic(light: 0x01073C, dark: 0xF4F3F8), on: Color.dynamic(light: 0xFFFFFF, dark: 0x111017)
     )
 

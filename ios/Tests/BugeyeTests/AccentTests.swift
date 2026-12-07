@@ -50,6 +50,28 @@ final class AccentTests: XCTestCase {
         }
     }
 
+    func testAccentTextReadsOnAccentSubtle() {
+        func lum(_ c: UInt32) -> Double {
+            func lin(_ v: UInt32) -> Double {
+                let x = Double(v) / 255
+                return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * lin((c >> 16) & 255) + 0.7152 * lin((c >> 8) & 255) + 0.0722 * lin(c & 255)
+        }
+        for accent: UInt32 in [0x7C3AED, 0x16A34A, 0xF97316, 0xDB2777] {
+            let result = AccentResolver.resolve(config: accent, host: nil)
+            let cases = [
+                (result.accentTextLight, AccentResolver.over(result.accent, 0xFFFFFF, alpha: 0.14)),
+                (result.accentTextDark, AccentResolver.over(result.accent, 0x1B1A23, alpha: 0.22))
+            ]
+            for (text, fill) in cases {
+                let hi = max(lum(text), lum(fill)) + 0.05
+                let lo = min(lum(text), lum(fill)) + 0.05
+                XCTAssertGreaterThanOrEqual(hi / lo, 4.5, hex(accent))
+            }
+        }
+    }
+
     func testConfigBeatsHost() {
         XCTAssertEqual(hex(AccentResolver.resolve(config: 0xFFFFFF, host: 0x6200EE).accent), "#FFFFFF")
     }

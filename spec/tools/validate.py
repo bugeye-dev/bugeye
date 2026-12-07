@@ -238,6 +238,10 @@ def check_accent_vectors():
     for case in cases:
         got = accent.resolve(case["source"], case["input"])
         want = (case["expected"]["accent"], case["expected"]["onAccent"], case["expected"]["usedFallback"])
+        text = accent.resolve_text(case["source"], case["input"])
+        if text != (case["expected"]["accentTextLight"], case["expected"]["accentTextDark"]):
+            bad += 1
+            print(f"FAIL accent vector '{case['name']}': accentText reference gives {text}")
         if got != want:
             bad += 1
             print(f"FAIL accent vector '{case['name']}': reference gives {got}, file says {want}")

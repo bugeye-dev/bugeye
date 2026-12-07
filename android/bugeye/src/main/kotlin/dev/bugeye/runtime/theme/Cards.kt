@@ -354,7 +354,7 @@ internal fun SectionHeader(
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             if (eyebrow != null) {
-                BugeyeText(eyebrow.uppercase(), BugeyeType.overline, color = BugeyeTheme.colors.selection.fill)
+                BugeyeText(eyebrow.uppercase(), BugeyeType.overline, color = BugeyeTheme.colors.accentText)
                 VGap.H4()
             }
             BugeyeText(title, BugeyeType.titleLarge, maxLines = 1)

@@ -84,7 +84,7 @@ struct SectionHeader<Trailing: View>: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: Space.s4) {
                 if let eyebrow {
-                    Text(eyebrow).bugeyeType(.overline).textCase(.uppercase).foregroundColor(BugeyeTheme.selection.fill)
+                    Text(eyebrow).bugeyeType(.overline).textCase(.uppercase).foregroundColor(BugeyeTheme.accentText)
                 }
                 Text(title).font(.bugeye(.titleLarge)).foregroundColor(BugeyeTheme.textPrimary)
                     .accessibilityAddTraits(.isHeader)

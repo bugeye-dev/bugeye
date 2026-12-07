@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- iOS: a Preferences tool, as on Android. It lists the app's own `UserDefaults` and any suites in the new `preferenceSuites` config, live, with search, masked secrets, delete and Clear all. String, Bool, Int, Double and Date values are edited in place; Data, arrays and dictionaries are shown pretty-printed. It takes the fourth home tile, and Links moves to More tools.
 - Android: predictive back. The screen shrinks to 90 % with rounding corners as you swipe, and the screen beneath sits dimmed and brightens as you go. Nothing fades until you let go.
 - Android, iOS: selected pills, ghost and outline buttons and eyebrows use the host accent as a soft tint (`accentSubtle` fill, `accentText` label) instead of fixed ink. `accentSubtle` is now 14 % of the accent in light and 22 % in dark.
 - Android, iOS: a call still in flight shows a shimmer in its status tile instead of "···", and the code rolls in when it finishes. Static under Reduce Motion.

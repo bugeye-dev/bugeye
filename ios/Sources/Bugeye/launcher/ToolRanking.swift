@@ -2,7 +2,7 @@ import Foundation
 
 enum HubTool: String, CaseIterable {
     // Declaration order is the default order: the first four are the default tiles.
-    case network, mocks, activity, links, flags, performance, webviews, launch, connectivity, liveEvents
+    case network, mocks, activity, preferences, links, flags, performance, webviews, launch, connectivity, liveEvents
 }
 
 /// Which four tools get a large tile. Counts persist; the tiles re-rank only when the panel opens.

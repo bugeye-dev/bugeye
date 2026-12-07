@@ -10,7 +10,8 @@ The on-device tools are free and open source, and will stay that way.
 - **Mock rules**: canned responses, errors and latency, without touching the backend.
 - **Activity**: your analytics events and crashes, with stacks and breadcrumbs.
 - **Performance and launch stats**: frame rate, freezes, and cold, warm and hot starts.
-- **WebView history, connectivity, links and feature flags**, plus stored preferences on Android.
+- **Preferences**: view and edit what the app stores in SharedPreferences or UserDefaults.
+- **WebView history, connectivity, links and feature flags**.
 
 A floating bubble opens it from anywhere. Long-press the bubble to peek at the latest failures. Bugeye takes your app's accent colour, so it looks at home in your build.
 

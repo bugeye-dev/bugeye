@@ -530,7 +530,12 @@ internal class BubbleView(
         val decor = parent as? ViewGroup ?: return@Runnable
         val target = HideTarget(context)
         val area = area()
-        decor.addView(target, FrameLayout.LayoutParams(target.sizePx, target.sizePx, Gravity.TOP or Gravity.START))
+        // Beneath the bubble and lower in z, so the held bubble always covers the cross.
+        decor.addView(
+            target,
+            decor.indexOfChild(this).coerceAtLeast(0),
+            FrameLayout.LayoutParams(target.sizePx, target.sizePx, Gravity.TOP or Gravity.START),
+        )
         target.translationX = area.left + (area.width - target.sizePx) / 2f
         target.translationY = area.bottom - target.sizePx - TARGET_LIFT_DP * density
         if (reducedMotion) {
@@ -540,8 +545,6 @@ internal class BubbleView(
                 1f,
             ).setDuration(BugeyeMotion.FAST.toLong()).start()
         }
-        // Under the bubble, so a held bubble sits on top of its cross.
-        bringToFront()
         hideTarget = target
     }
 

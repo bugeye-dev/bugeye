@@ -28,26 +28,40 @@ struct BugeyeButton: View {
             if kind == .primary { Haptics.confirm() }
             action()
         } label: {
-            HStack(spacing: Space.s8) {
-                if let symbol { Image(systemName: symbol).font(.system(size: small ? 14 : 18, weight: .semibold)) }
-                Text(title).font(.bugeye(small ? .labelSmall : .button)).lineLimit(1).minimumScaleFactor(0.8)
-                if arrow { Image(systemName: "arrow.right").font(.system(size: 16, weight: .semibold)) }
-            }
-            .id(swaps ? title : "")
-            .transition(.copySwap(reduced: reduceMotion))
-            .foregroundColor(foreground)
-            .padding(.horizontal, small ? Space.s16 : Space.s24).padding(.vertical, small ? Space.s6 : Space.s12)
-            .frame(minHeight: small ? 32 : 44)
-            .frame(maxWidth: small ? nil : .infinity)
-            .background(background, in: Capsule())
-            .overlay(Capsule().stroke(stroke, lineWidth: kind == .outline ? 1.5 : 1).opacity(kind == .primary ? 0 : 1))
-            .contentShape(Capsule())
+            content
+                .foregroundColor(foreground)
+                .padding(.horizontal, small ? Space.s16 : Space.s24).padding(.vertical, small ? Space.s6 : Space.s12)
+                .frame(minHeight: small ? 32 : 44)
+                .frame(maxWidth: small ? nil : .infinity)
+                .background(background, in: Capsule())
+                .overlay(
+                    Capsule().stroke(stroke, lineWidth: kind == .outline ? 1.5 : 1).opacity(kind == .primary ? 0 : 1)
+                )
+                .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle(scale: reduceMotion ? 1 : 0.985))
         .opacity(isEnabled ? 1 : 0.4)
         .animation(Motion.ease(), value: isEnabled)
         .animation(swaps ? Motion.respecting(reduceMotion, Motion.spatialFast) : nil, value: title)
         .accessibilityIdentifier(identifier ?? "")
+    }
+
+    /// A swapping label sits in one container, so the outgoing and incoming labels share a single capsule.
+    @ViewBuilder
+    private var content: some View {
+        if swaps {
+            ZStack { label.id(title).transition(.copySwap(reduced: reduceMotion)) }
+        } else {
+            label
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: Space.s8) {
+            if let symbol { Image(systemName: symbol).font(.system(size: small ? 14 : 18, weight: .semibold)) }
+            Text(title).font(.bugeye(small ? .labelSmall : .button)).lineLimit(1).minimumScaleFactor(0.8)
+            if arrow { Image(systemName: "arrow.right").font(.system(size: 16, weight: .semibold)) }
+        }
     }
 
     private var foreground: Color {

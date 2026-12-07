@@ -89,6 +89,10 @@ private fun SampleScreen(lastResult: String, onFetch: (String) -> Unit) {
             SampleButton("Large body (2.8 MB)") {
                 onFetch("https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.5/babel.min.js")
             }
+            // A pinned 0.9 MB JSON file, under the capture limit, to try formatting and Find on a big body.
+            SampleButton("Large JSON (0.9 MB)") {
+                onFetch("https://cdn.jsdelivr.net/npm/@iconify-json/carbon@1.1.27/icons.json")
+            }
             Text(lastResult, style = MaterialTheme.typography.bodySmall)
         }
 

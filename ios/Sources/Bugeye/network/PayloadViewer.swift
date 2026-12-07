@@ -42,19 +42,20 @@ struct PayloadViewer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.bugeye(.titleLarge)).foregroundColor(BugeyeTheme.textPrimary)
-                if case .captured(_, let bytes) = state {
-                    Text(HttpExchange.formatBytes(bytes)).font(.bugeye(.supporting))
-                        .foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
+            // At the largest text sizes the title takes its own line and the size and Copy go below it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    titleText
+                    sizeText
+                    Spacer()
+                    copyButton
                 }
-                Spacer()
-                if state.capturedText != nil {
-                    CopyButton(copied: copier.isCopied("body")) {
-                        copier.copy(
-                            Redactor.maskBody(
-                                shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
-                            as: "body")
+                VStack(alignment: .leading, spacing: Space.s8) {
+                    titleText.fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .center) {
+                        sizeText
+                        Spacer()
+                        copyButton
                     }
                 }
             }
@@ -62,6 +63,29 @@ struct PayloadViewer: View {
             contentView
         }
         .bugeyeCard()
+    }
+
+    private var titleText: some View {
+        Text(title).font(.bugeye(.titleLarge)).foregroundColor(BugeyeTheme.textPrimary)
+    }
+
+    @ViewBuilder
+    private var sizeText: some View {
+        if case .captured(_, let bytes) = state {
+            Text(HttpExchange.formatBytes(bytes)).font(.bugeye(.supporting))
+                .foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
+        }
+    }
+
+    @ViewBuilder
+    private var copyButton: some View {
+        if state.capturedText != nil {
+            CopyButton(copied: copier.isCopied("body")) {
+                copier.copy(
+                    Redactor.maskBody(shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
+                    as: "body")
+            }
+        }
     }
 
     private var formatChoice: some View {

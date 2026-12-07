@@ -61,6 +61,25 @@ struct ToolSquare: View {
     }
 }
 
+/// A tool as a list row, for the largest text sizes where a square would break its name.
+struct ToolListRow: View {
+    let symbol: String
+    let title: String
+
+    var body: some View {
+        HStack(spacing: Space.s12) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .regular)).foregroundColor(BugeyeTheme.textPrimary)
+                .accessibilityHidden(true)
+            Text(title).font(.bugeye(.supportingStrong)).foregroundColor(BugeyeTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Space.s16).padding(.vertical, Space.s12)
+        .frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
 /// The status code as a 40 pt tile (48 on the call header): tinted red on failure, accent when mocked, a shimmer in flight.
 struct StatusTile: View {
     enum Kind { case neutral, success, failure, mocked }
@@ -345,21 +364,30 @@ struct IdentityCard: View {
     let buildType: String
     @Environment(\.colorScheme) private var scheme
 
+    /// Side by side while it fits; otherwise the name and version get a line of their own.
     var body: some View {
-        HStack(spacing: Space.s16) {
-            Text(String(name.first.map { Character($0.uppercased()) } ?? "B"))
-                .font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.onAccent)
-                .frame(width: 52, height: 52)
-                .background(BugeyeTheme.accent, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.s2) {
-                Text(name).font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(version).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
-                    .lineLimit(1)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s16) {
+                monogram
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    Text(name).font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
+                    versionText.lineLimit(1)
+                }
+                Spacer(minLength: Space.s8)
+                Tag(text: buildType, kind: .accent)
             }
-            Spacer(minLength: Space.s8)
-            Tag(text: buildType, kind: .accent)
+            VStack(alignment: .leading, spacing: Space.s12) {
+                HStack {
+                    monogram
+                    Spacer(minLength: Space.s8)
+                    Tag(text: buildType, kind: .accent)
+                }
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    Text(name).font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.textPrimary)
+                    versionText
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(Space.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -368,6 +396,18 @@ struct IdentityCard: View {
         )
         .overlay(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).stroke(BugeyeTheme.border, lineWidth: 1))
         .accessibilityElement(children: .combine)
+    }
+
+    private var monogram: some View {
+        Text(String(name.first.map { Character($0.uppercased()) } ?? "B"))
+            .font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.onAccent)
+            .frame(width: 52, height: 52)
+            .background(BugeyeTheme.accent, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    private var versionText: Text {
+        Text(version).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
     }
 }
 

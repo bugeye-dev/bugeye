@@ -80,18 +80,33 @@ struct SectionHeader<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: () -> Trailing
 
+    /// The trailing control drops below the title when both don't fit on one line.
     var body: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: Space.s4) {
-                if let eyebrow {
-                    Text(eyebrow).bugeyeType(.overline).textCase(.uppercase).foregroundColor(BugeyeTheme.accentText)
-                }
-                Text(title).font(.bugeye(.titleLarge)).foregroundColor(BugeyeTheme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center) {
+                titles
+                Spacer(minLength: Space.s8)
+                trailingContent
             }
-            Spacer(minLength: Space.s8)
-            trailing().font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+            VStack(alignment: .leading, spacing: Space.s8) {
+                titles.fixedSize(horizontal: false, vertical: true)
+                trailingContent
+            }
         }
+    }
+
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: Space.s4) {
+            if let eyebrow {
+                Text(eyebrow).bugeyeType(.overline).textCase(.uppercase).foregroundColor(BugeyeTheme.accentText)
+            }
+            Text(title).font(.bugeye(.titleLarge)).foregroundColor(BugeyeTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var trailingContent: some View {
+        trailing().font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
     }
 }
 

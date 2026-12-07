@@ -3,6 +3,7 @@ package dev.bugeye.runtime.core
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,16 +44,32 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.Callout
-import dev.bugeye.runtime.theme.IdentityCard
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tile
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.ToolSquare
 import dev.bugeye.runtime.theme.VGap
 
-/** Who is being debugged: the host app's name, version (build) and build type. */
-internal class AppIdentity(val name: String, val version: String, val buildType: String) {
+/** Who is being debugged: the host app's name, version (build), package, build type, device and system. */
+internal class AppIdentity(
+    val name: String,
+    val version: String,
+    val buildType: String,
+    val packageName: String,
+    val device: String,
+    val system: String,
+    private val loadIcon: () -> Drawable? = { null },
+) {
     val monogram: String get() = name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "B"
+
+    @Volatile private var drawn: IconArt? = null
+
+    /** Draws the launcher icon once; the first call can take a few milliseconds, so keep it off the main thread. */
+    fun icon(px: Int): IconArt = iconIfDrawn(px) ?: IconArt.draw(runCatching(loadIcon).getOrNull(), px).also {
+        drawn = it
+    }
+
+    fun iconIfDrawn(px: Int): IconArt? = drawn?.takeIf { it.px == px }
 
     companion object {
         @Volatile private var cached: AppIdentity? = null
@@ -78,12 +95,21 @@ internal class AppIdentity(val name: String, val version: String, val buildType:
             val version = listOfNotNull(pkg?.versionName, build?.takeIf { it > 0 }?.let { "($it)" })
                 .joinToString(" ").ifBlank { "—" }
             val type = if (info.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) "Debug" else "Release"
-            return AppIdentity(name, version, type)
+            return AppIdentity(
+                name = name,
+                version = version,
+                buildType = type,
+                packageName = context.packageName,
+                device = Build.MODEL.orEmpty().ifBlank { "—" },
+                system = "Android ${Build.VERSION.RELEASE}",
+                // An app without an icon of its own gets the platform default, which says nothing.
+                loadIcon = { if (info.icon == 0) null else pm.getApplicationIcon(context.packageName) },
+            )
         }
     }
 }
 
-/** The home: identity card, four large tiles, then the rest as small squares. */
+/** The home: the app header, four large tiles, then the rest as small squares. */
 @Composable
 internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit) {
     val facts = rememberToolFacts()
@@ -115,7 +141,7 @@ private fun HomeBody(identity: AppIdentity, tiles: List<Tool>, facts: ToolFacts,
             .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        IdentityCard(identity.monogram, identity.name, identity.version, identity.buildType)
+        AppHeader(identity)
         NotificationPermissionRow()
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(2).forEach { pair ->

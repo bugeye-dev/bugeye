@@ -421,60 +421,6 @@ struct EmptyState: View {
     }
 }
 
-/// The home card: monogram, app name, version and build type. Info only.
-struct IdentityCard: View {
-    let name: String
-    let version: String
-    let buildType: String
-    @Environment(\.colorScheme) private var scheme
-
-    /// Side by side while it fits; otherwise the name and version get a line of their own.
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.s16) {
-                monogram
-                VStack(alignment: .leading, spacing: Space.s2) {
-                    Text(name).font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(1)
-                    versionText.lineLimit(1)
-                }
-                Spacer(minLength: Space.s8)
-                Tag(text: buildType, kind: .accent)
-            }
-            VStack(alignment: .leading, spacing: Space.s12) {
-                HStack {
-                    monogram
-                    Spacer(minLength: Space.s8)
-                    Tag(text: buildType, kind: .accent)
-                }
-                VStack(alignment: .leading, spacing: Space.s2) {
-                    Text(name).font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.textPrimary)
-                    versionText
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(Space.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            BugeyeTheme.identityGradient(scheme), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
-        )
-        .overlay(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).stroke(BugeyeTheme.border, lineWidth: 1))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var monogram: some View {
-        Text(String(name.first.map { Character($0.uppercased()) } ?? "B"))
-            .font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.onAccent)
-            .frame(width: 52, height: 52)
-            .background(BugeyeTheme.accent, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-            .accessibilityHidden(true)
-    }
-
-    private var versionText: Text {
-        Text(version).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
-    }
-}
-
 extension UIApplication {
     func dismissKeyboard() {
         sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)

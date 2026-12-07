@@ -1,9 +1,32 @@
 import Foundation
+import UIKit
 
 @testable import Bugeye
 
 /// Fake data for the screenshots, matching the Android ones. Times are fixed so images never change between runs.
 enum SnapshotFixtures {
+    /// The Android sample's icon: a white planet and moon on blue, at 60 pt @3x.
+    static func appIcon() -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        return UIGraphicsImageRenderer(size: CGSize(width: 60, height: 60), format: format).image { context in
+            let unit: CGFloat = 60 / 72
+            UIColor(red: 0x33 / 255, green: 0x55 / 255, blue: 1, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 60, height: 60))
+            UIColor.white.setFill()
+            // The 108-unit adaptive layer, less its 18-unit bleed.
+            func circle(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
+                UIBezierPath(
+                    ovalIn: CGRect(
+                        x: (x - 18 - r) * unit, y: (y - 18 - r) * unit, width: 2 * r * unit, height: 2 * r * unit)
+                )
+                .fill()
+            }
+            circle(54, 54, 16)
+            circle(73, 37, 5)
+        }
+    }
+
     /// 2026-12-04 09:41:00 UTC.
     static let base = Date(timeIntervalSince1970: 1_796_377_260)
 

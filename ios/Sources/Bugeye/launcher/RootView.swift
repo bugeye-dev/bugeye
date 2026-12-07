@@ -19,7 +19,11 @@ struct RootView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s24) {
-                    IdentityCard(name: appName, version: appVersion, buildType: buildType)
+                    AppHeader(
+                        name: appName, version: appVersion, bundleId: app.id, icon: appIcon,
+                        facts: [("Build", buildType), ("Device", device.model), ("System", "iOS \(device.osVersion)")]
+                    )
+                    .padding(.top, Space.s8)
                     VStack(spacing: Space.s12) {
                         ForEach(rows(of: rankings.ranking.top, size: stacked ? 1 : 2), id: \.first) { row in
                             HStack(spacing: Space.s12) {
@@ -72,10 +76,14 @@ struct RootView: View {
 
     // MARK: Identity
 
-    /// Set by snapshot tests, whose host app is Xcode's test runner.
+    /// Set by snapshot tests, whose host app is Xcode's test runner; the pinned icon goes with it.
     static var pinnedApp: SessionManifest.App?
+    static var pinnedIcon: UIImage?
+    static var pinnedDevice: SessionManifest.Device?
 
     private var app: SessionManifest.App { Self.pinnedApp ?? SessionManifest.App.current() }
+    private var appIcon: UIImage? { Self.pinnedApp == nil ? AppHeader.primaryIcon() : Self.pinnedIcon }
+    private var device: SessionManifest.Device { Self.pinnedDevice ?? SessionManifest.Device.current() }
     private var appName: String { app.name ?? "Bugeye" }
 
     private var appVersion: String {

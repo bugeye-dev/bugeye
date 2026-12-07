@@ -33,6 +33,8 @@ class SnapshotTestCase: XCTestCase {
         Shimmer.fixedPhase = 0.45
         RootView.pinnedApp = SessionManifest.App(
             id: "com.example.fernway", name: "Fernway", version: "2.4.0", build: "512")
+        RootView.pinnedIcon = SnapshotFixtures.appIcon()
+        RootView.pinnedDevice = SessionManifest.Device(osVersion: "26.1", model: "iPhone18,2")
         // Times are formatted in the default zone, so pin it to UTC.
         zone = NSTimeZone.default
         NSTimeZone.default = TimeZone(identifier: "UTC")!
@@ -51,6 +53,8 @@ class SnapshotTestCase: XCTestCase {
         resetStores()
         NSTimeZone.default = zone
         RootView.pinnedApp = nil
+        RootView.pinnedIcon = nil
+        RootView.pinnedDevice = nil
         super.tearDown()
     }
 

@@ -38,6 +38,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Bugeye opens light by default on both platforms, so it no longer turns dark over a light-only app when the phone is in dark mode. Set `appearance` to Auto to follow the app's mode as before, or pick dark with the new toggle.
 - Dark is true black on both platforms: a `#000000` background, with cards and wells a step up (`#121214`, `#1C1C1F`) and hairline borders. Accent, status and syntax colours are unchanged.
+### Changed
+
+- Home opens with the app's own launcher icon, its name, version (build) and package or bundle id, and a strip with the build type, device and system. Apps without an icon keep the initial.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

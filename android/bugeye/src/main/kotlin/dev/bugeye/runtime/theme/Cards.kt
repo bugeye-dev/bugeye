@@ -516,31 +516,6 @@ internal fun Callout(
     }
 }
 
-/** Home only, info only: monogram tile, app name, version (build) and build type. */
-@Composable
-internal fun IdentityCard(
-    monogram: String,
-    name: String,
-    version: String,
-    buildType: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BugeyeTheme.colors
-    Card(modifier = modifier, brush = colors.identityGradient) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(52.dp).clip(RoundedCornerShape(BugeyeRadius.md)).background(colors.accent),
-                contentAlignment = Alignment.Center,
-            ) { BugeyeText(monogram, BugeyeType.sectionTitle, color = colors.onAccent, maxLines = 1) }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                BugeyeText(name, BugeyeType.pageTitle, maxLines = 1)
-                BugeyeText(version, BugeyeType.supporting.tnum, color = colors.textSecondary, maxLines = 1)
-                BugeyeText(buildType, BugeyeType.supporting, color = colors.textSecondary, maxLines = 1)
-            }
-        }
-    }
-}
-
 /** Centred icon tile, title, message and one action. */
 @Composable
 internal fun EmptyState(

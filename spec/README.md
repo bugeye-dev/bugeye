@@ -129,6 +129,11 @@ A colour set in step 1 is the developer's explicit choice and is only adjusted f
 
 The vectors carry `accentTextLight` and `accentTextDark` next to the existing fields.
 
+**Home header** (UI convention, both platforms): Home starts with the host app's identity, on the canvas, not in a card.
+- The launcher icon at 60 dp (pt) with 14 dp (pt) corners (continuous on iOS) and the card depth: a soft shadow in light, a hairline `border` in dark. Android draws `PackageManager.getApplicationIcon` off the main thread: an adaptive icon's two layers fill the square without their 18/108 bleed and take the corners; a legacy icon keeps its own shape. iOS loads the last of `CFBundleIcons` → `CFBundlePrimaryIcon` → `CFBundleIconFiles` with `UIImage(named:)`. With no icon (`applicationInfo.icon == 0`, or no icon files), the app's first letter on the accent.
+- Beside it: the app name (page title, up to two lines), "version (build)" with tabular digits, and the package or bundle id, middle-truncated, both `textSecondary`.
+- Below: Build, Device and System side by side, an uppercase overline over a bold value, split by hairlines. Build is Debug or Release (TestFlight on iOS), Device the model (`Build.MODEL`, the iOS machine id), System "Android 15" or "iOS 26.1". From 150 % text (iOS accessibility sizes) they stack, one "Label value" per line.
+
 **Home tiles** (UI convention, both platforms): four tools get a large tile, the rest sit in "More tools" in their default order. The default four are Network, Mock rules, Activity and Preferences.
 - Each time a tool opens, its count rises and is saved on the device.
 - Below 20 opens in total, the defaults stay.

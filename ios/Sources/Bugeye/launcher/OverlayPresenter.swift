@@ -146,8 +146,10 @@ final class OverlayPresenter {
         openOrigin = origin
         let reduce = UIAccessibility.isReduceMotionEnabled
         root.view.alpha = 0
-        root.view.transform = PanelMotion.hidden(origin: origin, in: host.bounds.size, reduceMotion: reduce)
         overlay.makeKeyAndVisible()
+        // Lay out before scaling: a frame set under the scale would leave the panel oversized and off-screen.
+        overlay.layoutIfNeeded()
+        root.view.transform = PanelMotion.hidden(origin: origin, in: host.bounds.size, reduceMotion: reduce)
         window = overlay
         let animator =
             origin != nil && !reduce

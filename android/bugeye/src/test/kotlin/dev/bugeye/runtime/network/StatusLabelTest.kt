@@ -17,7 +17,7 @@ class StatusLabelTest {
     @Test
     fun labelIsTheStatusCodeOrAMarkerForTheState() {
         assertEquals("404", exchange(404, HttpExchange.State.COMPLETED).statusLabel())
-        assertEquals("···", exchange(null, HttpExchange.State.IN_FLIGHT).statusLabel())
+        assertEquals("", exchange(null, HttpExchange.State.IN_FLIGHT).statusLabel())
         assertEquals("ERR", exchange(null, HttpExchange.State.FAILED).statusLabel())
         assertEquals("—", exchange(null, HttpExchange.State.COMPLETED).statusLabel())
     }

@@ -214,7 +214,12 @@ private fun CallHeader(exchange: HttpExchange) {
     }
     Card(padding = 14.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusTile(exchange.statusLabel(), kind, size = 48.dp)
+            StatusTile(
+                exchange.statusLabel(),
+                kind,
+                size = 48.dp,
+                inFlight = exchange.state == HttpExchange.State.IN_FLIGHT,
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BugeyeText(exchange.statusTitle(), BugeyeType.titleLarge, maxLines = 1)
                 BugeyeText(exchange.host, BugeyeType.supporting, color = colors.textSecondary, maxLines = 1)
@@ -380,9 +385,9 @@ private fun shareText(context: Context, text: String) {
     context.startActivity(Intent.createChooser(intent, "Send cURL"))
 }
 
-/** The status code, or a marker while there is none yet. */
+/** The status code, or a marker while there is none yet (empty in flight: the tile shimmers). */
 internal fun HttpExchange.statusLabel(): String = responseCode?.toString() ?: when (state) {
-    HttpExchange.State.IN_FLIGHT -> "···"
+    HttpExchange.State.IN_FLIGHT -> ""
     HttpExchange.State.FAILED -> "ERR"
     HttpExchange.State.COMPLETED -> "—"
 }

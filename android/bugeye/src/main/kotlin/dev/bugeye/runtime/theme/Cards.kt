@@ -227,9 +227,15 @@ internal fun ListRow(
     }
 }
 
-/** The 40 dp status tile at the start of a call row; red on failure, accent when mocked. */
+/** The 40 dp status tile at the start of a call row; red on failure, accent when mocked, a shimmer in flight. */
 @Composable
-internal fun StatusTile(text: String, kind: StatusKind, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+internal fun StatusTile(
+    text: String,
+    kind: StatusKind,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    inFlight: Boolean = false,
+) {
     val colors = BugeyeTheme.colors
     val (target, targetInk) = when (kind) {
         StatusKind.Failed -> colors.dangerSubtle to colors.dangerText
@@ -250,7 +256,7 @@ internal fun StatusTile(text: String, kind: StatusKind, modifier: Modifier = Mod
                     BugeyeRadius.tile
                 },
             ),
-        ).background(fill),
+        ).background(fill).shimmer(inFlight),
         contentAlignment = Alignment.Center,
     ) {
         // The code rolls in when a call finishes; a row scrolling back into view does not replay it.

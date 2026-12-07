@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import org.junit.Rule
 import org.junit.Test
@@ -20,14 +21,14 @@ internal class StatusRollTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private var text by mutableStateOf("···")
+    private var text by mutableStateOf("")
 
     @Test
     fun theCodeRollsOnlyWhenItChanges() {
         rule.mainClock.autoAdvance = false
-        rule.setContent { StatusTile(text, StatusKind.Neutral) }
+        rule.setContent { StatusTile(text, StatusKind.Neutral, inFlight = text.isEmpty()) }
         rule.mainClock.advanceTimeByFrame()
-        rule.onAllNodesWithText("···").assertCountEquals(1)
+        rule.onAllNodesWithContentDescription("In flight").assertCountEquals(1)
 
         rule.runOnUiThread {
             text = "200"
@@ -35,11 +36,10 @@ internal class StatusRollTest {
         }
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeBy(60)
-        rule.onAllNodesWithText("···").assertCountEquals(1)
         rule.onAllNodesWithText("200").assertCountEquals(1)
 
         rule.mainClock.advanceTimeBy(1_000)
-        rule.onAllNodesWithText("···").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("In flight").assertCountEquals(0)
         rule.onAllNodesWithText("200").assertCountEquals(1)
     }
 

@@ -360,6 +360,8 @@ Copy copies what you see: the formatted text with its indent, masked as before. 
 - Find in the editor works like Find in body.
 - A pasted body of about 200 KB stays responsive.
 
+**Header names.** In the Request and Response headers cards, a header name breaks only after a hyphen, never inside a word; a name that still does not fit the key column goes on its own line above its value, at full width.
+
 ## Motion
 
 Behaviour both platforms share. Springs and easings follow each platform's own idiom; these rules do not.

@@ -8,7 +8,11 @@ struct Shimmer: ViewModifier {
     nonisolated(unsafe) static var fixedPhase: Double?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @State private var onScreen = false
+
+    /// The surface colour would vanish on a dark tile, so dark uses a faint white.
+    private var peak: Color { scheme == .dark ? Color.white.opacity(0.12) : BugeyeTheme.surface.opacity(0.7) }
 
     func body(content: Content) -> some View {
         if active {
@@ -33,7 +37,7 @@ struct Shimmer: ViewModifier {
                         .truncatingRemainder(dividingBy: Motion.shimmerSweep) / Motion.shimmerSweep
                     let width = proxy.size.width
                     LinearGradient(
-                        colors: [.clear, BugeyeTheme.surface.opacity(0.7), .clear],
+                        colors: [.clear, peak, .clear],
                         startPoint: .leading, endPoint: .trailing
                     )
                     .frame(width: width)

@@ -149,12 +149,58 @@ class FreezeWatchdogTest {
     }
 
     @Test
-    fun installedAfterTheFirstActivityResumedItStaysActiveThroughTheToolsActivity() {
+    fun installedAfterTheFirstActivityResumedItIsActiveUntilEverythingStops() {
         val tracker = ForegroundTracker(started = 1, resumedOnce = true)
         assertTrue(tracker.active)
         assertTrue(tracker.onStarted())
         assertTrue(tracker.onStopped())
         assertFalse(tracker.onStopped())
+    }
+
+    @Test
+    fun bugeyesOwnScreenQuietsTheWatchUntilItIsGone() {
+        val tracker = ForegroundTracker(started = 1, resumedOnce = true)
+        val panel = Any()
+        // The panel opens over the app, which then stops behind it.
+        assertTrue(tracker.onStarted())
+        assertFalse(tracker.onBugeyeShown(panel))
+        assertFalse(tracker.onResumed())
+        assertFalse(tracker.onStopped())
+        // Closing, the app comes back first; the panel counts until it is torn down.
+        assertFalse(tracker.onStarted())
+        assertFalse(tracker.onResumed())
+        assertFalse(tracker.onStopped())
+        assertTrue(tracker.onBugeyeGone(panel))
+    }
+
+    @Test
+    fun aFreezeOverlappingBugeyesScreenIsNotRecorded() {
+        val dog = watchdog()
+        val blocked = CountDownLatch(1)
+        main.execute {
+            blocked.countDown()
+            blockedHere(500)
+        }
+        blocked.await()
+        Thread.sleep(150)
+        // Bugeye's panel opens and closes while the main thread is still blocked.
+        dog.setActive(false)
+        dog.setActive(true)
+        Thread.sleep(800)
+        assertTrue(found.isEmpty())
+    }
+
+    @Test
+    fun bugeyesOwnWorkIsNotTheAppsFreeze() {
+        fun frame(cls: String) = StackTraceElement(cls, "run", null, 1)
+        val looper = frame("android.os.Looper")
+        val bubble = frame("dev.bugeye.runtime.launcher.BubbleView")
+        val api = frame("dev.bugeye.Bugeye\$Companion")
+        assertTrue(FreezeRecords.isBugeyesOwn(arrayOf(bubble, frame("kotlinx.coroutines.DispatchedTask"), looper)))
+        assertTrue(FreezeRecords.isBugeyesOwn(arrayOf(bubble, api, looper)))
+        assertFalse(FreezeRecords.isBugeyesOwn(arrayOf(bubble, frame("com.example.shop.Feed"), looper)))
+        assertFalse(FreezeRecords.isBugeyesOwn(arrayOf(frame("dev.bugeye.sample.MainActivity"), looper)))
+        assertFalse(FreezeRecords.isBugeyesOwn(arrayOf(looper)))
     }
 
     @Test

@@ -9,6 +9,7 @@ import android.os.Looper
 import dev.bugeye.runtime.crashes.CrashKind
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.crashes.CrashRecord
+import dev.bugeye.runtime.launcher.BugeyeHostActivity
 import dev.bugeye.runtime.launcher.EarlyState
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
@@ -18,7 +19,8 @@ internal class Freeze(val startedAtMillis: Long, val durationMillis: Long, val s
 
 /**
  * Pings the main looper from one background thread. A ping still unanswered after [thresholdMs] is a freeze,
- * recorded once the main thread answers again. Only [active] while the app is on screen.
+ * recorded once the main thread answers again. Only [active] while the app is on screen and Bugeye's own
+ * screens are not; a freeze that overlaps a quiet spell is dropped.
  *
  * The watchdog thread never touches the UI and allocates nothing per ping; do not add work to it.
  */
@@ -37,6 +39,9 @@ internal class FreezeWatchdog(
     @Volatile private var running = false
 
     @Volatile private var active = false
+
+    /** Bumped each time the watch goes quiet. Written on the main thread only. */
+    @Volatile private var quiets = 0
 
     /** Zero until the main thread answers the current ping. */
     @Volatile private var answeredAt = 0L
@@ -64,6 +69,7 @@ internal class FreezeWatchdog(
     }
 
     fun setActive(value: Boolean) {
+        if (!value) quiets++
         active = value
         lock.withLock { changed.signalAll() }
     }
@@ -74,6 +80,7 @@ internal class FreezeWatchdog(
                 lock.withLock { while (running && !active) changed.await() }
                 if (!running) return
                 answeredAt = 0L
+                val quietsAtSend = quiets
                 val sentAt = nanoTime()
                 val sentWall = wallClock()
                 postToMain(answer)
@@ -85,7 +92,8 @@ internal class FreezeWatchdog(
                 lock.withLock { while (running && answeredAt == 0L) changed.await(POLL_MS, TimeUnit.MILLISECONDS) }
                 if (answeredAt == 0L) return
                 paused = paused || debuggerAttached()
-                if (paused) continue
+                // Bugeye came to the front, or the app left, while the main thread was blocked.
+                if (paused || !active || quiets != quietsAtSend) continue
                 val duration = (answeredAt - sentAt) / NANOS_PER_MS
                 if (duration >= thresholdMs) onFreeze(Freeze(sentWall, duration, stack))
             }
@@ -110,33 +118,65 @@ internal class FreezeWatchdog(
             val watchdog = FreezeWatchdog(
                 mainThread = Looper.getMainLooper().thread,
                 postToMain = { main.post(it) },
-                onFreeze = { crashLog.record(FreezeRecords.of(it)) },
+                onFreeze = { if (!FreezeRecords.isBugeyesOwn(it.stack)) crashLog.record(FreezeRecords.of(it)) },
             )
             val tracker = ForegroundTracker(early.started, early.resumed)
             watchdog.setActive(tracker.active)
-            application.registerActivityLifecycleCallbacks(Foreground(watchdog, tracker))
+            application.registerActivityLifecycleCallbacks(Foreground(watchdog, tracker, main))
             watchdog.start()
             return watchdog
         }
     }
 
-    private class Foreground(private val watchdog: FreezeWatchdog, private val tracker: ForegroundTracker) :
-        Application.ActivityLifecycleCallbacks {
+    private class Foreground(
+        private val watchdog: FreezeWatchdog,
+        private val tracker: ForegroundTracker,
+        private val main: Handler,
+    ) : Application.ActivityLifecycleCallbacks {
 
         override fun onActivityStarted(activity: Activity) = watchdog.setActive(tracker.onStarted())
-        override fun onActivityStopped(activity: Activity) = watchdog.setActive(tracker.onStopped())
-        override fun onActivityResumed(activity: Activity) = watchdog.setActive(tracker.onResumed())
+
+        override fun onActivityStopped(activity: Activity) {
+            // Sent behind another screen it stops counting; closing, it counts until it is torn down.
+            if (activity is BugeyeHostActivity && !activity.isFinishing) tracker.onBugeyeGone(activity)
+            watchdog.setActive(tracker.onStopped())
+        }
+
+        override fun onActivityResumed(activity: Activity) {
+            if (activity is BugeyeHostActivity) tracker.onBugeyeShown(activity)
+            watchdog.setActive(tracker.onResumed())
+        }
+
+        override fun onActivityDestroyed(activity: Activity) {
+            // Its views are torn down after this callback, in the same message, so wait for the next one.
+            if (activity is BugeyeHostActivity) main.post { watchdog.setActive(tracker.onBugeyeGone(activity)) }
+        }
 
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
         override fun onActivityPaused(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-        override fun onActivityDestroyed(activity: Activity) = Unit
     }
 }
 
-/** On screen once something has resumed and not everything has stopped since. Main thread only. */
+/**
+ * On screen once something has resumed and not everything has stopped since, and no Bugeye screen is in
+ * front. Main thread only.
+ */
 internal class ForegroundTracker(private var started: Int = 0, private var resumedOnce: Boolean = false) {
-    val active: Boolean get() = started > 0 && resumedOnce
+    private val bugeyeScreens = HashSet<Any>()
+
+    val active: Boolean get() = started > 0 && resumedOnce && bugeyeScreens.isEmpty()
+
+    /** One of Bugeye's own screens came to the front: nothing is the app's until it is gone. */
+    fun onBugeyeShown(screen: Any): Boolean {
+        bugeyeScreens.add(screen)
+        return active
+    }
+
+    fun onBugeyeGone(screen: Any): Boolean {
+        bugeyeScreens.remove(screen)
+        return active
+    }
 
     fun onStarted(): Boolean {
         started++
@@ -167,9 +207,27 @@ internal object FreezeRecords {
         "dalvik.", "libcore.", "kotlin.", "kotlinx.", "sun.",
     )
 
+    /** Bugeye's own packages. The sample and every host app live elsewhere. */
+    private val OWN_PREFIXES = listOf("dev.bugeye.runtime.", "dev.bugeye.okhttp.")
+    private val OWN_API_PACKAGES = setOf(
+        "dev.bugeye", "dev.bugeye.crashes", "dev.bugeye.events", "dev.bugeye.flags", "dev.bugeye.links",
+        "dev.bugeye.mocking", "dev.bugeye.network", "dev.bugeye.startup", "dev.bugeye.webview",
+    )
+
+    private fun isSystem(frame: StackTraceElement) = SYSTEM_PREFIXES.any { frame.className.startsWith(it) }
+
+    private fun isOwn(frame: StackTraceElement): Boolean = OWN_PREFIXES.any { frame.className.startsWith(it) } ||
+        frame.className.substringBeforeLast('.') in OWN_API_PACKAGES
+
+    /** Work Bugeye did by itself: its code on the main thread's stack and none of the app's. */
+    fun isBugeyesOwn(stack: Array<StackTraceElement>): Boolean {
+        val app = stack.filterNot(::isSystem)
+        return app.isNotEmpty() && app.all(::isOwn)
+    }
+
     /** The first non-system frame, preferring one that is not a compiler-generated lambda. */
     fun topAppFrame(stack: Array<StackTraceElement>): StackTraceElement? {
-        val app = stack.filter { frame -> SYSTEM_PREFIXES.none { frame.className.startsWith(it) } }
+        val app = stack.filterNot(::isSystem)
         return app.firstOrNull { !isSynthetic(it) } ?: app.firstOrNull()
     }
 

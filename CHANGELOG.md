@@ -81,6 +81,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: Bugeye no longer records its own freezes as the app's. Nothing is recorded while the panel or any Bugeye screen is in front, until it has fully closed, and a freeze with only Bugeye's code on the main thread is dropped.
 - Android: in dark mode the in-flight shimmer is clearly visible, with its band peaking at 12 % white over the tile. It used to sweep a band darker than the tile.
 - Android: on OkHttp 5.4 or later, a redirect chain that ends in a network error keeps its hops, and the failed call shows the last request sent instead of the original.
 - iOS: in landscape the bubble rests clear of the Dynamic Island instead of under it.

@@ -92,9 +92,12 @@ enum BugeyeTheme {
 
     // MARK: Code
 
-    static let codeKey = Color.dynamic(light: 0x4101F7, dark: 0xB4A0FF)
-    static let codeString = Color.dynamic(light: 0x77302F, dark: 0xF6CB5C)
-    static let codeNumber = Color.dynamic(light: 0x1E874B, dark: 0x7ED3A6)
+    /// JSON syntax, fixed so it never follows the host accent. Each is 4.5:1 or more on `subtle`.
+    static let codeKey = Color.dynamic(light: 0x5B21B6, dark: 0xC4B5FD)
+    static let codeString = Color.dynamic(light: 0x9A3412, dark: 0xFDBA74)
+    static let codeNumber = Color.dynamic(light: 0x047857, dark: 0x6EE7B7)
+    static let codeLiteral = Color.dynamic(light: 0x1D4ED8, dark: 0x93C5FD)
+    static let codePunctuation = Color.dynamic(light: 0x676480, dark: 0xA8A4BC)
     static let codeMatch = warning.opacity(0.4)
 
     // MARK: Gradients

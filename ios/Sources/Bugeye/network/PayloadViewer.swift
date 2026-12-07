@@ -5,40 +5,19 @@ struct PayloadViewer: View {
     let title: String
     let state: PayloadState
     var contentType: String?
+    /// Names this body in the formatted-document cache, so switching tabs never formats it twice.
+    var cacheKey: String?
     @ObservedObject var copier: Copier
 
-    @State private var raw: String = ""
-    @State private var pretty: String = ""
-    @State private var isJSON = false
-    @State private var showRaw = false
-    // One Text with tens of thousands of characters fails to lay out, so split it into chunks.
-    @State private var blocks: [AttributedString] = []
-    @State private var visibleChunks = 1
+    @State private var loaded: JsonDocument?
+    @State private var slow = false
     @State private var find = ""
-    @State private var isPreparing = true
 
-    /// Small bodies are formatted at once, so they never flash a spinner.
-    init(title: String, state: PayloadState, contentType: String? = nil, copier: Copier) {
-        self.title = title
-        self.state = state
-        self.contentType = contentType
-        self.copier = copier
-        if case .captured(let text, _) = state, text.utf8.count <= Self.instantBytes {
-            let formatted = JsonColorizer.prettyPrintedIfJSON(text)
-            let prettyText = formatted ?? text
-            _raw = State(initialValue: text)
-            _pretty = State(initialValue: prettyText)
-            _isJSON = State(initialValue: formatted != nil)
-            _blocks = State(initialValue: [JsonColorizer.highlighted(Self.chunk(0, of: prettyText))])
-            _isPreparing = State(initialValue: false)
-        }
+    private var document: JsonDocument? {
+        guard let text = state.capturedText else { return nil }
+        if let loaded, loaded.isFor(text) { return loaded }
+        return JsonDocument.ready(text, key: cacheKey)
     }
-
-    private var shown: String { showRaw ? raw : pretty }
-
-    private static let instantBytes = 16_384
-
-    private static let chunkSize = 8_192
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s12) {
@@ -59,7 +38,6 @@ struct PayloadViewer: View {
                     }
                 }
             }
-            if isJSON { formatChoice }
             contentView
         }
         .bugeyeCard()
@@ -82,16 +60,10 @@ struct PayloadViewer: View {
         if state.capturedText != nil {
             CopyButton(copied: copier.isCopied("body")) {
                 copier.copy(
-                    Redactor.maskBody(shown.isEmpty ? (state.capturedText ?? "") : shown, contentType: contentType),
+                    Redactor.maskBody(document?.copyText ?? state.capturedText ?? "", contentType: contentType),
                     as: "body")
             }
         }
-    }
-
-    private var formatChoice: some View {
-        Pills(
-            items: [.init(value: false, title: "Formatted"), .init(value: true, title: "Raw")],
-            selection: Binding(get: { showRaw }, set: { if $0 != showRaw { toggleRaw() } }), fill: false)
     }
 
     @ViewBuilder
@@ -144,43 +116,34 @@ struct PayloadViewer: View {
     }
 
     private func capturedView(text: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let document = document
+        return VStack(alignment: .leading, spacing: Space.s8) {
             findField
+            if let note = document?.note { JsonNote(text: note) }
             Group {
-                if isPreparing {
-                    ProgressView().tint(BugeyeTheme.accentText)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                } else if find.isEmpty {
-                    // A Text pinned to maxWidth .infinity inside a horizontal ScrollView never lays out.
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(blocks.indices, id: \.self) { index in
-                            Text(blocks[index])
-                                .font(.bugeye(.mono))
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    if shown.count > visibleChunks * Self.chunkSize {
-                        Button(action: { showMore() }) {
-                            Text(
-                                "Show more (\(HttpExchange.formatBytes(shown.count - visibleChunks * Self.chunkSize)) remaining)"
-                            )
-                            .font(.bugeye(.supportingStrong))
-                            .foregroundColor(BugeyeTheme.accentText)
-                        }
-                        .padding(.top, 6)
+                if let document {
+                    if find.isEmpty {
+                        JsonRows(document: document)
+                    } else {
+                        matchesView(document)
                     }
                 } else {
-                    matchesView
+                    JsonLoading(slow: slow)
                 }
             }
+            .modifier(JsonWell(enabled: true))
         }
-        .padding(Space.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
-        .onAppear { prepare(text: text) }
+        .task(id: text) {
+            guard document == nil else { return }
+            slow = false
+            let timer = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: JsonLoading.delay)
+                if !Task.isCancelled { slow = true }
+            }
+            loaded = await JsonDocument.load(text, key: cacheKey)
+            timer.cancel()
+            slow = false
+        }
     }
 
     private var findField: some View {
@@ -206,14 +169,9 @@ struct PayloadViewer: View {
         .background(BugeyeTheme.subtle, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
     }
 
-    private var matchingLines: [String] {
-        shown
-            .components(separatedBy: "\n")
+    private func matchesView(_ document: JsonDocument) -> some View {
+        let lines = document.copyText.components(separatedBy: "\n")
             .filter { $0.range(of: find, options: .caseInsensitive) != nil }
-    }
-
-    private var matchesView: some View {
-        let lines = matchingLines
         return VStack(alignment: .leading, spacing: 4) {
             Text(counted(lines.count, "matching line"))
                 .font(.bugeye(.supporting))
@@ -225,49 +183,5 @@ struct PayloadViewer: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private func showMore() {
-        let source = shown
-        let nextChunk = visibleChunks
-        visibleChunks += 1
-        DispatchQueue.global(qos: .userInitiated).async {
-            let block = JsonColorizer.highlighted(Self.chunk(nextChunk, of: source))
-            DispatchQueue.main.async { self.blocks.append(block) }
-        }
-    }
-
-    private func prepare(text: String) {
-        guard isPreparing else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let formatted = JsonColorizer.prettyPrintedIfJSON(text)
-            let prettyText = formatted ?? text
-            let firstBlock = JsonColorizer.highlighted(Self.chunk(0, of: prettyText))
-            DispatchQueue.main.async {
-                self.raw = text
-                self.pretty = prettyText
-                self.isJSON = formatted != nil
-                self.blocks = [firstBlock]
-                self.isPreparing = false
-            }
-        }
-    }
-
-    private func toggleRaw() {
-        showRaw.toggle()
-        visibleChunks = 1
-        let source = shown
-        DispatchQueue.global(qos: .userInitiated).async {
-            let firstBlock = JsonColorizer.highlighted(Self.chunk(0, of: source))
-            DispatchQueue.main.async { self.blocks = [firstBlock] }
-        }
-    }
-
-    private static func chunk(_ index: Int, of source: String) -> String {
-        let start = index * chunkSize
-        guard start < source.count else { return "" }
-        let lower = source.index(source.startIndex, offsetBy: start)
-        let upper = source.index(lower, offsetBy: chunkSize, limitedBy: source.endIndex) ?? source.endIndex
-        return String(source[lower..<upper])
     }
 }

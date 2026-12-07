@@ -184,6 +184,8 @@ struct InfoRow: View {
     let label: String
     let value: String
     var mono = false
+    /// Drawn in the shared JSON look.
+    var json = false
     var copyable = true
     /// True while this row's value shows the check.
     var copied = false
@@ -199,6 +201,8 @@ struct InfoRow: View {
                 if copied {
                     Label("Copied", systemImage: "checkmark").font(.bugeye(.bodyStrong))
                         .foregroundColor(BugeyeTheme.accentText).transition(.copySwap(reduced: reduceMotion))
+                } else if json {
+                    JsonText(text: value, well: false).transition(.copySwap(reduced: reduceMotion))
                 } else {
                     Text(value.isEmpty ? "—" : value)
                         .font(mono ? .bugeye(.mono) : .bugeye(.body))
@@ -223,6 +227,7 @@ struct InfoItem: Identifiable {
     let label: String
     let value: String
     var mono = false
+    var json = false
     var id: String { label }
 }
 
@@ -238,7 +243,7 @@ struct InfoCard: View {
         VStack(spacing: 0) {
             DividedRows(data: rows, inset: 0) { row in
                 InfoRow(
-                    label: row.label, value: row.value, mono: row.mono, copied: copiedLabel == row.label
+                    label: row.label, value: row.value, mono: row.mono, json: row.json, copied: copiedLabel == row.label
                 ) { onCopy?(row.label, $0) }
             }
         }

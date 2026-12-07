@@ -230,7 +230,7 @@ struct CodeEditor: UIViewRepresentable {
             case .key: return UIColor(BugeyeTheme.codeKey)
             case .string: return UIColor(BugeyeTheme.codeString)
             case .number: return UIColor(BugeyeTheme.codeNumber)
-            case .keyword: return UIColor(BugeyeTheme.accentText)
+            case .keyword: return UIColor(BugeyeTheme.codeLiteral)
             }
         }
     }
@@ -245,7 +245,7 @@ struct PayloadEditorView: View {
     var body: some View {
         let matches = CodeText.matches(of: query, in: text as NSString)
         let isBlank = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let formatted = isBlank ? nil : JsonColorizer.prettyPrintedIfJSON(text)
+        let formatted = isBlank ? nil : JsonFormatter.formattedText(text)
         VStack(alignment: .leading, spacing: Space.s12) {
             HStack(spacing: Space.s12) {
                 if !isBlank {

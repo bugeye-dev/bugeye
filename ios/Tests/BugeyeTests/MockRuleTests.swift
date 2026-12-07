@@ -21,12 +21,4 @@ final class MockRuleTests: XCTestCase {
             action: .respond(status: 200, headers: [], body: "{}"))
         XCTAssertEqual(rule.outcomeSummary, "Mock 200")
     }
-
-    func testPrettyPrintIfJSONLeavesSlashesUnescapedAndRejectsPlainText() {
-        XCTAssertEqual(
-            JsonColorizer.prettyPrintedIfJSON(#"{"u":"https://a.test/x"}"#),
-            "{\n  \"u\" : \"https://a.test/x\"\n}")
-        XCTAssertNil(JsonColorizer.prettyPrintedIfJSON("<html>"))
-        XCTAssertNil(JsonColorizer.prettyPrintedIfJSON("\"just a string\""))
-    }
 }

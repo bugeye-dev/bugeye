@@ -239,7 +239,7 @@ struct WebVisitDetailView: View {
                 }
             }
             if let value = write.value {
-                CodeBlock(text: JsonColorizer.highlighted(JsonColorizer.prettyPrinted(String(value.prefix(8_192)))))
+                JsonText(text: value)
             }
         }
         .bugeyeCard()

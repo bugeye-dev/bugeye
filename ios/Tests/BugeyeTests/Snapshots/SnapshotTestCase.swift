@@ -38,6 +38,7 @@ class SnapshotTestCase: XCTestCase {
         NSTimeZone.default = TimeZone(identifier: "UTC")!
         XCTAssertEqual(Locale.current.identifier.prefix(2), "en", "Snapshots are recorded in an English locale.")
         XCTAssertTrue(BugeyeFont.isAvailable, "Snapshots need the bundled font.")
+        XCTAssertTrue(BugeyeFont.isCodeAvailable, "Snapshots need the bundled code font.")
         // The accent comes from the resolver's fallback, not from any host app colour.
         EmptyState.animatesEntrance = false
         BugeyeHub.config.accentOverride = nil

@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,12 +61,8 @@ import androidx.compose.ui.unit.dp
 import dev.bugeye.Bugeye
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.runtime.core.BugeyeHub
+import dev.bugeye.runtime.json.JsonDocument
 import dev.bugeye.runtime.json.JsonText
-import dev.bugeye.runtime.network.BodySearchBar
-import dev.bugeye.runtime.network.findOccurrences
-import dev.bugeye.runtime.network.formatJsonOrNull
-import dev.bugeye.runtime.network.highlightJson
-import dev.bugeye.runtime.network.withMatchesHighlighted
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.theme.BugeyeButton
 import dev.bugeye.runtime.theme.BugeyeField
@@ -93,16 +90,18 @@ import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
 import java.net.URL
 import kotlin.math.min
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private val DraftSaver = Saver<MockEditorDraft, String>(
     save = { it.copy(body = "").toSavedState() },
     restore = { MockEditorDraft.fromSavedState(it) },
 )
 
-private val BodySaver = Saver<TextFieldValue, String>(
-    save = { it.text.takeIf { text -> text.length <= MockEditorDraft.MAX_SAVED_BODY } },
-    restore = { TextFieldValue(it) },
+private val BodySaver = Saver<String, String>(
+    save = { it.takeIf { text -> text.length <= MockEditorDraft.MAX_SAVED_BODY } },
+    restore = { it },
 )
 
 @Composable
@@ -133,32 +132,9 @@ internal fun MockEditorScreen(
     var draft by rememberSaveable(ruleId, prefillFromExchangeId, stateSaver = DraftSaver) {
         mutableStateOf(MockEditorDraft.from(existing, prefill))
     }
-    // TextFieldValue, not String, because only a selection the field owns scrolls into view.
     val initialBody = remember(ruleId, prefillFromExchangeId) { MockEditorDraft.from(existing, prefill).body }
     var responseBody by rememberSaveable(ruleId, prefillFromExchangeId, stateSaver = BodySaver) {
-        mutableStateOf(TextFieldValue(initialBody))
-    }
-
-    var bodySearch by remember { mutableStateOf("") }
-    val needle = bodySearch.trim()
-    val bodyMatches = remember(responseBody.text, needle) {
-        findOccurrences(responseBody.text, needle)
-    }
-    var bodyMatchIndex by remember(bodyMatches) { mutableIntStateOf(0) }
-    val bodyFocus = remember { FocusRequester() }
-
-    LaunchedEffect(bodyMatches, bodyMatchIndex) {
-        val start = bodyMatches.getOrNull(bodyMatchIndex) ?: return@LaunchedEffect
-        val end = (start + needle.length).coerceAtMost(responseBody.text.length)
-        responseBody = responseBody.copy(selection = TextRange(start, end))
-        // Without focus the field won't scroll to the selection.
-        runCatching { bodyFocus.requestFocus() }
-    }
-
-    val formattedBody = remember(responseBody.text) { formatJsonOrNull(responseBody.text) }
-    val formatBody = {
-        formattedBody?.let { pretty -> responseBody = TextFieldValue(pretty, TextRange(pretty.length)) }
-        Unit
+        mutableStateOf(initialBody)
     }
 
     // The body field must be the only scrollable, or it janks inside the form.
@@ -167,19 +143,9 @@ internal fun MockEditorScreen(
     val formScroll = rememberScrollState()
     if (editorExpanded) {
         BackHandler { editorExpanded = false }
-        FullScreenBodyEditor(
-            value = responseBody,
-            onValueChange = { responseBody = autoIndentOnNewline(responseBody, it) },
-            isJson = formattedBody != null,
-            onFormat = formatBody,
-            search = bodySearch,
-            onSearchChange = { bodySearch = it },
-            matches = bodyMatches,
-            matchIndex = bodyMatchIndex,
-            onPrev = { bodyMatchIndex-- },
-            onNext = { bodyMatchIndex++ },
-            needleLength = needle.length,
-            focusRequester = bodyFocus,
+        BodyEditorScreen(
+            body = responseBody,
+            onBodyChange = { responseBody = it },
             onDone = { editorExpanded = false },
         )
         return
@@ -195,7 +161,7 @@ internal fun MockEditorScreen(
         mutableStateOf(draft.hasCustomResponseHeaders)
     }
 
-    val complete = draft.copy(body = responseBody.text)
+    val complete = draft.copy(body = responseBody)
     val baseline = remember(ruleId, prefillFromExchangeId) { MockEditorDraft.from(existing, prefill) }
     // The row counter only grows, so adding and removing a row must not count as an edit.
     val dirty = complete.copy(nextRowKey = 0) != baseline.copy(nextRowKey = 0)
@@ -374,11 +340,7 @@ internal fun MockEditorScreen(
                             { if (it == MockBodyEncoding.UTF8) "Text" else "Base64" },
                         ) { draft = draft.copy(bodyEncoding = MockBodyEncoding.entries[it]) }
                         VGap.H12()
-                        ResponseBodyPreview(
-                            body = responseBody.text,
-                            isJson = formattedBody != null,
-                            onEdit = { editorExpanded = true },
-                        )
+                        ResponseBodyPreview(body = responseBody, onEdit = { editorExpanded = true })
                     }
 
                     ActionKind.FAIL -> {
@@ -601,8 +563,12 @@ private fun PairEditor(
 private const val STACK_FONT_SCALE = 1.3f
 
 @Composable
-private fun ResponseBodyPreview(body: String, isJson: Boolean, onEdit: () -> Unit) {
+private fun ResponseBodyPreview(body: String, onEdit: () -> Unit) {
     val colors = BugeyeTheme.colors
+    // Formatting tells whether it is JSON; the preview below needs the same document, so it is cached.
+    val isJson by produceState(JsonDocument.ready(body)?.isJson, body) {
+        if (value == null) value = withContext(Dispatchers.Default) { JsonDocument.load(body).isJson }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -614,8 +580,9 @@ private fun ResponseBodyPreview(body: String, isJson: Boolean, onEdit: () -> Uni
             color = MockOnSurfaceMuted,
             modifier = Modifier.weight(1f),
         )
-        if (body.isNotBlank()) {
-            StatusPill(if (isJson) "Valid JSON" else "Not JSON", if (isJson) PillKind.Active else PillKind.Live)
+        val json = isJson
+        if (body.isNotBlank() && json != null) {
+            StatusPill(if (json) "Valid JSON" else "Not JSON", if (json) PillKind.Active else PillKind.Live)
         }
         BugeyeButton(
             if (body.isBlank()) "Add body" else "Edit",
@@ -643,118 +610,6 @@ private fun ResponseBodyPreview(body: String, isJson: Boolean, onEdit: () -> Uni
 }
 
 private const val PREVIEW_ROWS = 12
-
-@Composable
-private fun FullScreenBodyEditor(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    isJson: Boolean,
-    onFormat: () -> Unit,
-    search: String,
-    onSearchChange: (String) -> Unit,
-    matches: List<Int>,
-    matchIndex: Int,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    needleLength: Int,
-    focusRequester: FocusRequester,
-    onDone: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BugeyeText("Response body", BugeyeType.titleLarge, modifier = Modifier.weight(1f))
-            if (value.text.isNotBlank()) {
-                StatusPill(if (isJson) "Valid JSON" else "Not JSON", if (isJson) PillKind.Active else PillKind.Live)
-                BugeyeButton("Format", onFormat, style = ButtonStyle.Ghost, size = ButtonSize.Small, enabled = isJson)
-            }
-            BugeyeButton("Done", onDone, size = ButtonSize.Small)
-        }
-        VGap.H8()
-        BodySearchBar(
-            query = search,
-            onQueryChange = onSearchChange,
-            matchCount = matches.size,
-            matchIndex = matchIndex,
-            onPrev = onPrev,
-            onNext = onNext,
-            placeholder = "Find in response body",
-        )
-        VGap.H8()
-        ResponseBodyField(
-            value = value,
-            onValueChange = onValueChange,
-            matches = matches,
-            needleLength = needleLength,
-            focusRequester = focusRequester,
-            modifier = Modifier.fillMaxWidth().weight(1f),
-        )
-    }
-}
-
-private const val SYNTAX_HIGHLIGHT_LIMIT = 20_000
-
-@Composable
-private fun ResponseBodyField(
-    value: TextFieldValue,
-    onValueChange: (TextFieldValue) -> Unit,
-    matches: List<Int>,
-    needleLength: Int,
-    focusRequester: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    val syntaxOn = value.text.length <= SYNTAX_HIGHLIGHT_LIMIT
-    val coloured = remember(value.text, syntaxOn) {
-        if (syntaxOn) highlightJson(value.text) else AnnotatedString(value.text)
-    }
-    // Identity offset mapping is valid because neither step changes the character count.
-    val highlighted = remember(coloured, matches, needleLength) {
-        coloured.withMatchesHighlighted(matches = matches, activeIndex = -1, needleLength = needleLength)
-    }
-    val highlight = remember(highlighted) {
-        VisualTransformation { TransformedText(highlighted, OffsetMapping.Identity) }
-    }
-
-    val colors = BugeyeTheme.colors
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        textStyle = BugeyeType.mono.copy(color = colors.textPrimary),
-        visualTransformation = highlight,
-        cursorBrush = SolidColor(colors.accentText),
-        modifier = modifier
-            .clip(RoundedCornerShape(BugeyeRadius.sm))
-            .background(colors.subtle)
-            .padding(12.dp)
-            .focusRequester(focusRequester),
-    )
-}
-
-private fun autoIndentOnNewline(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
-    if (new.text.length != old.text.length + 1) return new
-    val caret = new.selection.start
-    if (caret <= 0 || new.text[caret - 1] != '\n') return new
-    // Replace-selection edits can also insert a newline char, so guard against them.
-    if (new.text.substring(0, caret - 1) != old.text.substring(0, caret - 1)) return new
-
-    val lineStart = new.text.lastIndexOf('\n', caret - 2).let { if (it < 0) 0 else it + 1 }
-    val currentLine = new.text.substring(lineStart, caret - 1)
-    val baseIndent = currentLine.takeWhile { it == ' ' }
-    val opensBlock = currentLine.trimEnd().lastOrNull().let { it == '{' || it == '[' }
-    val newIndent = if (opensBlock) baseIndent + INDENT_UNIT else baseIndent
-
-    val nextChar = new.text.getOrNull(caret)
-    val closesBlock = nextChar == '}' || nextChar == ']'
-
-    val inserted = if (opensBlock && closesBlock) {
-        newIndent + "\n" + baseIndent
-    } else {
-        newIndent
-    }
-    val text = new.text.substring(0, caret) + inserted + new.text.substring(caret)
-    return TextFieldValue(text, TextRange(caret + newIndent.length))
-}
-
-private const val INDENT_UNIT = "  "
 
 @Composable
 internal fun MockEmptyState(title: String, detail: String) {

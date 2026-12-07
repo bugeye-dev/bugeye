@@ -7,17 +7,6 @@ import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal fun formatJsonOrNull(raw: String): String? {
-    val trimmed = raw.trim()
-    return runCatching {
-        when (trimmed.firstOrNull()) {
-            '{' -> SpecJson.text(JSONObject(trimmed), 2)
-            '[' -> SpecJson.text(JSONArray(trimmed), 2)
-            else -> null
-        }
-    }.getOrNull()
-}
-
 internal fun BodyCapture.textOrNull(): String? = when (this) {
     is BodyCapture.Captured -> content
     is BodyCapture.Truncated -> content
@@ -43,20 +32,6 @@ internal fun HttpExchange.toCurlCommand(masked: Boolean = true): String {
 
 /** A single quote can't be escaped inside single quotes, so close, escape and reopen. */
 private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
-
-/** One character on a 1 MB body would otherwise give hundreds of thousands of offsets. */
-internal const val MAX_BODY_MATCHES = 500
-
-internal fun findOccurrences(text: String, needle: String): List<Int> {
-    if (needle.isEmpty()) return emptyList()
-    val offsets = mutableListOf<Int>()
-    var from = text.indexOf(needle, startIndex = 0, ignoreCase = true)
-    while (from >= 0 && offsets.size < MAX_BODY_MATCHES) {
-        offsets += from
-        from = text.indexOf(needle, startIndex = from + needle.length, ignoreCase = true)
-    }
-    return offsets
-}
 
 internal fun HttpExchange.matchesQuery(query: String): Boolean {
     if (query.isBlank()) return true

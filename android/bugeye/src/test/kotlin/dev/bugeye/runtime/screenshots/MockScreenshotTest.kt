@@ -1,5 +1,8 @@
 package dev.bugeye.runtime.screenshots
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import dev.bugeye.runtime.mocking.MockEditorScreen
 import dev.bugeye.runtime.mocking.MockListScreen
 import dev.bugeye.runtime.persist.BugeyeStorage
@@ -48,6 +51,27 @@ internal class MockScreenshotTest : ScreenshotTest() {
     fun editorNewRule() {
         editor(null)
         capture("mock-editor-new")
+    }
+
+    private fun bodyEditor() {
+        hub.mockBook.upsert(ScreenshotData.brokenRule())
+        BugeyeStorage.flush()
+        editor(ScreenshotData.brokenRuleId())
+        rule.onNodeWithText("Edit").performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun bodyEditorError() {
+        bodyEditor()
+        capture("mock-body-editor")
+    }
+
+    @Test
+    fun bodyEditorErrorDark() {
+        useDark()
+        bodyEditor()
+        capture("mock-body-editor")
     }
 
     @Test

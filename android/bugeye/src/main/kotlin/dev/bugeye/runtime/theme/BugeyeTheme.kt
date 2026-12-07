@@ -13,7 +13,7 @@ internal object BugeyeTheme {
     private var resolved: AccentResolver.Result = AccentResolver.resolve(config = null, host = null)
     private var night = false
     private var hostNight = false
-    private var configured = BugeyeAppearance.Auto
+    private var configured = BugeyeAppearance.Light
 
     var colors: BugeyeColors by mutableStateOf(BugeyeColors.of(resolved, night))
         private set

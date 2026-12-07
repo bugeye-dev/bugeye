@@ -20,7 +20,7 @@ public class BugeyeConfig private constructor(
     public val showBubble: Boolean,
     /** Hosts the connectivity probe offers. Empty means the screen asks for a host. */
     public val probeHosts: List<String>,
-    /** Light or dark. [BugeyeAppearance.Auto] follows the app's resolved mode; light-only apps should set Light. */
+    /** Light or dark; light by default. [BugeyeAppearance.Auto] follows the app's resolved night mode. */
     public val appearance: BugeyeAppearance,
 ) {
 
@@ -34,7 +34,7 @@ public class BugeyeConfig private constructor(
         private var openOnShake: Boolean = true
         private var showBubble: Boolean = true
         private var probeHosts: List<String> = emptyList()
-        private var appearance: BugeyeAppearance = BugeyeAppearance.Auto
+        private var appearance: BugeyeAppearance = BugeyeAppearance.Light
 
         /** Sets [BugeyeConfig.accent]; pass null to follow the host app, then cyan. */
         public fun accent(@ColorInt accent: Int?): Builder = apply { this.accent = accent }

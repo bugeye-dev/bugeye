@@ -4,8 +4,9 @@ import UIKit
 /// Whether Bugeye draws light or dark. The sun/moon button on Bugeye's home overrides it until reset.
 public enum BugeyeAppearance: String, Sendable, CaseIterable {
     /// Follows the app: its window's style override, then `UIUserInterfaceStyle` in Info.plist, then the system.
+    /// Set it only if the app supports dark mode.
     case auto
-    /// Always light. Set this for a light-only app.
+    /// Always light. The default.
     case light
     /// Always dark. Set this for a dark-only app.
     case dark

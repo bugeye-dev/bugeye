@@ -31,7 +31,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: copying or sharing a very large body no longer crashes the app: the clipboard gets the first 100 KB with a note, and Share sends big text as a file.
 - Android: image, video and audio bodies keep only their size and type, shown as "Image, 340 KB (not kept)", and the amount of body text held scales with the device's memory class. Apps that share a client with an image loader no longer fill the heap.
 - An `appearance` setting on both platforms: `Auto` (the default), `Light` or `Dark`. A light-only app sets `Light`, so Bugeye no longer opens dark over it when the phone is in dark mode. On iOS, Auto now also honours the app's window style override and `UIUserInterfaceStyle` in Info.plist.
+- An `appearance` setting on both platforms: `Light` (the default), `Dark` or `Auto`. Auto follows the app's mode; on iOS it honours the app's window style override and `UIUserInterfaceStyle` in Info.plist, not only the system setting.
 - A sun/moon button at the top right of Bugeye's home: tap to switch between light and dark, long-press for Auto, Light or Dark. The choice is saved on the device in Bugeye's own storage.
+
+### Changed
+
+- Bugeye opens light by default on both platforms, so it no longer turns dark over a light-only app when the phone is in dark mode. Set `appearance` to Auto to follow the app's mode as before, or pick dark with the new toggle.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

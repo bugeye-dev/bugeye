@@ -19,15 +19,15 @@ class BugeyeConfigTest {
         assertTrue(config.openOnShake)
         assertTrue(config.showBubble)
         assertTrue(config.probeHosts.isEmpty())
-        assertEquals(BugeyeAppearance.Auto, config.appearance)
+        assertEquals(BugeyeAppearance.Light, config.appearance)
     }
 
     @Test
     fun appearanceIsPartOfEquality() {
-        val light = BugeyeConfig.Builder().appearance(BugeyeAppearance.Light).build()
-        assertEquals(BugeyeAppearance.Light, light.appearance)
-        assertNotEquals(light, BugeyeConfig.Builder().build())
-        assertTrue("appearance=Light" in light.toString())
+        val auto = BugeyeConfig.Builder().appearance(BugeyeAppearance.Auto).build()
+        assertEquals(BugeyeAppearance.Auto, auto.appearance)
+        assertNotEquals(auto, BugeyeConfig.Builder().build())
+        assertTrue("appearance=Auto" in auto.toString())
     }
 
     @Test

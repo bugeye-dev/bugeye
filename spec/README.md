@@ -138,10 +138,10 @@ The vectors carry `accentTextLight` and `accentTextDark` next to the existing fi
 
 **Appearance** (`appearance`, both platforms): Bugeye draws its own light or dark set. The first match wins:
 1. The choice saved from the sun/moon button on Home.
-2. `appearance` in the config: `auto` (the default), `light` or `dark`.
+2. `appearance` in the config: `light` (the default), `dark` or `auto`.
 3. Auto: the host app's resolved mode. Android reads the foreground activity's `uiMode`, which carries AppCompat's night mode. iOS reads the host key window's `overrideUserInterfaceStyle`, then its root view controller's, then `UIUserInterfaceStyle` in Info.plist, and otherwise follows the system.
 
-A light-only or dark-only app sets `appearance` to match: on Android such an app usually still reports the system's night mode.
+So Bugeye opens light unless the user picks dark or the app opts in. An app sets `auto` only if it supports dark mode and wants Bugeye to follow it; a dark-only app sets `dark`. On Android a light-only app usually still reports the system's night mode, which is why Auto is not the default.
 - The button sits at the top right of Home, sized like the other top-bar icons. A tap switches between light and dark; the glyph shows where it goes (a moon while light, a sun while dark), labelled "Switch to dark appearance" or "Switch to light appearance".
 - A long press offers Auto, Light and Dark, the current one checked. Auto forgets the saved choice, so the config decides again.
 - The choice is saved per install in Bugeye's own store (`dev.bugeye.ui` on Android, the `dev.bugeye` suite on iOS), never the host's, and survives restarts.

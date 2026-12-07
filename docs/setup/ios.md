@@ -182,7 +182,7 @@ The config is read once. Later `install` calls are ignored, so settings can't ch
 | `showBubble` | `true` | Shows the floating bubble. Shake and the quick action work either way. |
 | `openOnShake` | `true` | Shaking the device opens or closes the tools. |
 | `probeHosts: [String]` | `[]` | Hosts the Connectivity screen offers. |
-| `appearance: BugeyeAppearance` | `.auto` | Light or dark. `.auto` follows your app: its key window's `overrideUserInterfaceStyle`, then its root view controller's, then `UIUserInterfaceStyle` in Info.plist, then the system. The sun/moon button on Bugeye's home overrides it until set back to Auto. |
+| `appearance: BugeyeAppearance` | `.light` | Light or dark. `.auto` follows your app: its key window's `overrideUserInterfaceStyle`, then its root view controller's, then `UIUserInterfaceStyle` in Info.plist, then the system. `.dark` suits a dark-only app. The sun/moon button on Bugeye's home overrides it until set back to Auto. |
 | `preferenceSuites: [String]` | `[]` | `UserDefaults` suites the Preferences tool lists next to the app's own defaults, such as an app group. |
 | `allowsAppStoreBuilds` | `false` | Lets Bugeye start in an App Store build, shipping the tools to users. Leave it off. |
 | `autoOpenArgument` | `"-bugeyeOpen"` | Launch argument that opens the tools at startup. |
@@ -198,7 +198,7 @@ Bugeye.install {
     $0.showBubble = true
     $0.openOnShake = true
     $0.probeHosts = ["api.example.com"]
-    $0.appearance = .auto
+    $0.appearance = .light
     $0.preferenceSuites = ["group.com.example.shared"]
     $0.allowsAppStoreBuilds = false
     $0.autoOpenArgument = "-bugeyeOpen"
@@ -576,8 +576,8 @@ Follow these steps in order. Use only the APIs shown in this guide.
    - `WKWebView`s: use `WebViewTracker` as in [WebView](#webview), passing the existing navigation
      delegate to `track(_:navigationDelegate:)`;
    - shared `UserDefaults` suites: list them in `preferenceSuites`;
-   - a light-only or dark-only app (`.preferredColorScheme`, `overrideUserInterfaceStyle` or
-     `UIUserInterfaceStyle` pinned to one mode): set `appearance` to match, `.light` or `.dark`;
+   - dark mode: set `appearance` to `.auto` only if the app supports dark mode and you want Bugeye to
+     follow it, or `.dark` for a dark-only app. Leave it out for a light-only app;
    - an existing scene delegate: add `Bugeye.handleQuickAction` as in [Launchers](#launchers), in
      front of the app's own handling. If there is no scene delegate, don't add one: set
      `addQuickAction = false` instead and tell the user.

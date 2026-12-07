@@ -18,6 +18,11 @@ final class AppearanceTests: XCTestCase {
         super.tearDown()
     }
 
+    func testBugeyeOpensLightUnlessTheAppOptsIn() {
+        XCTAssertEqual(BugeyeConfig().appearance, .light)
+        XCTAssertEqual(Appearance.style(chosen: .auto, configured: BugeyeConfig().appearance, host: .dark), .light)
+    }
+
     func testTheSavedChoiceBeatsTheConfigAndTheHost() {
         XCTAssertEqual(Appearance.style(chosen: .dark, configured: .light, host: .light), .dark)
         XCTAssertEqual(Appearance.style(chosen: .light, configured: .dark, host: .dark), .light)

@@ -21,8 +21,8 @@ public struct BugeyeConfig: Sendable {
     /// Opens the tools on shake.
     public var openOnShake = true
 
-    /// Light or dark. `.auto` follows the app's window style, Info.plist, then the system.
-    public var appearance: BugeyeAppearance = .auto
+    /// Light or dark; light by default. `.auto` follows the app's window style, Info.plist, then the system.
+    public var appearance: BugeyeAppearance = .light
 
     /// Hosts the connectivity probe offers.
     public var probeHosts: [String] = []

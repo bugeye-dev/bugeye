@@ -60,6 +60,23 @@ private struct TopOffset: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// Whether a scroll view is at its top. iOS 26 stopped updating the geometry preference on scroll.
+private struct TopWatcher: ViewModifier {
+    let onChange: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.contentInsets.top < 8
+            } action: {
+                onChange($1)
+            }
+        } else {
+            content.onPreferenceChange(TopOffset.self) { onChange($0 > -8) }
+        }
+    }
+}
+
 /// A scrolling live list. At the top, new rows appear in place; scrolled down, the list holds still and a pill
 /// says how many arrived.
 struct LiveScroll<Row: Identifiable, Content: View>: View {
@@ -89,13 +106,7 @@ struct LiveScroll<Row: Identifiable, Content: View>: View {
                 .animation(insertAnimation, value: window.rows.map(\.id))
             }
             .coordinateSpace(name: Self.space)
-            .onPreferenceChange(TopOffset.self) { offset in
-                if offset > -8 {
-                    if hold != .live { hold = .live }
-                } else if hold == .live {
-                    hold = .held(newest: rows.first?.id)
-                }
-            }
+            .modifier(TopWatcher(onChange: atTopChanged))
             .dismissesKeyboardOnScroll()
             .overlay(alignment: .top) {
                 if window.newCount > 0 {
@@ -110,6 +121,14 @@ struct LiveScroll<Row: Identifiable, Content: View>: View {
                 }
             }
             .animation(Motion.respecting(reduceMotion, Motion.spatial), value: window.newCount > 0)
+        }
+    }
+
+    private func atTopChanged(_ atTop: Bool) {
+        if atTop {
+            if hold != .live { hold = .live }
+        } else if hold == .live {
+            hold = .held(newest: rows.first?.id)
         }
     }
 

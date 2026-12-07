@@ -4,11 +4,15 @@ struct ExchangeDetailView: View {
     private enum Part: Hashable { case overview, request, response }
 
     let transactionId: UUID
+    /// Opens Find in body with this text already searched.
+    var find = ""
     @ObservedObject private var store = TrafficLog.shared
     @ObservedObject private var mockStore = MockBook.shared
     @State private var part = Part.response
     @StateObject private var copier = Copier()
     @State private var mockDraft: MockRule?
+    /// The footer steps aside while the keyboard is up, so more of the body shows.
+    @State private var keyboardUp = false
 
     private static let shareKey = "share"
 
@@ -35,41 +39,57 @@ struct ExchangeDetailView: View {
 
     private func content(for call: HttpExchange) -> some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.s16) {
-                    summary(call)
-                    Pills(
-                        items: [
-                            .init(value: .overview, title: "Overview"), .init(value: .request, title: "Request"),
-                            .init(value: .response, title: "Response")
-                        ], selection: $part)
-                    switch part {
-                    case .overview: overview(call)
-                    case .request:
-                        PayloadViewer(
-                            title: "Request body", state: call.requestBody, contentType: call.requestContentType,
-                            cacheKey: "\(call.id)/request", copier: copier)
-                        HeaderSection(title: "Request headers", headers: call.requestHeaders, copier: copier)
-                    case .response:
-                        PayloadViewer(
-                            title: "Response body", state: call.responseBody, contentType: call.responseContentType,
-                            cacheKey: "\(call.id)/response", copier: copier)
-                        HeaderSection(title: "Response headers", headers: call.responseHeaders, copier: copier)
+            ScrollViewReader { scroller in
+                ScrollView {
+                    bodyStack(call, scroller: scroller)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+            if !keyboardUp {
+                FooterBar {
+                    BugeyeButton(title: "Mock this call", symbol: "checklist", identifier: "bugeye.call.mock") {
+                        mockDraft = MockRule.prefilled(from: call)
                     }
                 }
-                .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
             }
-            FooterBar {
-                BugeyeButton(title: "Mock this call", symbol: "checklist", identifier: "bugeye.call.mock") {
-                    mockDraft = MockRule.prefilled(from: call)
-                }
-            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardUp = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardUp = false
         }
         .bugeyeScreen(
             title: call.path, subtitle: "\(call.method) · \(Self.timeFormatter.string(from: call.startedAt))"
         ) {
             shareMenu(call)
         }
+    }
+
+    /// Lazy, so the body's find field can pin under the top bar.
+    private func bodyStack(_ call: HttpExchange, scroller: ScrollViewProxy) -> some View {
+        LazyVStack(alignment: .leading, spacing: Space.s16, pinnedViews: [.sectionHeaders]) {
+            summary(call)
+            Pills(
+                items: [
+                    .init(value: .overview, title: "Overview"), .init(value: .request, title: "Request"),
+                    .init(value: .response, title: "Response")
+                ], selection: $part)
+            switch part {
+            case .overview: overview(call)
+            case .request:
+                PayloadViewer(
+                    title: "Request body", state: call.requestBody, contentType: call.requestContentType,
+                    cacheKey: "\(call.id)/request", scroller: scroller, find: find, copier: copier)
+                HeaderSection(title: "Request headers", headers: call.requestHeaders, copier: copier)
+            case .response:
+                PayloadViewer(
+                    title: "Response body", state: call.responseBody, contentType: call.responseContentType,
+                    cacheKey: "\(call.id)/response", scroller: scroller, find: find, copier: copier)
+                HeaderSection(title: "Response headers", headers: call.responseHeaders, copier: copier)
+            }
+        }
+        .padding(.horizontal, Space.gutter).padding(.bottom, Space.s24)
     }
 
     // MARK: Header

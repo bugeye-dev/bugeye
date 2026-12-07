@@ -78,6 +78,6 @@ final class FlagsListenerTests: XCTestCase {
     }
 
     func testVersionIsTheBuildVersion() {
-        XCTAssertEqual(Bugeye.version, "0.1.0-alpha01")
+        XCTAssertEqual(Bugeye.version, "0.1.0-alpha02")
     }
 }

@@ -40,7 +40,7 @@ final class SessionExportTests: XCTestCase {
         XCTAssertEqual(manifest["version"] as? Int, 1)
         XCTAssertEqual(manifest["createdAt"] as? Int64, SpecJSON.milliseconds(ExportFixtures.base))
         XCTAssertEqual(manifest["bugeyeVersion"] as? String, Bugeye.version)
-        XCTAssertEqual(Bugeye.version, "0.1.0-alpha01")
+        XCTAssertEqual(Bugeye.version, "0.1.0-alpha02")
         XCTAssertEqual(manifest["notes"] as? String, "checkout hangs")
         let app = try XCTUnwrap(manifest["app"] as? [String: String])
         XCTAssertEqual(app, ["id": "com.example.shop", "name": "Shop App", "version": "2.1", "build": "77"])

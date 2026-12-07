@@ -1,24 +1,34 @@
 package dev.bugeye.runtime.theme
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 private const val EXIT_FADE = 90
@@ -41,18 +51,58 @@ internal fun routeTransition(forward: Boolean, reduced: Boolean): ContentTransfo
 }
 
 /**
- * The system back gesture: the screen on top shrinks and is gone by about a third of the way, and
- * the one beneath settles in from slightly larger. Reduced motion keeps only the fades.
+ * The system back gesture, which [BackGestureFrame] draws: the screen on top shrinks while the one beneath stays put.
+ * The top screen only fades at the very end, as it is let go.
  */
-internal fun backGestureTransition(reduced: Boolean): ContentTransform {
+internal fun backGestureTransition(): ContentTransform {
     val total = BugeyeMotion.BASE
-    val gone = total * 35 / 100
-    val glide = CubicBezierEasing(0f, 0f, 0f, 1f)
-    val fadeOut = fadeOut(tween(gone, easing = LinearEasing))
-    val fadeIn = fadeIn(tween(total - gone, gone, LinearEasing))
-    if (reduced) return fadeIn togetherWith fadeOut
-    return (fadeIn + scaleIn(tween(total, easing = glide), initialScale = 1.1f)) togetherWith
-        (fadeOut + scaleOut(tween(total, easing = glide), targetScale = 0.9f))
+    val leave = fadeOut(tween(total / 10, total * 9 / 10, LinearEasing))
+    return (EnterTransition.None togetherWith leave).apply { targetContentZIndex = -1f }
+}
+
+private val BackProgress = CubicBezierEasing(0f, 0f, 0f, 1f)
+
+/**
+ * Wraps one route while the back gesture drives it. The leaving screen shrinks to 90 % with rounding corners and a
+ * shadow; the screen beneath starts dimmed and a little larger, and settles as the swipe goes on. With [active] false
+ * it does nothing, so normal navigation is untouched.
+ */
+@Composable
+internal fun AnimatedContentScope.BackGestureFrame(
+    active: () -> Boolean,
+    incoming: () -> Boolean,
+    reduced: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val away by transition.animateFloat(
+        transitionSpec = { tween(BugeyeMotion.BASE, easing = BackProgress) },
+        label = "backAway",
+    ) { if (it == EnterExitState.Visible) 0f else 1f }
+    val canvas = BugeyeTheme.colors.canvas
+    Box(
+        Modifier
+            .graphicsLayer {
+                if (active() && !reduced && !incoming()) {
+                    val shape = RoundedCornerShape((24 * away).dp)
+                    scaleX = 1f - 0.1f * away
+                    scaleY = scaleX
+                    translationX = 10.dp.toPx() * away
+                    shadowElevation = 12.dp.toPx() * away
+                    this.shape = shape
+                    clip = true
+                }
+            }
+            .drawBehind { if (active() && !reduced && !incoming()) drawRect(canvas) }
+            .drawWithContent {
+                if (active() && !reduced && incoming()) {
+                    val grow = 1f + 0.04f * away
+                    scale(grow, grow) { this@drawWithContent.drawContent() }
+                    drawRect(Color.Black.copy(alpha = 0.3f * away))
+                } else {
+                    drawContent()
+                }
+            },
+    ) { content() }
 }
 
 /** Content under a segmented control moves a little toward the side the new tab sits on. */

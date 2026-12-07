@@ -31,8 +31,8 @@ struct DisclosureChevron: View {
 }
 
 extension AnyTransition {
-    /// Children fade in from the row above; only a fade when motion is reduced.
+    /// Children fade in with a short drop, never sliding over the rows above; only a fade when motion is reduced.
     static func unfold(reduced: Bool) -> AnyTransition {
-        reduced ? .opacity : .opacity.combined(with: .move(edge: .top))
+        reduced ? .opacity : .opacity.combined(with: .offset(y: -Space.s8))
     }
 }

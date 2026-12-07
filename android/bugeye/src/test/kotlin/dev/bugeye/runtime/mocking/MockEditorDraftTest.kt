@@ -198,7 +198,79 @@ class MockEditorDraftTest {
     }
 
     @Test
-    fun aHeaderAHttpClientRejectsIsAnInlineProblem() {
+    fun mockThisCallCopiesStatusHeadersAndBody() {
+        val json = call("https://api.test/v1/orders").copy(
+            responseCode = 404,
+            responseHeaders = listOf("Content-Type" to "application/json", "X-Id" to "7"),
+            responseBody = HttpExchange.BodyCapture.Captured("{\"a\":1}", 7),
+            durationMillis = 900,
+        )
+        val draft = MockEditorDraft.from(null, json)
+        assertEquals("404", draft.status)
+        assertEquals("{\"a\":1}", draft.body)
+        assertEquals(MockBodyEncoding.UTF8, draft.bodyEncoding)
+        assertEquals("0", draft.delay)
+        assertEquals(ActionKind.RESPOND, draft.action)
+        assertTrue(draft.query.isEmpty() && draft.headerConditions.isEmpty())
+        assertNull(draft.bodyNote)
+    }
+
+    @Test
+    fun mockThisCallKeepsEveryHeaderInOrderExceptUnsafeOnes() {
+        val headers = listOf(
+            "Content-Type" to "text/plain", "Content-Length" to "9", "Set-Cookie" to "a=1",
+            "Transfer-Encoding" to "chunked", "Set-Cookie" to "b=2", "Content-Encoding" to "gzip",
+            "Connection" to "keep-alive", "Keep-Alive" to "timeout=5", "ETag" to "\"x\"",
+        )
+        val draft = MockEditorDraft.from(null, call("https://api.test/a").copy(responseHeaders = headers))
+        assertEquals(
+            listOf("Content-Type" to "text/plain", "Set-Cookie" to "a=1", "Set-Cookie" to "b=2", "ETag" to "\"x\""),
+            draft.responseHeaders.map { it.name to it.value },
+        )
+    }
+
+    @Test
+    fun mockThisCallOnABinaryBodyUsesBase64() {
+        val binary = HttpExchange.BodyCapture.Binary(byteCount = 3, base64 = "AAEC")
+        val draft = MockEditorDraft.from(null, call("https://api.test/a").copy(responseBody = binary))
+        assertEquals(MockBodyEncoding.BASE64, draft.bodyEncoding)
+        assertEquals("AAEC", draft.body)
+        assertTrue(draft.isValid)
+    }
+
+    @Test
+    fun mockThisCallOnATruncatedBodyKeepsWhatWeHaveAndSaysSo() {
+        val text = "x".repeat(2048)
+        val cut = HttpExchange.BodyCapture.Truncated(text, 9_000_000)
+        val draft = MockEditorDraft.from(null, call("https://api.test/a").copy(responseBody = cut))
+        assertEquals(text, draft.body)
+        assertEquals("Body was cut at 2 KB when captured", draft.bodyNote)
+    }
+
+    @Test
+    fun mockThisCallOnAFailedCallBecomesAFailure() {
+        fun failed(error: String) = MockEditorDraft.from(
+            null,
+            call("https://api.test/a").copy(
+                responseCode = null,
+                responseMessage = null,
+                responseHeaders = emptyList(),
+                responseBody = HttpExchange.BodyCapture.Absent,
+                error = error,
+            ),
+        )
+        val timeout = failed("SocketTimeoutException: timeout")
+        assertEquals(ActionKind.FAIL, timeout.action)
+        assertEquals(FailKind.TIMEOUT, timeout.failure)
+        assertEquals("timeout", timeout.failureMessage)
+        assertTrue(timeout.responseHeaders.isEmpty())
+        assertEquals(FailKind.DNS_FAILURE, failed("UnknownHostException: Unable to resolve host").failure)
+        assertEquals(FailKind.CANNOT_CONNECT, failed("ConnectException: refused").failure)
+        assertEquals(FailKind.CONNECTION_LOST, failed("IOException: boom").failure)
+    }
+
+    @Test
+    fun aHeaderAHttpClientRejectsIsAnInlineProblemAndNeverPrefilled() {
         val ok = blank.copy(pattern = "/x")
         for ((name, value) in listOf("X-A" to "caf\u00e9", "X-A" to "a\nb", "Bad Name" to "v")) {
             val draft = ok.copy(responseHeaders = listOf(PairRow(0, name, value)))
@@ -206,5 +278,10 @@ class MockEditorDraftTest {
             assertTrue(draft.problem!!.startsWith("Header"))
         }
         assertTrue(ok.copy(responseHeaders = listOf(PairRow(0, "X-A", "tab\tok"))).isValid)
+        val prefilled = MockEditorDraft.from(
+            null,
+            call("https://api.test/a").copy(responseHeaders = listOf("X-Ok" to "1", "X-Bad" to "caf\u00e9")),
+        )
+        assertEquals(listOf("X-Ok"), prefilled.responseHeaders.map { it.name })
     }
 }

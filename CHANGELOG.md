@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Mock this call on both platforms fills in the whole call: its real status, every response header (except length, encoding and connection ones), and the full body, as base64 when binary. A failed call becomes a Fail action with the matching error. A body cut by the capture limit says so in the editor.
+
 ### Fixed
 
 - Android: tapping the bubble no longer crashes on screens with hardware bitmaps (Coil and Glide's default); the screenshot now includes them, and a capture that fails opens the tools without one.

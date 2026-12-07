@@ -343,6 +343,10 @@ internal fun MockEditorScreen(
                         ) { draft = draft.copy(bodyEncoding = MockBodyEncoding.entries[it]) }
                         VGap.H12()
                         ResponseBodyPreview(body = responseBody, onEdit = { editorExpanded = true })
+                        draft.bodyNote?.let {
+                            VGap.H4()
+                            BugeyeText(it, BugeyeType.supporting, color = MockOnSurfaceMuted)
+                        }
                     }
 
                     ActionKind.FAIL -> {

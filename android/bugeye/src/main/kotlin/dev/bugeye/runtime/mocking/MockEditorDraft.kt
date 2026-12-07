@@ -32,6 +32,8 @@ internal data class MockEditorDraft(
     val failure: FailKind = FailKind.CONNECTION_LOST,
     val failureMessage: String = "",
     val delay: String = "0",
+    /** Shown under the body when the captured copy was cut short; not part of the rule. */
+    val bodyNote: String? = null,
     val nextRowKey: Int = 0,
 ) {
     private val statusCode: Int? get() = status.trim().toIntOrNull()?.takeIf { it in 100..599 }
@@ -133,6 +135,7 @@ internal data class MockEditorDraft(
             .put("action", action.name).put("status", status).put("responseHeaders", rows(responseHeaders))
             .put("bodyEncoding", bodyEncoding.name).put("failure", failure.name)
             .put("failureMessage", failureMessage).put("delay", delay).put("nextRowKey", nextRowKey)
+            .put("bodyNote", bodyNote ?: JSONObject.NULL)
             .toString()
     }
 
@@ -162,6 +165,7 @@ internal data class MockEditorDraft(
                 failureMessage = json.getString("failureMessage"),
                 delay = json.getString("delay"),
                 nextRowKey = json.getInt("nextRowKey"),
+                bodyNote = if (json.isNull("bodyNote")) null else json.getString("bodyNote"),
             )
         } catch (_: Exception) {
             null
@@ -210,19 +214,67 @@ internal data class MockEditorDraft(
                     nextRowKey = next,
                 )
             }
-            val contentType = prefill?.responseHeader("Content-Type") ?: DEFAULT_CONTENT_TYPE
-            val path = prefill?.path.orEmpty()
-            val (urlType, pattern) = prefill?.let(::callMatch) ?: (MockMatchType.CONTAINS to "")
+            if (prefill == null) {
+                return MockEditorDraft(
+                    responseHeaders = rows(listOf("Content-Type" to DEFAULT_CONTENT_TYPE)),
+                    nextRowKey = next,
+                )
+            }
+            val (urlType, pattern) = callMatch(prefill)
+            val failed = prefill.responseCode == null && prefill.error != null
+            val headers = prefill.responseHeaders
+                .filter { it.first.lowercase() !in UNSAFE_HEADERS && MockHeaderRules.isValid(it.first, it.second) }
+                .ifEmpty { if (failed) emptyList() else listOf("Content-Type" to DEFAULT_CONTENT_TYPE) }
+            val (encoding, body) = prefillBody(prefill.responseBody)
             return MockEditorDraft(
-                name = if (prefill == null) "" else "Mock ${path.take(40)}",
-                method = prefill?.method?.uppercase() ?: ANY,
+                name = "Mock ${prefill.path.take(40)}",
+                method = prefill.method.uppercase(),
                 urlType = urlType,
                 pattern = pattern,
-                status = (prefill?.responseCode ?: 200).toString(),
-                responseHeaders = rows(listOf("Content-Type" to contentType)),
-                body = prefill?.responseBody?.textOrNull().orEmpty(),
+                action = if (failed) ActionKind.FAIL else ActionKind.RESPOND,
+                status = (prefill.responseCode ?: 200).toString(),
+                responseHeaders = rows(headers),
+                bodyEncoding = encoding,
+                body = body,
+                failure = if (failed) failKindOf(prefill.error.orEmpty()) else FailKind.CONNECTION_LOST,
+                failureMessage = if (failed) prefill.error.orEmpty().substringAfter(": ") else "",
+                bodyNote = (prefill.responseBody as? HttpExchange.BodyCapture.Truncated)?.let {
+                    "Body was cut at ${it.content.toByteArray().size / 1024} KB when captured"
+                },
                 nextRowKey = next,
             )
+        }
+
+        // The stored body is decoded and re-sized, so these would be wrong on a mock.
+        private val UNSAFE_HEADERS =
+            setOf("content-length", "transfer-encoding", "content-encoding", "connection", "keep-alive")
+
+        private fun prefillBody(body: HttpExchange.BodyCapture): Pair<MockBodyEncoding, String> = when {
+            body.textOrNull() != null -> MockBodyEncoding.UTF8 to body.textOrNull().orEmpty()
+
+            body is HttpExchange.BodyCapture.Binary && body.reason == null && body.base64 != null ->
+                MockBodyEncoding.BASE64 to body.base64.orEmpty()
+
+            else -> MockBodyEncoding.UTF8 to ""
+        }
+
+        /** Error text is "SimpleName: message", as the interceptor records it. */
+        private fun failKindOf(error: String): FailKind {
+            val type = error.substringBefore(':')
+            return when {
+                type.contains("Timeout") -> FailKind.TIMEOUT
+
+                type.contains("UnknownHost") || error.contains("resolve host") -> FailKind.DNS_FAILURE
+
+                type.contains("ConnectException") || type.contains("NoRouteToHost") -> FailKind.CANNOT_CONNECT
+
+                type.contains("SSL") || type.contains("Certificate") -> FailKind.TLS
+
+                error.contains("Canceled", ignoreCase = true) || error.contains("Cancelled", ignoreCase = true) ->
+                    FailKind.CANCELLED
+
+                else -> FailKind.CONNECTION_LOST
+            }
         }
     }
 }

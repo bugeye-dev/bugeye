@@ -338,7 +338,9 @@ private fun ExchangeRow(exchange: HttpExchange, divider: Boolean, onClick: () ->
     ListRow(
         title = exchange.path,
         subtitle = "${exchange.method} · $duration$note",
-        leading = { StatusTile(exchange.statusLabel(), kind) },
+        leading = {
+            StatusTile(exchange.statusLabel(), kind, inFlight = exchange.state == HttpExchange.State.IN_FLIGHT)
+        },
         divider = divider,
         chevron = false,
         onClick = onClick,

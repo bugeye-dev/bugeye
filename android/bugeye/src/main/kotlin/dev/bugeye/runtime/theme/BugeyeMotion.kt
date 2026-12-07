@@ -51,6 +51,9 @@ internal object BugeyeMotion {
     /** A live list takes new rows at most this often, about four times a second. */
     const val LIVE_BATCH_MS = 250L
 
+    /** One sweep of the in-flight shimmer. */
+    const val SHIMMER_MS = 1200
+
     val ease = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     val easeInOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 

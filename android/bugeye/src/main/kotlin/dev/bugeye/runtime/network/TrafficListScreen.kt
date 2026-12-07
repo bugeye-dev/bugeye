@@ -262,7 +262,7 @@ internal fun TrafficContent(
             return@Column
         }
 
-        val groups = remember(shown) { shown.groupBy { minuteOf(it.startedAtMillis) }.toList() }
+        val groups = remember(shown) { minuteGroups(shown) }
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
@@ -282,15 +282,15 @@ internal fun TrafficContent(
                     }
                 }
                 groups.forEach { (minute, calls) ->
-                    item(key = "h$minute") {
+                    item(key = "h${minute.key}") {
                         BugeyeText(
-                            minute,
+                            minute.label,
                             BugeyeType.supportingStrong,
                             color = colors.textSecondary,
                             modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                         )
                     }
-                    item(key = "g$minute") {
+                    item(key = "g${minute.key}") {
                         ListCard {
                             calls.forEachIndexed { i, call ->
                                 // Keyed, so a call arriving above does not hand every row below a new call.
@@ -321,7 +321,15 @@ internal fun TrafficContent(
     }
 }
 
-private fun minuteOf(millis: Long): String = minuteFormat.format(Date(millis))
+internal class Minute(val key: Long, val label: String)
+
+/** Calls by the minute they started, newest first as given; each label is formatted once, not once per call. */
+internal fun minuteGroups(calls: List<HttpExchange>): List<Pair<Minute, List<HttpExchange>>> =
+    calls.groupBy { it.startedAtMillis.floorDiv(MINUTE_MILLIS) }.map { (key, inMinute) ->
+        Minute(key, minuteFormat.format(Date(key * MINUTE_MILLIS))) to inMinute
+    }
+
+private const val MINUTE_MILLIS = 60_000L
 
 @Composable
 private fun ExchangeRow(exchange: HttpExchange, divider: Boolean, onClick: () -> Unit) {

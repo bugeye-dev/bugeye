@@ -16,7 +16,7 @@ public class BugeyeConfig private constructor(
     public val addAppShortcut: Boolean,
     /** Shaking the device opens the tools while the app is in the foreground. */
     public val openOnShake: Boolean,
-    /** Draggable floating bubble that opens the tools. Long-press hides it until restart. */
+    /** Floating bubble that opens the tools. Hold to peek at failures; drag onto the cross to hide until restart. */
     public val showBubble: Boolean,
     /** Hosts the connectivity probe offers. Empty means the screen asks for a host. */
     public val probeHosts: List<String>,

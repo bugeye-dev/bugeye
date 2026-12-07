@@ -3,7 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val bugeyeVersion = "0.1.0-SNAPSHOT"
+val bugeyeVersion = java.util.Properties()
+    .apply { rootDir.resolve("../gradle.properties").inputStream().use(::load) }
+    .getProperty("VERSION_NAME")
 
 android {
     namespace = "dev.bugeye.compat"

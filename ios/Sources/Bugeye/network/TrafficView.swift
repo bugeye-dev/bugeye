@@ -274,7 +274,7 @@ struct ExchangeRow: View {
             VStack(alignment: .leading, spacing: Space.s2) {
                 Text(call.path).font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary).lineLimit(2)
                 Text(detail).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary).monospacedDigit()
-                    .contentTransition(reduceMotion ? .opacity : .numericText()).lineLimit(1)
+                    .contentTransition(.opacity).lineLimit(1)
                     .animation(Motion.respecting(reduceMotion, Motion.spatial), value: detail)
             }
             Spacer(minLength: 0)

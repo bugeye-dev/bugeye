@@ -191,3 +191,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: Performance keeps freezes under 700 ms behind a "Short freezes (N)" row, counts only freezes of 700 ms or more in the title, and explains the badge in one line, like Android.
 - iOS: "Discard changes?" is an alert that shows both Discard and Keep editing.
 - iOS: the bubble is fully opaque while you drag it, so the hide target's × no longer shows through it. The target stays dark and sits below the bubble.
+- iOS: in dark mode the in-flight shimmer is clearly visible on its tile. The band was the surface colour, which vanished on the dark tile; it is now a faint white.

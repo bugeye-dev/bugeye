@@ -11,8 +11,21 @@ internal sealed interface FailureTarget {
     data class Crash(val id: String) : FailureTarget
 }
 
-/** One thing that went wrong: a failed call or a crash, as the peek and the badge see it. */
-internal data class Failure(val key: String, val timeMillis: Long, val label: String, val target: FailureTarget)
+/**
+ * One thing that went wrong: a failed call or a crash, as the peek and the badge see it. [code] is a call's
+ * status code, or ERR when it threw; anything else has none and shows a glyph, a warning one for a [freeze].
+ */
+internal data class Failure(
+    val key: String,
+    val timeMillis: Long,
+    val code: String?,
+    val line: String,
+    val target: FailureTarget,
+    val freeze: Boolean = false,
+) {
+    /** The row as one line, as screen readers and the spec say it. */
+    val label: String get() = if (code == null) line else "$code $line"
+}
 
 /** What counts as a failure, shared with iOS through the spec: 5xx, a thrown call, a crash or a freeze. */
 internal object Failures {
@@ -31,12 +44,20 @@ internal object Failures {
             Failure(
                 "c${it.id}",
                 it.startedAtMillis,
-                "${it.responseCode ?: "ERR"} ${it.method} ${it.path}",
+                it.responseCode?.toString() ?: "ERR",
+                "${it.method} ${it.path}",
                 FailureTarget.Call(it.id),
             )
         }
         val crashes = records.filter(::isFailure).map {
-            Failure("k${it.id}", it.timestampMillis, crashLabel(it), FailureTarget.Crash(it.id))
+            Failure(
+                "k${it.id}",
+                it.timestampMillis,
+                null,
+                crashLabel(it),
+                FailureTarget.Crash(it.id),
+                freeze = it.kind == CrashKind.HANG,
+            )
         }
         return (calls + crashes).sortedByDescending { it.timeMillis }
     }

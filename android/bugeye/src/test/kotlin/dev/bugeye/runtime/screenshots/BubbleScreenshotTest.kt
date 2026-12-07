@@ -43,9 +43,9 @@ internal class BubbleScreenshotTest {
     }
 
     private val failures = listOf(
-        Failure("c3", 3, "500 POST /cart", FailureTarget.Call(3)),
-        Failure("k1", 2, "Crash: IllegalStateException", FailureTarget.Crash("k1")),
-        Failure("c1", 1, "503 GET /feed", FailureTarget.Call(1)),
+        Failure("c3", 4, "500", "POST /cart", FailureTarget.Call(3)),
+        Failure("k1", 3, null, "Crash: IllegalStateException", FailureTarget.Crash("k1")),
+        Failure("k2", 2, null, "Freeze", FailureTarget.Crash("k2"), freeze = true),
     )
 
     @Before
@@ -98,7 +98,16 @@ internal class BubbleScreenshotTest {
     }
 
     @Test
-    fun peekOpenBesideTheBubble() {
+    fun peekOpenBesideTheBubble() = peek("bubble-peek")
+
+    @Test
+    fun peekFollowsTheDarkTheme() {
+        BugeyeTheme.setNight(true)
+        window.setBackgroundColor(BugeyeTheme.colors.canvas.toArgb())
+        peek("bubble-peek_dark")
+    }
+
+    private fun peek(name: String) {
         val view = bubble()
         settle()
         val card = PeekCard(activity, failures)
@@ -107,7 +116,7 @@ internal class BubbleScreenshotTest {
         card.translationY = view.translationY + view.sizePx / 2f - card.heightPx / 2f
         settle()
         card.highlight(1)
-        capture("bubble-peek")
+        capture(name)
     }
 
     @Test

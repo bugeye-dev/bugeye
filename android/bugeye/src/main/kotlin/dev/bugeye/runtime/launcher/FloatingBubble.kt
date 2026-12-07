@@ -241,7 +241,11 @@ internal class BubbleView(
         startPeek()
     }
 
-    private val relayout = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (!dragging) placeAtRest() }
+    // Only a new window size moves it: adding or removing the cross also lays the window out, mid-animation.
+    private val relayout = OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+        val resized = right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
+        if (resized && !dragging) placeAtRest()
+    }
 
     init {
         contentDescription =

@@ -49,10 +49,12 @@ final class MotionSnapshotTests: SnapshotTestCase {
 
     func testPeekOpen() {
         let failures = [
-            BugeyeFailure(source: .call(UUID()), timestamp: SnapshotFixtures.base, title: "500 POST /v1/checkout"),
+            BugeyeFailure(source: .call(UUID()), timestamp: SnapshotFixtures.base, code: "500", line: "POST /cart"),
             BugeyeFailure(
-                source: .crash(UUID()), timestamp: SnapshotFixtures.base, title: "Crash: IllegalStateException"),
-            BugeyeFailure(source: .call(UUID()), timestamp: SnapshotFixtures.base, title: "ERR PUT /v1/profile/avatar")
+                source: .crash(UUID()), timestamp: SnapshotFixtures.base, code: nil,
+                line: "Crash: IllegalStateException"),
+            BugeyeFailure(
+                source: .crash(UUID()), timestamp: SnapshotFixtures.base, code: nil, line: "Freeze", freeze: true)
         ]
         let filled = PeekCardView(failures: failures)
         filled.highlight(1)
@@ -60,8 +62,8 @@ final class MotionSnapshotTests: SnapshotTestCase {
             Hosted(view: filled)
             Hosted(view: PeekCardView(failures: []))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.85))
-        assertScreen(view, named: "peekOpen", wrapped: false)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(BugeyeTheme.canvas)
+        assertScreen(view, named: "peekOpen", wrapped: false, styles: [.light, .dark])
     }
 
     func testHideTarget() {

@@ -80,7 +80,7 @@ struct ToolListRow: View {
     }
 }
 
-/// The status code as a 40 pt tile (48 on the call header): tinted red on failure, accent when mocked, a shimmer in flight.
+/// The status code as a 40 pt tile (48 on the call header, 32 in the bubble peek): tinted red on failure, accent when mocked, a shimmer in flight.
 struct StatusTile: View {
     enum Kind { case neutral, success, failure, mocked }
 
@@ -88,21 +88,32 @@ struct StatusTile: View {
     var kind = Kind.neutral
     var size: CGFloat = 40
     var inFlight = false
+    /// An SF Symbol shown instead of the text, as the bubble peek does for a crash.
+    var symbol: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The code rolls in and the colour settles when this row's call finishes; a row scrolled into view
     /// is built once and never animates.
     var body: some View {
-        Text(inFlight ? "" : text).font(.bugeye(size > 40 ? .titleLarge : .bodyStrong)).monospacedDigit()
-            .contentTransition(reduceMotion ? .opacity : .numericText())
-            .foregroundColor(ink).minimumScaleFactor(0.4).lineLimit(1)
-            .frame(width: size, height: size)
+        label.frame(width: size, height: size)
             .background(fill, in: RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
             .modifier(Shimmer(active: inFlight))
             .animation(Motion.respecting(reduceMotion, Motion.spatial), value: inFlight ? "" : text)
             .animation(Motion.effects, value: kind)
     }
+
+    @ViewBuilder private var label: some View {
+        if let symbol {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundColor(ink)
+        } else {
+            Text(inFlight ? "" : text).font(.bugeye(role)).monospacedDigit()
+                .contentTransition(reduceMotion ? .opacity : .numericText())
+                .foregroundColor(ink).minimumScaleFactor(0.4).lineLimit(1)
+        }
+    }
+
+    private var role: TypeRole { size > 40 ? .titleLarge : size < 40 ? .supportingStrong : .bodyStrong }
 
     private var fill: Color {
         switch kind {

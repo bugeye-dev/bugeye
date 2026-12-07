@@ -68,6 +68,9 @@ enum Motion {
 /// Elevation: cards sit flat; the raised footer and the soft card shadow are the only shadows. Dark has none.
 enum Elevation {
     case soft, raised, e1
+
+    /// The soft card shadow, also used by the cards drawn in UIKit.
+    static let card = (ink: UInt32(0x01073C), opacity: 0.06, radius: CGFloat(6), y: CGFloat(1))
 }
 
 extension View {
@@ -85,7 +88,9 @@ private struct ShadowModifier: ViewModifier {
             content
         } else {
             switch level {
-            case .soft: content.shadow(color: Self.ink.opacity(0.06), radius: 6, x: 0, y: 1)
+            case .soft:
+                let card = Elevation.card
+                content.shadow(color: Color(rgb: card.ink).opacity(card.opacity), radius: card.radius, x: 0, y: card.y)
             case .raised: content.shadow(color: Color(rgb: 0x070D37).opacity(0.18), radius: 4, x: 0, y: -2)
             case .e1:
                 content.shadow(color: Self.ink.opacity(0.05), radius: 1, x: 0, y: 1)

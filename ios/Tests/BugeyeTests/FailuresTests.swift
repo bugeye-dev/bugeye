@@ -66,8 +66,9 @@ final class FailuresTests: XCTestCase {
             call(path: "/old", code: 503, at: 5), call(path: "/missing", code: 404, at: 60)
         ]
         let crashes = [crash(.crash, "IllegalStateException", at: 30), crash(.breadcrumb, "Breadcrumb", at: 70)]
-        let titles = Failures.recent(calls: calls, crashes: crashes).map(\.title)
-        XCTAssertEqual(titles, ["Crash: IllegalStateException", "500 POST /cart", "503 GET /old"])
+        let recent = Failures.recent(calls: calls, crashes: crashes)
+        XCTAssertEqual(recent.map(\.line), ["Crash: IllegalStateException", "POST /cart", "GET /old"])
+        XCTAssertEqual(recent.map(\.code), [nil, "500", "503"])
     }
 
     func testThePeekIsEmptyWithNoFailures() {
@@ -76,7 +77,8 @@ final class FailuresTests: XCTestCase {
 
     func testATransportErrorReadsERR() {
         let failure = Failures.failure(call(method: "PUT", path: "/avatar", code: nil, at: 0, failed: true))
-        XCTAssertEqual(failure?.title, "ERR PUT /avatar")
+        XCTAssertEqual(failure?.code, "ERR")
+        XCTAssertEqual(failure?.line, "PUT /avatar")
     }
 
     func testTheTallyCountsEachFailureOnceAndNotWhileOpen() {

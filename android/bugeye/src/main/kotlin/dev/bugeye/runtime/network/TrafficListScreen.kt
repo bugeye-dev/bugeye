@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.core.BugeyeHub
@@ -362,9 +365,8 @@ private fun SearchTopBar(
     onBack: () -> Unit,
     menu: List<MenuItem>,
 ) {
-    val colors = BugeyeTheme.colors
     val reduced = rememberReducedMotion()
-    val progress by animateFloatAsState(
+    val progress = animateFloatAsState(
         targetValue = if (searching) 1f else 0f,
         animationSpec = tween(if (reduced) 0 else BugeyeMotion.SEARCH_MORPH, easing = BugeyeMotion.ease),
         label = "searchMorph",
@@ -377,10 +379,16 @@ private fun SearchTopBar(
             keyboard?.show()
         }
     }
-    val shape = RoundedCornerShape(BugeyeRadius.pill)
 
     Box(modifier = Modifier.fillMaxWidth().height(BugeyeSpace.topBar)) {
-        Box(modifier = Modifier.alpha((1f - progress * 2f).coerceIn(0f, 1f))) {
+        // Faded while drawing, so the bar and its menu do not recompose on every frame of the morph.
+        Box(
+            modifier = Modifier.graphicsLayer {
+                val fade = (1f - progress.value * 2f).coerceIn(0f, 1f)
+                alpha = fade
+                clip = fade != 1f
+            },
+        ) {
             TopBar(
                 title = title,
                 subtitle = subtitle,
@@ -394,63 +402,89 @@ private fun SearchTopBar(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 16.dp, top = 7.dp, bottom = 11.dp),
         ) {
-            val full = maxWidth
-            val closed = BugeyeSpace.touch
-            val width = closed + (full - closed) * progress
-            // The icon rests where the bar's own search action would be, beside the menu.
-            val restingEnd = (BugeyeSpace.touch + BugeyeSpace.s8) * (1f - progress)
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(x = -restingEnd)
-                    .width(width)
-                    .height(BugeyeSpace.touch)
-                    .clip(shape)
-                    .background(colors.surface.copy(alpha = progress), shape)
-                    .border(1.dp, colors.border.copy(alpha = progress), shape)
-                    .then(if (searching) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpenSearch))
-                    .semantics { if (!searching) contentDescription = "Search" },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.width(BugeyeSpace.touch), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Symbol.Search,
-                        if (searching) colors.textTertiary else colors.textPrimary,
-                        size =
-                            24.dp - 6.dp * progress,
+            SearchMorph(
+                full = maxWidth,
+                progress = { progress.value },
+                searching = searching,
+                query = query,
+                onQueryChange = onQueryChange,
+                onOpenSearch = onOpenSearch,
+                onCloseSearch = onCloseSearch,
+                focus = focus,
+            )
+        }
+    }
+}
+
+/** The search icon growing into the field; only this recomposes while [progress] runs. */
+@Composable
+private fun BoxScope.SearchMorph(
+    full: Dp,
+    progress: () -> Float,
+    searching: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit,
+    focus: FocusRequester,
+) {
+    val colors = BugeyeTheme.colors
+    val shape = RoundedCornerShape(BugeyeRadius.pill)
+    val progress = progress()
+    val closed = BugeyeSpace.touch
+    val width = closed + (full - closed) * progress
+    // The icon rests where the bar's own search action would be, beside the menu.
+    val restingEnd = (BugeyeSpace.touch + BugeyeSpace.s8) * (1f - progress)
+    Row(
+        modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .offset(x = -restingEnd)
+            .width(width)
+            .height(BugeyeSpace.touch)
+            .clip(shape)
+            .background(colors.surface.copy(alpha = progress), shape)
+            .border(1.dp, colors.border.copy(alpha = progress), shape)
+            .then(if (searching) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpenSearch))
+            .semantics { if (!searching) contentDescription = "Search" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.width(BugeyeSpace.touch), contentAlignment = Alignment.Center) {
+            Icon(
+                Symbol.Search,
+                if (searching) colors.textTertiary else colors.textPrimary,
+                size =
+                    24.dp - 6.dp * progress,
+            )
+        }
+        // Composed as soon as search opens, so the field can take focus and raise the keyboard.
+        if (searching || progress > 0.02f) {
+            Box(modifier = Modifier.weight(1f).alpha(progress)) {
+                if (query.isEmpty()) {
+                    BugeyeText(
+                        "Path, method, host or status",
+                        BugeyeType.search,
+                        color = colors.textTertiary,
+                        maxLines = 1,
                     )
                 }
-                // Composed as soon as search opens, so the field can take focus and raise the keyboard.
-                if (searching || progress > 0.02f) {
-                    Box(modifier = Modifier.weight(1f).alpha(progress)) {
-                        if (query.isEmpty()) {
-                            BugeyeText(
-                                "Path, method, host or status",
-                                BugeyeType.search,
-                                color = colors.textTertiary,
-                                maxLines = 1,
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = onQueryChange,
-                            singleLine = true,
-                            textStyle = BugeyeType.search.copy(color = colors.textPrimary),
-                            cursorBrush = SolidColor(colors.accentText),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(BugeyeSpace.touch)
-                            .alpha(progress)
-                            .clickable(role = Role.Button, onClick = onCloseSearch)
-                            .semantics { contentDescription = "Cancel search" },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Symbol.Close, colors.textSecondary, size = 18.dp) }
-                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = BugeyeType.search.copy(color = colors.textPrimary),
+                    cursorBrush = SolidColor(colors.accentText),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
             }
+            Box(
+                modifier = Modifier
+                    .size(BugeyeSpace.touch)
+                    .alpha(progress)
+                    .clickable(role = Role.Button, onClick = onCloseSearch)
+                    .semantics { contentDescription = "Cancel search" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Symbol.Close, colors.textSecondary, size = 18.dp) }
         }
     }
 }

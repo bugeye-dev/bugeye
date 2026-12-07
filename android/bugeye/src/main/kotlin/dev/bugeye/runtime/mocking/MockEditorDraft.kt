@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.mocking
 
 import dev.bugeye.mocking.FailKind
+import dev.bugeye.mocking.MockHeaderRules
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.runtime.network.textOrNull
 import dev.bugeye.runtime.persist.Base64Codec
@@ -36,6 +37,11 @@ internal data class MockEditorDraft(
     private val statusCode: Int? get() = status.trim().toIntOrNull()?.takeIf { it in 100..599 }
     private val delayMs: Long? get() = delay.trim().ifEmpty { "0" }.toLongOrNull()?.takeIf { it >= 0 }
 
+    private val badHeader: PairRow?
+        get() = responseHeaders.firstOrNull {
+            it.name.isNotBlank() && !MockHeaderRules.isValid(it.name.trim(), it.value)
+        }
+
     val problem: String?
         get() = when {
             pattern.isBlank() -> "Enter the URL to match"
@@ -52,6 +58,9 @@ internal data class MockEditorDraft(
 
             action == ActionKind.RESPOND && bodyEncoding == MockBodyEncoding.BASE64 &&
                 Base64Codec.decode(body) == null -> "The body is not valid base64"
+
+            action == ActionKind.RESPOND && badHeader != null ->
+                "Header \"${badHeader?.name?.trim()}\" needs a plain ASCII name and value"
 
             action == ActionKind.FAIL && failure == FailKind.CUSTOM && failureMessage.isBlank() ->
                 "A custom failure needs a message"

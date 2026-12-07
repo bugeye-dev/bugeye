@@ -353,6 +353,15 @@ class MockMatchingTest {
     }
 
     @Test
+    fun anImportedRuleDropsHeadersAHttpClientWouldRejectAndKeepsTheRest() {
+        val json = """{"id":"0000002a-0000-4000-8000-00000000002a","name":"n","match":{"url":{"type":"contains","value":"x"}},""" +
+            """"action":{"type":"respond","status":200,"headers":[{"name":"X-Ok","value":"1"},""" +
+            """{"name":"X-Accent","value":"caf\u00e9"},{"name":"X-Line","value":"a\nb"},{"name":"Bad Name","value":"v"}],"body":""}}"""
+        val action = MockRule.fromJson(JSONObject(json)).action as MockRule.Action.Respond
+        assertEquals(listOf(MockHeader("X-Ok", "1")), action.headers)
+    }
+
+    @Test
     fun strictReadingRejectsCoercibleValues() {
         fun parse(json: String) = runCatching { MockRule.fromJson(JSONObject(json)) }.isSuccess
         val ok = """{"id":"0000002a-0000-4000-8000-00000000002a","name":"n","match":{"url":{"type":"contains","value":"x"}},"action":{"type":"respond","status":200,"headers":[],"body":""}}"""

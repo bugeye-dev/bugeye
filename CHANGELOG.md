@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Android: tapping the bubble no longer crashes on screens with hardware bitmaps (Coil and Glide's default); the screenshot now includes them, and a capture that fails opens the tools without one.
 - Android: tools opened from the notification or the launcher shortcut now offer a screenshot in Share session, of the app screen last in front, as the bubble, shake and `Bugeye.open()` do.
+- Android: a mock rule with a header OkHttp rejects (a non-ASCII or multi-line value, a name with a space) no longer crashes the app on every matching call. The bad header is dropped, the editor flags it, and import skips it.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

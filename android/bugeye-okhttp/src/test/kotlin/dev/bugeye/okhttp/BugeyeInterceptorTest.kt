@@ -251,6 +251,21 @@ class BugeyeInterceptorTest {
     }
 
     @Test
+    fun aMockHeaderOkHttpRejectsIsDroppedAndTheMockStillServed() {
+        for (bad in listOf("X-Name" to "caf\u00e9", "X-Price" to "\u20b9 5", "X-Line" to "a\nb", "Bad Name" to "v", "" to "v")) {
+            host.mock = MockOutcome.Respond(
+                200, listOf("X-Ok" to "yes", bad), "aGk=", delayMillis = 0, ruleId = "r", ruleName = "n",
+            )
+            client.newCall(Request.Builder().url(server.url("/")).build()).execute().use { response ->
+                assertEquals(bad.toString(), "yes", response.header("X-Ok"))
+                assertEquals(bad.toString(), null, response.header(bad.first.ifEmpty { "x" }))
+                assertEquals("hi", response.body.string())
+            }
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun aBase64BodyIsServedAsBytesAndABinaryOneIsOnlySizedInTheLog() {
         val bytes = byteArrayOf(0, 1, 2, -1, -2, 3)
         host.mock = MockOutcome.Respond(

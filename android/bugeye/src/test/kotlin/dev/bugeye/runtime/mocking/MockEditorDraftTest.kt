@@ -196,4 +196,15 @@ class MockEditorDraftTest {
         val custom = blank.copy(responseHeaders = blank.responseHeaders + PairRow(9, "X-Test", "1"))
         assertTrue(custom.hasCustomResponseHeaders)
     }
+
+    @Test
+    fun aHeaderAHttpClientRejectsIsAnInlineProblem() {
+        val ok = blank.copy(pattern = "/x")
+        for ((name, value) in listOf("X-A" to "caf\u00e9", "X-A" to "a\nb", "Bad Name" to "v")) {
+            val draft = ok.copy(responseHeaders = listOf(PairRow(0, name, value)))
+            assertFalse(name + value, draft.isValid)
+            assertTrue(draft.problem!!.startsWith("Header"))
+        }
+        assertTrue(ok.copy(responseHeaders = listOf(PairRow(0, "X-A", "tab\tok"))).isValid)
+    }
 }

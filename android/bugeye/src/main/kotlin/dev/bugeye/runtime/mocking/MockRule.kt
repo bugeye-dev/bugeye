@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.mocking
 
 import dev.bugeye.mocking.FailKind
+import dev.bugeye.mocking.MockHeaderRules
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.runtime.persist.Base64Codec
 import dev.bugeye.runtime.persist.ReadNotes
@@ -328,14 +329,15 @@ internal data class MockRule(
                 }
                 Action.Respond(
                     status = status.toInt(),
-                    headers = SpecJson.objects(SpecJson.requiredArray(json, "headers")).map {
+                    headers = SpecJson.objects(SpecJson.requiredArray(json, "headers")).mapNotNull {
                         SpecJson.checkKeys(it, NAME_VALUE_KEYS, notes)
-                        MockHeader(
+                        val header = MockHeader(
                             name = SpecJson.string(it, "name").also { name ->
                                 if (name.isEmpty()) throw SpecFormatException("empty name")
                             },
                             value = SpecJson.string(it, "value"),
                         )
+                        header.takeIf { h -> MockHeaderRules.isValid(h.name, h.value) }
                     },
                     body = body,
                     bodyEncoding = encoding,

@@ -1,11 +1,15 @@
 package dev.bugeye.okhttp
 
+import dev.bugeye.mocking.MockHeaderRules
 import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import java.util.logging.Logger
 import okhttp3.Call
 import okhttp3.Headers
 import okhttp3.Interceptor
@@ -46,7 +50,13 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
             }
             if (outcome !is MockOutcome.Passthrough) {
                 plan.tee?.captureWithoutSending()
-                return serveMock(startedAt, startNanos, sent, outcome, mock)
+                try {
+                    return serveMock(startedAt, startNanos, sent, outcome, mock)
+                } catch (e: IOException) {
+                    throw e
+                } catch (_: RuntimeException) {
+                    log.warning("Could not serve the mock; sending the call to the network")
+                }
             }
         }
 
@@ -92,7 +102,13 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
                 .protocol(Protocol.HTTP_1_1)
                 .code(outcome.code)
                 .message("Mocked by Bugeye")
-            outcome.headers.forEach { (name, value) -> builder.addHeader(name, value) }
+            outcome.headers.forEach { (name, value) ->
+                if (MockHeaderRules.isValid(name, value)) {
+                    builder.addHeader(name, value)
+                } else if (warned.add(name)) {
+                    log.warning("Dropped mock header \"$name\": the name or value is not valid HTTP")
+                }
+            }
             val mediaType = outcome.headers.firstOrNull { it.first.equals("Content-Type", ignoreCase = true) }
                 ?.second?.toMediaTypeOrNull()
             val mockResponse = builder.body(bytes.toResponseBody(mediaType)).build()
@@ -322,6 +338,8 @@ public class BugeyeInterceptor internal constructor(private val host: CaptureHos
         private val idGenerator = AtomicLong()
         private fun nextId() = idGenerator.incrementAndGet()
         private const val SLEEP_STEP_MILLIS = 50L
+        private val log = Logger.getLogger("Bugeye")
+        private val warned: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
         // OkHttp closes a followed response's body before any interceptor or listener could read it.
         private val HOP_BODY = BodyCapture.NotReadable("dropped by OkHttp")

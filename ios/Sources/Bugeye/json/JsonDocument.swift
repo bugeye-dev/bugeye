@@ -175,14 +175,17 @@ final class JsonDocument: @unchecked Sendable {
 
     // MARK: - Building
 
-    private static func plain(_ text: String, note: String?) -> JsonDocument {
+    /// Text as received, with offsets that match its own UTF-8 bytes.
+    static func plain(_ text: String, note: String? = nil) -> JsonDocument {
         let bytes = Array(text.utf8)
         var starts: [Int32] = [0]
         var ends: [Int32] = []
-        for (offset, byte) in bytes.enumerated() where byte == JsonFormatter.newline {
-            let lineEnd = offset > 0 && bytes[offset - 1] == UInt8(ascii: "\r") ? offset - 1 : offset
-            ends.append(Int32(max(lineEnd, Int(starts[starts.count - 1]))))
-            starts.append(Int32(offset + 1))
+        bytes.withUnsafeBufferPointer { buffer in
+            for offset in 0..<buffer.count where buffer[offset] == JsonFormatter.newline {
+                let lineEnd = offset > 0 && buffer[offset - 1] == UInt8(ascii: "\r") ? offset - 1 : offset
+                ends.append(Int32(max(lineEnd, Int(starts[starts.count - 1]))))
+                starts.append(Int32(offset + 1))
+            }
         }
         ends.append(Int32(bytes.count))
         return JsonDocument(

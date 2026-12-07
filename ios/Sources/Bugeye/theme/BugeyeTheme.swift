@@ -98,7 +98,6 @@ enum BugeyeTheme {
     static let codeNumber = Color.dynamic(light: 0x047857, dark: 0x6EE7B7)
     static let codeLiteral = Color.dynamic(light: 0x1D4ED8, dark: 0x93C5FD)
     static let codePunctuation = Color.dynamic(light: 0x676480, dark: 0xA8A4BC)
-    static let codeMatch = warning.opacity(0.4)
 
     // MARK: Gradients
 

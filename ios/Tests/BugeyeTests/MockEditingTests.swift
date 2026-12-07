@@ -64,34 +64,83 @@ final class MockEditingTests: XCTestCase {
 
     private func tokens(_ json: String) -> [String] {
         let text = json as NSString
-        return CodeText.tokens(in: text).map { "\($0.token):\(text.substring(with: $0.range))" }
+        return CodeStyle.tokens(in: json).map { "\($0.token):\(text.substring(with: $0.range))" }
     }
 
     func testTokensDistinguishKeysFromValues() {
         XCTAssertEqual(
             tokens(#"{"id": 7, "name" : "a\"b", "ok": true, "x": null, "n": -1.5e3}"#),
             [
-                #"key:"id""#, "number:7", #"key:"name""#, #"string:"a\"b""#, #"key:"ok""#, "keyword:true",
-                #"key:"x""#, "keyword:null", #"key:"n""#, "number:-1.5e3"
+                #"key:"id""#, "number:7", #"key:"name""#, #"string:"a\"b""#, #"key:"ok""#, "literal:true",
+                #"key:"x""#, "literal:null", #"key:"n""#, "number:-1.5e3"
             ])
     }
 
-    func testAnUnterminatedStringColoursToTheEndInsteadOfHanging() {
-        XCTAssertEqual(tokens(#"{"open"#), [#"string:"open"#])
+    func testAnUnterminatedStringColoursToTheEndOfItsLine() {
+        XCTAssertEqual(tokens("{\"open\n\"k\": 1}"), [#"string:"open"#, #"key:"k""#, "number:1"])
     }
 
     func testTokenRangesAreUTF16() {
         // An emoji is two UTF-16 units, so a Character-based range is off by one after it.
-        let text = #"{"😀": 1}"# as NSString
-        let ranges = CodeText.tokens(in: text).map(\.range)
-        XCTAssertEqual(ranges.map { text.substring(with: $0) }, [#""😀""#, "1"])
+        let text = #"{"😀": 1}"#
+        XCTAssertEqual(tokens(text), [#"key:"😀""#, "number:1"])
     }
 
-    func testFindIsCaseInsensitiveNonOverlappingAndCapped() {
-        XCTAssertEqual(CodeText.matches(of: "aa", in: "AAAA aa" as NSString).count, 3)
-        XCTAssertTrue(CodeText.matches(of: "  ", in: "a  b" as NSString).isEmpty, "blank search finds nothing")
-        let long = String(repeating: "x", count: 1_000) as NSString
-        XCTAssertEqual(CodeText.matches(of: "x", in: long).count, CodeText.maxMatches)
+    @MainActor func testRestyleColoursTokensAndHangsWrappedLines() {
+        let metrics = JsonMetrics.at(13)
+        let storage = NSTextStorage(string: "{\n    \"deep\": true\n}")
+        CodeStyle.restyle(storage, around: NSRange(location: 0, length: storage.length), metrics: metrics)
+        let key = (storage.string as NSString).range(of: "\"deep\"")
+        XCTAssertEqual(
+            storage.attribute(.foregroundColor, at: key.location, effectiveRange: nil) as? UIColor,
+            UIColor(BugeyeTheme.codeKey))
+        let style = storage.attribute(.paragraphStyle, at: key.location, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual(style?.headIndent ?? 0, metrics.advance * 4, accuracy: 0.01)
+        XCTAssertEqual(storage.attribute(.font, at: 0, effectiveRange: nil) as? UIFont, metrics.uiFont)
+    }
+
+    @MainActor func testPastedJSONIsFormattedAtTheLinesIndent() {
+        var bound = "{\n  \"a\": "
+        let editor = CodeEditor(text: Binding(get: { bound }, set: { bound = $0 }))
+        let coordinator = editor.makeCoordinator()
+        let textView = UITextView()
+        textView.delegate = coordinator
+        textView.text = bound
+        let end = (bound as NSString).length
+        XCTAssertFalse(
+            coordinator.textView(
+                textView, shouldChangeTextIn: NSRange(location: end, length: 0), replacementText: #"{"b":[1,2]}"#))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(bound, "{\n  \"a\": {\n    \"b\": [\n      1,\n      2\n    ]\n  }")
+        XCTAssertEqual(textView.selectedRange.location, (bound as NSString).length)
+        XCTAssertTrue(
+            coordinator.textView(textView, shouldChangeTextIn: NSRange(location: 0, length: 0), replacementText: "{"))
+        XCTAssertTrue(
+            coordinator.textView(
+                textView, shouldChangeTextIn: NSRange(location: 0, length: 0), replacementText: "<b>hi</b>"))
+        XCTAssertTrue(
+            coordinator.textView(
+                textView, shouldChangeTextIn: NSRange(location: 0, length: 0), replacementText: "{not json"))
+    }
+
+    func testTheStatusLineSaysWhatIsWrong() {
+        XCTAssertNil(BodyCheck.status(of: "  \n"))
+        XCTAssertEqual(BodyCheck.status(of: "<html>"), "Not JSON")
+        XCTAssertEqual(BodyCheck.status(of: #"{"a": [1, 2]}"#), "Valid JSON")
+        XCTAssertEqual(
+            BodyCheck.status(of: "{\n  \"a\": 1,\n  \"b\": [1, 2] \"c\"\n}"),
+            "Error at line 3, column 15: expected ','")
+    }
+
+    @MainActor func testColouringALargePasteStaysQuick() {
+        let item = #"{"id": 12, "name": "Canvas tote", "tags": ["sale", "new"], "ok": true, "note": null},"#
+        let text = JsonFormatter.formattedText("[" + String(repeating: item, count: 2_400) + "1]")!
+        XCTAssertGreaterThan(text.utf8.count, 200_000)
+        let metrics = JsonMetrics.at(13)
+        measure {
+            let storage = NSTextStorage(string: text)
+            CodeStyle.restyle(storage, around: NSRange(location: 0, length: storage.length), metrics: metrics)
+        }
     }
 
     private func newline(_ text: String, at location: Int) -> (insertion: String, caret: Int) {

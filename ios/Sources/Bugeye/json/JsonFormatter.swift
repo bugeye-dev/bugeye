@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a coloured run of JSON is. Everything outside a run is punctuation.
-enum JsonToken: UInt8 {
+enum JsonToken: UInt8, CaseIterable {
     case key, string, number, literal
 }
 

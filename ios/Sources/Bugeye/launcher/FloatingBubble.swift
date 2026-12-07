@@ -30,6 +30,8 @@ final class FloatingBubble {
     private var targetShown = false
 
     static let accessibilityIdentifier = "Bubble"
+    /// Above the peek card and the hide target.
+    static let windowLevel = UIWindow.Level.statusBar
     private static let positionKey = "bugeye.bubbleCenter"
     /// Bugeye's own defaults suite. The old key in standard defaults moves over once.
     private static let preferences: UserDefaults = {
@@ -54,7 +56,7 @@ final class FloatingBubble {
         let center = snappedToEdge(storedCenter(in: sceneBounds), in: sceneBounds)
 
         let overlay = host.makeWindow(BubbleWindow.self)
-        overlay.windowLevel = .statusBar
+        overlay.windowLevel = Self.windowLevel
         overlay.backgroundColor = .clear
         overlay.frame = Self.frame(centeredAt: center)
 
@@ -191,6 +193,7 @@ final class FloatingBubble {
             targetTimer = Timer.scheduledTimer(withTimeInterval: HideDrag.showAfter, repeats: false) { [weak self] _ in
                 self?.showHideTarget()
             }
+            bubble.isCarried = true
             setLifted(true)
         case .changed:
             tracker.add(point, at: ProcessInfo.processInfo.systemUptime)
@@ -202,6 +205,7 @@ final class FloatingBubble {
                 dropOnTarget(window, bubble)
                 return
             }
+            bubble.isCarried = false
             overlays.hideTarget()
             targetShown = false
             let velocity = gesture.state == .ended ? tracker.velocity(at: ProcessInfo.processInfo.systemUptime) : .zero

@@ -190,3 +190,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: the web trail shows each load as started, committed, history, finished, whatever order the callbacks arrived in; stored and exported order is unchanged.
 - iOS: Performance keeps freezes under 700 ms behind a "Short freezes (N)" row, counts only freezes of 700 ms or more in the title, and explains the badge in one line, like Android.
 - iOS: "Discard changes?" is an alert that shows both Discard and Keep editing.
+- iOS: the bubble is fully opaque while you drag it, so the hide target's × no longer shows through it. The target stays dark and sits below the bubble.

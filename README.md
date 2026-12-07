@@ -12,7 +12,7 @@
 ## Why Bugeye
 
 - **Test error states without the backend.** Mock any call with a status and body, a timeout, going offline or added latency, from the device. "Mock this call" turns a recorded call into a rule.
-- **QA shares one file with everything.** A `.bugeye` session holds the network log, events, crashes, flags, mock rules and an optional screenshot, masked by default.
+- **QA shares one file with everything.** A `.bugeye` session holds the network log, events, crashes, flags, mock rules and an optional screenshot, masked by default. Anyone can open it in the [session viewer](https://bugeye-dev.github.io/bugeye/viewer/), right in the browser.
 - **No proxy, no certificates, no desktop app.** Bugeye records calls inside the app (OkHttp on Android, `URLSession` on iOS), so there's no proxy to point the device at and no certificate to trust.
 
 ## Features

@@ -47,6 +47,8 @@ Bugeye does not read Logcat. Use breadcrumbs and handled errors for that trail.
 - **Session bundle.** A `.bugeye` zip with the network log, events, crashes, WebView history, launch
   stats, flags, mock rules and an optional screenshot.
 - Exports are masked by default. Sharing uses the system share sheet.
+- **Session viewer.** Open a `.bugeye` or HAR file at https://bugeye-dev.github.io/bugeye/viewer/. It runs in the
+  browser; nothing is uploaded.
 
 **Launchers**
 

@@ -13,6 +13,7 @@ To integrate Bugeye into an app, read the setup guide for that platform. Each is
 
 - [README](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/README.md): what Bugeye does and a short setup for both platforms
 - [Data spec](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/spec/README.md): the shared file formats, the redaction rule and the session bundle layout
+- [Session viewer](https://bugeye-dev.github.io/bugeye/viewer/): opens a `.bugeye` session or a HAR file in the browser; nothing is uploaded
 - [Changelog](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/CHANGELOG.md): changes in each release
 
 ## Optional

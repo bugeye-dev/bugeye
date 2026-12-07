@@ -69,9 +69,14 @@ final class NetworkCapture: URLProtocol {
         }
         let bodyState = Self.extractBody(from: request, substitutingInto: mutableRequest)
         var transaction = HttpExchange(request: request, requestBody: bodyState)
-        let rule = MockBook.shared.firstMatch(
-            method: transaction.method, url: transaction.url,
-            headers: transaction.requestHeaders)
+        let previous = (URLProtocol.property(forKey: Self.redirectedFromKey, in: request) as? String)
+            .flatMap(UUID.init(uuidString:))
+        // Rules match only the request the app made, as on Android, never a redirect leg.
+        var rule: MockRule?
+        if previous == nil {
+            rule = MockBook.shared.firstMatch(
+                method: transaction.method, url: transaction.url, headers: transaction.requestHeaders)
+        }
         if let rule {
             transaction.mockRuleName = rule.name
             transaction.mockRuleId = rule.id
@@ -79,9 +84,7 @@ final class NetworkCapture: URLProtocol {
             if case .passthrough = rule.action { transaction.mockReachedNetwork = true }
         }
         withLock { record = transaction }
-        if let previous = (URLProtocol.property(forKey: Self.redirectedFromKey, in: request) as? String)
-            .flatMap(UUID.init(uuidString:))
-        {
+        if let previous {
             TrafficLog.shared.markRedirectHop(previous)
         }
         TrafficLog.shared.insert(transaction)

@@ -118,7 +118,19 @@ internal fun BugeyeText(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     if (text == null) return
-    BugeyeText(AnnotatedString(text), style, modifier, color, textDecoration, textAlign, overflow, maxLines, minLines, onTextLayout)
+    // A plain string takes Compose's simple text node, far cheaper per row than the annotated one.
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        textDecoration = textDecoration,
+        textAlign = textAlign,
+        overflow = overflow,
+        maxLines = maxLines,
+        minLines = minLines,
+        onTextLayout = onTextLayout,
+        style = style,
+    )
 }
 
 @Composable

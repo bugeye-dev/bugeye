@@ -120,11 +120,18 @@ A colour set in step 1 is the developer's explicit choice and is only adjusted f
 
 The vectors carry `accentTextLight` and `accentTextDark` next to the existing fields.
 
-**Home tiles** (UI convention, both platforms): four tools get a large tile, the rest sit in "More tools" in their default order. The default four are Network, Mock rules, Activity and the next tool in the default order.
+**Home tiles** (UI convention, both platforms): four tools get a large tile, the rest sit in "More tools" in their default order. The default four are Network, Mock rules, Activity and Preferences.
 - Each time a tool opens, its count rises and is saved on the device.
 - Below 20 opens in total, the defaults stay.
 - From 20, the four tiles are the most-opened tools, but they are chosen only when the tools open, never while they are showing.
 - A tool outside the four takes the place of the weakest tile only if its count is at least 20 % higher than that tile's.
+
+**Preferences** (UI convention, both platforms): the host app's own key-value store, live, sorted by key without case, with a search on the key.
+- **Android** lists every SharedPreferences file, keys as `file/key`, with framework files in a collapsed "System" group. **iOS** lists the app's own `UserDefaults` domain plus the suites in `preferenceSuites`, suite keys as `suite/key`. It never shows the global domain or the keys Apple's frameworks write into the app's domain.
+- Bugeye's own store is never listed: `dev.bugeye.` files on Android, `dev.bugeye` suites and `bugeye.` keys on iOS.
+- A value whose key contains `token`, `auth`, `password`, `session` or `secret`, in any case, is masked until its row is tapped.
+- Tapping a row opens it, with Edit and Delete. An edit is typed text saved with the value's own type; text that does not parse shows "Not a valid <type>" and saves nothing. Android edits Int, Long, Float, Double, Boolean, String and String set. iOS edits String, Bool, Int, Double and Date (ISO 8601); Data, Array and Dictionary are read-only and shown pretty-printed.
+- Delete removes the key at once. Clear all asks first, then removes every listed key.
 
 `spec/fixtures/accent/vectors.json` holds shared cases (`source`, `input`, `expected`) and `spec/tools/accent.py` is the reference; both platforms pass every case.
 

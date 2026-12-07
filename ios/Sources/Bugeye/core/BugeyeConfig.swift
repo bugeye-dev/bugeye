@@ -24,6 +24,9 @@ public struct BugeyeConfig: Sendable {
     /// Hosts the connectivity probe offers.
     public var probeHosts: [String] = []
 
+    /// `UserDefaults` suites the Preferences tool lists next to the app's own defaults. iOS only.
+    public var preferenceSuites: [String] = []
+
     /// Lets Bugeye start in an App Store build, shipping the tools to users. Leave off. iOS only.
     public var allowsAppStoreBuilds = false
 

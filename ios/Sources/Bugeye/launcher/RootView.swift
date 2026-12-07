@@ -112,6 +112,7 @@ struct RootView: View {
             case .network: NetworkTile()
             case .mocks: MocksTile()
             case .activity: ActivityTile()
+            case .preferences: PlainTile(tool: tool, subtitle: "View and edit")
             case .links: PlainTile(tool: tool, subtitle: counted(LinkBook.links.count, "link"))
             case .flags: FlagsTile()
             case .performance: PerformanceTile()
@@ -140,6 +141,7 @@ struct RootView: View {
         case .network: TrafficView()
         case .mocks: MockListView()
         case .activity: LogsHubView()
+        case .preferences: PreferencesView()
         case .liveEvents: LiveEventsView()
         case .performance: PerfView()
         case .webviews: WebTrailView()
@@ -157,6 +159,7 @@ extension HubTool {
         case .network: return "Network"
         case .mocks: return "Mock rules"
         case .activity: return "Activity"
+        case .preferences: return "Preferences"
         case .liveEvents: return "Live events"
         case .performance: return "Performance"
         case .webviews: return "WebView history"
@@ -172,6 +175,7 @@ extension HubTool {
         case .network: return "globe"
         case .mocks: return "checklist"
         case .activity: return "chart.bar.xaxis"
+        case .preferences: return "server.rack"
         case .liveEvents: return "dot.radiowaves.left.and.right"
         case .performance: return "memorychip"
         case .webviews: return "macwindow"
@@ -185,7 +189,7 @@ extension HubTool {
     var tone: BugeyeTheme.Tone {
         switch self {
         case .network, .links, .flags: return .accent
-        case .mocks, .liveEvents: return .violet
+        case .mocks, .liveEvents, .preferences: return .violet
         case .activity, .webviews: return .blue
         case .performance, .launch: return .amber
         case .connectivity: return .green

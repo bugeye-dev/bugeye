@@ -29,7 +29,7 @@ robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
 
 # Only the sample app follows the newest Compose.
-sampleComposeBom = "2026.09.00"
+sampleComposeBom = "2026.12.00"
 sampleActivityCompose = "1.13.0"
 sampleCoreKtx = "1.19.1"
 androidxTestExtJunit = "1.3.0"

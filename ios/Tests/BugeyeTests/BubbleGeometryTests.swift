@@ -119,6 +119,15 @@ final class BubblePeekTests: XCTestCase {
         XCTAssertFalse(drag.snapped)
     }
 
+    func testAHeldBubbleCoversTheTarget() {
+        XCTAssertGreaterThan(FloatingBubble.windowLevel, BubbleOverlays.level)
+        let bubble = BubbleView(accent: .white, badgeText: nil)
+        bubble.isCarried = true
+        XCTAssertEqual(bubble.backgroundColor?.cgColor.alpha, 1)
+        bubble.isCarried = false
+        XCTAssertLessThan(bubble.backgroundColor?.cgColor.alpha ?? 1, 1)
+    }
+
     func testTheTargetSitsAtTheBottomCentre() {
         let center = HideDrag.targetCenter(in: CGRect(x: 0, y: 0, width: 400, height: 800))
         XCTAssertEqual(center, CGPoint(x: 200, y: 712))

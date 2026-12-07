@@ -10,7 +10,7 @@ final class BubbleView: UIButton {
         let diameter = BubbleGeometry.diameter
         super.init(frame: CGRect(x: 0, y: 0, width: diameter, height: diameter))
         self.accent = accent
-        backgroundColor = UIColor(red: 0.07, green: 0.07, blue: 0.09, alpha: 0.92)
+        backgroundColor = Self.fill.withAlphaComponent(Self.restingAlpha)
         layer.cornerRadius = diameter / 2
         layer.borderWidth = 1
         layer.borderColor = restingRing.cgColor
@@ -57,6 +57,14 @@ final class BubbleView: UIButton {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     static var errorColor: UIColor { UIColor(BugeyeTheme.danger) }
+
+    private static let fill = UIColor(red: 0.07, green: 0.07, blue: 0.09, alpha: 1)
+    private static let restingAlpha: CGFloat = 0.92
+
+    /// Opaque while dragged, so the hide target's × never shows through.
+    var isCarried = false {
+        didSet { backgroundColor = Self.fill.withAlphaComponent(isCarried ? 1 : Self.restingAlpha) }
+    }
 
     private var restingRing: UIColor { accent.withAlphaComponent(0.8) }
 

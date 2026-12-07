@@ -133,7 +133,7 @@ final class BubbleOverlays {
     private var targetWindow: UIWindow?
     private var targetView: HideTargetView?
 
-    private static var level: UIWindow.Level { UIWindow.Level(rawValue: UIWindow.Level.statusBar.rawValue - 1) }
+    static var level: UIWindow.Level { UIWindow.Level(rawValue: UIWindow.Level.statusBar.rawValue - 1) }
 
     var isPeeking: Bool { peekWindow != nil }
 

@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -70,12 +73,14 @@ import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.theme.rememberCopier
+import dev.bugeye.runtime.theme.rememberReducedMotion
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockThisCall: () -> Unit) {
     // Collected because the response body is filled in after the call is first recorded.
@@ -138,12 +143,21 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
                 description = "Share",
             )
         },
-        footer = {
-            FooterBar { BugeyeButton("Mock this call", onMockThisCall, modifier = Modifier.fillMaxWidth()) }
+        // The keyboard is up only for Find, so the footer makes way for the body.
+        footer = if (WindowInsets.isImeVisible) {
+            null
+        } else {
+            { FooterBar { BugeyeButton("Mock this call", onMockThisCall, modifier = Modifier.fillMaxWidth()) } }
         },
     ) {
         BoxWithConstraints {
             val levels = guideLevels(maxWidth - 56.dp, BugeyeType.code.fontSize.value)
+            val selected = when (selectedTab) {
+                TAB_REQUEST -> requestView
+                TAB_RESPONSE -> responseView
+                else -> null
+            }
+            FollowCurrentMatch(selected, list, levels, rememberReducedMotion())
             // A new tab starts at its top, under the tabs, rather than wherever the last one was scrolled to.
             LaunchedEffect(selectedTab) {
                 if (list.firstVisibleItemIndex > TABS_INDEX) list.scrollToItem(TABS_INDEX)
@@ -172,6 +186,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
                                 exchange.requestHeader("content-type"),
                                 copy,
                                 levels,
+                                firstIndex = TABS_INDEX + 1,
                                 shareBinary,
                             )
                             plainItem("request-headers") {
@@ -193,6 +208,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
                                 exchange.responseHeader("content-type"),
                                 copy,
                                 levels,
+                                firstIndex = TABS_INDEX + 1,
                                 shareBinary,
                             )
                             plainItem("response-headers") {

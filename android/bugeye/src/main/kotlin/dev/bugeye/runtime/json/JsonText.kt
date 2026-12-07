@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Dp
@@ -55,6 +56,8 @@ internal class JsonPalette(colors: BugeyeColors) {
         SpanStyle(color = colors.codeNumber),
         SpanStyle(color = colors.codeLiteral),
     )
+    val match: Color = colors.searchMatch
+    val currentMatch: Color = colors.searchMatchActive
 
     fun style(token: JsonToken): SpanStyle = tokens[token.ordinal]
 
@@ -99,9 +102,17 @@ internal fun JsonDocument.annotated(row: Int, palette: JsonPalette): AnnotatedSt
 
 /** One row: its text after the indent, wrapping under itself, with a hairline for each level it sits in. */
 @Composable
-internal fun JsonRow(document: JsonDocument, row: Int, levels: Int, modifier: Modifier = Modifier) {
+internal fun JsonRow(
+    document: JsonDocument,
+    row: Int,
+    levels: Int,
+    modifier: Modifier = Modifier,
+    find: FindState? = null,
+) {
     val palette = JsonPalette.of(BugeyeTheme.colors)
     val text = remember(document, row, palette) { document.annotated(row, palette) }
+    // Matches are read and drawn at draw time, so a new search repaints rows without recomposing them.
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     val depth = minOf(document.rowDepth(row), levels)
     val style = rowStyle(depth, if (document.isJson) palette.punctuation else palette.plain)
     val guides = if (document.isJson && depth > 0) {
@@ -117,7 +128,27 @@ internal fun JsonRow(document: JsonDocument, row: Int, levels: Int, modifier: Mo
     } else {
         Modifier
     }
-    BasicText(text, modifier = modifier.fillMaxWidth().then(guides), style = style)
+    val highlights = if (find == null) {
+        Modifier
+    } else {
+        Modifier.drawBehind {
+            val result = layout[0] ?: return@drawBehind
+            val marks = JsonSearch.marks(document, row, find.matches, find.current)
+            for (pair in 0 until marks.ranges.size / 2) {
+                val start = marks.ranges[pair * 2]
+                val end = minOf(marks.ranges[pair * 2 + 1], result.layoutInput.text.length)
+                if (start >= end) continue
+                val color = if (pair == marks.current) palette.currentMatch else palette.match
+                drawPath(result.getPathForRange(start, end), color)
+            }
+        }
+    }
+    BasicText(
+        text,
+        modifier = modifier.fillMaxWidth().then(guides).then(highlights),
+        style = style,
+        onTextLayout = { layout[0] = it },
+    )
 }
 
 private val rowStyles = HashMap<Long, TextStyle>()

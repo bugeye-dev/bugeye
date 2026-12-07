@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Setup guides for Android and iOS in `docs/setup/`. Each is complete on its own, so you can hand one to an AI assistant.
 - A Setup section in the README that links the guides, and an `llms.txt` that lists the docs for AI tools.
+### Changed
+
+- Android: a hop is named by what made OkHttp follow up: "Redirect 302", "Auth retry 401", "Proxy auth 407" or "Retry 503", in the list and on the call. An auth retry is no longer called a redirect.
+
 ### Fixed
 
 - Android: long header names break only after a hyphen, never inside a word, and a name that still does not fit the key column sits above its value at full width, as on iOS.

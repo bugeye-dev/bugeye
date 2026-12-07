@@ -836,6 +836,23 @@ class BugeyeInterceptorTest {
     }
 
     @Test
+    fun anAuthRetryIsAHopBeforeTheRetriedCall() {
+        server.enqueue(MockResponse.Builder().code(401).addHeader("WWW-Authenticate", "Basic realm=\"t\"").build())
+        server.enqueue(MockResponse.Builder().body("ok").build())
+        val authed = client.newBuilder()
+            .authenticator { _, response -> response.request.newBuilder().header("Authorization", "Basic dTpw").build() }
+            .build()
+        val text = authed.newCall(Request.Builder().url(server.url("/secret")).build()).execute().use { it.body.string() }
+        assertEquals("ok", text)
+
+        val (hop, final) = host.exchanges
+        assertEquals(listOf(true, false), host.exchanges.map { it.redirectHop })
+        assertEquals(listOf(401, 200), host.exchanges.map { it.responseCode })
+        assertEquals(null, hop.requestHeaders.firstOrNull { it.first == "Authorization" })
+        assertEquals("Basic dTpw", final.requestHeaders.first { it.first == "Authorization" }.second)
+    }
+
+    @Test
     fun aRedirectChainIsARowPerHopAndTheFinalCall() {
         server.enqueue(MockResponse.Builder().code(301).addHeader("Location", "/final").addHeader("Set-Cookie", "a=1").build())
         server.enqueue(MockResponse.Builder().body("done").build())

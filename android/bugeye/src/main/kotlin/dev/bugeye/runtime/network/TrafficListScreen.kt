@@ -341,10 +341,7 @@ private fun ExchangeRow(exchange: HttpExchange, divider: Boolean, onClick: () ->
     } else {
         formatDuration(exchange.durationMillis)
     }
-    val note = when {
-        exchange.redirectHop -> " · Redirect"
-        else -> ""
-    }
+    val note = exchange.hopLabel()?.let { " · $it" }.orEmpty()
     ListRow(
         title = exchange.path,
         subtitle = "${exchange.method} · $duration$note",

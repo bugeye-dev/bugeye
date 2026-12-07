@@ -41,4 +41,14 @@ class StatusLabelTest {
         assertEquals(StatusTone.ERROR, tone(null, HttpExchange.State.FAILED))
         assertEquals(StatusTone.NEUTRAL, tone(null, HttpExchange.State.IN_FLIGHT))
     }
+
+    @Test
+    fun aHopIsLabelledByWhatMadeTheClientFollowUp() {
+        fun hop(code: Int?) = exchange(code, HttpExchange.State.COMPLETED).copy(redirectHop = true)
+        assertEquals("Redirect 302", hop(302).hopLabel())
+        assertEquals("Auth retry 401", hop(401).hopLabel())
+        assertEquals("Proxy auth 407", hop(407).hopLabel())
+        assertEquals("Retry 503", hop(503).hopLabel())
+        assertEquals(null, exchange(302, HttpExchange.State.COMPLETED).hopLabel())
+    }
 }

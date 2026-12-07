@@ -258,12 +258,12 @@ private fun Callouts(exchange: HttpExchange) {
         exchange.error?.let {
             Callout(Symbol.Error, ToneKind.Danger, "The call threw", it, modifier = Modifier.padding(top = 16.dp))
         }
-        if (exchange.redirectHop) {
+        exchange.hopLabel()?.let { label ->
             Callout(
                 Symbol.Info,
                 ToneKind.Blue,
-                "Redirect hop",
-                "The response that sent the call on.",
+                label,
+                exchange.hopMessage(),
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
@@ -507,6 +507,25 @@ private fun shareText(context: Context, text: String) {
         putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(intent, "Send cURL"))
+}
+
+/** What made the client follow up, for a hop: a redirect, an auth retry or another retry. */
+internal fun HttpExchange.hopLabel(): String? {
+    if (!redirectHop) return null
+    val code = responseCode ?: return "Retry"
+    return when (code) {
+        in 300..399 -> "Redirect $code"
+        401 -> "Auth retry $code"
+        407 -> "Proxy auth $code"
+        else -> "Retry $code"
+    }
+}
+
+private fun HttpExchange.hopMessage(): String = when (responseCode) {
+    in 300..399 -> "The response that sent the call on."
+    401 -> "The server asked for credentials, and the call was sent again with them."
+    407 -> "The proxy asked for credentials, and the call was sent again with them."
+    else -> "The client sent the call again after this response."
 }
 
 /** The status code, or a marker. Blank in flight, even once headers bring a code, so the code rolls in when it lands. */

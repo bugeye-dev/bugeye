@@ -43,7 +43,7 @@ struct ExchangeDetailView: View {
                 ScrollView {
                     bodyStack(call, scroller: scroller)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .dismissesKeyboardOnScroll()
             }
             if !keyboardUp {
                 FooterBar {

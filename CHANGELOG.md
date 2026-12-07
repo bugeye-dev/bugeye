@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the call detail titles a response by its standard reason phrase when the server sent none, such as "OK" or "Too Many Requests" on HTTP/2, instead of "Completed". Unknown codes read as their class, such as "Server error".
 - iOS: the call detail titles a response by its standard reason phrase, such as "OK" or "Too Many Requests", instead of "No Error" for a 200. Unknown codes read as their class, such as "Server error".
 - iOS: crash and error stacks show readable Swift symbols, such as `Fernway.ShopView.body.getter`, instead of mangled ones. Copy gives the same text; stored and exported stacks stay as captured.
+- iOS: after Find in a call's body, scrolling or tapping the body puts the keyboard away; Return and the step buttons still keep it up.
 - Android: long header names break only after a hyphen, never inside a word, and a name that still does not fit the key column sits above its value at full width, as on iOS.
 - iOS: at the largest text sizes the call stats stack instead of cutting off the time, and outlined buttons such as Copy no longer draw stray edges.
 ### Fixed

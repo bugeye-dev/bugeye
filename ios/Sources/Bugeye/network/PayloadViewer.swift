@@ -159,6 +159,8 @@ struct PayloadViewer: View {
                 }
             }
             .modifier(JsonWell(enabled: true))
+            // Return and the step buttons keep the keyboard up; tapping the body puts it away.
+            .simultaneousGesture(TapGesture().onEnded { UIApplication.shared.dismissKeyboard() })
         }
         .onAppear { if let document { find.attach(document) } }
         .onChange(of: text) { _ in if let document { find.attach(document) } }

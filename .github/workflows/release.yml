@@ -99,4 +99,6 @@ jobs:
           version="${TAG#v}"
           awk -v h="## [$version]" 'index($0, h) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "::error::empty changelog section for $version"; exit 1; }
-          gh release create "$TAG" --verify-tag --title "Bugeye $version" --notes-file notes.md
+          pre=""
+          case "$version" in *-*) pre="--prerelease" ;; esac
+          gh release create "$TAG" --verify-tag --title "Bugeye $version" --notes-file notes.md $pre

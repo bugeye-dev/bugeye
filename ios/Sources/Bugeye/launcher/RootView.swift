@@ -251,9 +251,15 @@ private struct ActivityTile: View {
             symbol: HubTool.activity.symbol, title: "Activity",
             subtitle: counted(events.records.count, "event"), tone: HubTool.activity.tone
         ) {
-            if !crashes.records.isEmpty { CountBadge(text: "\(crashes.records.count) crashed", tone: .danger) }
+            if let badge = crashBadge(crashes.records) { CountBadge(text: badge, tone: .danger) }
         }
     }
+}
+
+/// Counts failures only, so breadcrumbs and suppressed errors never read as crashes.
+func crashBadge(_ records: [CrashEntry]) -> String? {
+    let count = records.filter { Failures.isFailure($0) }.count
+    return count > 0 ? counted(count, "crash", many: "crashes") : nil
 }
 
 private struct FlagsTile: View {

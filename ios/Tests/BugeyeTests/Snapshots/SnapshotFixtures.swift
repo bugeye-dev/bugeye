@@ -94,6 +94,18 @@ enum SnapshotFixtures {
                     + #""total":4096}"#))
     }
 
+    /// A response whose header names are longer than a line, as storage services send them.
+    static func longHeadersCall() -> HttpExchange {
+        exchange(
+            "PUT", "/v1/uploads/avatar.png", code: 200, reason: "OK", secondsAgo: 20, ms: 212,
+            responseHeaders: [
+                "access-control-allow-credentials": "true",
+                "x-amz-server-side-encryption-customer-algorithm": "AES256",
+                "x-amz-server-side-encryption-customer-key-md5": "ZjQyNzFiYjU0ODQ2NmE4OQ==",
+                "strict-transport-security": "max-age=31536000; includeSubDomains"
+            ])
+    }
+
     /// A JSON response cut off mid-way, so it no longer parses.
     static func invalidBodyCall() -> HttpExchange {
         exchange(

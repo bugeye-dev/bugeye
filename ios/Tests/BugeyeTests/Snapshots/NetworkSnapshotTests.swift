@@ -28,6 +28,15 @@ final class NetworkSnapshotTests: SnapshotTestCase {
             ExchangeDetailView(transactionId: call.id, find: "id"), named: "callDetailFind", styles: [.light, .dark])
     }
 
+    func testLongHeaderNamesBreakAfterHyphens() {
+        let call = SnapshotFixtures.longHeadersCall()
+        TrafficLog.shared.insert(call)
+        // Large text, so the longest names need more than one line.
+        assertScreen(
+            ExchangeDetailView(transactionId: call.id).environment(\.dynamicTypeSize, .xxxLarge),
+            named: "callDetailLongHeaders")
+    }
+
     func testFailedCallDetail() {
         let call = SnapshotFixtures.traffic()[4]
         TrafficLog.shared.insert(call)

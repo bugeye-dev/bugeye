@@ -309,12 +309,14 @@ final class WebTrailTests: XCTestCase {
             """
         let evaluated = expectation(description: "script evaluated")
         var title: String?
+        var scriptError: Error?
         webView.evaluateJavaScript(script) { value, error in
-            XCTAssertNil(error)
             title = value as? String
+            scriptError = error
             evaluated.fulfill()
         }
         wait(for: [evaluated], timeout: 30)
+        XCTAssertNil(scriptError)
 
         let predicate = NSPredicate { _, _ in (store.sessions.first?.localStorage.count ?? 0) >= 4 }
         wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: 30)

@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     repositories {
         // The libraries under test, published by `./gradlew publishToMavenLocal` in the parent build.
         mavenLocal {
-            content { includeGroup("dev.bugeye") }
+            content { includeGroup("io.github.bugeye-dev") }
         }
         google()
         mavenCentral()

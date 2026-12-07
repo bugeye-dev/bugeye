@@ -14,7 +14,7 @@ A floating bubble opens it from anywhere. Long-press the bubble to peek at the l
 
 ![Home, network list and a call, in light and dark](docs/assets/screens.png)
 
-- `android/` — Android libraries (Kotlin, Jetpack Compose) · `dev.bugeye:bugeye-api`, `dev.bugeye:bugeye`, `dev.bugeye:bugeye-okhttp`
+- `android/` — Android libraries (Kotlin, Jetpack Compose) · `io.github.bugeye-dev:bugeye-api`, `io.github.bugeye-dev:bugeye`, `io.github.bugeye-dev:bugeye-okhttp`
 - `ios/` — iOS library (Swift, SwiftUI, Swift Package Manager) · module `Bugeye`
 - `spec/` — shared data formats used by both
 
@@ -22,9 +22,9 @@ A floating bubble opens it from anywhere. Long-press the bubble to peek at the l
 
 ```kotlin
 dependencies {
-    implementation("dev.bugeye:bugeye-api:<version>")      // the facade; safe in release builds
-    implementation("dev.bugeye:bugeye-okhttp:<version>")   // optional: BugeyeInterceptor for OkHttp
-    debugImplementation("dev.bugeye:bugeye:<version>")     // the tools; debug builds only
+    implementation("io.github.bugeye-dev:bugeye-api:<version>")      // the facade; safe in release builds
+    implementation("io.github.bugeye-dev:bugeye-okhttp:<version>")   // optional: BugeyeInterceptor for OkHttp
+    debugImplementation("io.github.bugeye-dev:bugeye:<version>")     // the tools; debug builds only
 }
 ```
 

@@ -36,9 +36,9 @@ kotlin {
 }
 
 dependencies {
-    implementation("dev.bugeye:bugeye-api:$bugeyeVersion")
-    implementation("dev.bugeye:bugeye-okhttp:$bugeyeVersion")
-    debugImplementation("dev.bugeye:bugeye:$bugeyeVersion")
+    implementation("io.github.bugeye-dev:bugeye-api:$bugeyeVersion")
+    implementation("io.github.bugeye-dev:bugeye-okhttp:$bugeyeVersion")
+    debugImplementation("io.github.bugeye-dev:bugeye:$bugeyeVersion")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 

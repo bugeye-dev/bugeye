@@ -79,6 +79,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: in dark mode the in-flight shimmer is clearly visible, with its band peaking at 12 % white over the tile. It used to sweep a band darker than the tile.
 - Android: on OkHttp 5.4 or later, a redirect chain that ends in a network error keeps its hops, and the failed call shows the last request sent instead of the original.
 - iOS: in landscape the bubble rests clear of the Dynamic Island instead of under it.
 - iOS: at the largest text sizes, segmented pills, status codes and stat labels shrink to fit instead of breaking mid-word or showing "2…".

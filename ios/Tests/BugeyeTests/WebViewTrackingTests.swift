@@ -22,16 +22,29 @@ private final class RedirectServer {
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, _, _ in
-            let head = String(decoding: data ?? Data(), as: UTF8.self)
-            let page = "<!DOCTYPE html><html><head><title>Shop</title></head><body>shop</body></html>"
-            let reply =
-                head.hasPrefix("GET /old")
-                ? "HTTP/1.1 302 Found\r\nLocation: /new\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                : "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(page.utf8.count)\r\n"
-                    + "Connection: close\r\n\r\n\(page)"
-            connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
+        read(connection, Data())
+    }
+
+    // Closing with request bytes still unread resets the connection, so read the whole head first.
+    private func read(_ connection: NWConnection, _ buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [weak self] data, _, done, _ in
+            guard let self else { return connection.cancel() }
+            let buffer = buffer + (data ?? Data())
+            guard buffer.range(of: Data("\r\n\r\n".utf8)) != nil else {
+                return done || data == nil ? connection.cancel() : self.read(connection, buffer)
+            }
+            self.answer(String(decoding: buffer, as: UTF8.self), on: connection)
         }
+    }
+
+    private func answer(_ head: String, on connection: NWConnection) {
+        let page = "<!DOCTYPE html><html><head><title>Shop</title></head><body>shop</body></html>"
+        let reply =
+            head.hasPrefix("GET /old")
+            ? "HTTP/1.1 302 Found\r\nLocation: /new\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            : "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(page.utf8.count)\r\n"
+                + "Connection: close\r\n\r\n\(page)"
+        connection.send(content: Data(reply.utf8), completion: .contentProcessed { _ in connection.cancel() })
     }
 }
 

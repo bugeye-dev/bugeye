@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Android: long header names break only after a hyphen, never inside a word, and a name that still does not fit the key column sits above its value at full width, as on iOS.
 - iOS: at the largest text sizes the call stats stack instead of cutting off the time, and outlined buttons such as Copy no longer draw stray edges.
+### Fixed
+
+- Android: typing in the mock body editor stays smooth on big bodies. Colours and indents are kept only around the screen, and the copy behind the status line and Find is made off the main thread, so a 0.9 MB body types like a small one.
 
 ## [0.1.0-alpha01] - 2026-12-07
 

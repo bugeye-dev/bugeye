@@ -1,5 +1,9 @@
 package dev.bugeye.runtime.mocking
 
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.text.style.LeadingMarginSpan
@@ -12,7 +16,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -34,6 +40,8 @@ internal class BodyEditorTest {
             layout(0, 0, width, 800)
             load(styledBody(text, ink))
             setSelection(caret)
+            // Indents and colours are set as the lines show.
+            draw(Canvas(Bitmap.createBitmap(width, 800, Bitmap.Config.ARGB_8888)))
         }
 
     private fun BodyEditText.type(typed: String) {
@@ -98,5 +106,49 @@ internal class BodyEditorTest {
         assertEquals(0, hang.getLeadingMargin(true))
         assertTrue(hang.getLeadingMargin(false) > 0)
         assertTrue("a short line needs none", editor.text.getSpans(30, 31, LeadingMarginSpan::class.java).isEmpty())
+    }
+
+    @Test
+    fun aMegabyteBodyKeepsItsSpansAroundTheScreen() {
+        val body = buildString {
+            append("[\n")
+            repeat(6_000) {
+                append("  {\"name\": \"icon-$it\", \"body\": \"").append("M0 0h32v32H0z ".repeat(10)).append("\"},\n")
+            }
+            append("  {}\n]")
+        }
+        assertTrue(body.length > 1_000_000)
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val editor = BodyEditText(activity, ink)
+        val width = (ink.advance * 12.5f).toInt() + editor.paddingLeft + editor.paddingRight
+        activity.setContentView(editor, ViewGroup.LayoutParams(width, 800))
+        shadowOf(Looper.getMainLooper()).idle()
+        editor.load(styledBody(body, ink))
+        shadowOf(Looper.getMainLooper()).runToEndOfTasks()
+        assertTrue(editor.loaded)
+        assertEquals(body, editor.text.toString())
+
+        val canvas = Canvas(Bitmap.createBitmap(width, 800, Bitmap.Config.ARGB_8888))
+        val middle = editor.text.indexOf("icon-3000")
+        editor.setSelection(middle)
+        repeat(200) {
+            editor.reveal(editor.selectionStart, animate = false)
+            editor.draw(canvas)
+            editor.type(if (it % 20 == 19) "\n" else "x")
+        }
+        editor.draw(canvas)
+
+        val styled = editor.text.getSpans(0, editor.text.length, CharacterStyle::class.java).size +
+            editor.text.getSpans(0, editor.text.length, LeadingMarginSpan::class.java).size
+        assertTrue("$styled spans for 6,000 lines", styled < 1_000)
+        val line = editor.text.lastIndexOf('\n', editor.selectionStart - 1) + 1
+        assertEquals("a new line keeps the indent", "  ", editor.text.substring(line, editor.selectionStart))
+        val key = ink.tokens[JsonToken.KEY.ordinal]
+        assertEquals(
+            "on screen is coloured",
+            key,
+            editor.colourAt(editor.text.indexOf("\"name\"", editor.selectionStart)),
+        )
+        assertNull("far off is not", editor.colourAt(editor.text.indexOf("\"name\"")))
     }
 }

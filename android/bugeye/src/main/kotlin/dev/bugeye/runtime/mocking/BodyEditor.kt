@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.mocking
 
 import android.text.SpannableStringBuilder
+import android.text.TextUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** "Valid JSON", "Not JSON" or where the JSON breaks; nothing for an empty body. */
@@ -96,7 +99,7 @@ internal fun BodyEditorScreen(body: String, onBodyChange: (String) -> Unit, onDo
     var slow by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<BodyEditText?>(null) }
     var edits by remember { mutableIntStateOf(0) }
-    // The text Find and the status last ran on; it trails the editor by the check delay.
+    // The text Find and the status last ran on; it trails the editor until typing pauses.
     var checked by remember { mutableStateOf(opened?.text ?: body) }
     var status by remember { mutableStateOf(opened?.status) }
     val find = remember { FindState() }
@@ -116,9 +119,9 @@ internal fun BodyEditorScreen(body: String, onBodyChange: (String) -> Unit, onDo
     }
     LaunchedEffect(editor) {
         val view = editor ?: return@LaunchedEffect
+        val copy = TextCopy()
         snapshotFlow { edits }.drop(1).collectLatest {
-            delay(CHECK_DELAY_MS)
-            val text = view.text.toString()
+            val text = copy.of(view.text)
             latestBodyChange(text)
             checked = text
             status = withContext(Dispatchers.Default) { bodyStatus(text) }
@@ -129,7 +132,7 @@ internal fun BodyEditorScreen(body: String, onBodyChange: (String) -> Unit, onDo
         // Half a body is never handed back: until it is all in, the draft keeps the opened text.
         onDispose { view?.takeIf { it.loaded }?.let { latestBodyChange(it.text.toString()) } }
     }
-    EditorFindEffect(find, checked)
+    EditorFindEffect(find) { checked }
     val reduced by rememberUpdatedState(rememberReducedMotion())
     LaunchedEffect(find, editor) {
         val view = editor ?: return@LaunchedEffect
@@ -159,7 +162,7 @@ internal fun BodyEditorScreen(body: String, onBodyChange: (String) -> Unit, onDo
                     factory = {
                         BodyEditText(it, ink).apply {
                             load(ready.styled)
-                            onEdited = { edits++ }
+                            onPaused = { edits++ }
                             editor = this
                         }
                     },
@@ -172,23 +175,51 @@ internal fun BodyEditorScreen(body: String, onBodyChange: (String) -> Unit, onDo
                 )
             }
         }
-        status?.let {
-            VGap.H8()
-            BugeyeText(
-                it,
-                BugeyeType.supporting,
-                color = if (it.startsWith("Error")) colors.dangerText else colors.textSecondary,
-            )
-        }
+        StatusLine { status }
     }
 }
 
-/** Find over the editor's text: at once for a small body, debounced and off the main thread for a big one. */
+/** Reads [status] in its own scope, so a new status redraws only this line. */
 @Composable
-private fun EditorFindEffect(find: FindState, text: String) {
-    LaunchedEffect(find, text) {
+private fun StatusLine(status: () -> String?) {
+    val text = status() ?: return
+    val colors = BugeyeTheme.colors
+    VGap.H8()
+    BugeyeText(
+        text,
+        BugeyeType.supporting,
+        color = if (text.startsWith("Error")) colors.dangerText else colors.textSecondary,
+    )
+}
+
+/** The editor's text as a String, built off the main thread: making a 1 MB one there drops a frame. */
+private class TextCopy {
+    private val lock = Mutex()
+    private var chars = CharArray(0)
+
+    suspend fun of(text: CharSequence): String = lock.withLock {
+        val length = text.length
+        if (chars.size < length) chars = CharArray(length + length / 8)
+        TextUtils.getChars(text, 0, length, chars, 0)
+        val copied = chars
+        withContext(Dispatchers.Default) { String(copied, 0, length) }
+    }
+}
+
+/**
+ * Find over the editor's text: at once for a small body, debounced and off the main thread for a big one. It
+ * reads the text in the flow rather than in composition, so a pause in typing doesn't recompose the screen.
+ */
+@Composable
+private fun EditorFindEffect(find: FindState, checked: () -> String) {
+    LaunchedEffect(find) {
+        var foldedText: String? = null
         var folded: String? = null
-        snapshotFlow { find.query }.collectLatest { query ->
+        snapshotFlow { find.query to checked() }.collectLatest { (query, text) ->
+            if (text !== foldedText) {
+                foldedText = text
+                folded = null
+            }
             if (query.isBlank()) {
                 find.publish(JsonMatches.NONE, query)
                 return@collectLatest
@@ -223,5 +254,4 @@ private fun EditorInk.paint(colors: BugeyeColors) {
     selection = colors.accentText.copy(alpha = 0.25f).toArgb()
 }
 
-private const val CHECK_DELAY_MS = 150L
 private val EDITOR_INSET = 56.dp

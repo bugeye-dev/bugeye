@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -144,7 +145,8 @@ internal fun MockEditorScreen(
     if (editorExpanded) {
         BackHandler { editorExpanded = false }
         BodyEditorScreen(
-            body = responseBody,
+            // Read once: the editor holds the live text, and a read here would recompose on every pause in typing.
+            body = remember { Snapshot.withoutReadObservation { responseBody } },
             onBodyChange = { responseBody = it },
             onDone = { editorExpanded = false },
         )

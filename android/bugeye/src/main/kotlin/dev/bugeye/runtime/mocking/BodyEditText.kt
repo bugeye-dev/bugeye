@@ -6,8 +6,10 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.text.LineBreaker
 import android.os.Build
 import android.os.SystemClock
 import android.text.Editable
@@ -28,8 +30,11 @@ import android.text.style.UpdateLayout
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
@@ -66,13 +71,14 @@ internal class EditorInk(val typeface: Typeface?, val textSize: Float, val lineH
 
 /**
  * The mock body editor. An EditText rather than a Compose field, because it lays out again only the lines an
- * edit touches. Colours are spans kept only around what is on screen: every edit walks the spans after it, so
- * a whole 1 MB body of them would stall each keystroke.
+ * edit touches. Colours and hanging indents are spans kept only around what is on screen: every edit walks the
+ * spans after it, so a whole 1 MB body of them would stall each keystroke.
  */
 @SuppressLint("ViewConstructor", "AppCompatCustomView")
 internal class BodyEditText(context: Context, private val ink: EditorInk) : EditText(context) {
-    /** Called after every edit, once the edited lines are coloured. */
-    var onEdited: (() -> Unit)? = null
+    /** Called once typing pauses, [PAUSE_MS] after the last edit. */
+    var onPaused: (() -> Unit)? = null
+    private val paused = Runnable { onPaused?.invoke() }
 
     private var matches = JsonMatches.NONE
     private var current = -1
@@ -83,9 +89,12 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
     private var editBefore = 0
     private var editEnd = 0
 
-    // The coloured stretch of text, [paintedFrom, paintedTo); it follows the scroll.
+    // The styled stretch of whole lines, [paintedFrom, paintedTo); it follows the scroll.
     private var paintedFrom = 0
     private var paintedTo = 0
+
+    // Lines keep the wrapping they were laid out with when their indent is dropped; a new width breaks that.
+    private var rewrap = false
     private var edits = 0
     private var caretAfterEdit = -1
     private val guidePaint = Paint()
@@ -107,6 +116,10 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
         setHorizontallyScrolling(false)
         // A body is code: hyphens would mislead, and finding where to put them makes a long one slow to lay out.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
+        // An editor's default, set again in case a host theme asks for the slower high-quality breaks.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) breakStrategy = LineBreaker.BREAK_STRATEGY_SIMPLE
+        // Wrap-content would ask for a layout pass on every keystroke.
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         isVerticalScrollBarEnabled = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         val pad = (PADDING_DP * resources.displayMetrics.density).roundToInt()
@@ -138,6 +151,7 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
         // Appending keeps every span; copying a range would drop the indents, which are never copied.
         setText(SpannableStringBuilder().append(styled, 0, first), BufferType.EDITABLE)
         shaping = false
+        unhang(text, 0, first)
         json = JsonFormatter.looksLikeJson(styled)
         applyInk()
         if (first < styled.length) {
@@ -158,7 +172,9 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
             try {
                 while (pendingAt < source.length && SystemClock.uptimeMillis() - started < SLICE_MS) {
                     val end = sliceEnd(source, pendingAt)
+                    // Laid out with its indents, which then go until the slice scrolls into view.
                     text.append(source, pendingAt, end)
+                    unhang(text, pendingAt, end)
                     pendingAt = end
                 }
             } finally {
@@ -218,6 +234,30 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (oldw != 0 && w != oldw) rewrap = true
+    }
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+        val connection = super.onCreateInputConnection(outAttrs) ?: return null
+        // A keyboard that follows the caret has its place worked out again on every frame, blinks included;
+        // it still gets the place whenever it asks.
+        return object : InputConnectionWrapper(connection, false) {
+            override fun requestCursorUpdates(cursorUpdateMode: Int): Boolean =
+                super.requestCursorUpdates(cursorUpdateMode and InputConnection.CURSOR_UPDATE_MONITOR.inv())
+
+            override fun requestCursorUpdates(cursorUpdateMode: Int, cursorUpdateFilter: Int): Boolean =
+                super.requestCursorUpdates(
+                    cursorUpdateMode and InputConnection.CURSOR_UPDATE_MONITOR.inv(),
+                    cursorUpdateFilter,
+                )
+        }
+    }
+
+    // The editor fills its box and scrolls itself; asking the parents too starts a Compose bring-into-view per key.
+    override fun requestRectangleOnScreen(rectangle: Rect, immediate: Boolean): Boolean = false
+
     override fun onDraw(canvas: Canvas) {
         val layout = layout
         if (layout != null && text.isNotEmpty()) {
@@ -236,48 +276,86 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
         super.onDraw(canvas)
     }
 
-    /** Colours the lines on screen and a screen either side, and drops the colours of the last stretch. */
+    /**
+     * Styles the lines on screen and a screen either side. As the screen nears an edge of that stretch, only the
+     * lines that come into it are styled and only those that leave it are cleared.
+     */
     private fun paintAround(layout: Layout, first: Int, last: Int) {
         val s = text
-        if (paintedFrom < paintedTo && paintedFrom <= layout.getLineStart(first) &&
-            layout.getLineEnd(last) <= paintedTo
+        val screen = last - first + 1
+        val lastLine = layout.lineCount - 1
+        if (paintedFrom < paintedTo && paintedFrom <= layout.getLineStart(maxOf(0, first - screen / 2)) &&
+            layout.getLineEnd(minOf(lastLine, last + screen / 2)) <= paintedTo
         ) {
             return
         }
-        val screen = last - first + 1
         val from = paragraphStart(s, layout.getLineStart(maxOf(0, first - screen)))
-        val to = paragraphEnd(s, layout.getLineStart(minOf(layout.lineCount - 1, last + screen)))
-        clearInk(s, paintedFrom, paintedTo)
-        var start = from
-        while (start <= to) {
-            val end = paragraphEnd(s, start)
-            ink(s, start, end, ink)
-            start = end + 1
+        val to = nextParagraph(s, layout.getLineEnd(minOf(lastLine, last + screen)))
+        if (paintedFrom >= paintedTo || to <= paintedFrom || from >= paintedTo) {
+            unpaint(s, paintedFrom, paintedTo)
+            paint(s, from, to)
+        } else {
+            unpaint(s, paintedFrom, from)
+            unpaint(s, to, paintedTo)
+            paint(s, from, paintedFrom)
+            paint(s, paintedTo, to)
         }
         paintedFrom = from
         paintedTo = to
     }
 
-    private fun clearInk(s: Editable, from: Int, to: Int) {
-        if (from >= to) return
-        for (span in s.getSpans(minOf(from, s.length), minOf(to, s.length), Ink::class.java)) s.removeSpan(span)
+    /** Styles the lines that start in [from, to), [from] being a line start. */
+    private fun paint(s: Editable, from: Int, to: Int) {
+        var start = from
+        while (start < to) {
+            val end = paragraphEnd(s, start)
+            ink(s, start, end, ink)
+            val spaces = hangSpaces(s, start, end, ink)
+            if (spaces > 0 && s.getSpans(start, end, Hang::class.java).isEmpty()) {
+                s.setSpan(Hang(ink, spaces), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (rewrap) relayout(s, start, end)
+            }
+            if (end >= s.length) break
+            start = end + 1
+        }
     }
 
+    private fun unpaint(s: Editable, from: Int, to: Int) {
+        if (from >= to) return
+        val end = minOf(to, s.length)
+        for (span in s.getSpans(minOf(from, end), end, Ink::class.java)) s.removeSpan(span)
+        unhang(s, from, end)
+    }
+
+    /** One hairline per level of nesting, each drawn once for the run of lines it spans. */
     private fun drawGuides(canvas: Canvas, layout: Layout, first: Int, last: Int) {
         guidePaint.color = ink.guide
         val text = text
         var depth = 0
+        var open = 0
         for (line in first..last) {
             val start = layout.getLineStart(line)
             if (line == first || text[start - 1] == '\n') depth = leadingSpaces(text, paragraphStart(text, start)) / 2
+            var levels = 0
+            while (levels < depth && guideX(levels) <= ink.maxHang) levels++
             val top = layout.getLineTop(line).toFloat()
-            val bottom = layout.getLineBottom(line).toFloat()
-            for (level in 0 until depth) {
-                val x = level * ink.advance * 2 + (ink.advance - HAIRLINE) / 2
-                if (x > ink.maxHang) break
-                canvas.drawRect(x, top, x + HAIRLINE, bottom, guidePaint)
+            while (open > levels) drawGuide(canvas, --open, top)
+            while (open < levels) {
+                if (open == guideTops.size) guideTops = guideTops.copyOf(open * 2)
+                guideTops[open++] = top
             }
         }
+        val bottom = layout.getLineBottom(last).toFloat()
+        while (open > 0) drawGuide(canvas, --open, bottom)
+    }
+
+    private var guideTops = FloatArray(16)
+
+    private fun guideX(level: Int) = level * ink.advance * 2 + (ink.advance - HAIRLINE) / 2
+
+    private fun drawGuide(canvas: Canvas, level: Int, bottom: Float) {
+        val x = guideX(level)
+        canvas.drawRect(x, guideTops[level], x + HAIRLINE, bottom, guidePaint)
     }
 
     private fun drawMarks(canvas: Canvas, layout: Layout, first: Int, last: Int) {
@@ -322,6 +400,12 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
             val formatted = JsonFormatter.formattedText(inserted, indent)
             if (formatted == null || formatted == inserted) return null
             styledInsert = true
+            // The indent of the line it lands in would stretch over every pasted line.
+            if (dest is Spannable) {
+                for (span in dest.getSpans(dstart, dend, Hang::class.java)) {
+                    if (dest.getSpanStart(span) < dstart) dest.removeSpan(span)
+                }
+            }
             return styledBody(formatted, ink)
         }
 
@@ -353,14 +437,8 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
             shaping = true
             beginBatchEdit()
             try {
-                followEdit(s)
-                // A big insert is coloured as it scrolls into view; a small one at once.
-                if (styledInsert || editEnd - editStart > BIG_EDIT) {
-                    repaint(s, editStart, editStart)
-                    repaint(s, editEnd, editEnd)
-                } else {
-                    repaint(s, editStart, editEnd)
-                }
+                // A big insert is styled as it scrolls into view; a small one at once.
+                followEdit(s, styledInsert || editEnd - editStart > BIG_EDIT)
             } finally {
                 endBatchEdit()
                 shaping = false
@@ -380,30 +458,40 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
                 val stamp = edits
                 post { if (edits == stamp && caret <= text.length) setSelection(caret) }
             }
-            onEdited?.invoke()
+            removeCallbacks(paused)
+            postDelayed(paused, PAUSE_MS)
         }
     }
 
-    /** Moves the coloured stretch with the text; a big insert inside it starts the stretch again. */
-    private fun followEdit(s: Editable) {
-        if (paintedFrom >= paintedTo) return
+    /** Moves the styled stretch with the text; an edit outside it, or a big one, starts the stretch again. */
+    private fun followEdit(s: Editable, big: Boolean) {
         val delta = editEnd - editStart - editBefore
-        when {
-            editStart >= paintedTo -> Unit
-
-            editStart + editBefore <= paintedFrom -> {
-                paintedFrom += delta
-                paintedTo += delta
-            }
-
-            editEnd - editStart > BIG_EDIT -> {
-                clearInk(s, paintedFrom, paintedTo + delta)
-                paintedFrom = 0
-                paintedTo = 0
-            }
-
-            else -> paintedTo += delta
+        val after = editStart > paintedTo || (editStart == paintedTo && paintedTo < s.length - delta)
+        val before = editStart + editBefore < paintedFrom
+        if (before) {
+            paintedFrom += delta
+            paintedTo += delta
+        } else if (!after) {
+            paintedTo = minOf(paintedTo + delta, s.length)
         }
+        if (big) {
+            unpaint(s, minOf(paintedFrom, editStart), maxOf(paintedTo, editEnd))
+            // The line the insert starts on keeps the wrapping of its indent, as every line out of view does.
+            val start = paragraphStart(s, editStart)
+            rehang(s, start, paragraphEnd(s, start))
+            unhang(s, start, paragraphEnd(s, start))
+        } else if (paintedFrom >= paintedTo || before || after) {
+            unpaint(s, paintedFrom, paintedTo)
+        } else {
+            paintedFrom = paragraphStart(s, minOf(paintedFrom, editStart))
+            paintedTo = nextParagraph(s, maxOf(editEnd, paintedTo))
+            repaint(s, editStart, editEnd)
+            return
+        }
+        val from = if (big) editEnd else editStart
+        paintedFrom = paragraphStart(s, from)
+        paintedTo = nextParagraph(s, editEnd)
+        repaint(s, from, editEnd)
     }
 
     /** Colours every line from the one holding [from] to the one holding [to] again. */
@@ -411,8 +499,7 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
         var start = paragraphStart(s, minOf(from, s.length))
         while (true) {
             val end = paragraphEnd(s, start)
-            for (span in s.getSpans(start, end, Ink::class.java)) s.removeSpan(span)
-            ink(s, start, end, ink)
+            ink(s, start, end, ink, s.getSpans(start, end, Ink::class.java))
             rehang(s, start, end)
             if (end >= minOf(to, s.length) || end >= s.length) break
             start = end + 1
@@ -431,11 +518,18 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
         if (old.isEmpty() && spaces == 0) return
         for (span in old) s.removeSpan(span)
         if (spaces > 0) s.setSpan(Hang(ink, spaces), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        // Indents don't lay text out again on their own, so that a shift never re-wraps every line below.
-        if (end > start) {
-            s.setSpan(Relayout, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            s.removeSpan(Relayout)
-        }
+        relayout(s, start, end)
+    }
+
+    /** Indents don't lay text out again on their own, so that a shift never re-wraps every line below. */
+    private fun relayout(s: Editable, start: Int, end: Int) {
+        if (end <= start) return
+        s.setSpan(Relayout, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        s.removeSpan(Relayout)
+    }
+
+    private fun unhang(s: Editable, from: Int, to: Int) {
+        for (span in s.getSpans(from, to, Hang::class.java)) s.removeSpan(span)
     }
 
     private object KeepStyled : Editable.Factory() {
@@ -450,6 +544,7 @@ internal class BodyEditText(context: Context, private val ink: EditorInk) : Edit
         const val INDENT = 2
         const val MIN_ROOM_CHARS = 24
         const val GLIDE_MS = 300L
+        const val PAUSE_MS = 150L
         const val BIG_EDIT = 4_096
         const val SLICE_CHARS = 4_096
         const val SLICE_MS = 6L
@@ -478,12 +573,29 @@ internal fun styledBody(text: String, ink: EditorInk): SpannableStringBuilder {
     return out
 }
 
-private fun ink(text: Spannable, start: Int, end: Int, ink: EditorInk) {
-    if (start >= end) return
+/**
+ * Colours a line. Its [old] colours that still fit stay: a keystroke usually changes none, and every span set or
+ * removed costs a walk over the whole layout.
+ */
+private fun ink(text: Spannable, start: Int, end: Int, ink: EditorInk, old: Array<Ink> = emptyArray()) {
     val runs = SpanBuilder(RUNS_PER_LINE)
-    JsonTokenizer.scan(text, start, end, 0, runs)
+    if (start < end) JsonTokenizer.scan(text, start, end, 0, runs)
     val built = runs.build()
+    val kept = BooleanArray(built.size)
+    var i = 0
+    for (span in old.sortedBy { text.getSpanStart(it) }) {
+        val from = text.getSpanStart(span)
+        while (i < built.size && built.starts[i] < from) i++
+        if (i < built.size && built.starts[i] == from && built.ends[i] == text.getSpanEnd(span) &&
+            built.token(i).ordinal == span.token
+        ) {
+            kept[i++] = true
+        } else {
+            text.removeSpan(span)
+        }
+    }
     for (i in 0 until built.size) {
+        if (kept[i]) continue
         text.setSpan(Ink(ink, built.token(i).ordinal), built.starts[i], built.ends[i], Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 }
@@ -504,6 +616,13 @@ private fun paragraphStart(text: CharSequence, offset: Int): Int =
 private fun paragraphEnd(text: CharSequence, start: Int): Int =
     TextUtils.indexOf(text, '\n', start).let { if (it < 0) text.length else it }
 
+/** [offset] if a line starts there, else where the next line starts, or the end of [text]. */
+private fun nextParagraph(text: CharSequence, offset: Int): Int = when {
+    offset >= text.length -> text.length
+    offset == 0 || text[offset - 1] == '\n' -> offset
+    else -> minOf(paragraphEnd(text, offset) + 1, text.length)
+}
+
 private fun leadingSpaces(text: CharSequence, start: Int): Int {
     var i = start
     while (i < text.length && text[i] == ' ') i++
@@ -511,7 +630,7 @@ private fun leadingSpaces(text: CharSequence, start: Int): Int {
 }
 
 /** Not copied with the text, so a copy out of the editor is plain. */
-private class Ink(private val ink: EditorInk, private val token: Int) :
+private class Ink(private val ink: EditorInk, val token: Int) :
     CharacterStyle(),
     NoCopySpan {
     override fun updateDrawState(paint: TextPaint) {

@@ -93,7 +93,13 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 - `inFlight`: no `durationMs`, no `response`.
 - `completed`: `durationMs` and `response {status, statusText?, headers, body}` required. HTTP error statuses (4xx/5xx) are still `completed`.
 - `failed`: transport failure; `durationMs` and `error` (string) required, `response` absent.
-- `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`). `redirectHop` is true for an intermediate redirect response. Hops are separate exchanges, oldest first, before the final one; the final exchange's `request` is the last request actually sent (its URL and method after redirects), not the original.
+- `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`).
+
+**Redirects** (both platforms):
+- Each followed redirect is a hop: an exchange of its own with `redirectHop: true`. Hops come oldest first, before the final exchange. The final exchange's `request` is the last request actually sent (its URL and method after redirects), not the original. A redirect the app refuses is not a hop: its 3xx is the final exchange.
+- A hop's response body is captured when the HTTP stack hands it over, with the same cap and masking as any other body. iOS captures it. OkHttp drops it before an application interceptor sees the response, so Android records it as `notReadable` (`dropped by OkHttp`). Readers must handle a hop without a body.
+- A chain that ends in a transport failure records its hops, then a `failed` exchange for the last request sent. Android needs OkHttp 5.4 or later for this, since it relies on `Call.addEventListener`. With older OkHttp, Android records only the original request, failed, with no hops.
+- A mock rule is matched only against the request the app made, never against a redirect leg (see mock-rules).
 
 **Status tone** (UI convention, both platforms): 2xx success; 3xx and in-flight muted (an in-flight call shows a shimmer in its status slot, never text or an error marker); 4xx warning; 5xx and transport failures error.
 
@@ -164,7 +170,7 @@ Semantics:
 - An empty `url.value` never matches. An invalid regex never matches.
 - Implementations bound regex matching (pattern ≤ 1,000 characters, about 50 ms per match); a pattern that exceeds the bound never matches for the rest of the run.
 - `query` entries: all must be present in the URL query (a name may repeat; any occurrence satisfies it). Names and values are compared **percent-decoded and case-sensitively**; `+` is not turned into a space. An absent `value` means any value. `headers` entries: the request must have a header with that name (case-insensitive) and, if `value` is given, an exactly equal value. Header conditions see the request **as the app sends it** at the capture point, after the app's own interceptors (auth, user agent) have run. Headers the HTTP stack adds later (OkHttp's default `User-Agent`, `Accept-Encoding`, `Host`, cookie-jar cookies; URLSession's equivalents) are not visible. An empty `value` (`""`) means present and empty; editors may only offer "any value" and an exact value.
-- A rule is matched against each request the HTTP stack sends, including followed redirect legs. Platform note: Android currently matches only the first request of a redirect chain; iOS matches every leg, since each followed leg is a new `URLProtocol` load.
+- A rule is matched once per call, against the request the app made. Followed redirect legs are never matched. OkHttp follows redirects below application interceptors, and a network interceptor can't answer a request itself, so Android can't match a leg; iOS keeps the same rule. Only the exchange for the request the app made carries `mock`, so after a `passthrough` rule the later hops and the final exchange have none. A `respond` rule's 3xx is the app's response; it is not followed.
 - `delayMs` is applied before the outcome is produced. Readers clamp it to at most `60000`.
 
 `action` is tagged by `type`:

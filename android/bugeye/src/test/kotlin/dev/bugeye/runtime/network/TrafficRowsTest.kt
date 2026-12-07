@@ -5,8 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import dev.bugeye.runtime.screenshots.ScreenshotData
 import org.junit.Rule
 import org.junit.Test
@@ -38,5 +42,14 @@ internal class TrafficRowsTest {
 
         // A row that slid down a slot would be rolling from its old code to its neighbour's.
         rule.onAllNodesWithText("200").assertCountEquals(1)
+    }
+
+    @Test
+    fun openingSearchFocusesTheField() {
+        rule.setContent { TrafficContent(calls, TrafficLog(), {}, {}, {}) }
+        rule.onNodeWithContentDescription("Search").performClick()
+        rule.waitForIdle()
+
+        rule.onNode(hasSetTextAction()).assertIsFocused()
     }
 }

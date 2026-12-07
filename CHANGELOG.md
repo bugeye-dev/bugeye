@@ -79,6 +79,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: in landscape the bubble rests clear of the Dynamic Island instead of under it.
 - iOS: at the largest text sizes, segmented pills, status codes and stat labels shrink to fit instead of breaking mid-word or showing "2…".
 - iOS 26: you can swipe back from anywhere on a Bugeye screen, as in system apps, not only from the edge.
+- Android: opening the network search focuses the field and raises the keyboard. It could open with no focus and no keyboard.
 - Android: calls and events arriving at the top of a live list no longer make the rows below re-roll their status codes, and the list keeps up: on a mid-range phone janky frames while calls arrive fell from about 45 % to about 23 %.
 - Android: the Activity tile on Home counts crashes, freezes and handled errors only. Breadcrumbs and suppressed errors used to read as crashes.
 - Android: the bubble comes back after the panel closes into it. It used to stay invisible, though it still took taps.

@@ -425,7 +425,8 @@ private fun SearchTopBar(
                             24.dp - 6.dp * progress,
                     )
                 }
-                if (progress > 0.02f) {
+                // Composed as soon as search opens, so the field can take focus and raise the keyboard.
+                if (searching || progress > 0.02f) {
                     Box(modifier = Modifier.weight(1f).alpha(progress)) {
                         if (query.isEmpty()) {
                             BugeyeText(

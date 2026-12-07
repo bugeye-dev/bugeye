@@ -28,6 +28,10 @@ android {
             val exportDir = providers.environmentVariable("BUGEYE_EXPORT_DIR")
                 .orElse(providers.gradleProperty("bugeye.export.dir")).orNull
             if (!exportDir.isNullOrEmpty()) it.systemProperty("bugeye.export.dir", exportDir)
+            // Opt-in: set BUGEYE_SAMPLE_DIR or -Pbugeye.sample.dir to write the sample session there.
+            val sampleDir = providers.environmentVariable("BUGEYE_SAMPLE_DIR")
+                .orElse(providers.gradleProperty("bugeye.sample.dir")).orNull
+            if (!sampleDir.isNullOrEmpty()) it.systemProperty("bugeye.sample.dir", sampleDir)
         }
     }
 }

@@ -385,9 +385,11 @@ internal class BubbleView(
 
     private fun drawBadge(canvas: Canvas) {
         val radius = BADGE_DP * density * badgeScale
-        val cx = width - (BADGE_DP + 1) * density
-        val cy = (BADGE_DP + 1) * density
-        canvas.drawCircle(cx, cy, radius + 2 * density * badgeScale, badgeEdge)
+        // The view clips at its bounds, so leave room for the edge and the pop's overshoot.
+        val inset = (BADGE_DP + BADGE_EDGE_DP + 1) * density
+        val cx = width - inset
+        val cy = inset
+        canvas.drawCircle(cx, cy, radius + BADGE_EDGE_DP * density * badgeScale, badgeEdge)
         canvas.drawCircle(cx, cy, radius, badgeFill)
         if (badgeScale > 0.6f) {
             val text = if (badgeCount > 9) "9+" else badgeCount.toString()
@@ -721,5 +723,6 @@ internal class BubbleView(
         const val TARGET_LIFT_DP = 24
         const val PEEK_FROM_SCALE = 0.9f
         const val BADGE_DP = 8
+        const val BADGE_EDGE_DP = 2
     }
 }

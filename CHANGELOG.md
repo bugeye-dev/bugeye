@@ -20,6 +20,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: tools opened from the notification or the launcher shortcut now offer a screenshot in Share session, of the app screen last in front, as the bubble, shake and `Bugeye.open()` do.
 - Android: a mock rule with a header OkHttp rejects (a non-ASCII or multi-line value, a name with a space) no longer crashes the app on every matching call. The bad header is dropped, the editor flags it, and import skips it.
 
+### Fixed
+
+- Android: calling `Bugeye.configure()` from a background thread no longer risks a `ConcurrentModificationException`; the work now runs on the main thread.
+
 ## [0.1.0-alpha03] - 2026-12-07
 
 ### Added

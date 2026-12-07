@@ -80,7 +80,8 @@ internal class BugeyeHub(private val application: Application, private val state
         PanelWarmup.schedule(application)
     }
 
-    override fun applyConfig() {
+    /** Any thread: the host activity set is main-only, so the work hops. */
+    override fun applyConfig() = mainThread.run {
         val current = config
         refreshAccent(entryPoints.hostActivity)
         entryPoints.apply(current)

@@ -239,7 +239,7 @@ final class NetworkCapture: URLProtocol {
                 transaction.errorDescription = "Mocked failure (\(rule.name))" + (message.isEmpty ? "" : ": \(message)")
             }
             if finished != nil {
-                client?.urlProtocol(self, didFailWithError: error)
+                relay { $0.urlProtocol($1, didFailWithError: error) }
             }
         case .respond(let statusCode, let headers, let body, let encoding):
             serveMock(statusCode: statusCode, headers: headers, body: body, encoding: encoding)
@@ -268,7 +268,7 @@ final class NetworkCapture: URLProtocol {
             if completeRecord({
                 $0.state = .failed; $0.errorDescription = error.localizedDescription
             }) != nil {
-                client?.urlProtocol(self, didFailWithError: error)
+                relay { $0.urlProtocol($1, didFailWithError: error) }
             }
             return
         }
@@ -292,11 +292,13 @@ final class NetworkCapture: URLProtocol {
             transaction.durationMs = elapsed
         }
         guard finished != nil else { return }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        if !bodyData.isEmpty {
-            client?.urlProtocol(self, didLoad: bodyData)
+        relay { client, capture in
+            client.urlProtocol(capture, didReceive: response, cacheStoragePolicy: .notAllowed)
+            if !bodyData.isEmpty {
+                client.urlProtocol(capture, didLoad: bodyData)
+            }
+            client.urlProtocolDidFinishLoading(capture)
         }
-        client?.urlProtocolDidFinishLoading(self)
     }
 
     // MARK: - Pass-through
@@ -385,7 +387,7 @@ extension NetworkCapture: URLSessionDataDelegate {
             }
         }
         if withLock({ pendingRedirect == nil && !isStopped }) {
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            relay { $0.urlProtocol($1, didReceive: response, cacheStoragePolicy: .notAllowed) }
         }
         completionHandler(.allow)
     }
@@ -402,7 +404,7 @@ extension NetworkCapture: URLSessionDataDelegate {
         }
         // Capture must never alter real traffic.
         if relay {
-            client?.urlProtocol(self, didLoad: data)
+            self.relay { $0.urlProtocol($1, didLoad: data) }
         }
     }
 
@@ -455,10 +457,12 @@ extension NetworkCapture: URLSessionDataDelegate {
         let updated = finishRecord(error: error, cancelled: stoppedByLoader)
         // After `stopLoading` the client must not be messaged.
         guard !stoppedByLoader, updated != nil else { return }
-        if let error {
-            client?.urlProtocol(self, didFailWithError: error)
-        } else {
-            client?.urlProtocolDidFinishLoading(self)
+        relay { client, capture in
+            if let error {
+                client.urlProtocol(capture, didFailWithError: error)
+            } else {
+                client.urlProtocolDidFinishLoading(capture)
+            }
         }
     }
 
@@ -597,6 +601,24 @@ extension NetworkCapture: URLAuthenticationChallengeSender {
             return (clientThread, clientModes)
         }
         return (Thread.main, [RunLoop.Mode.default.rawValue, RunLoop.Mode.tracking.rawValue])
+    }
+
+    private final class ClientCall: NSObject {
+        let send: (URLProtocolClient, URLProtocol) -> Void
+        init(_ send: @escaping (URLProtocolClient, URLProtocol) -> Void) { self.send = send }
+    }
+
+    /// Calls `client` on the loading thread, in order, and never once the loader has stopped us.
+    private func relay(_ send: @escaping (URLProtocolClient, URLProtocol) -> Void) {
+        let target = withLock { Self.relayTarget(clientThread: clientThread, clientModes: clientModes) }
+        perform(
+            #selector(deliver(_:)), on: target.thread, with: ClientCall(send), waitUntilDone: false,
+            modes: target.modes)
+    }
+
+    @objc private func deliver(_ call: ClientCall) {
+        guard !withLock({ isStopped }), let client else { return }
+        call.send(client, self)
     }
 
     @objc private func deliverChallenge(_ challenge: URLAuthenticationChallenge) {

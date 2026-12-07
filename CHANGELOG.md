@@ -47,6 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: a web view whose navigation delegate is freed before the web view no longer crashes on the next delegate call, such as a failed load, an auth challenge or a content process crash. Each question then gets WebKit's default answer.
 - iOS: a request body sent as a stream is read only when its Content-Length is 1 MiB or less, and is then sent whole even when its bytes arrive slowly. A larger or unsized stream goes out untouched and shows "Not captured: streamed body", instead of being read into memory.
 - iOS: upload tasks are left to URLSession, so their progress callbacks, auth retries and redirects work as without Bugeye. They no longer show in the network list.
+- iOS: captured and mocked responses reach your session on its loading thread, in order, and never after the request is cancelled.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

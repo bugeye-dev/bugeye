@@ -227,7 +227,8 @@ struct Pills<Value: Hashable>: View {
                     }
                 } label: {
                     Text(item.title).font(.bugeye(.tab)).tracking(0.2)
-                        .lineLimit(large ? 1 : nil).minimumScaleFactor(large ? 0.5 : 1)
+                        // One line per word at most, so a label wraps between words and shrinks before a word breaks.
+                        .lineLimit(large ? 1 : item.title.split(separator: " ").count).minimumScaleFactor(0.5)
                         .foregroundColor(on ? BugeyeTheme.accentText : BugeyeTheme.textPrimary.opacity(0.7))
                         .padding(.horizontal, large ? Space.s6 : 18).padding(.vertical, 8)
                         .frame(maxWidth: fill ? .infinity : nil, minHeight: 36)

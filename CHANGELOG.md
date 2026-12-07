@@ -87,6 +87,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- iOS: Tab labels such as Overview and Response no longer break inside a word at the largest text sizes. A label wraps between words or shrinks a little instead.
 - Android: the Performance screen's frame rate is your app's, measured just before Bugeye opened, instead of Bugeye's own screen.
 - Android: Bugeye no longer records its own freezes as the app's. Nothing is recorded while the panel or any Bugeye screen is in front, until it has fully closed, and a freeze with only Bugeye's code on the main thread is dropped.
 - Android: in dark mode the in-flight shimmer is clearly visible, with its band peaking at 12 % white over the tile. It used to sweep a band darker than the tile.

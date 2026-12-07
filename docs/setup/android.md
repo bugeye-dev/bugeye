@@ -23,7 +23,8 @@ account.
 - **WebView history.** Each tracked web view's visits, page loads (started, committed, history,
   finished, opened outside the web view) and `localStorage` writes.
 - **Links.** A launcher for the deep links you register, each opened as an `ACTION_VIEW` intent.
-- **Preferences.** Every SharedPreferences file of the app, live. View, edit, delete and clear values.
+- **Preferences.** Every SharedPreferences file of the app, and the Preferences DataStore instances you
+  register, live. View, edit, delete and clear values.
 - **Connectivity.** The current network, and a test of how the device reaches a host, with failures in
   plain words.
 - **Performance.** Live CPU and memory, the app's frame rate, recent freezes and abnormal exits.
@@ -75,22 +76,24 @@ Bugeye does not read Logcat. Use breadcrumbs and handled errors for that trail.
 | Kotlin | 2.1 |
 | JDK for the build | 17 |
 | OkHttp, for network capture | 4.12 (5.x works too) |
+| Jetpack DataStore, for Preferences DataStore | 1.0 (1.3 works too) |
 
 Jetpack Compose is not required in your app. The runtime brings its own Compose for the panel, in
 debug builds only. Java apps can use every API.
 
 ## Install
 
-Bugeye is three artifacts on Maven Central, group `io.github.bugeye-dev`:
+Bugeye is four artifacts on Maven Central, group `io.github.bugeye-dev`:
 
 | Artifact | Configuration | What it is |
 |---|---|---|
 | `bugeye-api` | `implementation` | The `Bugeye` facade your code calls. Every call is a no-op when the runtime is missing, so it is safe in release. Depends only on `androidx.annotation` and the Kotlin standard library. |
 | `bugeye-okhttp` | `implementation` | `BugeyeInterceptor` for OkHttp. Without the runtime it just calls `chain.proceed`. Skip it if the app doesn't use OkHttp. |
+| `bugeye-datastore` | `implementation` | `BugeyeDataStore` for Jetpack Preferences DataStore. Without the runtime `register` does nothing. Skip it if the app doesn't use DataStore. |
 | `bugeye` | `debugImplementation` | The runtime: the panel, capture, storage. It starts itself in debuggable builds. It must never reach a release build. |
 
-Your code only ever references `bugeye-api` and `bugeye-okhttp`, so it compiles in every variant, and
-only debug builds get the tools.
+Your code only ever references `bugeye-api`, `bugeye-okhttp` and `bugeye-datastore`, so it compiles
+in every variant, and only debug builds get the tools.
 
 Make sure `mavenCentral()` is in your repositories (it is in every new Android project).
 
@@ -105,6 +108,7 @@ bugeye = "0.1.0-alpha01"
 [libraries]
 bugeye-api = { module = "io.github.bugeye-dev:bugeye-api", version.ref = "bugeye" }
 bugeye-okhttp = { module = "io.github.bugeye-dev:bugeye-okhttp", version.ref = "bugeye" }
+bugeye-datastore = { module = "io.github.bugeye-dev:bugeye-datastore", version.ref = "bugeye" }
 bugeye-runtime = { module = "io.github.bugeye-dev:bugeye", version.ref = "bugeye" }
 ```
 
@@ -402,7 +406,33 @@ webView.setLocalStorageTracked(json = """{"theme":"dark"}""", key = "settings")
 
 ### Preferences
 
-Nothing to add. Every SharedPreferences file shows up on the Preferences screen.
+Nothing to add for SharedPreferences: every file shows up on the Preferences screen.
+
+**Preferences DataStore.** Bugeye can't open a DataStore file itself: a second instance on the same file
+fails, and writing behind the app's back would leave its in-memory copy stale. So hand Bugeye each
+`DataStore<Preferences>` the app creates. Add the artifact:
+
+```kotlin
+implementation("io.github.bugeye-dev:bugeye-datastore:0.1.0-alpha01")
+```
+
+Then register each instance once, for example in `Application.onCreate`:
+
+```kotlin
+import dev.bugeye.datastore.BugeyeDataStore
+
+val Context.settings: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+BugeyeDataStore.register(name = "settings", dataStore = settings)
+```
+
+- It shows in its own section, labelled "DataStore · settings", and updates as the app writes.
+- Bugeye reads `data` and writes through `edit`, so the app sees every change at once.
+- Boolean, Int, Long, Float, Double, String and String set values can be edited. Byte arrays are
+  read-only. Delete and Clear all work on every key.
+- Registering a name again replaces the earlier store.
+- Without the runtime, as in release builds, `register` does nothing and keeps no reference.
+- Proto DataStore is not supported.
 
 ### Crashes and freezes
 
@@ -470,6 +500,7 @@ What ships in a release build:
   registered default. `LaunchTimer` measures but reports nothing.
 - `bugeye-okhttp`: `BugeyeInterceptor`, which calls `chain.proceed(request)` and nothing else. Mock
   rules never apply.
+- `bugeye-datastore`: `BugeyeDataStore.register`, which returns at once.
 - Nothing else: no activity, provider, permission, Compose, files or background work.
 
 You don't need `if (BuildConfig.DEBUG)` around Bugeye calls.
@@ -480,7 +511,7 @@ Check it:
 ./gradlew :app:dependencies --configuration releaseRuntimeClasspath | grep bugeye-dev
 ```
 
-This should list `bugeye-api` and `bugeye-okhttp` only, never `io.github.bugeye-dev:bugeye:`.
+This should list `bugeye-api`, `bugeye-okhttp` and `bugeye-datastore` only, never `io.github.bugeye-dev:bugeye:`.
 
 ### QA builds
 
@@ -587,7 +618,8 @@ Follow these steps in order. Use only the APIs shown in this guide.
    and tell the user instead of raising it yourself.
 3. **Add the dependencies** to the app module, following [Install](#install): `bugeye-api` and
    `bugeye-okhttp` with `implementation`, `bugeye` with `debugImplementation`. Use the version catalog
-   if the project has one. Skip `bugeye-okhttp` if the app doesn't use OkHttp.
+   if the project has one. Skip `bugeye-okhttp` if the app doesn't use OkHttp. Add `bugeye-datastore`
+   with `implementation` only if the app uses Preferences DataStore.
 4. **Find the networking.** Search for `OkHttpClient.Builder()`, `Retrofit.Builder()`,
    `HttpClient(OkHttp)` and libraries that take an `OkHttpClient` (Apollo, Coil, Glide). Check DI
    modules (Hilt `@Provides`, Koin `single { }`) where clients are usually built.
@@ -605,7 +637,10 @@ Follow these steps in order. Use only the APIs shown in this guide.
    - an analytics wrapper: add `Bugeye.logEvent(name, properties)` next to its send call;
    - calls that report caught errors to a crash reporter: add `Bugeye.logError(e, ErrorOutcome.REPORTED)`;
    - deep-link intent filters in the manifest: add a few `DevLink`s with `Bugeye.setLinks`;
-   - WebViews: wrap the existing client with `WebViewTracker.client(existingClient)`.
+   - WebViews: wrap the existing client with `WebViewTracker.client(existingClient)`;
+   - Preferences DataStore (`preferencesDataStore(` or `PreferenceDataStoreFactory.create(`): register
+     each instance once with `BugeyeDataStore.register(name, dataStore)`, using its file name. Skip
+     Proto DataStore.
 
    Don't replace the app's own feature-flag system. Register Bugeye flags only if the user asks.
 9. **Don't:**
@@ -617,13 +652,14 @@ Follow these steps in order. Use only the APIs shown in this guide.
 10. **Build both variants:** `./gradlew :app:assembleDebug :app:assembleRelease`, with the real module
     and variant names. Fix any error before going on.
 11. **Check release:** `./gradlew :app:dependencies --configuration releaseRuntimeClasspath | grep bugeye-dev`
-    lists only `bugeye-api` and `bugeye-okhttp`.
+    lists only `bugeye-api`, `bugeye-okhttp` and `bugeye-datastore`.
 12. **Tell the user** how to verify on a device, using [Verify it works](#verify-it-works).
 
 Final checklist:
 
 - [ ] `bugeye-api` and `bugeye-okhttp` with `implementation`; `bugeye` with `debugImplementation`
 - [ ] `BugeyeInterceptor()` is the last application interceptor on every OkHttp client the app uses, once each
+- [ ] Each Preferences DataStore registered once with `BugeyeDataStore.register`, if the app has any
 - [ ] Existing interceptors untouched
 - [ ] `LaunchTimer.install` first in `Application.onCreate`, and the `Application` registered in the manifest
 - [ ] At most one `Bugeye.configure` call

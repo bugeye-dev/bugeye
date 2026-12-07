@@ -6,7 +6,7 @@ To integrate Bugeye into an app, read the setup guide for that platform. Each is
 
 ## Setup
 
-- [Android setup](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/docs/setup/android.md): Gradle install, OkHttp interceptor, config, hooks, keeping it out of release, troubleshooting
+- [Android setup](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/docs/setup/android.md): Gradle install, OkHttp interceptor, DataStore registration, config, hooks, keeping it out of release, troubleshooting
 - [iOS setup](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/docs/setup/ios.md): Swift Package install, URLSession capture, config, hooks, the App Store guard, troubleshooting
 
 ## Docs

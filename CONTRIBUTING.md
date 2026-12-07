@@ -18,7 +18,7 @@ Bugeye runs inside other people's apps, so it must stay out of their way.
 
 | Path | What |
 |---|---|
-| `android/` | Gradle build: `:bugeye-api`, `:bugeye` (runtime), `:bugeye-okhttp`, `:sample`. `android/compat-check/` is a standalone consumer app that tests the published artifacts. |
+| `android/` | Gradle build: `:bugeye-api`, `:bugeye` (runtime), `:bugeye-okhttp`, `:bugeye-datastore`, `:sample`. `android/compat-check/` is a standalone consumer app that tests the published artifacts. |
 | `ios/` | Swift sources and tests. The root `Package.swift` points here. |
 | `spec/` | JSON schemas and fixtures that define the shared data format. |
 | `.github/` | CI, issue and PR templates. |

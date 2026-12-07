@@ -29,9 +29,11 @@ android {
 dependencies {
     implementation(project(":bugeye-api"))
     implementation(project(":bugeye-okhttp"))
+    implementation(project(":bugeye-datastore"))
     debugImplementation(project(":bugeye"))
 
     implementation(libs.sample.core.ktx)
+    implementation(libs.sample.datastore.preferences)
     implementation(platform(libs.sample.compose.bom))
     implementation(libs.sample.compose.ui)
     implementation(libs.sample.compose.material3)

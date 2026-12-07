@@ -1,11 +1,27 @@
 package dev.bugeye.sample
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import dev.bugeye.Bugeye
+import dev.bugeye.datastore.BugeyeDataStore
 import dev.bugeye.flags.Flag
 import dev.bugeye.links.DevLink
 import dev.bugeye.startup.LaunchTimer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+val Context.settings: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 class SampleApp : Application() {
 
@@ -36,5 +52,17 @@ class SampleApp : Application() {
             .putString("greeting", "hello")
             .putInt("launch_count", 1)
             .apply()
+
+        BugeyeDataStore.register(name = "settings", dataStore = settings)
+        CoroutineScope(Dispatchers.IO).launch {
+            settings.edit { prefs ->
+                if (prefs.asMap().isNotEmpty()) return@edit
+                prefs[booleanPreferencesKey("dark_mode")] = false
+                prefs[floatPreferencesKey("font_scale")] = 1f
+                prefs[intPreferencesKey("sync_interval_minutes")] = 30
+                prefs[longPreferencesKey("last_sync")] = System.currentTimeMillis()
+                prefs[stringSetPreferencesKey("topics")] = setOf("news", "deals")
+            }
+        }
     }
 }

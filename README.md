@@ -22,7 +22,7 @@
 - **Network**: OkHttp calls on Android and `URLSession` calls on iOS, with timing, headers and body, redirect hops and calls still in flight. Search, filter by Failed, Slow or Mocked, copy as cURL, and spot repeated calls.
 - **Analytics events**: each event with typed properties, and what each destination received.
 - **Crashes and freezes**: uncaught exceptions (then passed on to your crash reporter), handled errors, breadcrumbs, and main-thread freezes of 250 ms or more with the main thread's stack.
-- **Flags and preferences**: flags you register appear as switches, and your code reads them with `Bugeye.isEnabled`. View and edit SharedPreferences or UserDefaults, live.
+- **Flags and preferences**: flags you register appear as switches, and your code reads them with `Bugeye.isEnabled`. View and edit SharedPreferences, Preferences DataStore or UserDefaults, live.
 - **Debug-only and masked**: Android release builds get a small no-op facade, and iOS switches Bugeye off in App Store builds. Secrets are masked in the UI, in copies and in exports.
 - **Performance, WebView and links**: live CPU, memory and frame rate, recent freezes and abnormal exits, launch timings and time to full display; each tracked web view's visits and `localStorage` writes; a launcher for your deep links; and how the device reaches a host.
 
@@ -90,7 +90,7 @@ Not today: there's no wrapper for them. Open an issue if you need one.
 
 Both libraries read and write the same JSON formats, defined in [`spec/`](spec/README.md): JSON Schemas, conformance fixtures, shared redaction test vectors, the HAR 1.2 mapping and a validator.
 
-- `android/`: Android libraries (Kotlin, Jetpack Compose) · `io.github.bugeye-dev:bugeye-api`, `io.github.bugeye-dev:bugeye`, `io.github.bugeye-dev:bugeye-okhttp`
+- `android/`: Android libraries (Kotlin, Jetpack Compose) · `io.github.bugeye-dev:bugeye-api`, `io.github.bugeye-dev:bugeye`, `io.github.bugeye-dev:bugeye-okhttp`, `io.github.bugeye-dev:bugeye-datastore`
 - `ios/`: iOS library (Swift, SwiftUI, Swift Package Manager) · module `Bugeye`
 - `spec/`: shared data formats used by both
 

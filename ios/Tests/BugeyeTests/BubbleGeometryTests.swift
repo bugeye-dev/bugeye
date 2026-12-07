@@ -110,18 +110,43 @@ final class PanelMotionTests: XCTestCase {
 }
 
 final class BubblePeekTests: XCTestCase {
+    private func card(rows: Int, size: UIContentSizeCategory = .large) -> PeekCardView {
+        let failures = (0..<rows).map {
+            BugeyeFailure(source: .call(UUID()), timestamp: Date(), title: "500 POST /v1/orders/\($0)")
+        }
+        return PeekCardView(failures: failures, traits: UITraitCollection(preferredContentSizeCategory: size))
+    }
+
     func testSlidingOntoARowSelectsIt() {
-        let rows = 3
-        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 2), rowCount: rows))
-        XCTAssertEqual(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 5), rowCount: rows), 0)
-        XCTAssertEqual(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 40 + 1), rowCount: rows), 1)
-        XCTAssertEqual(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 119), rowCount: rows), 2)
-        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: 100, y: 6 + 121), rowCount: rows))
+        let card = card(rows: 3)
+        XCTAssertNil(card.row(at: CGPoint(x: 100, y: 2)))
+        XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 5)), 0)
+        XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 40 + 1)), 1)
+        XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 119)), 2)
+        XCTAssertNil(card.row(at: CGPoint(x: 100, y: 6 + 121)))
     }
 
     func testLiftingOffTheCardSelectsNothing() {
-        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: -4, y: 20), rowCount: 3))
-        XCTAssertNil(PeekCardView.rowIndex(at: CGPoint(x: PeekCardView.width + 1, y: 20), rowCount: 3))
+        let card = card(rows: 3)
+        XCTAssertNil(card.row(at: CGPoint(x: -4, y: 20)))
+        XCTAssertNil(card.row(at: CGPoint(x: PeekCardView.width + 1, y: 20)))
+    }
+
+    func testAtTheLargestTextSizesThePeekWidensAndItsRowsGrow() {
+        let regular = card(rows: 3)
+        XCTAssertEqual(regular.bounds.size, CGSize(width: PeekCardView.width, height: 132))
+        let large = PeekCardView(
+            failures: [BugeyeFailure(source: .call(UUID()), timestamp: Date(), title: "500 POST /v1/checkout")],
+            traits: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge), maxWidth: 320)
+        XCTAssertEqual(large.bounds.width, 320)
+        XCTAssertGreaterThan(large.bounds.height, 2 * PeekCardView.rowHeight, "the line wraps instead of truncating")
+        XCTAssertEqual(large.row(at: CGPoint(x: 100, y: large.bounds.height - 10)), 0)
+    }
+
+    func testAWrappedLineBreaksBetweenWords() {
+        XCTAssertEqual(
+            PeekCardView.breakable("Crash: IllegalStateException"), "Crash: Illegal\u{200B}State\u{200B}Exception")
+        XCTAssertEqual(PeekCardView.breakable("ERR GET /v1/app.json"), "ERR GET /v1/app.\u{200B}json")
     }
 
     func testTheEmptyNoteIsNotARow() {

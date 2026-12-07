@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var sharingSession = false
     @State private var showingTarget: Bool
     @StateObject private var rankings = ToolRankingStore.openingPanel()
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(opening: BugeyeFailure.Source? = nil, onClose: @escaping () -> Void) {
         self.opening = opening
@@ -20,27 +21,17 @@ struct RootView: View {
                 VStack(alignment: .leading, spacing: Space.s24) {
                     IdentityCard(name: appName, version: appVersion, buildType: buildType)
                     VStack(spacing: Space.s12) {
-                        ForEach(rows(of: rankings.ranking.top, size: 2), id: \.first) { row in
+                        ForEach(rows(of: rankings.ranking.top, size: stacked ? 1 : 2), id: \.first) { row in
                             HStack(spacing: Space.s12) {
                                 ForEach(row, id: \.self) { tool in tile(tool) }
-                                if row.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+                                if row.count == 1 && !stacked { Color.clear.frame(maxWidth: .infinity) }
                             }
                             .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     VStack(alignment: .leading, spacing: Space.s12) {
                         SectionLabel("More tools")
-                        VStack(spacing: Space.s12) {
-                            ForEach(rows(of: rankings.ranking.others, size: 3), id: \.first) { row in
-                                HStack(spacing: Space.s12) {
-                                    ForEach(row, id: \.self) { tool in square(tool) }
-                                    ForEach(0..<(3 - row.count), id: \.self) { _ in
-                                        Color.clear.frame(maxWidth: .infinity)
-                                    }
-                                }
-                                .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
+                        if stacked { moreToolsList } else { moreToolsGrid }
                     }
                 }
                 .padding(.horizontal, Space.gutter).padding(.bottom, Space.s32)
@@ -126,6 +117,32 @@ struct RootView: View {
 
     private func square(_ tool: HubTool) -> some View {
         link(tool) { ToolSquare(symbol: tool.symbol, title: tool.title) }
+    }
+
+    /// At accessibility text sizes the tiles take a row each and the other tools become a list, so no name breaks.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+
+    private var moreToolsGrid: some View {
+        VStack(spacing: Space.s12) {
+            ForEach(rows(of: rankings.ranking.others, size: 3), id: \.first) { row in
+                HStack(spacing: Space.s12) {
+                    ForEach(row, id: \.self) { tool in square(tool) }
+                    ForEach(0..<(3 - row.count), id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var moreToolsList: some View {
+        ListCard {
+            ForEach(Array(rankings.ranking.others.enumerated()), id: \.element) { index, tool in
+                if index > 0 { HairlineDivider(inset: Space.s16) }
+                link(tool) { ToolListRow(symbol: tool.symbol, title: tool.title) }
+            }
+        }
     }
 
     private func link<Label: View>(_ tool: HubTool, @ViewBuilder label: () -> Label) -> some View {

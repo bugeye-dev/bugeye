@@ -226,17 +226,21 @@ internal fun CounterBadge(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
+/** Failure counts take the error tone, never the host accent. */
+internal enum class BadgeTone { Accent, Danger }
+
 /** A text bubble such as "3 failed". */
 @Composable
-internal fun CountBadge(text: String, modifier: Modifier = Modifier) {
+internal fun CountBadge(text: String, modifier: Modifier = Modifier, tone: BadgeTone = BadgeTone.Accent) {
     val colors = BugeyeTheme.colors
+    val danger = tone == BadgeTone.Danger
     BugeyeText(
         text,
         BugeyeType.supportingStrong.tnum,
-        color = colors.onAccent,
+        color = if (danger) colors.dangerText else colors.onAccent,
         maxLines = 1,
         modifier = modifier.background(
-            colors.accent,
+            if (danger) colors.dangerSubtle else colors.accent,
             RoundedCornerShape(BugeyeRadius.pill),
         ).padding(horizontal = 8.dp, vertical = 2.dp),
     )

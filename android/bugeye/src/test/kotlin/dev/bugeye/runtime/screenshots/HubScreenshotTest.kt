@@ -15,6 +15,15 @@ internal class HubScreenshotTest : ScreenshotTest() {
     }
 
     @Test
+    fun hubWithFailures() {
+        ScreenshotData.traffic().forEach(hub.traffic::add)
+        ScreenshotData.crashes().forEach { hub.crashLog.record(it) }
+        ScreenshotData.rules().forEach(hub.mockBook::upsert)
+        show(title = null) { HubScreen(identity) }
+        capture("hub-failures")
+    }
+
+    @Test
     fun hubDark() {
         useDark()
         show(title = null) { HubScreen(identity) }

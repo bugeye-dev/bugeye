@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Android: Home's failure pills (failed calls, crashes, new freezes) use the error colour instead of the host accent, as on iOS. Other counts, such as mock rules on, keep the accent.
 - Android: the bubble's hide target is a dark disc with a white cross in light and dark, as on iOS. It no longer turns red; it grows a little and its rim brightens while it holds the bubble, and the bubble always covers the cross.
 - iOS: a mock rule matches only the request the app made, as on Android. A rule for a redirect's target no longer answers the redirected call.
 - Android: a redirect hop's body reads "dropped by OkHttp" instead of looking empty, and only the first exchange of a redirect chain carries the mock rule that matched it.

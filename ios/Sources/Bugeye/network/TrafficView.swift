@@ -302,19 +302,12 @@ struct ExchangeRow: View {
     }
 }
 
-// A cover, not a NavigationLink, because live traffic rebuilds rows and pops a pushed detail.
 struct SelectedExchange: Identifiable {
     let id: UUID
 }
 
 extension View {
     func exchangeDetail(_ selection: Binding<SelectedExchange?>) -> some View {
-        fullScreenCover(item: selection) { selected in
-            CoverNavigation(
-                onBack: { selection.wrappedValue = nil },
-                content: {
-                    ExchangeDetailView(transactionId: selected.id)
-                })
-        }
+        pushedDetail(item: selection) { ExchangeDetailView(transactionId: $0.id) }
     }
 }

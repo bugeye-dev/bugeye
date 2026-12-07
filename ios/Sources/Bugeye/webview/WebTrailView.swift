@@ -52,13 +52,7 @@ struct WebTrailView: View {
         } message: {
             Text("Discards all \(store.sessions.count) sessions and deletes the file they are persisted in.")
         }
-        .fullScreenCover(item: $selected) { selection in
-            CoverNavigation(
-                onBack: { selected = nil },
-                content: {
-                    WebVisitDetailView(sessionId: selection.id)
-                })
-        }
+        .pushedDetail(item: $selected) { WebVisitDetailView(sessionId: $0.id) }
     }
 }
 

@@ -1,0 +1,36 @@
+{
+  "id": "00000005-0000-4000-8000-000000000005",
+  "startedAt": 1764900000000,
+  "durationMs": 120,
+  "timeToHeadersMs": 120,
+  "state": "completed",
+  "redirectHop": true,
+  "request": {
+    "method": "GET",
+    "url": "https://example.org/old",
+    "headers": [],
+    "body": {
+      "state": "absent"
+    }
+  },
+  "response": {
+    "status": 301,
+    "statusText": "Moved Permanently",
+    "headers": [
+      {
+        "name": "Location",
+        "value": "https://example.org/new"
+      }
+    ],
+    "body": {
+      "state": "notReadable",
+      "reason": "dropped by OkHttp"
+    }
+  },
+  "mock": {
+    "ruleId": "22222222-3333-4444-8555-666666666666",
+    "ruleName": "Slow redirects",
+    "action": "passthrough",
+    "delayMs": 400
+  }
+}

@@ -110,6 +110,10 @@ private fun SampleScreen(lastResult: String, onFetch: (String) -> Unit) {
             SampleButton("Open a tracked web view") { context.startActivity(Intent(context, WebActivity::class.java)) }
         }
 
+        Section("Images") {
+            SampleButton("Show a hardware bitmap") { context.startActivity(Intent(context, ImageActivity::class.java)) }
+        }
+
         Section("Crashes and freezes") {
             SampleButton("Leave breadcrumb") { Bugeye.leaveBreadcrumb("tapped the breadcrumb button") }
             SampleButton("Log error (reported)") {

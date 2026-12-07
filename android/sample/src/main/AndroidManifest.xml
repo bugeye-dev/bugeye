@@ -23,6 +23,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".WebActivity" android:exported="false" />
+        <activity android:name=".ImageActivity" android:exported="false" />
     </application>
 
 </manifest>

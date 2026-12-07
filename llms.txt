@@ -1,0 +1,20 @@
+# Bugeye
+
+> In-app devtools for Android and iOS: network capture and mock rules, crashes and freezes, analytics events, performance, feature flags, WebView history and preferences, on the device. Native libraries for Android (Kotlin, Jetpack Compose) and iOS (Swift, SwiftUI) that share one data spec. Apache 2.0.
+
+To integrate Bugeye into an app, read the setup guide for that platform. Each is self-contained and ends with step-by-step instructions for AI assistants.
+
+## Setup
+
+- [Android setup](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/docs/setup/android.md): Gradle install, OkHttp interceptor, config, hooks, keeping it out of release, troubleshooting
+- [iOS setup](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/docs/setup/ios.md): Swift Package install, URLSession capture, config, hooks, the App Store guard, troubleshooting
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/README.md): what Bugeye does and a short setup for both platforms
+- [Data spec](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/spec/README.md): the shared file formats, the redaction rule and the session bundle layout
+- [Changelog](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/CHANGELOG.md): changes in each release
+
+## Optional
+
+- [HAR mapping](https://raw.githubusercontent.com/bugeye-dev/bugeye/main/spec/har.md): how exported network logs map to HAR 1.2

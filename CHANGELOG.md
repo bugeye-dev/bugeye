@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Setup guides for Android and iOS in `docs/setup/`. Each is complete on its own, so you can hand one to an AI assistant.
+- A Setup section in the README that links the guides, and an `llms.txt` that lists the docs for AI tools.
 
 ## [0.1.0-alpha01] - 2026-12-07
 

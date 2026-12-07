@@ -21,6 +21,14 @@ A floating bubble opens it from anywhere. Long-press the bubble to peek at the l
 - `ios/` — iOS library (Swift, SwiftUI, Swift Package Manager) · module `Bugeye`
 - `spec/` — shared data formats used by both
 
+## Setup
+
+Full guides, one per platform: [Android](docs/setup/android.md) and [iOS](docs/setup/ios.md). Each covers
+install, every option and hook, keeping Bugeye out of release builds, and troubleshooting.
+
+Hand the guide for your platform to your AI assistant: *Integrate Bugeye into this app by following
+docs/setup/android.md*
+
 ## Android setup
 
 ```kotlin

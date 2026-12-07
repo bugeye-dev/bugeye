@@ -64,9 +64,9 @@ internal object AccentResolver {
     /** Darkens (light) or lifts (dark) in OKLCH until the accent reads at 4.5:1 on every background it sits on. */
     private fun accentText(rgb: Int, dark: Boolean): Int {
         val backs = if (dark) {
-            DARK_BACKGROUNDS.toList() + over(rgb, DARK_SURFACE, 0.16)
+            DARK_BACKGROUNDS.toList() + over(rgb, DARK_SURFACE, 0.22)
         } else {
-            LIGHT_BACKGROUNDS.toList() + over(rgb, LIGHT_SURFACE, 0.12)
+            LIGHT_BACKGROUNDS.toList() + over(rgb, LIGHT_SURFACE, 0.14)
         }
         fun ok(c: Int) = backs.all { contrast(c, it) >= MIN_CONTRAST }
         if (ok(rgb)) return rgb

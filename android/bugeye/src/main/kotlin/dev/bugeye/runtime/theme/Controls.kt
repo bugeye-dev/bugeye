@@ -98,7 +98,7 @@ internal fun BugeyeButton(
         destructive -> colors.dangerText
         style == ButtonStyle.Primary -> colors.onAccent
         style == ButtonStyle.Outline -> colors.accentText
-        else -> colors.textPrimary
+        else -> colors.accentText
     }
     val haptic = LocalHapticFeedback.current
     val shape = RoundedCornerShape(BugeyeRadius.pill)
@@ -134,7 +134,7 @@ internal fun BugeyeButton(
 
                     ButtonStyle.Ghost -> Modifier.border(
                         1.dp,
-                        if (destructive) colors.dangerText else colors.textPrimary,
+                        if (destructive) colors.dangerText else colors.accentText,
                         shape,
                     )
                 },
@@ -325,7 +325,7 @@ internal fun Tabs(
     val x by animateFloatAsState(target?.first ?: 0f, spec, label = "tabX")
     val w by animateFloatAsState(target?.second ?: 0f, spec, label = "tabW")
     val shape = RoundedCornerShape(BugeyeRadius.pill)
-    val pillColor = colors.selection.fill
+    val pillColor = colors.accentSubtle
     Box(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
@@ -361,7 +361,7 @@ internal fun Tabs(
                     contentAlignment = Alignment.Center,
                 ) {
                     val ink by animateColorAsState(
-                        if (i == selected) colors.selection.on else colors.textPrimary.copy(alpha = 0.7f),
+                        if (i == selected) colors.accentText else colors.textPrimary.copy(alpha = 0.7f),
                         tween(BugeyeMotion.FAST, easing = BugeyeMotion.ease),
                         label = "tabInk",
                     )

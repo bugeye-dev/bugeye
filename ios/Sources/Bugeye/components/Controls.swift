@@ -54,14 +54,14 @@ struct BugeyeButton: View {
         switch kind {
         case .primary: return BugeyeTheme.onAccent
         case .outline: return BugeyeTheme.accentText
-        case .ghost: return BugeyeTheme.textPrimary
+        case .ghost: return BugeyeTheme.accentText
         }
     }
 
     private var background: Color {
         kind == .primary ? BugeyeTheme.accent : (kind == .outline ? BugeyeTheme.surface : .clear)
     }
-    private var stroke: Color { kind == .outline ? BugeyeTheme.accentText : BugeyeTheme.textPrimary }
+    private var stroke: Color { BugeyeTheme.accentText }
 }
 
 /// A 44 pt disc: surface with a hairline, or the accent for the primary one.
@@ -211,12 +211,12 @@ struct Pills<Value: Hashable>: View {
                     }
                 } label: {
                     Text(item.title).font(.bugeye(.tab)).tracking(0.2)
-                        .foregroundColor(on ? BugeyeTheme.selection.on : BugeyeTheme.textPrimary.opacity(0.7))
+                        .foregroundColor(on ? BugeyeTheme.accentText : BugeyeTheme.textPrimary.opacity(0.7))
                         .padding(.horizontal, 18).padding(.vertical, 8)
                         .frame(maxWidth: fill ? .infinity : nil, minHeight: 36)
                         .background {
                             if on {
-                                Capsule().fill(BugeyeTheme.selection.fill).matchedGeometryEffect(id: "pill", in: slide)
+                                Capsule().fill(BugeyeTheme.accentSubtle).matchedGeometryEffect(id: "pill", in: slide)
                             }
                         }
                         .contentShape(Capsule())
@@ -341,7 +341,7 @@ struct Tag: View {
         .foregroundColor(colors.text)
         .padding(.horizontal, Space.s10).padding(.vertical, Space.s4)
         .background(colors.fill, in: Capsule())
-        .overlay(Capsule().stroke(kind == .outline ? BugeyeTheme.selection.fill : .clear, lineWidth: 1))
+        .overlay(Capsule().stroke(kind == .outline ? BugeyeTheme.accentText : .clear, lineWidth: 1))
         .fixedSize()
     }
 
@@ -353,8 +353,8 @@ struct Tag: View {
             return (.dynamic(light: 0xEBD2F1, dark: 0x332F46), BugeyeTheme.Tone.violet.ink)
         case .accent: return (BugeyeTheme.accentSubtle, BugeyeTheme.accentText)
         case .neutral: return (.dynamic(light: 0xE5E1DA, dark: 0x34323F), BugeyeTheme.textPrimary)
-        case .outline: return (BugeyeTheme.surface, BugeyeTheme.textPrimary)
-        case .solid: return (BugeyeTheme.selection.fill, BugeyeTheme.selection.on)
+        case .outline: return (BugeyeTheme.surface, BugeyeTheme.accentText)
+        case .solid: return (BugeyeTheme.accentText, BugeyeTheme.surface)
         }
     }
 }
@@ -409,9 +409,9 @@ private struct Toast: ViewModifier {
             if let text {
                 Text(text)
                     .font(.bugeye(.supportingStrong))
-                    .foregroundColor(BugeyeTheme.selection.on)
+                    .foregroundColor(BugeyeTheme.inverse.on)
                     .padding(.horizontal, Space.s16).padding(.vertical, Space.s10)
-                    .background(BugeyeTheme.selection.fill, in: Capsule())
+                    .background(BugeyeTheme.inverse.fill, in: Capsule())
                     .padding(.bottom, Space.s24)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
                     .id(text)

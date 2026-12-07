@@ -152,9 +152,9 @@ internal fun MockListScreen(onEdit: (String?) -> Unit) {
             Snackbar(
                 snackbarData = data,
                 shape = RoundedCornerShape(BugeyeRadius.md),
-                containerColor = colors.selection.fill,
-                contentColor = colors.selection.on,
-                actionColor = colors.selection.on,
+                containerColor = colors.inverse.fill,
+                contentColor = colors.inverse.on,
+                actionColor = colors.inverse.on,
             )
         }
     }

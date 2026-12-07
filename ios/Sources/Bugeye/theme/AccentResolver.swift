@@ -51,8 +51,8 @@ enum AccentResolver {
     private static func accentText(_ rgb: UInt32, dark: Bool) -> UInt32 {
         let backs =
             dark
-            ? darkBackgrounds + [over(rgb, darkSurface, alpha: 0.16)]
-            : lightBackgrounds + [over(rgb, lightSurface, alpha: 0.12)]
+            ? darkBackgrounds + [over(rgb, darkSurface, alpha: 0.22)]
+            : lightBackgrounds + [over(rgb, lightSurface, alpha: 0.14)]
         func passes(_ color: UInt32) -> Bool { backs.allSatisfy { contrast(color, $0) >= minContrast } }
         if passes(rgb) { return rgb }
         let (l, c, h) = toOklch(rgb)

@@ -44,7 +44,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#6950D5",
-   "accentTextDark": "#9383FF"
+   "accentTextDark": "#988CFF"
   }
  },
  {
@@ -56,7 +56,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#6950D5",
-   "accentTextDark": "#9383FF"
+   "accentTextDark": "#988CFF"
   }
  },
  {
@@ -68,7 +68,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#734FCC",
-   "accentTextDark": "#9F7FFF"
+   "accentTextDark": "#A488FF"
   }
  },
  {
@@ -80,7 +80,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#6C4DD2",
-   "accentTextDark": "#9885FF"
+   "accentTextDark": "#9E8DFF"
   }
  },
  {
@@ -92,7 +92,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#4F6893",
-   "accentTextDark": "#7A95C3"
+   "accentTextDark": "#839ECC"
   }
  },
  {
@@ -104,7 +104,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#666666",
-   "accentTextDark": "#959595"
+   "accentTextDark": "#9E9E9E"
   }
  },
  {
@@ -164,7 +164,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#666666",
-   "accentTextDark": "#959595"
+   "accentTextDark": "#9E9E9E"
   }
  },
  {
@@ -188,7 +188,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#566686",
-   "accentTextDark": "#8495B8"
+   "accentTextDark": "#8D9EC1"
   }
  },
  {
@@ -200,7 +200,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#0062CE",
-   "accentTextDark": "#4995FF"
+   "accentTextDark": "#569CFF"
   }
  },
  {
@@ -212,7 +212,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#2062CE",
-   "accentTextDark": "#5092FF"
+   "accentTextDark": "#5C99FF"
   }
  },
  {
@@ -224,7 +224,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#2D5FD5",
-   "accentTextDark": "#5E90FF"
+   "accentTextDark": "#6898FF"
   }
  },
  {
@@ -248,7 +248,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#C92225",
-   "accentTextDark": "#FF5B53"
+   "accentTextDark": "#FF6A60"
   }
  },
  {
@@ -320,7 +320,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#4A5DC2",
-   "accentTextDark": "#768EF8"
+   "accentTextDark": "#7B95FF"
   }
  },
  {
@@ -344,7 +344,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#C61E5D",
-   "accentTextDark": "#F85586"
+   "accentTextDark": "#FF6490"
   }
  },
  {
@@ -404,7 +404,7 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#B500B5",
-   "accentTextDark": "#FF00FF"
+   "accentTextDark": "#FF2AFE"
   }
  },
  {
@@ -416,7 +416,55 @@
    "onAccent": "#000000",
    "usedFallback": false,
    "accentTextLight": "#A22FB7",
-   "accentTextDark": "#D766EC"
+   "accentTextDark": "#DE6CF3"
+  }
+ },
+ {
+  "name": "violet as config",
+  "source": "config",
+  "input": "#7C3AED",
+  "expected": {
+   "accent": "#9A73FF",
+   "onAccent": "#000000",
+   "usedFallback": false,
+   "accentTextLight": "#7549D2",
+   "accentTextDark": "#A78AFF"
+  }
+ },
+ {
+  "name": "green as config",
+  "source": "config",
+  "input": "#16A34A",
+  "expected": {
+   "accent": "#16A34A",
+   "onAccent": "#000000",
+   "usedFallback": false,
+   "accentTextLight": "#007732",
+   "accentTextDark": "#2DB056"
+  }
+ },
+ {
+  "name": "orange as config",
+  "source": "config",
+  "input": "#F97316",
+  "expected": {
+   "accent": "#F97316",
+   "onAccent": "#000000",
+   "usedFallback": false,
+   "accentTextLight": "#AA4A00",
+   "accentTextDark": "#FD761C"
+  }
+ },
+ {
+  "name": "pink as config",
+  "source": "config",
+  "input": "#DB2777",
+  "expected": {
+   "accent": "#F5448C",
+   "onAccent": "#000000",
+   "usedFallback": false,
+   "accentTextLight": "#C90269",
+   "accentTextDark": "#FF629C"
   }
  }
 ]

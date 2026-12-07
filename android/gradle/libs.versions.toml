@@ -1,6 +1,6 @@
 [versions]
-agp = "9.4.1"
-kotlin = "2.4.20"
+agp = "9.5.3"
+kotlin = "2.5.0"
 mavenPublish = "0.37.0"
 binaryCompatibilityValidator = "0.18.2"
 dokka = "2.3.0"
@@ -15,13 +15,13 @@ activity-compose = "1.10.1"
 lifecycle = "2.9.4"
 androidxStartup = "1.2.0"
 dynamicanimation = "1.0.0"
-androidx-annotation = "1.9.1"
-coroutines = "1.10.2"
+androidx-annotation = "1.11.0"
+coroutines = "1.11.0"
 
-okhttpCompile = "4.12.0"
-okhttpTest = "5.5.0"
+okhttpCompile = "5.5.1"
+okhttpTest = "5.5.1"
 junit = "4.13.2"
-orgJson = "20240303"
+orgJson = "20260814"
 
 # Screenshot tests run on the JVM only and never reach the published artifacts.
 roborazzi = "1.81.0"
@@ -29,12 +29,12 @@ robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
 
 # Only the sample app follows the newest Compose.
-sampleComposeBom = "2026.09.00"
+sampleComposeBom = "2026.12.00"
 sampleActivityCompose = "1.13.0"
 sampleCoreKtx = "1.19.1"
 androidxTestExtJunit = "1.3.0"
 androidxTestRunner = "1.7.0"
-uiautomator = "2.3.0"
+uiautomator = "2.4.1"
 
 # consts
 compileSdk = "37"

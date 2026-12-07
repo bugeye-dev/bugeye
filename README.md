@@ -1,56 +1,115 @@
 # Bugeye
 
-![Bugeye: in-app devtools for Android and iOS](docs/assets/hero.png)
-
 **In-app devtools for Android and iOS.** Network, crashes, performance and mocks, right on the device.
+
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.bugeye-dev/bugeye)](https://central.sonatype.com/artifact/io.github.bugeye-dev/bugeye)
+[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue)](LICENSE)
+[![Android](https://github.com/bugeye-dev/bugeye/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/bugeye-dev/bugeye/actions/workflows/android.yml)
+[![iOS](https://github.com/bugeye-dev/bugeye/actions/workflows/ios.yml/badge.svg?branch=main)](https://github.com/bugeye-dev/bugeye/actions/workflows/ios.yml)
+
+[![A short demo of Bugeye inside an app](docs/assets/demo.gif)](https://bugeye-dev.github.io/bugeye/)
+
+## Why Bugeye
+
+- **Native on both platforms.** Jetpack Compose on Android, SwiftUI on iOS: two libraries that feel at home on each, sharing one data spec.
+- **Everything stays on the device.** No server and no account. Open it from a floating bubble or a shake, in the build you're testing.
+- **Out of production by default.** Android release builds get a small no-op facade, and iOS switches Bugeye off in App Store builds. Secrets are masked in the UI, in copies and in exports.
 
 The on-device tools are free and open source, and will stay that way.
 
-- **Network**: every call with its timing, headers and body. Copy it as cURL, find repeated calls, export HAR.
-- **Mock rules**: canned responses, errors and latency, without touching the backend.
-- **Activity**: your analytics events and crashes, with stacks and breadcrumbs.
-- **Performance and launch stats**: frame rate, freezes, and cold, warm and hot starts.
-- **Preferences**: view and edit what the app stores in SharedPreferences or UserDefaults.
-- **WebView history, connectivity, links and feature flags**.
+## Features
 
-A floating bubble opens it from anywhere. Long-press the bubble to peek at the latest failures. Bugeye takes your app's accent colour, so it looks at home in your build.
+**Capture**
 
-![Home, network list and a call, in light and dark](docs/assets/screens.png)
+- **Network**: every call with its timing, headers and body, redirect hops and calls still in flight. Search, filter by Failed, Slow or Mocked, copy as cURL, and spot repeated calls. OkHttp on Android, `URLSession` on iOS.
+- **Activity**: your analytics events, with typed properties and what each destination received.
+- **Crashes and freezes**: uncaught exceptions (then passed on to your crash reporter), handled errors, breadcrumbs, and main-thread freezes of 250 ms or more with the main thread's stack.
+- **Performance and launch stats**: live CPU, memory and frame rate, recent freezes and abnormal exits, launch timings and time to full display.
+- **Preferences**: view and edit what the app stores in SharedPreferences or UserDefaults, live.
+- **WebView history, connectivity and links**: each tracked web view's visits and `localStorage` writes, how the device reaches a host, and a launcher for your deep links.
 
-- `android/` — Android libraries (Kotlin, Jetpack Compose) · `io.github.bugeye-dev:bugeye-api`, `io.github.bugeye-dev:bugeye`, `io.github.bugeye-dev:bugeye-okhttp`
-- `ios/` — iOS library (Swift, SwiftUI, Swift Package Manager) · module `Bugeye`
-- `spec/` — shared data formats used by both
+**Control**
 
-## Setup
+- **Mock rules**: canned responses, network errors and latency, without touching the backend. "Mock this call" turns any recorded call into a rule.
+- **Feature flags**: flags you register appear as switches, and your code reads them with `Bugeye.isEnabled`.
 
-Full guides, one per platform: [Android](docs/setup/android.md) and [iOS](docs/setup/ios.md). Each covers
-install, every option and hook, keeping Bugeye out of release builds, and troubleshooting.
+**Export and share**
 
-Hand the guide for your platform to your AI assistant: *Integrate Bugeye into this app by following
-docs/setup/android.md*
+- The network log as HAR 1.2, or the whole session as one `.bugeye` file. Exports are masked by default.
 
-## Android setup
+A floating bubble opens it from anywhere. Press and hold the bubble to peek at the latest failures. Bugeye takes your app's accent colour and follows its light or dark mode, so it looks at home in your build.
+
+## Quick start
+
+### Android
 
 ```kotlin
 dependencies {
-    implementation("io.github.bugeye-dev:bugeye-api:<version>")      // the facade; safe in release builds
-    implementation("io.github.bugeye-dev:bugeye-okhttp:<version>")   // optional: BugeyeInterceptor for OkHttp
-    debugImplementation("io.github.bugeye-dev:bugeye:<version>")     // the tools; debug builds only
+    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha01")      // the facade; safe in release builds
+    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha01")   // optional: BugeyeInterceptor for OkHttp
+    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha01")     // the tools; debug builds only
 }
 ```
 
-Without the `bugeye` runtime, every call into `bugeye-api` that feeds the tools is a no-op, so the
-same code runs in release. `bugeye-api` depends only on `androidx.annotation` and the Kotlin
-standard library.
+Add `BugeyeInterceptor()` to your `OkHttpClient`. Bugeye starts itself in debug builds; there's nothing to call.
 
-The runtime starts itself in the app's main process, and only in debuggable builds. To let a
-non-debuggable build (for example a QA variant) start it, set
-`<meta-data android:name="dev.bugeye.allowInReleaseBuilds" android:value="true" />` in that
-variant's manifest only; putting it in `main` ships the tools to production. There is no manual
-start: removing the `dev.bugeye.runtime.launcher.BugeyeStartup` entry from
-`androidx.startup.InitializationProvider` (`tools:node="remove"`) turns Bugeye off.
+### iOS
 
-### Using it
+Add the Swift package `https://github.com/bugeye-dev/bugeye`, exact version `0.1.0-alpha01`, then install it as early as possible:
+
+```swift
+import Bugeye
+
+@main struct MyApp: App {
+    init() {
+        #if DEBUG
+        Bugeye.install()
+        #endif
+    }
+
+    var body: some Scene {
+        WindowGroup { ContentView() }
+    }
+}
+```
+
+`URLSession.shared` is captured from then on. Requires iOS 16 or later.
+
+**Full setup:** [docs/setup/android.md](docs/setup/android.md) and [docs/setup/ios.md](docs/setup/ios.md). Each covers install, every option and hook, keeping Bugeye out of release builds, and troubleshooting.
+
+Hand the guide for your platform to your AI assistant: *Integrate Bugeye into this app by following docs/setup/ios.md*
+
+## Screenshots
+
+![Bugeye on iOS: the home screen, the network list and a call's JSON response, in light and dark](docs/assets/screens.png)
+
+## FAQ
+
+**Is it safe in release builds?**
+
+On Android, your code calls only `bugeye-api`, a facade that does nothing without the runtime, and the runtime arrives through `debugImplementation`, so release builds never contain the tools. On iOS, Bugeye switches itself off in App Store builds, but it still runs in TestFlight, Ad Hoc and Enterprise builds, so wrap it in `#if DEBUG` unless testers should have it. Details: [Android](docs/setup/android.md#keep-it-out-of-production), [iOS](docs/setup/ios.md#keep-it-out-of-production).
+
+**Are Android and iOS separate?**
+
+Yes. They're two native libraries that share one version and one data spec. Gradle gets you the Android library from Maven Central, and SwiftPM gets you the iOS library from this repository.
+
+**Does it work with Flutter, React Native or Kotlin Multiplatform?**
+
+Not today: there's no wrapper for them. Open an issue if you need one.
+
+## Spec
+
+Both libraries read and write the same JSON formats, defined in [`spec/`](spec/README.md): JSON Schemas, conformance fixtures, shared redaction test vectors, the HAR 1.2 mapping and a validator.
+
+- `android/`: Android libraries (Kotlin, Jetpack Compose) · `io.github.bugeye-dev:bugeye-api`, `io.github.bugeye-dev:bugeye`, `io.github.bugeye-dev:bugeye-okhttp`
+- `ios/`: iOS library (Swift, SwiftUI, Swift Package Manager) · module `Bugeye`
+- `spec/`: shared data formats used by both
+
+## Reference
+
+The setup guides cover everything here in more depth.
+
+### Android API
 
 ```kotlin
 class App : Application() {
@@ -85,26 +144,28 @@ For OkHttp add `.addInterceptor(new BugeyeInterceptor())` to the client; for a W
 `webView.webViewClient = WebViewTracker.client()`, `WebViewTracker.trackLoad(title, url, url, webView = webView)`
 before `loadUrl` and `webView.setLocalStorageTracked(json, key)`.
 
+Without the `bugeye` runtime, every call into `bugeye-api` that feeds the tools is a no-op, so the
+same code runs in release. `bugeye-api` depends only on `androidx.annotation` and the Kotlin
+standard library.
+
+The runtime starts itself in the app's main process, and only in debuggable builds. To let a
+non-debuggable build (for example a QA variant) start it, set
+`<meta-data android:name="dev.bugeye.allowInReleaseBuilds" android:value="true" />` in that
+variant's manifest only; putting it in `main` ships the tools to production. There is no manual
+start: removing the `dev.bugeye.runtime.launcher.BugeyeStartup` entry from
+`androidx.startup.InitializationProvider` (`tools:node="remove"`) turns Bugeye off.
+
 **Redirects through OkHttp.** A redirect hop shows its body as "dropped by OkHttp": OkHttp throws it
 away before any interceptor sees it. On OkHttp older than 5.4, a redirect chain that ends in a network
 error shows only the original request, failed, without its hops; 5.4 and later keep them.
 
-## iOS setup
+A sample app is in [`android/sample`](android/sample).
 
-Requires iOS 16 or later.
-
-Add the Swift package. Bugeye switches itself off in App Store builds. It still runs in TestFlight, Ad Hoc and Enterprise builds, so gate it with `#if DEBUG` if testers should not get it.
+### iOS API
 
 ```swift
-import Bugeye
-
-@main struct MyApp: App {
-    init() {
-        Bugeye.install { $0.badgeText = "QA" }          // as early as possible
-        Bugeye.registerFlags([Flag(key: "new_home", title: "New home", defaultEnabled: true)])
-    }
-}
-
+Bugeye.install { $0.badgeText = "QA" }          // as early as possible
+Bugeye.registerFlags([Flag(key: "new_home", title: "New home", defaultEnabled: true)])
 Bugeye.setLinks([DevLink(title: "Home", url: "myapp://home")])  // again whenever they change
 let tracker = WebViewTracker.attach(to: webConfig.userContentController)  // before creating the web view
 WebViewTracker.track(webView, navigationDelegate: appDelegate)  // records navigations, forwards every call
@@ -116,39 +177,21 @@ Bugeye.leaveBreadcrumb("opened cart")
 let observation = Bugeye.addFlagsListener { enabled in refresh(enabled) }  // main thread; stops when released
 ```
 
-**Home Screen quick action.** Bugeye adds "Open Bugeye" to your app's quick actions, after your own; `addQuickAction = false` turns it off. iOS hands the tap to your app, so pass it on from your scene delegate:
-
-```swift
-func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
-    if let item = options.shortcutItem { Bugeye.handleQuickAction(item) }  // cold launch
-}
-
-func windowScene(_ windowScene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
-                 completionHandler: @escaping (Bool) -> Void) {
-    completionHandler(Bugeye.handleQuickAction(item))                      // already running
-}
-```
-
-A SwiftUI app gets that scene delegate from an app delegate:
-
-```swift
-@UIApplicationDelegateAdaptor private var appDelegate: AppDelegate  // in your App
-
-final class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
-                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
-        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
-        configuration.delegateClass = SceneDelegate.self  // UIResponder, UIWindowSceneDelegate, the two methods above
-        return configuration
-    }
-}
-```
-
-Apps without scenes call it from `application(_:performActionFor:completionHandler:)`, and at launch with `launchOptions?[.shortcutItem]`.
-
-A runnable app that uses every feature is in [`ios/Example`](ios/Example).
-
 `Bugeye.install` does nothing in App Store builds unless the config sets `allowsAppStoreBuilds`.
 Only `install`, `open`, `close`, `handleQuickAction` and `WebViewTracker` are `@MainActor`.
 
-Licensed under Apache 2.0.
+**Home Screen quick action.** Bugeye adds "Open Bugeye" to your app's quick actions, after your own; `addQuickAction = false` turns it off. iOS hands the tap to your app, so pass it to `Bugeye.handleQuickAction` from your scene delegate, or from your app delegate without scenes. The code for UIKit and SwiftUI apps is in [Launchers](docs/setup/ios.md#launchers).
+
+A runnable app that uses every feature is in [`ios/Example`](ios/Example).
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: every commit is signed off under the DCO. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Bugeye's promise is that it never runs in, or leaks from, a production app by accident. Report a way around that, or any other vulnerability, privately as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Bundled fonts keep their own licences, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

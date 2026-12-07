@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A Setup section in the README that links the guides, and an `llms.txt` that lists the docs for AI tools.
 ### Changed
 
+- README: a demo, grouped features, a short quick start, iOS screenshots in light and dark, and an FAQ. The API notes move to a Reference section.
 - Website: the demo video leads, with Android and iOS install tabs, copy buttons and a feature grid.
 - iOS: a 401 or 407 that URLSession answered with credentials and sent again is now a hop of its own, labelled "Auth retry 401" or "Proxy auth 407", before the retried call. Redirect hops read "Redirect 302".
 - Android: a hop is named by what made OkHttp follow up: "Redirect 302", "Auth retry 401", "Proxy auth 407" or "Retry 503", in the list and on the call. An auth retry is no longer called a redirect.

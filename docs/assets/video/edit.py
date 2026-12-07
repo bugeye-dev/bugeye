@@ -38,41 +38,53 @@ PHONE_CENTRE = (1330, 540)
 TEXT_X = 230
 
 TITLE, ENTER, XFADE, JOIN, OUTRO, END = 2.6, 1.1, 0.5, 0.3, 0.9, 3.4
+CARD_JOIN = 0.12  # the montage cross-cuts faster than the other beats join
 GIF_W, GIF_FPS = 960, 15
 POSTER = ("network", 17.6)  # beat and clip second of the poster frame
 THEME_MOVE, THEME_SCALE, THEME_GAP, THEME_Y = 1.0, 0.7, 440, 640
+
+# The montage's cards, in the order shown: (from, to, label), each label under the beat's eyebrow.
+MONTAGE = [
+    (54.8, 56.6, "Force a timeout"),
+    (3.3, 5.0, "Every analytics event"),
+    (13.3, 14.7, "Edit stored preferences"),
+    (23.3, 24.8, "Flip a feature flag"),
+    (30.6, 32.0, "Open any deep link"),
+    (71.4, 73.2, "Watch performance"),
+]
 
 # One entry per beat. Times are seconds after the beat's start cue. zoom: (time, zoom, focus x, focus y),
 # focus in screen fractions; the camera eases between keys.
 BEATS = [
     dict(clip="open", spans=[(0.9, 5.2)],
-         eyebrow="Always one tap away", headline="Open it right\ninside your app.",
-         sub="Tap the bubble, shake the phone,\nor use the Home Screen action."),
-    dict(clip="network", spans=[(1.3, 5.9), (7.1, 9.0), (12.6, 20.8, 1.2)],
+         eyebrow="Always one tap away", headline="Shake, tap,\nit's open.",
+         sub="Right inside your app.\nNo desktop app."),
+    dict(clip="network", spans=[(1.3, 5.9), (7.1, 9.0), (12.6, 21.7, 1.33)],
          zoom=[(8.0, 1.0, 0.5, 0.5), (9.0, 1.1, 0.5, 0.62), (12.6, 1.1, 0.5, 0.62), (14.4, 1.34, 0.5, 0.22)],
-         eyebrow="Network", headline="Every request,\nreadable.",
-         sub="Watch calls arrive, open one,\nand find anything in its body."),
+         eyebrow="Network", headline="Inspect any call.",
+         sub="No proxy. No certificates."),
     dict(clip="mock", spans=[(0.4, 3.3), (3.6, 5.0), (9.7, 14.6, 1.6), (15.9, 16.8), (25.4, 28.4)],
          zoom=[(0.8, 1.34, 0.5, 0.22), (1.8, 1.0, 0.5, 0.5), (26.3, 1.0, 0.5, 0.5), (27.2, 1.22, 0.5, 0.1)],
-         eyebrow="Mock rules", headline="Mock any response\nin seconds.",
-         sub="Change the status or the body.\nThe app's next call gets it."),
+         eyebrow="Mock rules", headline="Mock it. Test the\nerror state now.",
+         sub="Change the status or body.\nThe app's next call gets it."),
+    dict(clip="montage", eyebrow="Everything else you reach for", cards=MONTAGE),
     dict(clip="crash", spans=[(0.8, 3.3), (4.3, 5.9), (6.6, 9.6)],
          zoom=[(1.0, 1.22, 0.5, 0.1), (1.7, 1.0, 0.5, 0.5), (7.2, 1.0, 0.5, 0.5), (8.4, 1.16, 0.5, 0.3)],
-         eyebrow="Activity", headline="Crashes and freezes,\nwith the stack.",
+         eyebrow="Activity", headline="Freezes and crashes,\nwith the stack.",
          sub="Uncaught exceptions and hangs,\nnext to your events and logs."),
     dict(clip="share", spans=[(0.8, 2.9), (4.6, 5.7), (6.9, 10.0)],
-         eyebrow="Share", headline="Share the whole\nsession.",
-         sub="Calls, crashes, logs and a screenshot,\nin one file for your team."),
-    dict(shots=["theme-8B5CF6-light.png", "theme-FB923C-dark.png", "theme-22D3EE-light.png"], hold=3.6,
+         eyebrow="Share", headline="QA sends one file.\nYou get everything.",
+         sub="Network, events, crashes\nand a screenshot."),
+    dict(shots=["theme-8B5CF6-light.png", "theme-FB923C-dark.png", "theme-22D3EE-light.png"], hold=3.2,
          clip="theme", eyebrow="Made to fit", headline="Looks at home in your app.",
          sub="It takes your app's accent colour, in light and dark."),
 ]
 
 
-# The README GIF: the network and mock beats, trimmed tighter.
+# The README GIF: the mock beat, then three of the montage's cards.
 GIF_BEATS = [
-    dict(BEATS[1], spans=[(1.6, 4.6), (7.1, 9.0), (12.8, 18.6, 1.2)]),
-    dict(BEATS[2], spans=[(0.4, 3.3), (9.7, 14.6, 1.8), (15.9, 16.8), (25.6, 28.0)]),
+    BEATS[2],
+    dict(BEATS[3], cards=[MONTAGE[1], MONTAGE[2], MONTAGE[3]]),
 ]
 
 
@@ -151,6 +163,20 @@ def caption(beat):
     return layer.done()
 
 
+def montage_captions(beat):
+    """The montage's eyebrow, and a label per card that swaps beneath it."""
+    s = 2
+    y = (290 - 148 / 2) * s + 30 * s
+    eyebrow = Layer((TEXT_X - 10, 250, 900, 580))
+    draw_line(eyebrow.draw, 10 * s, y, beat["eyebrow"], font(30 * s, 600), EYEBROW, track=0.2 * s)
+    labels = []
+    for _, _, text in beat["cards"]:
+        label = Layer((TEXT_X - 10, 250, 900, 580))
+        draw_line(label.draw, 10 * s, y + 108 * s, text, font(68 * s, 700), INK, track=-1.4 * s)
+        labels.append(label.done())
+    return eyebrow.done(), labels
+
+
 def caption_centred(beat):
     """The theme beat's caption, above its three phones."""
     layer = Layer((0, 60, W, 220))
@@ -173,32 +199,45 @@ def wordmark(draw, cx, baseline, size, s):
     draw_line(draw, left + dot + gap, baseline, "Bugeye", f, INK, track=-0.01 * size * s)
 
 
+def byline(draw, cx, baseline, size, s):
+    """The mark's dot and name, then what Bugeye is, on one line."""
+    name, rest = font(size * s, 600), font(size * s, 500)
+    tail = "  ·  in-app devtools for iOS and Android"
+    dot, gap = size * 0.52 * s, size * 0.36 * s
+    name_w = line_width(name, "Bugeye", -0.01 * size * s)
+    left = cx - (dot + gap + name_w + line_width(rest, tail, 0)) / 2
+    mid = baseline - size * 0.36 * s
+    draw.ellipse((left, mid - dot / 2, left + dot, mid + dot / 2), fill=ORANGE)
+    draw_line(draw, left + dot + gap, baseline, "Bugeye", name, INK, track=-0.01 * size * s)
+    draw_line(draw, left + dot + gap + name_w, baseline, tail, rest, MUTED)
+
+
 def title_card():
     layer = Layer((0, 0, W, H))
     s, d = 2, layer.draw
-    wordmark(d, W / 2 * s, 392 * s, 46, s)
     f = font(104 * s, 700)
-    draw_line(d, W / 2 * s, 560 * s, "In-app devtools", f, INK, track=-2.6 * s, align="center")
-    draw_line(d, W / 2 * s, 676 * s, "for iOS and Android", f, INK, track=-2.6 * s, align="center")
+    draw_line(d, W / 2 * s, 478 * s, "Debug it on the phone", f, INK, track=-2.6 * s, align="center")
+    draw_line(d, W / 2 * s, 594 * s, "it broke on.", f, INK, track=-2.6 * s, align="center")
+    byline(d, W / 2 * s, 700 * s, 34, s)
     return layer.done()
 
 
 def end_card():
     layer = Layer((0, 0, W, H))
     s, d = 2, layer.draw
-    wordmark(d, W / 2 * s, 340 * s, 54, s)
-    draw_line(d, W / 2 * s, 488 * s, "Free and open source", font(92 * s, 700), INK, track=-2.2 * s,
-              align="center")
-    draw_line(d, W / 2 * s, 560 * s, "for iOS and Android", font(44 * s, 500), MUTED, track=-0.4 * s,
-              align="center")
-    url = "github.com/bugeye-dev/bugeye"
-    f = font(36 * s, 600)
-    width = line_width(f, url, 0)
-    pill = (W / 2 * s - width / 2 - 34 * s, 640 * s, W / 2 * s + width / 2 + 34 * s, 716 * s)
+    wordmark(d, W / 2 * s, 366 * s, 54, s)
+    draw_line(d, W / 2 * s, 514 * s, "Devtools that live inside your app.", font(88 * s, 700), INK,
+              track=-2.1 * s, align="center")
+    lead, url = "Add it to your debug build  →  ", "github.com/bugeye-dev/bugeye"
+    lf, uf = font(34 * s, 500), font(34 * s, 600)
+    lead_w, width = line_width(lf, lead, 0), line_width(lf, lead, 0) + line_width(uf, url, 0)
+    left = W / 2 * s - width / 2
+    pill = (left - 36 * s, 600 * s, left + width + 36 * s, 676 * s)
     d.rounded_rectangle(pill, radius=38 * s, fill=INK)
-    draw_line(d, W / 2 * s, 691 * s, url, f, (255, 248, 241), align="center")
-    hint = "Swift Package Manager  ·  Gradle  ·  Apache 2.0"
-    draw_line(d, W / 2 * s, 790 * s, hint, font(28 * s, 500), MUTED, track=0.3 * s, align="center")
+    draw_line(d, left, 650 * s, lead, lf, (214, 204, 194))
+    draw_line(d, left + lead_w, 650 * s, url, uf, (255, 248, 241))
+    hint = "iOS  ·  Android  ·  SwiftPM  ·  Gradle"
+    draw_line(d, W / 2 * s, 756 * s, hint, font(28 * s, 500), MUTED, track=0.3 * s, align="center")
     return layer.done()
 
 
@@ -379,17 +418,22 @@ class Cut:
                 t += b["length"]
                 continue
             b["recording"] = Recording(folder, b["clip"])
+            if b.get("cards"):
+                b["spans"] = [(a, z) for a, z, _ in b["cards"]]
+                b["caption"], b["labels"] = montage_captions(b)
+            else:
+                b["caption"] = caption(b)
+            b["join"] = CARD_JOIN if b.get("cards") else JOIN
             # A span is (from, to) in clip seconds, optionally with a speed to tighten slow stretches.
             b["spans"] = [tuple(span) + (1.0,) * (3 - len(span)) for span in b["spans"]]
             b["readers"] = [Reader(b["recording"], span[0], span[2]) for span in b["spans"]]
             local, starts = 0.0, []
             for a, z, speed in b["spans"]:
                 starts.append(local)
-                local += (z - a) / speed - JOIN
+                local += (z - a) / speed - b["join"]
             b["starts"] = starts
-            b["length"] = local + JOIN
+            b["length"] = local + b["join"]
             b["at"] = t
-            b["caption"] = caption(b)
             t += b["length"] - XFADE
         self.outro = t + XFADE
         self.duration = self.outro + OUTRO + end
@@ -422,7 +466,7 @@ class Cut:
                 if shown is None:
                     shown = frame
                 else:
-                    shown = Image.blend(shown, frame, ease((local - start) / JOIN))
+                    shown = Image.blend(shown, frame, ease((local - start) / b["join"]))
                 clip_t = c
         return shown, clip_t
 
@@ -504,6 +548,13 @@ class Cut:
                 elif b is self.videos[-1] and self.theme:
                     fade_out = 1 - ease((t - self.theme["at"]) / 0.35)
                 b["caption"].paste(canvas, min(fade_in, fade_out), dy=14 * (1 - fade_in))
+                for i, (label, start) in enumerate(zip(b.get("labels", []), b.get("starts", []))):
+                    # Each card's label swaps in as its screen cuts in; the first arrives with the eyebrow.
+                    a, z, speed = b["spans"][i]
+                    shown_in = fade_in if i == 0 else ease((local - start - 0.02) / 0.16)
+                    end = start + (z - a) / speed - b["join"]
+                    shown_out = fade_out if i == len(b["labels"]) - 1 else 1 - ease((local - end + 0.08) / 0.1)
+                    label.paste(canvas, min(shown_in, shown_out, fade_out), dy=10 * (1 - shown_in))
         if t > self.outro + OUTRO * 0.5:
             k = ease((t - self.outro - OUTRO * 0.5) / 0.7)
             self.end.paste(canvas, k, dy=18 * (1 - k))

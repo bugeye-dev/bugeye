@@ -282,6 +282,7 @@ Not stored data, but both platforms show the same badge on the Performance card 
 - **Since last viewed:** only records newer than the time the Performance screen was last opened count. The time is saved when the screen opens and when it closes, and never moves back. On a fresh install nothing has been seen, so only records that exist count.
 - **Text:** `N new since you last looked`; no badge when N is 0.
 - **Bugeye's own UI:** it never pollutes the host's performance data. No freeze or frame is recorded while the panel or any Bugeye screen is in front, from the moment it comes to the front until it has fully closed, including its teardown. Neither is Bugeye's own work: a freeze whose main-thread stack holds Bugeye's code and none of the app's is dropped. A freeze that overlaps the panel opening or closing is dropped too.
+- **Frame rate gauge:** the Performance screen never measures Bugeye itself. It shows the last frame rate measured while the app was in front, frozen at the moment Bugeye opened, with a quiet caption saying so, such as "Your app, before Bugeye". It reads "—" only if nothing was ever measured.
 - **Debugger:** no hang is recorded while a debugger is attached, since a breakpoint pause is not a freeze. An exit of a run that had a debugger attached is not recorded as an abnormal exit either, where the platform can tell (iOS).
 
 ### launch-stats

@@ -18,7 +18,7 @@
 ## Features
 
 - **Mock rules**: match a call by method, URL, query and headers, then answer it with a status, headers and body, fail it with a timeout, offline or another network error, or let it through with added latency. Rules persist, and import and export as JSON.
-- **Share a session**: one `.bugeye` file with the network log, events, crashes, WebView history, launch stats, flags, mock rules and an optional screenshot. The network log also exports as HAR 1.2. Exports are masked by default and go through the system share sheet.
+- **Share a session**: one `.bugeye` file with the network log, events, crashes, WebView history, launch stats, flags, mock rules and an optional screenshot. The network log also exports as HAR 1.2. Exports are masked by default and go through the system share sheet. Open one in your browser with the [session viewer](https://bugeye-dev.github.io/bugeye/viewer/); nothing is uploaded.
 - **Network**: OkHttp calls on Android and `URLSession` calls on iOS, with timing, headers and body, redirect hops and calls still in flight. Search, filter by Failed, Slow or Mocked, copy as cURL, and spot repeated calls.
 - **Analytics events**: each event with typed properties, and what each destination received.
 - **Crashes and freezes**: uncaught exceptions (then passed on to your crash reporter), handled errors, breadcrumbs, and main-thread freezes of 250 ms or more with the main thread's stack.

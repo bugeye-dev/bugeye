@@ -24,11 +24,25 @@ enum PresentationHost {
         }
     }
 
-    func makeWindow<W: UIWindow>(_ type: W.Type) -> W {
+    /// The app's own window: Bugeye's sit above the normal level.
+    var appWindow: UIWindow? {
         switch self {
-        case .scene(let scene): return W(windowScene: scene)
-        case .window(let window): return W(frame: window.bounds)
+        case .scene(let scene):
+            let own = scene.windows.filter { $0.windowLevel == .normal }
+            return own.first { $0.isKeyWindow } ?? own.first
+        case .window(let window): return window
         }
+    }
+
+    /// A window for Bugeye, already wearing its light or dark style.
+    func makeWindow<W: UIWindow>(_ type: W.Type) -> W {
+        let made: W
+        switch self {
+        case .scene(let scene): made = W(windowScene: scene)
+        case .window(let window): made = W(frame: window.bounds)
+        }
+        made.overrideUserInterfaceStyle = AppearanceStore.shared.style(over: appWindow)
+        return made
     }
 }
 

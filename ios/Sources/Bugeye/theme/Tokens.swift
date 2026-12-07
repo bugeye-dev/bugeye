@@ -55,6 +55,9 @@ enum Motion {
     static let foldFade = Animation.timingCurve(0.05, 0.7, 0.1, 1, duration: 0.15)
     static let fadeOut = Animation.easeIn(duration: 0.1)
 
+    /// Light and dark cross-fading into each other.
+    static let themeFade: TimeInterval = 0.22
+
     /// One sweep of the in-flight shimmer.
     static let shimmerSweep: TimeInterval = 1.2
 

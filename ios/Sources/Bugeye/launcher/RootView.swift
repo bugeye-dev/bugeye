@@ -58,9 +58,10 @@ struct RootView: View {
     }
 
     private var topRow: some View {
-        HStack {
+        HStack(spacing: Space.s12) {
             IconButton(symbol: "xmark", label: "Close Bugeye", action: onClose)
             Spacer()
+            AppearanceButton()
             IconButton(
                 symbol: "square.and.arrow.up", label: "Share session", identifier: "bugeye.shareSession"
             ) { sharingSession = true }

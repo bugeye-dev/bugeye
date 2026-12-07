@@ -87,6 +87,23 @@ final class OverlayPresenter {
         onMain { self.dismissWindow() }
     }
 
+    /// Restyles Bugeye's windows after the toggle; the open tools cross-fade unless Reduce Motion is on.
+    func applyAppearance() {
+        onMain {
+            guard let host = self.resolver.resolve() else { return }
+            let style = AppearanceStore.shared.style(over: host.appWindow)
+            host.scene?.windows.filter { $0 is BubbleWindow }.forEach { $0.overrideUserInterfaceStyle = style }
+            guard let tools = self.window, tools.overrideUserInterfaceStyle != style else { return }
+            if UIAccessibility.isReduceMotionEnabled {
+                tools.overrideUserInterfaceStyle = style
+            } else {
+                UIView.transition(
+                    with: tools, duration: Motion.themeFade, options: [.transitionCrossDissolve, .allowUserInteraction]
+                ) { tools.overrideUserInterfaceStyle = style }
+            }
+        }
+    }
+
     /// Callers pass masked text unless the user asked otherwise.
     func share(text: String) {
         onMain {

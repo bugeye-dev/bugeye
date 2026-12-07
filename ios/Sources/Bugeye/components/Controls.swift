@@ -90,17 +90,25 @@ struct IconButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: primary ? 16 : 18, weight: .semibold))
-                .foregroundColor(primary ? BugeyeTheme.onAccent : BugeyeTheme.textPrimary)
-                .frame(width: Space.touch, height: Space.touch)
-                .background(primary ? BugeyeTheme.accent : BugeyeTheme.surface, in: Circle())
-                .overlay(Circle().stroke(BugeyeTheme.border, lineWidth: primary ? 0 : 1))
-                .bugeyeShadow(.e1)
-        }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier ?? "")
+        Button(action: action) { IconFace(symbol: symbol, primary: primary) }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+/// The round face of an [IconButton], shared with controls that are not plain buttons.
+struct IconFace: View {
+    let symbol: String
+    var primary = false
+
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: primary ? 16 : 18, weight: .semibold))
+            .foregroundColor(primary ? BugeyeTheme.onAccent : BugeyeTheme.textPrimary)
+            .frame(width: Space.touch, height: Space.touch)
+            .background(primary ? BugeyeTheme.accent : BugeyeTheme.surface, in: Circle())
+            .overlay(Circle().stroke(BugeyeTheme.border, lineWidth: primary ? 0 : 1))
+            .bugeyeShadow(.e1)
     }
 }
 

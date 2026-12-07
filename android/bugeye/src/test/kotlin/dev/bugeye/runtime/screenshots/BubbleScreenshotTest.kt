@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.screenshots
 
 import android.app.Activity
+import android.os.Looper
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.ui.graphics.toArgb
@@ -20,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -130,6 +132,12 @@ internal class BubbleScreenshotTest {
         target.engaged = true
         target.translationX = (WIDTH - target.sizePx) / 2f
         target.translationY = HEIGHT - target.sizePx - 100f
+        // The held bubble sits on the cross and covers it.
+        val view = bubble()
+        settle()
+        shadowOf(Looper.getMainLooper()).idle()
+        view.translationX = target.translationX + (target.sizePx - view.sizePx) / 2f
+        view.translationY = target.translationY + (target.sizePx - view.sizePx) / 2f
         capture("bubble-hide-target-engaged")
     }
 

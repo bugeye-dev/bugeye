@@ -37,6 +37,14 @@ final class NetworkSnapshotTests: SnapshotTestCase {
             named: "callDetailLongHeaders")
     }
 
+    func testCallDetailAtTheLargestTextSize() {
+        let call = SnapshotFixtures.detailCall()
+        TrafficLog.shared.insert(call)
+        assertScreen(
+            ExchangeDetailView(transactionId: call.id).environment(\.dynamicTypeSize, .accessibility5),
+            named: "callDetailAX5", height: 2200)
+    }
+
     func testFailedCallDetail() {
         let call = SnapshotFixtures.traffic()[4]
         TrafficLog.shared.insert(call)

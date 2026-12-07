@@ -13,10 +13,10 @@ class SnapshotTestCase: XCTestCase {
 
     private static let recording = ProcessInfo.processInfo.environment["SNAPSHOT_RECORD"] == "1"
 
-    private static func config(_ style: UIUserInterfaceStyle) -> ViewImageConfig {
+    private static func config(_ style: UIUserInterfaceStyle, height: CGFloat) -> ViewImageConfig {
         ViewImageConfig(
             safeArea: UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0),
-            size: CGSize(width: 390, height: 844),
+            size: CGSize(width: 390, height: height),
             traits: UITraitCollection(traitsFrom: [
                 UITraitCollection(userInterfaceIdiom: .phone),
                 UITraitCollection(userInterfaceStyle: style),
@@ -68,10 +68,10 @@ class SnapshotTestCase: XCTestCase {
     }
 
     /// Hosts [view] in a navigation stack, the way the tools show their screens. Light is the default;
-    /// pass `.dark` as well for the screens that keep a dark baseline.
+    /// pass `.dark` as well for the screens that keep a dark baseline. A taller `height` shows a whole page.
     func assertScreen<V: View>(
         _ view: V, named name: String, wrapped: Bool = true, styles: [UIUserInterfaceStyle] = [.light],
-        file: StaticString = #filePath, line: UInt = #line
+        height: CGFloat = 844, file: StaticString = #filePath, line: UInt = #line
     ) {
         settle()
         for style in styles {
@@ -79,7 +79,7 @@ class SnapshotTestCase: XCTestCase {
                 wrapped ? AnyView(NavigationStack { view }) : AnyView(view)
             let host = UIHostingController(rootView: root.environment(\.locale, Locale(identifier: "en_US")))
             host.overrideUserInterfaceStyle = style
-            let config = Self.config(style)
+            let config = Self.config(style, height: height)
             withSnapshotTesting(record: Self.recording ? .all : .never) {
                 assertSnapshot(
                     of: host,

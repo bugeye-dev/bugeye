@@ -141,7 +141,6 @@ struct StatsStrip: View {
         let value: String
         let label: String
         var detail: String?
-        var weight: CGFloat = 1
     }
 
     let cells: [Cell]
@@ -149,28 +148,25 @@ struct StatsStrip: View {
     @State private var shown: UUID?
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
-                if index > 0 {
-                    Rectangle().fill(BugeyeTheme.border).frame(width: 1).padding(.vertical, Space.s12)
+        // Cells stack when a row can't fit every value whole, as at the largest text sizes.
+        ViewThatFits(in: .horizontal) {
+            EqualColumns {
+                ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
+                    button(cell, stacked: false)
+                        .overlay(alignment: .leading) {
+                            if index > 0 {
+                                Rectangle().fill(BugeyeTheme.border).frame(width: 1).padding(.vertical, Space.s12)
+                            }
+                        }
                 }
-                Button {
-                    guard cell.detail != nil else { return }
-                    withAnimation(Motion.ease()) { shown = shown == cell.id ? nil : cell.id }
-                } label: {
-                    VStack(spacing: Space.s2) {
-                        Text(shown == cell.id ? (cell.detail ?? cell.value) : cell.value)
-                            .font(.bugeye(.titleLarge)).monospacedDigit().foregroundColor(BugeyeTheme.textPrimary)
-                            .lineLimit(1).minimumScaleFactor(0.5)
-                        Text(cell.label).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
-                            .lineLimit(1).minimumScaleFactor(0.6)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
+                    if index > 0 {
+                        Rectangle().fill(BugeyeTheme.border).frame(height: 1).padding(.horizontal, Space.s12)
                     }
-                    .padding(.horizontal, Space.s4).padding(.vertical, Space.s12).frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
+                    button(cell, stacked: true)
                 }
-                .buttonStyle(.plain)
-                .layoutPriority(cell.weight)
-                .accessibilityLabel("\(cell.label) \(cell.detail ?? cell.value)")
             }
         }
         .background {
@@ -180,6 +176,58 @@ struct StatsStrip: View {
         }
         .frame(maxWidth: .infinity)
         .modifier(StripChrome(inCard: inCard))
+    }
+
+    private func button(_ cell: Cell, stacked: Bool) -> some View {
+        let detail = shown == cell.id ? cell.detail : nil
+        return Button {
+            guard cell.detail != nil else { return }
+            withAnimation(Motion.ease()) { shown = shown == cell.id ? nil : cell.id }
+        } label: {
+            VStack(alignment: stacked ? .leading : .center, spacing: Space.s2) {
+                if stacked {
+                    valueText(detail ?? cell.value).fixedSize(horizontal: false, vertical: true)
+                    Text(cell.label).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                } else {
+                    // The value sets the column's width; a tapped detail shrinks to fit over it.
+                    valueText(cell.value).lineLimit(1).opacity(detail == nil ? 1 : 0)
+                        .frame(maxWidth: .infinity)
+                        .overlay {
+                            if let detail { valueText(detail).lineLimit(1).minimumScaleFactor(0.5) }
+                        }
+                    Text(cell.label).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, stacked ? Space.s16 : Space.s4).padding(.vertical, Space.s12)
+            .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(cell.label) \(cell.detail ?? cell.value)")
+    }
+
+    private func valueText(_ text: String) -> some View {
+        Text(text).font(.bugeye(.titleLarge)).monospacedDigit().foregroundColor(BugeyeTheme.textPrimary)
+    }
+}
+
+/// Equal columns, each as wide as the widest cell wants, so a row only fits when every cell does.
+private struct EqualColumns: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = proposal.width ?? (sizes.map(\.width).max() ?? 0) * CGFloat(subviews.count)
+        return CGSize(width: width, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let width = bounds.width / CGFloat(subviews.count)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(
+                at: CGPoint(x: bounds.minX + CGFloat(index) * width, y: bounds.minY),
+                proposal: ProposedViewSize(width: width, height: bounds.height))
+        }
     }
 }
 

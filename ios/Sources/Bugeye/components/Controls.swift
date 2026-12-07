@@ -23,6 +23,9 @@ struct BugeyeButton: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    // A continuous capsule's outline draws stray edges at the largest text sizes.
+    private static let shape = Capsule(style: .circular)
+
     var body: some View {
         Button {
             if kind == .primary { Haptics.confirm() }
@@ -33,11 +36,11 @@ struct BugeyeButton: View {
                 .padding(.horizontal, small ? Space.s16 : Space.s24).padding(.vertical, small ? Space.s6 : Space.s12)
                 .frame(minHeight: small ? 32 : 44)
                 .frame(maxWidth: small ? nil : .infinity)
-                .background(background, in: Capsule())
+                .background(background, in: Self.shape)
                 .overlay(
-                    Capsule().stroke(stroke, lineWidth: kind == .outline ? 1.5 : 1).opacity(kind == .primary ? 0 : 1)
+                    Self.shape.stroke(stroke, lineWidth: kind == .outline ? 1.5 : 1).opacity(kind == .primary ? 0 : 1)
                 )
-                .contentShape(Capsule())
+                .contentShape(Self.shape)
         }
         .buttonStyle(PressableStyle(scale: reduceMotion ? 1 : 0.985))
         .opacity(isEnabled ? 1 : 0.4)

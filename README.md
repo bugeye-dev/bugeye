@@ -4,6 +4,8 @@
 
 **In-app devtools for Android and iOS.** Network, crashes, performance and mocks, right on the device.
 
+The on-device tools are free and open source, and will stay that way.
+
 - **Network**: every call with its timing, headers and body. Copy it as cURL, find repeated calls, export HAR.
 - **Mock rules**: canned responses, errors and latency, without touching the backend.
 - **Activity**: your analytics events and crashes, with stacks and breadcrumbs.

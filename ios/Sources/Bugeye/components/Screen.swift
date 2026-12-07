@@ -81,12 +81,15 @@ private struct ScreenFrame<Trailing: View>: ViewModifier {
     }
 }
 
-/// Hiding the system bar drops the edge swipe; this puts it back for Bugeye's own stacks only.
+/// Hiding the system bar drops the swipe back, from the edge and on iOS 26 from anywhere; this puts it back.
 private struct PopGesture: UIViewControllerRepresentable {
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             navigationController?.interactivePopGestureRecognizer?.delegate = self
+            if #available(iOS 26, *) {
+                navigationController?.interactiveContentPopGestureRecognizer?.delegate = self
+            }
         }
 
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

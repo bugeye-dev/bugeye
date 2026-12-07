@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.launcher
 
 import android.animation.ArgbEvaluator
+import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -614,7 +615,12 @@ internal class BubbleView(
     fun reappear() {
         if (reducedMotion) return
         alpha = 0f
-        animate().alpha(1f).setStartDelay(BugeyeMotion.CLOSE_MS).setDuration(BugeyeMotion.BUBBLE_RETURN_MS).start()
+        // Its own animator: placing the bubble cancels animate(), which left it invisible.
+        ObjectAnimator.ofFloat(this, ALPHA, 1f).apply {
+            startDelay = BugeyeMotion.CLOSE_MS
+            duration = BugeyeMotion.BUBBLE_RETURN_MS
+            start()
+        }
     }
 
     /** Carries the fling into a soft spring toward the edge it was heading for. */

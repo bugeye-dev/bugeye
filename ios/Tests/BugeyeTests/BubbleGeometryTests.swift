@@ -21,6 +21,15 @@ final class BubbleGeometryTests: XCTestCase {
         XCTAssertEqual(landing.x, 366)
     }
 
+    func testInLandscapeItRestsClearOfTheIslandSide() {
+        let wide = CGRect(x: 0, y: 0, width: 874, height: 402)
+        let insets = UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+        XCTAssertEqual(BubbleGeometry.landing(from: CGPoint(x: 100, y: 200), in: wide, safeArea: insets).x, 96)
+        XCTAssertEqual(BubbleGeometry.landing(from: CGPoint(x: 800, y: 200), in: wide, safeArea: insets).x, 778)
+        XCTAssertEqual(
+            BubbleGeometry.landing(from: CGPoint(x: 800, y: 390), in: wide, safeArea: insets).y, 402 - 26 - 44)
+    }
+
     func testTheProjectionLooksTwoTenthsOfASecondAhead() {
         XCTAssertEqual(BubbleGeometry.projectedX(100, velocity: 500), 200)
     }

@@ -9,8 +9,11 @@ struct BugeyeFailure: Identifiable, Equatable {
 
     let source: Source
     let timestamp: Date
-    /// One line: `500 POST /cart` or `Crash: IllegalStateException`.
-    let title: String
+    /// The status code for a call, `ERR` when it threw; nil for a crash.
+    let code: String?
+    /// `POST /cart` or `Crash: IllegalStateException`.
+    let line: String
+    var freeze = false
 
     var id: UUID {
         switch source {
@@ -40,13 +43,15 @@ enum Failures {
             String.init)
         let at = call.startedAt.addingTimeInterval(Double(call.durationMs ?? 0) / 1_000)
         return BugeyeFailure(
-            source: .call(call.id), timestamp: at, title: "\(call.statusText) \(call.method) \(path ?? call.path)")
+            source: .call(call.id), timestamp: at, code: call.statusText, line: "\(call.method) \(path ?? call.path)")
     }
 
     static func failure(_ crash: CrashEntry) -> BugeyeFailure? {
         guard isFailure(crash) else { return nil }
         return BugeyeFailure(
-            source: .crash(crash.id), timestamp: crash.timestamp, title: "\(label(crash.kind)): \(crash.type)")
+            source: .crash(crash.id), timestamp: crash.timestamp, code: nil,
+            line: "\(label(crash.kind)): \(crash.type)",
+            freeze: crash.kind == .hang)
     }
 
     static func found(calls: [HttpExchange], crashes: [CrashEntry]) -> [BugeyeFailure] {

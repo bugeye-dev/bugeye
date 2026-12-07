@@ -1,57 +1,119 @@
+import SwiftUI
 import UIKit
 
-/// The card a long press opens beside the bubble: the last failures, one line each. At the accessibility text
-/// sizes it widens as far as `maxWidth` and lets each line wrap.
+/// The card a long press opens beside the bubble: the last failures, each with its status tile, in Bugeye's own
+/// look and theme. At the accessibility text sizes it widens as far as `maxWidth` and lets each line wrap.
 final class PeekCardView: UIView {
     static let width: CGFloat = 248
-    static let rowHeight: CGFloat = 40
+    static let rowHeight: CGFloat = 48
     static let inset: CGFloat = 6
+    private static let tile: CGFloat = 32
+    private static let tileInset: CGFloat = 8
+    private static let gap: CGFloat = 10
     private static let textInset: CGFloat = 12
 
     private let rows: [UIView]
-    private let titles: [String]
+    private let lines: [UILabel]
+    /// Keeps the tiles' hosting controllers alive.
+    private let tiles: [UIViewController]
     private(set) var highlighted: Int?
 
     /// With no failures the card holds one line saying so.
     init(failures: [BugeyeFailure], traits: UITraitCollection = .current, maxWidth: CGFloat = .infinity) {
-        titles = failures.map(\.title)
-        let lines = failures.isEmpty ? ["No failures yet"] : titles
         let metrics = UIFontMetrics(forTextStyle: .subheadline)
-        let font = metrics.scaledFont(for: .monospacedSystemFont(ofSize: 14, weight: .medium), compatibleWith: traits)
         let wraps = traits.preferredContentSizeCategory.isAccessibilityCategory
         let width = max(Self.width, min(metrics.scaledValue(for: Self.width, compatibleWith: traits), maxWidth))
-        let textWidth = width - (Self.inset + Self.textInset) * 2
+        let rowWidth = width - Self.inset * 2
+        let textX = Self.tileInset + Self.tile + Self.gap
 
         var top = Self.inset
-        rows = lines.map { line in
-            let label = UILabel()
-            label.text = wraps ? Self.breakable(line) : line
-            label.font = font
-            label.textColor = failures.isEmpty ? UIColor(white: 1, alpha: 0.6) : .white
+        var rows: [UIView] = []
+        var lines: [UILabel] = []
+        var tiles: [UIViewController] = []
+        func addRow(_ label: UILabel, textX x: CGFloat) -> UIView {
             label.numberOfLines = wraps ? 0 : 1
             label.lineBreakMode = wraps ? .byWordWrapping : .byTruncatingTail
+            let textWidth = rowWidth - x - Self.textInset
             let textHeight = ceil(label.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude)).height)
-            let row = UIView(
-                frame: CGRect(
-                    x: Self.inset, y: top, width: width - Self.inset * 2, height: max(Self.rowHeight, textHeight + 20)))
-            row.layer.cornerRadius = 11
-            label.frame = row.bounds.insetBy(dx: Self.textInset, dy: 0)
+            let height = max(Self.rowHeight, textHeight + 20)
+            let row = UIView(frame: CGRect(x: Self.inset, y: top, width: rowWidth, height: height))
+            row.layer.cornerRadius = Radius.md - Self.inset
+            row.layer.cornerCurve = .continuous
+            label.frame = CGRect(x: x, y: 0, width: textWidth, height: height)
             row.addSubview(label)
             top = row.frame.maxY
             return row
         }
+
+        if failures.isEmpty {
+            let note = Self.label("No failures yet", role: .body, color: BugeyeTheme.textSecondary, traits: traits)
+            rows.append(addRow(note, textX: Self.textInset))
+        } else {
+            for failure in failures {
+                let line = Self.label(
+                    wraps ? Self.breakable(failure.line) : failure.line, role: .bodyStrong,
+                    color: BugeyeTheme.textPrimary, traits: traits)
+                let row = addRow(line, textX: textX)
+                let tile = Self.tile(for: failure)
+                tile.view.frame = CGRect(
+                    x: Self.tileInset, y: (row.bounds.height - Self.tile) / 2, width: Self.tile, height: Self.tile)
+                row.addSubview(tile.view)
+                rows.append(row)
+                lines.append(line)
+                tiles.append(tile)
+            }
+        }
+        self.rows = rows
+        self.lines = lines
+        self.tiles = tiles
         super.init(frame: CGRect(x: 0, y: 0, width: width, height: top + Self.inset))
-        backgroundColor = UIColor(red: 0.07, green: 0.07, blue: 0.09, alpha: 0.96)
-        layer.cornerRadius = 16
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.3
-        layer.shadowRadius = 12
-        layer.shadowOffset = CGSize(width: 0, height: 4)
+        backgroundColor = UIColor(BugeyeTheme.surface)
+        layer.cornerRadius = Radius.md
+        layer.cornerCurve = .continuous
         rows.forEach(addSubview)
         isAccessibilityElement = false
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    // A layer's colours don't follow the theme on their own, so they're set wherever the traits are read.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let dark = traitCollection.userInterfaceStyle == .dark
+        let shadow = Elevation.card
+        layer.borderWidth = dark ? 1 : 0
+        layer.borderColor = UIColor(BugeyeTheme.border).resolvedColor(with: traitCollection).cgColor
+        layer.shadowColor = UIColor(Color(rgb: shadow.ink)).cgColor
+        layer.shadowOpacity = dark ? 0 : Float(shadow.opacity)
+        layer.shadowRadius = shadow.radius
+        layer.shadowOffset = CGSize(width: 0, height: shadow.y)
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: Radius.md).cgPath
+    }
+
+    private static func label(_ text: String, role: TypeRole, color: Color, traits: UITraitCollection) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.font = font(role, traits: traits)
+        label.textColor = UIColor(color)
+        return label
+    }
+
+    /// Onest at the role's size and weight, scaled as SwiftUI scales the same role; the system font stands in.
+    private static func font(_ role: TypeRole, traits: UITraitCollection) -> UIFont {
+        let weight: UIFont.Weight = role.weight == .semibold ? .semibold : .regular
+        let onest = BugeyeFont.isAvailable ? UIFont(name: BugeyeFont.postScriptName(role.weight), size: role.size) : nil
+        let font = onest ?? .systemFont(ofSize: role.size, weight: weight)
+        return UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: font, compatibleWith: traits)
+    }
+
+    /// The network list's status tile in the error tone: the code, or a glyph for a crash or freeze.
+    private static func tile(for failure: BugeyeFailure) -> UIViewController {
+        let symbol = failure.code != nil ? nil : failure.freeze ? "exclamationmark.triangle" : "exclamationmark.circle"
+        let tile = StatusTile(text: failure.code ?? "", kind: .failure, size: Self.tile, symbol: symbol)
+        let host = UIHostingController(rootView: tile.ignoresSafeArea())
+        host.view.backgroundColor = .clear
+        return host
+    }
 
     /// Lets a wrapped line break inside `IllegalStateException` or `com.example` at its word boundaries.
     static func breakable(_ text: String) -> String {
@@ -69,15 +131,18 @@ final class PeekCardView: UIView {
 
     /// The row under `point` (in the card's own coordinates), or nil off the card or on the empty note.
     func row(at point: CGPoint) -> Int? {
-        guard !titles.isEmpty, point.x >= 0, point.x <= bounds.width else { return nil }
+        guard !lines.isEmpty, point.x >= 0, point.x <= bounds.width else { return nil }
         return rows.firstIndex { point.y >= $0.frame.minY && point.y < $0.frame.maxY }
     }
 
+    /// Marks the row a lift would open in the accent tint of a selected pill.
     func highlight(_ index: Int?) {
         guard index != highlighted else { return }
         highlighted = index
-        for (position, row) in rows.enumerated() {
-            row.backgroundColor = position == index ? UIColor(white: 1, alpha: 0.16) : .clear
+        for (position, row) in rows.enumerated() where position < lines.count {
+            let lit = position == index
+            row.backgroundColor = lit ? UIColor(BugeyeTheme.accentSubtle) : .clear
+            lines[position].textColor = UIColor(lit ? BugeyeTheme.accentText : BugeyeTheme.textPrimary)
         }
     }
 }

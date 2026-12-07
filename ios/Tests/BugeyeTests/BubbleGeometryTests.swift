@@ -112,7 +112,7 @@ final class PanelMotionTests: XCTestCase {
 final class BubblePeekTests: XCTestCase {
     private func card(rows: Int, size: UIContentSizeCategory = .large) -> PeekCardView {
         let failures = (0..<rows).map {
-            BugeyeFailure(source: .call(UUID()), timestamp: Date(), title: "500 POST /v1/orders/\($0)")
+            BugeyeFailure(source: .call(UUID()), timestamp: Date(), code: "500", line: "POST /v1/orders/\($0)")
         }
         return PeekCardView(failures: failures, traits: UITraitCollection(preferredContentSizeCategory: size))
     }
@@ -121,9 +121,9 @@ final class BubblePeekTests: XCTestCase {
         let card = card(rows: 3)
         XCTAssertNil(card.row(at: CGPoint(x: 100, y: 2)))
         XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 5)), 0)
-        XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 40 + 1)), 1)
-        XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 119)), 2)
-        XCTAssertNil(card.row(at: CGPoint(x: 100, y: 6 + 121)))
+        XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 48 + 1)), 1)
+        XCTAssertEqual(card.row(at: CGPoint(x: 100, y: 6 + 143)), 2)
+        XCTAssertNil(card.row(at: CGPoint(x: 100, y: 6 + 145)))
     }
 
     func testLiftingOffTheCardSelectsNothing() {
@@ -134,9 +134,9 @@ final class BubblePeekTests: XCTestCase {
 
     func testAtTheLargestTextSizesThePeekWidensAndItsRowsGrow() {
         let regular = card(rows: 3)
-        XCTAssertEqual(regular.bounds.size, CGSize(width: PeekCardView.width, height: 132))
+        XCTAssertEqual(regular.bounds.size, CGSize(width: PeekCardView.width, height: 156))
         let large = PeekCardView(
-            failures: [BugeyeFailure(source: .call(UUID()), timestamp: Date(), title: "500 POST /v1/checkout")],
+            failures: [BugeyeFailure(source: .call(UUID()), timestamp: Date(), code: "500", line: "POST /v1/checkout")],
             traits: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge), maxWidth: 320)
         XCTAssertEqual(large.bounds.width, 320)
         XCTAssertGreaterThan(large.bounds.height, 2 * PeekCardView.rowHeight, "the line wraps instead of truncating")

@@ -127,7 +127,7 @@ internal fun TrafficListScreen(onBack: () -> Unit, onSelect: (Long) -> Unit) {
     BackHandler(enabled = showRepeats) { showRepeats = false }
 
     if (showRepeats) {
-        Screen(title = "Repeats", subtitle = "Same call, more than once", onBack = { showRepeats = false }) {
+        Screen(title = "Repeats", subtitle = "Duplicate calls to the same endpoint", onBack = { showRepeats = false }) {
             RepeatCallsContent(exchanges = exchanges, onSelect = onSelect)
         }
     } else {

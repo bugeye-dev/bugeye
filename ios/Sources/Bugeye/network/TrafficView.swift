@@ -44,7 +44,7 @@ struct TrafficView: View {
         .onChange(of: filter) { _ in visibleCount = Self.pageSize }
         .exchangeDetail($selected)
         .navigationDestination(isPresented: $showingRepeats) {
-            RepeatCallsView().bugeyeScreen(title: "Repeats", subtitle: "Calls to the same endpoint")
+            RepeatCallsView().bugeyeScreen(title: "Repeats", subtitle: "Duplicate calls to the same endpoint")
         }
         .sheet(item: $mockDraft) { draft in
             MockEditorView(rule: draft) { saved in

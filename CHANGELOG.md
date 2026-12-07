@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: Preferences DataStore on the Preferences screen. Add `bugeye-datastore` and call `BugeyeDataStore.register(name, dataStore)` for each instance; its keys show live in their own section and edit like SharedPreferences.
 ### Changed
 
+- The Repeats screen on both platforms is described as duplicate calls: one subtitle, "Duplicate calls to the same endpoint", and the setup guides and README say duplicate calls.
 - README: a demo, a sharper pitch, features led by mocks and session sharing, a short quick start, iOS screenshots in light and dark, and an FAQ. The API notes move to a Reference section.
 - Website: the demo video leads under a new pitch, with Android and iOS install tabs, copy buttons and a feature grid.
 - The demo video has new copy and a montage of the other tools: timeouts, analytics events, preferences, flags, deep links and performance. The GIF shows mocks and three of those tools.
@@ -73,6 +74,7 @@ First preview. Install it from Maven Central and SwiftPM; the API may still chan
 
 ### Changed
 
+- The Repeats screen on both platforms is described as duplicate calls: one subtitle, "Duplicate calls to the same endpoint", and the setup guides and README say duplicate calls.
 - Android: Find in body matches as you type, case-insensitively; bodies over 50 KB are searched off the main thread after a short pause. A "3 of 12" counter with up and down steps replaces Prev and Next; Return steps down and both directions wrap. Every match is tinted, the current one more strongly, and it scrolls smoothly to about a third of the way down while the find field stays pinned above the body and the footer steps aside for the keyboard. Past 10,000 matches the counter reads "10,000+".
 - Android: the mock body editor colours JSON as you type, in the same look as the viewer, and checks it a moment after you stop: the line under it reads "Valid JSON", "Error at line X, column Y: …" or "Not JSON". The Format button is gone: a body is formatted when the editor opens, Return keeps the indent and opens a level after `{` or `[`, and pasted JSON is formatted to the line it lands on. Find works in the editor too. Long bodies open at once and fill in as you read.
 - Android: JSON is always formatted; the Formatted and Raw switch is gone. Bodies, event properties, Preferences strings that hold JSON, WebView storage values and the mock body preview share one view: 2-space indent, keys in their original order, numbers exactly as received, the bundled JetBrains Mono at 13 sp, fixed syntax colours that are never the host accent, a hanging indent when a line wraps and faint indent guides. Text that isn't JSON is shown as received, and JSON that doesn't parse says so in one quiet line. Copy copies what you see; HAR, cURL and exports stay byte-exact. Big bodies are formatted once, off the main thread, and drawn row by row instead of in pages.

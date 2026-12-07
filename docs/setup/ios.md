@@ -14,7 +14,7 @@ account.
 
 - **Network.** Every `URLSession` call you route through it: method, URL, status, timing, request and
   response headers in order, bodies up to 1 MiB (binary too), redirect hops and calls still in flight.
-  Search, filter by Failed, Slow or Mocked, copy as cURL, and spot repeated calls on the Repeats screen.
+  Search, filter by Failed, Slow or Mocked, copy as cURL, and spot duplicate calls on the Repeats screen (Network menu).
 - **Activity.** Analytics events you pass to `Bugeye.logEvent`, with typed properties, what each
   destination received, and the global properties your SDK adds to every event. Events from a source
   other than your app also show on a Live events screen.

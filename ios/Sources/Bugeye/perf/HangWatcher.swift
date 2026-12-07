@@ -9,6 +9,7 @@ final class HangWatcher {
     private let store: CrashLog
     private let threshold: TimeInterval
     private let debuggerAttached: () -> Bool
+    private let toolsShown: (Date) -> Bool
     private let lock = NSLock()
     /// Guarded by `lock`.
     private var running = false
@@ -25,11 +26,13 @@ final class HangWatcher {
 
     init(
         store: CrashLog, threshold: TimeInterval = HangWatcher.defaultThreshold,
-        debuggerAttached: @escaping () -> Bool = MachStats.isDebuggerAttached
+        debuggerAttached: @escaping () -> Bool = MachStats.isDebuggerAttached,
+        toolsShown: @escaping (Date) -> Bool = { ToolsOnScreen.shared.wereShown(since: $0) }
     ) {
         self.store = store
         self.threshold = threshold
         self.debuggerAttached = debuggerAttached
+        self.toolsShown = toolsShown
     }
 
     func start() {
@@ -80,10 +83,19 @@ final class HangWatcher {
             if paused { continue }
             let duration = (ping.answeredAt ?? Date()).timeIntervalSince(sentAt)
             guard duration >= threshold else { continue }
+            if toolsShown(sentAt) || Self.isBugeyesOwn(stack) { continue }
             let context = FreezeContext(
                 mainCPU: threads.first(where: \.isMain)?.cpuPercent, footprint: footprint)
             store.record(Self.record(duration: duration, startedAt: sentAt, stack: stack, context: context))
         }
+    }
+
+    /// A freeze inside Bugeye's own code is not the app's.
+    static func isBugeyesOwn(_ stack: [StackFrame]) -> Bool {
+        guard let culprit = stack.first(where: \.isInformativeAppFrame), let symbol = culprit.symbol else {
+            return false
+        }
+        return culprit.image == "Bugeye" || FrameName.module(of: symbol) == "Bugeye"
     }
 
     struct FreezeContext {

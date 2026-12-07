@@ -28,6 +28,18 @@ enum FrameName {
         return parts.joined(separator: ".")
     }
 
+    /// The module a demangled Swift symbol belongs to, such as `MyApp`.
+    static func module(of symbol: String) -> String? {
+        if symbol.hasPrefix("protocol witness for "), let range = symbol.range(of: " in ", options: .backwards) {
+            return String(symbol[range.upperBound...])
+        }
+        var text = symbol
+        if let module = stripPrefixes(&text) { return module }
+        let head = headOfName(text)
+        guard head.contains("."), let first = head.split(separator: ".").first else { return nil }
+        return String(first)
+    }
+
     private static func normalized(_ name: String) -> String {
         name.replacingOccurrences(of: "-", with: "_").replacingOccurrences(of: " ", with: "_")
     }
@@ -45,7 +57,10 @@ enum FrameName {
     }
 
     /// Removes `closure #1 (..) in `, `implicit closure #2 in `, `inner #1 in ` and the specialization words.
-    private static func stripPrefixes(_ text: inout String) {
+    /// Returns the module of an `(extension in Module):` it removed.
+    @discardableResult
+    private static func stripPrefixes(_ text: inout String) -> String? {
+        var extensionModule: String?
         var changed = true
         while changed {
             changed = false
@@ -58,6 +73,7 @@ enum FrameName {
                 changed = true
             }
             if text.hasPrefix("(extension in "), let close = text.range(of: "):") {
+                extensionModule = String(text[text.index(text.startIndex, offsetBy: 14)..<close.lowerBound])
                 text = String(text[close.upperBound...])
                 changed = true
             }
@@ -66,6 +82,7 @@ enum FrameName {
                 changed = true
             }
         }
+        return extensionModule
     }
 
     /// For `name #N ... in Outer`, where `name` is a closure or local function, the index after ` in `.

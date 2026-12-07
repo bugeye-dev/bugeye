@@ -319,7 +319,8 @@ private struct GaugesSection: View {
                         ?? String(format: "peak %.0f MB", peakMB),
                     warn: (sample?.availableMB ?? .infinity) < 150)
                 gauge(
-                    "Frame rate", sample?.fps.map { "\($0) fps" } ?? "—", "smooth is 60 / 120",
+                    "Frame rate", sample?.fps.map { "\($0) fps" } ?? "—",
+                    sample != nil && sample?.fps == nil ? "measured over your app" : "smooth is 60 / 120",
                     warn: (sample?.fps ?? 60) < 45)
             }
             .fixedSize(horizontal: false, vertical: true)

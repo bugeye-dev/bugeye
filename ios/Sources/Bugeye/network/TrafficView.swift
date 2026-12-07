@@ -296,7 +296,7 @@ struct ExchangeRow: View {
         } else if call.state == .inFlight {
             parts.append("In flight")
         }
-        if call.isRedirectHop { parts.append("redirect") }
+        if let hop = call.hopLabel { parts.append(hop) }
         if call.isMocked { parts.append(call.mockReachedNetwork ? "delayed" : "mocked") }
         return parts.joined(separator: " · ")
     }

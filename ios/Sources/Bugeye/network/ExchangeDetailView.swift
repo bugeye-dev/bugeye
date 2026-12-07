@@ -132,6 +132,15 @@ struct ExchangeDetailView: View {
         .bugeyeCard()
     }
 
+    private static func hopMessage(_ call: HttpExchange) -> String {
+        switch call.statusCode {
+        case 401: return "The server asked for credentials, and the call was sent again with them."
+        case 407: return "The proxy asked for credentials, and the call was sent again with them."
+        default:
+            return "The call carried on to the address in the Location header; the final response is its own row."
+        }
+    }
+
     private func editableRule(_ call: HttpExchange) -> MockRule? {
         call.mockRuleId.flatMap { id in mockStore.rules.first { $0.id == id } }
     }
@@ -196,12 +205,10 @@ struct ExchangeDetailView: View {
 
     private func overview(_ call: HttpExchange) -> some View {
         VStack(alignment: .leading, spacing: Space.s16) {
-            if call.isRedirectHop {
+            if let hop = call.hopLabel {
                 Callout(
-                    symbol: "arrow.triangle.turn.up.right.diamond", tone: .blue, title: "Redirect hop",
-                    message:
-                        "The call carried on to the address in the Location header; the final response is its own row."
-                )
+                    symbol: "arrow.triangle.turn.up.right.diamond", tone: .blue, title: hop,
+                    message: Self.hopMessage(call))
             }
             InfoCard(rows: infoRows(call), copiedLabel: copier.copied) { label, value in
                 copier.copy(value, as: label)

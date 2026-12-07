@@ -277,6 +277,46 @@ final class NetworkCaptureTests: XCTestCase {
         XCTAssertEqual(server.statusCodes, [401, 200])
     }
 
+    func testAnAnsweredChallengeIsAnAuthRetryHopBeforeTheFinalExchange() throws {
+        let server = try BasicAuthServer()
+        defer { server.stop() }
+        TrafficLog.shared.clear()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [NetworkCapture.self]
+        let session = URLSession(configuration: configuration, delegate: CountingDelegate(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+
+        let done = expectation(description: "response")
+        session.dataTask(with: server.url) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 15)
+        XCTAssertEqual(server.statusCodes, [401, 200])
+
+        let all = settledExchanges(2)
+        XCTAssertEqual(all.map(\.statusCode), [401, 200])
+        XCTAssertEqual(all.map(\.isRedirectHop), [true, false])
+        XCTAssertEqual(all.map(\.hopLabel), ["Auth retry 401", nil])
+        XCTAssertEqual(all.first?.responseBody, .notReadable(reason: "dropped by URLSession"))
+        XCTAssertEqual(all.first?.responseHeader("WWW-Authenticate"), "Basic realm=\"t\"")
+        let hop = try XCTUnwrap(all.first), final = try XCTUnwrap(all.last)
+        let hopEnd = hop.startedAt.addingTimeInterval(Double(try XCTUnwrap(hop.durationMs)) / 1000)
+        XCTAssertLessThanOrEqual(hopEnd, final.startedAt.addingTimeInterval(0.001))
+        XCTAssertLessThanOrEqual(try XCTUnwrap(final.timeToHeadersMs), try XCTUnwrap(final.durationMs))
+        // Newest first, so the hop sits just below the call it came before.
+        XCTAssertEqual(TrafficLog.shared.transactions.map(\.statusCode), [200, 401])
+    }
+
+    func testAHopIsLabelledByItsCause() {
+        var hop = HttpExchange(request: URLRequest(url: URL(string: "https://a.test/")!), requestBody: .absent)
+        XCTAssertNil(hop.hopLabel)
+        hop.isRedirectHop = true
+        for (code, label) in [
+            (302, "Redirect 302"), (401, "Auth retry 401"), (407, "Proxy auth 407"), (503, "Retry 503")
+        ] {
+            hop.statusCode = code
+            XCTAssertEqual(hop.hopLabel, label)
+        }
+    }
+
     func testWithoutACredentialTheAppSeesTheServers401() throws {
         let server = try BasicAuthServer()
         defer { server.stop() }

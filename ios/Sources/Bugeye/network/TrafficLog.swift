@@ -26,6 +26,16 @@ final class TrafficLog: ObservableObject {
         }
     }
 
+    /// Puts a hop just below the exchange it came before, as the list is newest first.
+    func insert(_ hops: [HttpExchange], before id: UUID) {
+        onMain {
+            let index = self.transactions.firstIndex { $0.id == id }.map { $0 + 1 } ?? 0
+            self.transactions.insert(contentsOf: hops.reversed(), at: index)
+            self.heldBytes += hops.reduce(0) { $0 + Self.bodyBytes(of: $1) }
+            self.evict()
+        }
+    }
+
     func update(_ transaction: HttpExchange) {
         onMain {
             if let index = self.transactions.firstIndex(where: { $0.id == transaction.id }) {

@@ -118,7 +118,7 @@ struct HttpExchange: Identifiable {
     let path: String
     var requestHeaders: [HeaderPair]
     let requestBody: PayloadState
-    let startedAt: Date
+    var startedAt: Date
 
     var state: State = .inFlight
     var statusCode: Int?
@@ -150,6 +150,18 @@ struct HttpExchange: Identifiable {
     }
 
     var isMocked: Bool { mockRuleName != nil }
+
+    /// What made the client follow up, for a hop: a redirect or an auth retry.
+    var hopLabel: String? {
+        guard isRedirectHop else { return nil }
+        guard let code = statusCode else { return "Retry" }
+        switch code {
+        case 300..<400: return "Redirect \(code)"
+        case 401: return "Auth retry \(code)"
+        case 407: return "Proxy auth \(code)"
+        default: return "Retry \(code)"
+        }
+    }
 
     func requestHeader(_ name: String) -> String? { requestHeaders.firstValue(of: name) }
 

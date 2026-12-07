@@ -447,6 +447,50 @@ extension NetworkCapture: URLSessionDataDelegate {
         }
     }
 
+    // URLSession answers auth challenges itself, so a retried 401 or 407 only shows in the metrics.
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        let legs = metrics.transactionMetrics.filter { $0.resourceFetchType == .networkLoad }
+        let retried = legs.dropLast().filter {
+            [401, 407].contains(($0.response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        guard !retried.isEmpty, let call = withLock({ record }) else { return }
+        var start = call.startedAt
+        let hops = retried.enumerated().map { index, leg -> HttpExchange in
+            let response = leg.response as? HTTPURLResponse
+            let end = max(leg.responseEndDate ?? start, start)
+            var hop = HttpExchange(request: request, requestBody: call.requestBody, startedAt: start)
+            hop.requestHeaders = call.requestHeaders
+            hop.statusCode = response?.statusCode
+            hop.responseHeaders = HeaderPair.pairs(fromResponseFields: response?.allHeaderFields ?? [:])
+            hop.responseBody = .notReadable(reason: "dropped by URLSession")
+            hop.durationMs = Int(end.timeIntervalSince(start) * 1000)
+            hop.timeToHeadersMs = leg.responseStartDate.map { max(0, Int($0.timeIntervalSince(start) * 1000)) }
+                .map { min($0, hop.durationMs ?? $0) }
+            hop.state = .completed
+            hop.isRedirectHop = true
+            // Only the request the app made carries its mock rule.
+            if index == 0 {
+                hop.mockRuleName = call.mockRuleName
+                hop.mockRuleId = call.mockRuleId
+                hop.mockReachedNetwork = call.mockReachedNetwork
+                hop.injectedLatencyMs = call.injectedLatencyMs
+            }
+            start = end
+            return hop
+        }
+        updateRecord { transaction in
+            transaction.startedAt = start
+            transaction.mockRuleName = nil
+            transaction.mockRuleId = nil
+            transaction.mockReachedNetwork = false
+            transaction.injectedLatencyMs = 0
+            transaction.timeToHeadersMs = legs.last?.responseStartDate.map {
+                max(0, Int($0.timeIntervalSince(start) * 1000))
+            }
+        }
+        TrafficLog.shared.insert(hops, before: call.id)
+    }
+
     @objc private func reportRedirect(_ modes: [String]) {
         let (pending, stopped) = withLock { (pendingRedirect, isStopped) }
         guard let pending else { return }

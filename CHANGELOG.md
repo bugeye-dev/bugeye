@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Home opens with the app's own launcher icon, its name, version (build) and package or bundle id, and a strip with the build type, device and system. Apps without an icon keep the initial.
 - Share session is Home's primary action: a full-width button pinned at the bottom on both platforms. It replaces the Share session tile on Android and the share icon in the top bar on iOS.
+- Android: the floating bubble reads its saved position off the main thread, so showing it no longer waits on the disk or trips StrictMode.
 
 ## [0.1.0-alpha03] - 2026-12-07
 

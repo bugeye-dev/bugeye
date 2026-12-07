@@ -6,6 +6,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
@@ -54,7 +55,14 @@ internal class FloatingBubble(
     private val onOpen: (Activity, View, BubblePosition) -> Unit,
     private val onShow: (Activity) -> Unit = {},
 ) {
-    private val preferences = BugeyeStorage.uiPreferences(context)
+    private val appContext = context
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Filled off the main thread, so showing the bubble never waits on the disk.
+    @Volatile
+    private var preferences: SharedPreferences? = null
+    private var position: BubblePosition? = null
+    private val waiting = LinkedHashSet<Activity>()
 
     private val attached = LinkedHashMap<Activity, BubbleView>()
     private var hiddenUntilRestart = false
@@ -63,21 +71,35 @@ internal class FloatingBubble(
     private var watcher: Job? = null
 
     init {
-        // Warm the preferences file so the first show does not wait on the disk.
-        EntryIo.run { preferences.contains(KEY_RIGHT) }
+        EntryIo.run {
+            val prefs = BugeyeStorage.uiPreferences(appContext)
+            val loaded = BubblePosition(
+                onRight = prefs.getBoolean(KEY_RIGHT, BubblePosition.DEFAULT.onRight),
+                yFraction = prefs.getFloat(KEY_Y, BubblePosition.DEFAULT.yFraction),
+            )
+            preferences = prefs
+            mainHandler.post {
+                if (position == null) position = loaded
+                waiting.toList().also { waiting.clear() }.forEach(::show)
+            }
+        }
     }
 
     /** Shows the bubble on [activity] if it is allowed to appear there. Main thread only. */
     fun show(activity: Activity) {
         if (hiddenUntilRestart || activity is BugeyeHostActivity) return
         if (attached[activity]?.isAttachedToWindow == true) return
+        val start = position ?: run {
+            waiting += activity
+            return
+        }
         detach(activity)
         onShow(activity)
         val decor = activity.window?.decorView as? ViewGroup ?: return
         lateinit var bubble: BubbleView
         bubble = BubbleView(
             activity,
-            loadPosition(),
+            start,
             ::savePosition,
             object : BubbleHost {
                 override fun peekItems(): List<Failure> {
@@ -131,18 +153,16 @@ internal class FloatingBubble(
     }
 
     private fun detach(activity: Activity) {
+        waiting -= activity
         attached.remove(activity)?.let { (it.parent as? ViewGroup)?.removeView(it) }
     }
 
-    private fun loadPosition(): BubblePosition = BubblePosition(
-        onRight = preferences.getBoolean(KEY_RIGHT, BubblePosition.DEFAULT.onRight),
-        yFraction = preferences.getFloat(KEY_Y, BubblePosition.DEFAULT.yFraction),
-    )
-
-    private fun savePosition(position: BubblePosition) {
-        preferences.edit {
-            putBoolean(KEY_RIGHT, position.onRight)
-            putFloat(KEY_Y, position.yFraction)
+    private fun savePosition(saved: BubblePosition) {
+        position = saved
+        val prefs = preferences ?: return
+        prefs.edit {
+            putBoolean(KEY_RIGHT, saved.onRight)
+            putFloat(KEY_Y, saved.yFraction)
         }
     }
 

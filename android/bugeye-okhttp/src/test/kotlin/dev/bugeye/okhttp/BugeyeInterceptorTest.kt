@@ -34,9 +34,11 @@ class BugeyeInterceptorTest {
         var mock: MockOutcome? = null
         var onResolve: (() -> Unit)? = null
         val asked = CopyOnWriteArrayList<List<Pair<String, String>>>()
+        val askedUrls = CopyOnWriteArrayList<String>()
         override val isInstalled = true
         override fun resolveMock(method: String, url: String, headers: List<Pair<String, String>>): MockOutcome? {
             asked += headers
+            askedUrls += url
             onResolve?.invoke()
             return mock
         }
@@ -849,9 +851,10 @@ class BugeyeInterceptorTest {
         assertEquals(HttpExchange.State.COMPLETED, hop.state)
         assertEquals(server.url("/start").toString(), hop.url)
         assertEquals("/final", hop.responseHeader("Location"))
-        assertEquals(BodyCapture.Absent, hop.responseBody)
+        assertEquals(BodyCapture.NotReadable("dropped by OkHttp"), hop.responseBody)
         assertEquals("r-9", hop.mock?.ruleId)
 
+        assertEquals(null, final.mock)
         assertEquals(200, final.responseCode)
         assertEquals(server.url("/final").toString(), final.url)
         assertEquals(BodyCapture.Captured("done", 4), final.responseBody)
@@ -869,6 +872,50 @@ class BugeyeInterceptorTest {
         assertEquals(listOf("/a", "/b", "/c"), host.exchanges.map { it.path })
         assertEquals(listOf(true, true, false), host.exchanges.map { it.redirectHop })
         assertEquals(host.exchanges.map { it.id }, host.exchanges.map { it.id }.sorted())
+    }
+
+    @Test
+    fun aMockRuleIsMatchedOnlyAgainstTheRequestTheAppMade() {
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/b").build())
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/c").build())
+        server.enqueue(MockResponse.Builder().body("c").build())
+        get("/a").execute().use { it.body.string() }
+        assertEquals(listOf(server.url("/a").toString()), host.askedUrls)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun aMocked3xxIsTheAppsResponseAndIsNotFollowed() {
+        host.mock = MockOutcome.Respond(302, listOf("Location" to "/b"), "", delayMillis = 0, ruleId = "r", ruleName = "n")
+        get("/a").execute().use { assertEquals(302, it.code) }
+        assertEquals(0, server.requestCount)
+        assertFalse(host.only().redirectHop)
+        assertEquals("r", host.only().mock?.ruleId)
+    }
+
+    @Test
+    fun aChainThatEndsInAnErrorKeepsItsHopsAndFailsTheLastRequest() {
+        val closedPort = ServerSocket(0).use { it.localPort }
+        val gone = "http://127.0.0.1:$closedPort/gone"
+        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", gone).build())
+        host.mock = MockOutcome.Passthrough(0, ruleId = "r-1", ruleName = "Watch")
+        try {
+            get("/start").execute().close()
+        } catch (_: IOException) {
+        }
+
+        assertEquals(2, host.exchanges.size)
+        val (hop, failed) = host.exchanges
+        assertTrue(hop.redirectHop)
+        assertEquals(302, hop.responseCode)
+        assertEquals(server.url("/start").toString(), hop.url)
+        assertEquals("r-1", hop.mock?.ruleId)
+        assertFalse(failed.redirectHop)
+        assertEquals(HttpExchange.State.FAILED, failed.state)
+        assertEquals(gone, failed.url)
+        assertEquals(null, failed.mock)
+        assertTrue(failed.error.orEmpty().startsWith("ConnectException"))
+        assertTrue(hop.startedAtMillis + hop.durationMillis <= failed.startedAtMillis)
     }
 
     @Test

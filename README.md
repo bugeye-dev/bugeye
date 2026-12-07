@@ -77,6 +77,10 @@ For OkHttp add `.addInterceptor(new BugeyeInterceptor())` to the client; for a W
 `webView.webViewClient = WebViewTracker.client()`, `WebViewTracker.trackLoad(title, url, url, webView = webView)`
 before `loadUrl` and `webView.setLocalStorageTracked(json, key)`.
 
+**Redirects through OkHttp.** A redirect hop shows its body as "dropped by OkHttp": OkHttp throws it
+away before any interceptor sees it. On OkHttp older than 5.4, a redirect chain that ends in a network
+error shows only the original request, failed, without its hops; 5.4 and later keep them.
+
 ## iOS setup
 
 Requires iOS 16 or later.

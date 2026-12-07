@@ -71,7 +71,10 @@ struct RootView: View {
 
     // MARK: Identity
 
-    private var app: SessionManifest.App { SessionManifest.App.current() }
+    /// Set by snapshot tests, whose host app is Xcode's test runner.
+    static var pinnedApp: SessionManifest.App?
+
+    private var app: SessionManifest.App { Self.pinnedApp ?? SessionManifest.App.current() }
     private var appName: String { app.name ?? "Bugeye" }
 
     private var appVersion: String {

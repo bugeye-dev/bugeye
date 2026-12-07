@@ -49,6 +49,10 @@ enum Motion {
     /// Colour and alpha.
     static let effects = Animation.spring(response: 0.16, dampingFraction: 1)
     static let fadeIn = Animation.easeOut(duration: 0.15)
+    /// A new live row opening: critically damped, stiffness 700.
+    static let fold = Animation.spring(response: 0.237, dampingFraction: 1)
+    /// The fade that goes with the fold.
+    static let foldFade = Animation.timingCurve(0.05, 0.7, 0.1, 1, duration: 0.15)
     static let fadeOut = Animation.easeIn(duration: 0.1)
 
     /// One sweep of the in-flight shimmer.

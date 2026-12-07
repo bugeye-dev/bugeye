@@ -241,7 +241,7 @@ struct TrafficView: View {
             ExchangeRow(call: call).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .transition(.opacity)
+        .liveRowTransition()
         .accessibilityIdentifier("bugeye.network.call")
         .contextMenu {
             Button {

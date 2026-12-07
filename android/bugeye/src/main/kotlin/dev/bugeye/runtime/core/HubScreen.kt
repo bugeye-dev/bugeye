@@ -200,7 +200,7 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                     ) {
                         if (target == ROUTE_HOME) {
                             HomeScreen(
-                                identity = identity ?: remember { AppIdentity.read(context) },
+                                identity = identity ?: remember { AppIdentity.cached(context) },
                                 tiles = tiles,
                                 onOpen = { tool ->
                                     usage.recordOpen(tool)

@@ -54,6 +54,11 @@ internal class AppIdentity(val name: String, val version: String, val buildType:
     val monogram: String get() = name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "B"
 
     companion object {
+        @Volatile private var cached: AppIdentity? = null
+
+        /** Read once per process, since it cannot change while the app runs. */
+        fun cached(context: Context): AppIdentity = cached ?: read(context).also { cached = it }
+
         @Suppress("DEPRECATION")
         fun read(context: Context): AppIdentity {
             val pm = context.packageManager

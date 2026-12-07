@@ -73,6 +73,7 @@ internal class BugeyeHub(private val application: Application, private val state
         FreezeWatchdog.install(application, crashLog, EarlyLifecycle.snapshot())
         ExitRecorder.start(application, crashLog)
         ExportLifecycle.onStart(application)
+        PanelWarmup.schedule(application)
     }
 
     override fun applyConfig() {

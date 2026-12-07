@@ -299,6 +299,67 @@ Not stored data, but both platforms show the same badge on the Performance card 
 ### session bundle
 A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale?, timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked. Writers always write it explicitly. `false` means secrets were included in `network.har` and `events.json`; the web trail is masked regardless, and web auth tokens and payloads are never exported. `files` lists the entries present. `crashes.jsonl` holds the stored lines as they are on disk (already within the field caps), not re-serialised. The bundle is named `<app-name>-<yyyyMMdd-HHmmss>.bugeye`; a HAR exported on its own is `<app-name>-<yyyyMMdd-HHmmss>.har`, and exported rules are `mock-rules.json`. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `screenshot.png`. Exports are **masked by default** with the redaction rule above. In a masked export, mock rules are masked too: `respond` bodies through the body rule (by the rule's `Content-Type`), the values of sensitive headers in `respond.headers` and `match.headers`, the values of sensitive names in `match.query`, and `match.url.value` with the URL rule when it is an absolute URL. The rule on the device stays unmasked. `masked` covers text data only: `screenshot.png` is the screen as it was shown (never captured from a window marked secure, such as Android `FLAG_SECURE`), and crash messages and stack traces are the host's own text; the share screen says so.
 
+## Body viewer
+
+How both platforms show JSON and other text: request and response bodies, event property values, Preferences dictionaries and arrays, WebView storage values, and the mock editor's body. One component draws all of them, so they look and behave the same.
+
+**Always formatted.** There is no Formatted/Raw toggle. Text that parses as a JSON object or array (strict RFC 8259) is always pretty-printed:
+
+- 2-space indent, one member or element per line, `": "` after a key, `{}` and `[]` for empty containers.
+- Keys keep their original order; they are never sorted. Values that come from an unordered map (event properties, `UserDefaults` and SharedPreferences dictionaries) have no original order and list their keys sorted.
+- Numbers and strings keep their original token text: `1.0` stays `1.0`, `1e3` stays `1e3`, `12345678901234567890` keeps every digit, and `"café"` keeps its escape.
+
+Everything else is shown as received, in the same font:
+
+- Text that is not JSON (HTML, form data, a bare scalar like `"ok"` or `42`) gets no note.
+- Text that looks like JSON (its first non-space character is `{` or `[`) but does not parse gets one quiet line: "Not valid JSON, shown as received". A body the platform truncated, or a value that ends in the field-cap marker ` …[truncated]`, shows that truncation note instead.
+- JSON nested deeper than 512 levels gets "Nested too deeply to format, shown as received".
+
+Copy copies what you see: the formatted text with its indent, masked as before. HAR, cURL and the other exports keep the body byte-exact.
+
+**Look.**
+
+- Font: the bundled JetBrains Mono Regular at 13 pt (sp), scaled with the system text size like the rest of the UI. Line height is 1.5 times the size (19.5 at 13).
+- Soft wrap with a hanging indent: a wrapped line continues at its own indent level, never at the left edge. A line may be drawn in chunks of about 1 KB, so one huge line never becomes one huge text layout.
+- Indent guides: one vertical hairline per level, centred under the first character of the line that opened the level, in `borderStrong` at 50 % (`border` is almost the well's own colour in light, so its guides vanish). Only formatted JSON has guides.
+- Text is selectable.
+- The code well is `subtle` (`#ECE7F8` light, `#262431` dark) with the small corner radius. Inline uses (an event property row) may sit on `surface`, where every token has more contrast than on the well.
+- Syntax colours are fixed tokens, never the host accent. Punctuation is everything outside the other tokens: braces, brackets, commas and colons. Text that is not formatted JSON uses `textPrimary`.
+
+| Token | Light | Dark | Contrast on the well, light / dark |
+|---|---|---|---|
+| key | `#5B21B6` | `#C4B5FD` | 7.42 / 8.24 |
+| string | `#9A3412` | `#FDBA74` | 6.03 / 9.02 |
+| number | `#047857` | `#6EE7B7` | 4.53 / 9.98 |
+| `true`, `false`, `null` | `#1D4ED8` | `#93C5FD` | 5.53 / 8.44 |
+| punctuation | `#676480` | `#A8A4BC` | 4.67 / 6.30 |
+
+**Find in body.**
+
+- The "Find in body" field matches case-insensitively as you type, debounced at 120 ms. A match never spans two lines, and a blank query finds nothing.
+- A counter shows "3 of 12" with ↑ and ↓ buttons; Return goes to the next match, and both directions wrap around. Past 10,000 matches the counter shows "1 of 10,000+". With none it shows "No matches" in `warningText`.
+- Every match has an `accentSubtle` fill; the current one has the accent at 35 %.
+- Stepping scrolls smoothly (instantly under Reduce Motion) until the current match's line sits about a third of the way down the visible body.
+- The field stays visible while the body scrolls, and the keyboard stays up while you type and step, without flicker.
+
+**Staying fast.**
+
+- Format and tokenize once, off the main thread, and cache the result per body. Bodies under 16 KB are formatted at once, so they never show a loader.
+- Render lazily by line: never one text view for the whole body, and never a full restyle per keystroke. When the matches change, only the visible lines restyle.
+- Search runs off the main thread on the cached text.
+- If the first render takes longer than 50 ms, the well shows the shimmer (see Motion) until the text is ready.
+- Budget: a 1 MB JSON body formats in about 300 ms in the background, typing in the field never drops a frame, and results land within about 100 ms of the debounce.
+
+**Mock body editor.** The editor for a mock rule's response body uses the same font, colours, line height, hanging indent and guides.
+
+- Colours never lag a keystroke: the edited lines are coloured at once, and the whole text is re-checked off the main thread after 150 ms.
+- Return keeps the line's indent; after `{` or `[` it adds one level, and between a pair it opens three lines with the caret on the middle one.
+- Pasting a valid JSON object or array formats it, indented to the line it lands on. Opening the editor on a valid JSON body formats it too. There is no Format button.
+- A quiet status line under the editor, updated after the same 150 ms: "Valid JSON", "Not JSON" when the text does not start with `{` or `[`, or "Error at line 3, column 14: expected ','". Lines and columns count from 1, and columns count Unicode code points. Nothing shows for an empty body.
+- Error messages, so both platforms say the same: `expected a value`, `expected a key`, `expected ':'`, `expected ','`, `unterminated string`, `invalid escape`, `control character in string`, `invalid number`, `unexpected end` and `unexpected text after the JSON`. After a value inside an object or an array, anything but `,` or the closing bracket is `expected ','`.
+- Find in the editor works like Find in body.
+- A pasted body of about 200 KB stays responsive.
+
 ## Motion
 
 Behaviour both platforms share. Springs and easings follow each platform's own idiom; these rules do not.

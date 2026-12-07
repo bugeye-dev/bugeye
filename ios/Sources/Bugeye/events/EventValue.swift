@@ -13,41 +13,53 @@ enum EventValue: Equatable, Sendable {
 
     /// Containers nest this many levels below the top-level object; deeper ones become JSON text.
     static let maxNesting = 4
-    /// Guards against self-referencing Foundation containers.
+    /// Deeper than this, a value is replaced by `tooDeep` instead of being described.
     private static let hardLimit = 64
 
     static func properties(from raw: [String: Any]) -> [String: EventValue] {
         var map: [String: EventValue] = [:]
-        for (key, value) in raw { map[key] = make(value, level: 1, limited: true) }
+        for (key, value) in raw { map[key] = make(value, level: 1, limited: true, path: []) }
         return capped(map)
     }
 
-    private static func make(_ value: Any, level: Int, limited: Bool) -> EventValue {
-        if let unwrapped = unwrapOptional(value) { return make(unwrapped, level: level, limited: limited) }
+    static let tooDeep = "<nested too deep>"
+
+    /// `path` holds the Foundation containers above this value, so one that holds itself stops.
+    private static func make(_ value: Any, level: Int, limited: Bool, path: [ObjectIdentifier]) -> EventValue {
+        if let unwrapped = unwrapOptional(value) { return make(unwrapped, level: level, limited: limited, path: path) }
         if value is NSNull { return .null }
         if let number = value as? NSNumber { return fromNumber(number) }
         if let text = value as? String { return .string(text) }
         if let date = value as? Date { return .string(isoFormatter.string(from: date)) }
         if let dictionary = value as? [AnyHashable: Any] {
-            guard let depth = depthCheck(level, limited: limited) else { return .string(String(describing: value)) }
-            if depth { return .string(make(value, level: 1, limited: false).jsonText) }
+            guard let depth = depthCheck(value, level, limited: limited, path: path) else { return .string(tooDeep) }
+            if depth { return .string(make(value, level: 1, limited: false, path: path).jsonText) }
+            let inner = path + identity(of: value)
             return .object(
                 Dictionary(
-                    dictionary.map { (String(describing: $0.key), make($0.value, level: level + 1, limited: limited)) },
+                    dictionary.map {
+                        (String(describing: $0.key), make($0.value, level: level + 1, limited: limited, path: inner))
+                    },
                     uniquingKeysWith: { first, _ in first }))
         }
         if let array = value as? [Any] {
-            guard let depth = depthCheck(level, limited: limited) else { return .string(String(describing: value)) }
-            if depth { return .string(make(value, level: 1, limited: false).jsonText) }
-            return .array(array.map { make($0, level: level + 1, limited: limited) })
+            guard let depth = depthCheck(value, level, limited: limited, path: path) else { return .string(tooDeep) }
+            if depth { return .string(make(value, level: 1, limited: false, path: path).jsonText) }
+            let inner = path + identity(of: value)
+            return .array(array.map { make($0, level: level + 1, limited: limited, path: inner) })
         }
         return .string(String(describing: value))
     }
 
-    /// Nil: too deep to look at. True: write this container as text. False: keep it.
-    private static func depthCheck(_ level: Int, limited: Bool) -> Bool? {
-        if level > hardLimit { return nil }
+    /// Nil: too deep or already on the path. True: write this container as text. False: keep it.
+    private static func depthCheck(_ value: Any, _ level: Int, limited: Bool, path: [ObjectIdentifier]) -> Bool? {
+        if level > hardLimit || identity(of: value).contains(where: path.contains) { return nil }
         return limited && level > maxNesting
+    }
+
+    // Swift arrays and dictionaries are values and can't hold themselves; only class instances can.
+    private static func identity(of value: Any) -> [ObjectIdentifier] {
+        type(of: value) is AnyClass ? [ObjectIdentifier(value as AnyObject)] : []
     }
 
     private static func fromNumber(_ number: NSNumber) -> EventValue {

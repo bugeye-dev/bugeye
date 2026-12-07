@@ -87,6 +87,26 @@ final class EventValueTests: XCTestCase {
             ["l1": ["l2": ["l3": [[.string(#"["a",1]"#)]]]]])
     }
 
+    func testAContainerThatHoldsItselfStopsInsteadOfRecursing() {
+        let array = NSMutableArray(array: ["leaf"])
+        array.add(array)
+        array.add(array)
+        let dictionary = NSMutableDictionary()
+        dictionary["self"] = dictionary
+        let properties = EventValue.properties(from: ["array": array, "dictionary": dictionary])
+        let stop = EventValue.string(EventValue.tooDeep)
+        XCTAssertEqual(properties["array"], ["leaf", stop, stop])
+        XCTAssertEqual(properties["dictionary"], ["self": stop])
+    }
+
+    func testNestingPastTheHardLimitBecomesAPlaceholder() {
+        var value: Any = "leaf"
+        for _ in 0..<200 { value = [value] }
+        let text = EventValue.object(EventValue.properties(from: ["deep": value])).jsonText
+        XCTAssertTrue(text.contains(EventValue.tooDeep))
+        XCTAssertFalse(text.contains("leaf"))
+    }
+
     func testEventFixturesRoundTripExactly() throws {
         let directory = specDirectory.appendingPathComponent("fixtures/valid")
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)

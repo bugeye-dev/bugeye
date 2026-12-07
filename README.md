@@ -93,7 +93,7 @@ error shows only the original request, failed, without its hops; 5.4 and later k
 
 Requires iOS 16 or later.
 
-Add the Swift package. Bugeye switches itself off in App Store builds, so it is safe to ship linked.
+Add the Swift package. Bugeye switches itself off in App Store builds. It still runs in TestFlight, Ad Hoc and Enterprise builds, so gate it with `#if DEBUG` if testers should not get it.
 
 ```swift
 import Bugeye
@@ -106,6 +106,7 @@ import Bugeye
 }
 
 Bugeye.setLinks([DevLink(title: "Home", url: "myapp://home")])  // again whenever they change
+let tracker = WebViewTracker.attach(to: webConfig.userContentController)  // before creating the web view
 WebViewTracker.track(webView, navigationDelegate: appDelegate)  // records navigations, forwards every call
 tracker.started(url: url, webView: webView)              // opens the visit for that web view
 Bugeye.attach(to: configuration)                         // each custom URLSessionConfiguration

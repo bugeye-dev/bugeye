@@ -7,6 +7,9 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    ignore:
+      # okhttpCompile is the oldest OkHttp Bugeye supports; tests run on the newest through mockwebserver3.
+      - dependency-name: "com.squareup.okhttp3:okhttp"
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Android: a redirect hop's body reads "dropped by OkHttp" instead of looking empty, and only the first exchange of a redirect chain carries the mock rule that matched it.
 - iOS: `badgeText` is now optional and unset by default, as on Android, so the bubble shows no "DEV" label unless the host sets one.
 - iOS: sizes read "119 B", "1.5 KB" and "2.0 MB", the same as on Android.
 - iOS: the tools follow a new design system. They are light by default and follow the host app's light or dark appearance, with Onest type, a top bar on every screen, and the accent kept for fills.
@@ -72,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Android: on OkHttp 5.4 or later, a redirect chain that ends in a network error keeps its hops, and the failed call shows the last request sent instead of the original.
 - Android: a call still in flight shows a muted "···" in the network list instead of "ERR".
 - iOS: a call still in flight shows "···" as its status, matching Android.
 - iOS: the mock rules screen shows a proper empty state, and rules for any method read "Any method" instead of a capitalised "ANY".

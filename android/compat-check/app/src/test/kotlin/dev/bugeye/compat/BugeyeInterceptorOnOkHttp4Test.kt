@@ -18,6 +18,7 @@ import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.okhttp.BugeyeInterceptor
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.webview.NavigationPhase
+import java.net.ServerSocket
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -104,6 +105,19 @@ class BugeyeInterceptorOnOkHttp4Test {
         assertEquals("/ping", exchange.path)
         assertEquals(200, exchange.responseCode)
         assertEquals(BodyCapture.Captured("""{"ok":true}""", 11), exchange.responseBody)
+    }
+
+    @Test
+    fun aChainThatEndsInAnErrorIsOnlyTheOriginalRequest() {
+        // OkHttp 4 has no Call.addEventListener, so the hops before the error are lost.
+        val closedPort = ServerSocket(0).use { it.localPort }
+        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", "http://127.0.0.1:$closedPort/gone"))
+
+        runCatching { client.newCall(Request.Builder().url(server.url("/start")).build()).execute().close() }
+
+        val exchange = runtime.exchanges.single()
+        assertEquals("/start", exchange.path)
+        assertEquals(HttpExchange.State.FAILED, exchange.state)
     }
 
     @Test

@@ -27,10 +27,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -65,16 +67,23 @@ import dev.bugeye.runtime.storage.PrefsEditorScreen
 import dev.bugeye.runtime.theme.BackGestureFrame
 import dev.bugeye.runtime.theme.BugeyeConfirmDialog
 import dev.bugeye.runtime.theme.BugeyeTheme
+import dev.bugeye.runtime.theme.EmptyState
 import dev.bugeye.runtime.theme.Screen
+import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.TabContent
 import dev.bugeye.runtime.theme.Tabs
 import dev.bugeye.runtime.theme.ThemeFadeHost
 import dev.bugeye.runtime.theme.backGestureTransition
 import dev.bugeye.runtime.theme.rememberReducedMotion
 import dev.bugeye.runtime.theme.routeTransition
+import dev.bugeye.runtime.tools.ToolBoard
+import dev.bugeye.runtime.tools.ToolRunner
+import dev.bugeye.runtime.tools.ToolSectionScreen
+import dev.bugeye.runtime.tools.ToolSession
 import dev.bugeye.runtime.webview.WebTrailScreen
 import dev.bugeye.runtime.webview.WebVisitDetailScreen
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A local state machine, not a nav library, since this UI never leaves the activity. */
 @OptIn(ExperimentalTransitionApi::class)
@@ -101,6 +110,11 @@ internal fun HubScreen(identity: AppIdentity? = null) {
     var selectedWebVisitId by rememberSaveable { mutableStateOf("") }
     // Lives here because the Activity screen leaves composition while a detail is open.
     var activityTab by rememberSaveable { mutableIntStateOf(0) }
+    var toolSection by rememberSaveable { mutableStateOf("") }
+    val toolBoard by remember { BugeyeHub.instance?.tools?.board ?: MutableStateFlow(ToolBoard()) }.collectAsState()
+    val toolRunner = remember { BugeyeHub.instance?.toolRunner ?: ToolRunner() }
+    val toolScope = rememberCoroutineScope()
+    val toolSession = remember { ToolSession(toolRunner, toolScope) }
 
     // "Mock this call" came from a call, so leaving the editor returns there.
     val mockEditorExit = if (prefillExchangeId >= 0) ROUTE_NETWORK_DETAIL else ROUTE_MOCKS
@@ -136,6 +150,8 @@ internal fun HubScreen(identity: AppIdentity? = null) {
         }
     }
     LaunchedEffect(route) {
+        // Results live until their section closes.
+        if (route == ROUTE_HOME) toolSession.clearResults()
         routeState.animateTo(route)
         gestureBack = false
     }
@@ -210,7 +226,21 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                         route = routeOf(tool)
                                     },
                                     onShare = { route = ROUTE_SHARE },
+                                    toolSections = toolBoard.sections,
+                                    onOpenSection = { section ->
+                                        toolSection = section.title
+                                        route = ROUTE_TOOLS
+                                    },
                                 )
+                            } else if (target == ROUTE_TOOLS) {
+                                val section = toolBoard.section(toolSection)
+                                if (section == null) {
+                                    Screen(title = toolSection, onBack = goBack) {
+                                        EmptyState(Symbol.Info, "Nothing here", "The app removed these tools.")
+                                    }
+                                } else {
+                                    ToolSectionScreen(section, toolSession, toolRunner, onBack = goBack, onOpen = {})
+                                }
                             } else if (target == ROUTE_NETWORK_DETAIL) {
                                 ExchangeDetailScreen(
                                     exchangeId = selectedExchangeId,
@@ -383,6 +413,7 @@ private const val ROUTE_FLAGS = "flags"
 private const val ROUTE_PREFS = "prefs"
 private const val ROUTE_CONNECTIVITY = "connectivity"
 private const val ROUTE_SHARE = "share"
+private const val ROUTE_TOOLS = "tools"
 
 @Composable
 private fun ActivityScreen(

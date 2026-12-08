@@ -2,8 +2,10 @@ package dev.bugeye.runtime.theme
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -25,22 +27,31 @@ internal class CopierTest {
         assertEquals("URL", copier.copied)
     }
 
+    // Virtual time, so a slow machine can't run the hold out before the check.
+    private fun TestScope.timedCopier(hold: Long) = Copier(this, { written += it }, { confirms++ }, holdMillis = hold)
+
     @Test
-    fun checkRevertsAfterTheHold() = runBlocking {
-        val copier = copier(hold = 40)
+    fun checkRevertsAfterTheHold() = runTest {
+        val copier = timedCopier(hold = 400)
         copier("URL", "a")
-        delay(300)
+        advanceTimeBy(399)
+        assertEquals("URL", copier.copied)
+        advanceTimeBy(1)
+        runCurrent()
         assertNull(copier.copied)
     }
 
     @Test
-    fun aSecondCopyRestartsTheHoldAndMovesTheCheck() = runBlocking {
-        val copier = copier(hold = 400)
+    fun aSecondCopyRestartsTheHoldAndMovesTheCheck() = runTest {
+        val copier = timedCopier(hold = 400)
         copier("URL", "a")
-        delay(250)
+        advanceTimeBy(250)
         copier("cURL", "b")
-        delay(250)
+        advanceTimeBy(250)
         assertEquals("cURL", copier.copied)
+        advanceTimeBy(150)
+        runCurrent()
+        assertNull(copier.copied)
     }
 
     @Test

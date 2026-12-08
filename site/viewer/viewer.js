@@ -283,6 +283,16 @@
     await json("launch-stats.json", "bugeye/launch-stats", "samples", (v) => (session.launch = Array.isArray(v) ? v : []));
     await json("flags.json", "bugeye/flags", "overrides", (v) => (session.flags = isObj(v) ? v : {}));
     await json("mock-rules.json", "bugeye/mock-rules", "rules", (v) => (session.rules = Array.isArray(v) ? v : []));
+    await load("app-data.json", (bytes) => {
+      try {
+        const { doc } = docOf(JSON.parse(text(bytes)), "bugeye/app-data");
+        if (!doc) throw new Error("not app data");
+        const list = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
+        session.appData = { info: list(doc.info), choices: list(doc.choices), data: list(doc.data) };
+      } catch {
+        session.appData = { broken: true };
+      }
+    });
     await load("screenshot.png", (bytes) => {
       if (bytes.length) session.screenshot = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
     });
@@ -676,6 +686,7 @@
     { id: "webview", label: "WebView" },
     { id: "flags", label: "Flags and mocks" },
     { id: "launch", label: "Launch" },
+    { id: "appdata", label: "App data" },
     { id: "screenshot", label: "Screenshot" },
   ];
 
@@ -688,6 +699,7 @@
     if (s.visits && s.visits.length) tabs.push({ id: "webview", count: s.visits.length });
     if ((s.flags && Object.keys(s.flags).length) || (s.rules && s.rules.length)) tabs.push({ id: "flags" });
     if (s.launch && s.launch.length) tabs.push({ id: "launch" });
+    if (s.appData) tabs.push({ id: "appdata", count: s.appData.broken ? undefined : appEntries(s.appData).length });
     if (s.screenshot) tabs.push({ id: "screenshot" });
     return tabs;
   }
@@ -1366,6 +1378,68 @@
   }
   const humanize = (s) => String(s).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()).replace(/ ([A-Z])/g, (m) => m.toLowerCase());
 
+  // ---------- App data ----------
+
+  const APP_ERRORS = { timeout: "Timed out", "too-large": "Too large to export", failed: "Failed" };
+  const appError = (e) => (e == null ? "" : APP_ERRORS[e] || "Failed");
+
+  function appEntries(d) {
+    const out = [];
+    const add = (kind, list, group) => list.forEach((x, i) => out.push({ key: `${kind}${i}`, kind, group: group || (typeof x.section === "string" && x.section) || "General", x }));
+    add("i", d.info);
+    add("c", d.choices);
+    const bySection = new Map();
+    for (const e of out) bySection.set(e.group, (bySection.get(e.group) || 0) + 1);
+    const order = [...bySection.keys()];
+    out.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+    add("d", d.data, "Data");
+    return out;
+  }
+
+  function appValue(x) {
+    if (x.masked) return MASK;
+    return x.value == null ? "" : String(x.value);
+  }
+
+  function renderAppData(view) {
+    const d = session.appData;
+    if (d.broken) {
+      page(view, `<h2>App data</h2><p class="note">This file couldn't be read, so its app data isn't shown. The rest of the session is unaffected.</p>`);
+      return;
+    }
+    const entries = appEntries(d);
+    const title = (e) => String(e.x.title ?? e.x.id ?? "Untitled");
+    splitView(view, {
+      emptyText: "Nothing here.",
+      items: () => entries,
+      keyOf: (e) => e.key,
+      groupOf: (e) => e.group,
+      rowHtml: (e, on) => {
+        const err = appError(e.x.error);
+        const sub = e.kind === "d" ? e.x.contentType || "" : err ? "" : appValue(e.x);
+        const tag = e.kind !== "d" && e.x.masked && !err ? `<span class="pill">masked</span>` : err ? `<span class="pill warn">${esc(err)}</span>` : "";
+        return `<a class="row plain" role="listitem" href="#appdata/${encodeURIComponent(e.key)}" data-key="${esc(e.key)}" aria-current="${on}"><span><div class="t">${esc(title(e))}</div><div class="s">${esc(sub)}</div></span>${tag}</a>`;
+      },
+      detail: (pane, e) => {
+        const err = appError(e.x.error);
+        const sub = e.kind === "i" ? "Info" : e.kind === "c" ? "Choice" : "Data";
+        pane.insertAdjacentHTML("beforeend", `<div class="dhead"><div class="who"><h2>${esc(title(e))}</h2><div class="s">${esc(e.kind === "d" ? sub : `${e.group} · ${sub}`)}</div></div></div>`);
+        if (err) {
+          pane.insertAdjacentHTML("beforeend", `<div class="callout bad"><div><b>${esc(err)}</b></div></div>`);
+          return;
+        }
+        if (e.kind === "d") {
+          const body = typeof e.x.body === "string" ? e.x.body : "";
+          if (!body) pane.insertAdjacentHTML("beforeend", `<div class="sec"><h3>Body</h3><p class="quiet">No body.</p></div>`);
+          else pane.append(bodySection("Body", { text: body, mime: e.x.contentType || "", bytes: new TextEncoder().encode(body).length, state: "captured" }, `appdata-${e.key}`, pane));
+          return;
+        }
+        const masked = e.x.masked ? ` <span class="pill">masked</span>` : "";
+        pane.insertAdjacentHTML("beforeend", `<div class="sec"><h3>Value${masked}</h3>${e.x.value == null && !e.x.masked ? `<p class="quiet">No value.</p>` : `<dl class="kv"><dt>${esc(title(e))}</dt><dd>${esc(appValue(e.x))}</dd></dl>`}</div>`);
+      },
+    });
+  }
+
   function renderScreenshot(view) {
     view.className = "view page";
     view.innerHTML = `<figure class="shot"><img alt="The app's screen when the session was shared"><figcaption class="note">The screen as it was shown when QA shared the session. Screenshots aren't masked.</figcaption></figure>`;
@@ -1373,7 +1447,7 @@
     view._select = () => document.body.classList.remove("detail-open");
   }
 
-  const RENDER = { network: renderNetwork, events: renderEvents, crashes: renderCrashes, webview: renderWebView, flags: renderFlags, launch: renderLaunch, screenshot: renderScreenshot };
+  const RENDER = { network: renderNetwork, events: renderEvents, crashes: renderCrashes, webview: renderWebView, flags: renderFlags, launch: renderLaunch, appdata: renderAppData, screenshot: renderScreenshot };
 
   // ---------- Opening files ----------
 

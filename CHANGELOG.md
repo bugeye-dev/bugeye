@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - iOS: shared sessions include `app-data.json` with every info value, choice and `registerSessionData` body, read when you share. Secret values are never read and show as `••••`; sensitive names and bodies are masked unless you include secrets.
 - iOS: experimental `Bugeye.registerScreen` shows your own SwiftUI screen under Bugeye's top bar, keeping your app's tint. Its scope can go back or show a short message, and a section that is a single screen opens it straight from Home. Register screens inside `#if DEBUG`.
 - Session viewer: an **App data** tab shows a bundle's `app-data.json`, with info and choices by section and each data entry in the body viewer. The tab is hidden when the file is absent.
+- iOS: your own tools inside Bugeye. `Bugeye.registerInfo`, `registerAction` and `registerChoice` add values (with Copy; secrets show only their last 4 characters), buttons with an optional confirm, and pickers. They're grouped by section under **Your tools** on Home, and `unregisterTool` removes one. App code runs off the main thread with the spec's time limits, and an error it throws shows on its row instead of reaching the app.
 
 ### Fixed
 

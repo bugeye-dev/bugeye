@@ -1,5 +1,14 @@
 package dev.bugeye.runtime.export
 
+import dev.bugeye.runtime.tools.AppData
+import dev.bugeye.runtime.tools.AppDataSnapshot
+import dev.bugeye.runtime.tools.ToolRegistry
+import dev.bugeye.runtime.tools.ToolRunner
+import dev.bugeye.tools.ChoiceTool
+import dev.bugeye.tools.InfoTool
+import dev.bugeye.tools.SessionDataTool
+import kotlinx.coroutines.runBlocking
+
 import dev.bugeye.events.EventDelivery
 import dev.bugeye.mocking.FailKind
 import dev.bugeye.mocking.MockAction
@@ -179,6 +188,21 @@ internal object ExportFixtures {
         exchanges = exchanges(), events = events(), crashLines = crashLines(), webVisits = webVisits(),
         launchRecords = launchRecords(), flagOverrides = mapOf("newCheckout" to true), mockRules = rules(),
     )
+
+    /** App data as the sample registers it, read through the real collector. */
+    fun appData(masked: Boolean = true): AppDataSnapshot = runBlocking {
+        val registry = ToolRegistry { }
+        registry.register(InfoTool("user-id", "User ID", "Account", secret = false) { "u_48213" })
+        registry.register(InfoTool("push-token", "Push token", "Account", secret = true) { "fcm:APA91bG-9f3a" })
+        registry.register(InfoTool("region", "Region", "App", secret = false) { error("offline") })
+        registry.register(ChoiceTool("env", "Environment", "App", listOf("Prod", "Staging", "Local"), null, { "Staging" }) { })
+        registry.register(
+            SessionDataTool("cart", "Cart", "application/json") {
+                "{\"items\":[{\"sku\":\"tea-01\",\"qty\":2}],\"couponToken\":\"WINTER24-7f3a\"}"
+            },
+        )
+        AppData.collect(registry.board.value, ToolRunner(), masked)!!
+    }
 
     val app = SessionManifest.App(id = "com.example.shop", name = "Shop", version = "2.1", build = "77")
     val device = SessionManifest.Device(osVersion = "15", model = "Pixel 9", locale = "en-IN", timeZone = "Asia/Kolkata")

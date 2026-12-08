@@ -40,6 +40,33 @@ class SessionExporterTest {
     }
 
     @Test
+    fun appDataIsWrittenAndListedOnlyWhenTheAppRegisteredSome() {
+        val file = exporter().export(
+            ExportFixtures.snapshot().copy(appData = ExportFixtures.appData()),
+            SessionExportOptions(),
+        )
+        val (names, contents) = ExportFixtures.entries(file)
+        assertTrue("app-data.json" in names)
+        val files = ExportFixtures.json(contents.getValue("manifest.json")).getJSONArray("files")
+        assertTrue((0 until files.length()).any { files.getString(it) == "app-data.json" })
+        val document = ExportFixtures.json(contents.getValue("app-data.json"))
+        assertEquals("bugeye/app-data", document.getString("format"))
+        assertEquals(1, document.getInt("version"))
+        val info = document.getJSONArray("info")
+        assertEquals("u_48213", info.getJSONObject(0).getString("value"))
+        assertEquals("••••", info.getJSONObject(1).getString("value"))
+        assertTrue(info.getJSONObject(1).getBoolean("masked"))
+        assertTrue(info.getJSONObject(2).isNull("value"))
+        assertEquals("failed", info.getJSONObject(2).getString("error"))
+        assertEquals("Staging", document.getJSONArray("choices").getJSONObject(0).getString("value"))
+        assertFalse(String(contents.getValue("app-data.json")).contains("WINTER24"))
+        assertFalse(String(contents.getValue("app-data.json")).contains("APA91"))
+
+        val without = ExportFixtures.entries(exporter().export(ExportFixtures.snapshot(), SessionExportOptions())).first
+        assertFalse("app-data.json" in without)
+    }
+
+    @Test
     fun manifestFields() {
         val file = exporter().export(ExportFixtures.snapshot(), SessionExportOptions(notes = "  login hangs  "))
         val manifest = ExportFixtures.json(ExportFixtures.entries(file).second.getValue("manifest.json"))

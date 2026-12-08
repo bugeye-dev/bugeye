@@ -20,7 +20,7 @@ class ExportCrossCheckTest {
                 ExportFixtures.BASE
             })
         val bundle = exporter.export(
-            ExportFixtures.snapshot(),
+            ExportFixtures.snapshot().copy(appData = ExportFixtures.appData()),
             SessionExportOptions(notes = "cross-check", screenshotPng = byteArrayOf(0x89.toByte(), 0x50)),
         )
         val (names, contents) = ExportFixtures.entries(bundle)
@@ -31,6 +31,7 @@ class ExportCrossCheckTest {
         assertEquals("bugeye/session", ExportFixtures.json(contents.getValue("manifest.json")).getString("format"))
         assertEquals("bugeye/events", ExportFixtures.json(contents.getValue("events.json")).getString("format"))
         assertEquals("bugeye/mock-rules", ExportFixtures.json(contents.getValue("mock-rules.json")).getString("format"))
+        assertEquals("bugeye/app-data", ExportFixtures.json(contents.getValue("app-data.json")).getString("format"))
 
         val path = System.getProperty("bugeye.export.dir")
         if (path.isNullOrEmpty()) return

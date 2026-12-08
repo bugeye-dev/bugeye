@@ -1,6 +1,7 @@
 package dev.bugeye.runtime.perf
 
 import dev.bugeye.runtime.crashes.CrashKind
+import dev.bugeye.runtime.persist.waitUntil
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -55,6 +56,7 @@ class FreezeWatchdogTest {
     fun aBlockedMainThreadIsRecordedOnceWithItsDurationAndStack() {
         watchdog()
         blockMainFor(500)
+        waitUntil(message = "the freeze") { found.isNotEmpty() }
         assertEquals(1, found.size)
         val freeze = found.single()
         assertTrue("duration ${freeze.durationMillis}", freeze.durationMillis in 100..900)

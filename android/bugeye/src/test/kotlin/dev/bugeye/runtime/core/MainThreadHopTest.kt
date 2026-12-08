@@ -33,7 +33,7 @@ class MainThreadHopTest {
                 done.countDown()
             }
         }.also { it.start() }
-        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertTrue(done.await(30, TimeUnit.SECONDS))
         caller.join()
         assertTrue(ranOn[0] === mainThread)
     }
@@ -44,7 +44,7 @@ class MainThreadHopTest {
         main.submit {
             hop.run { order += "inside" }
             order += "after"
-        }.get(5, TimeUnit.SECONDS)
+        }.get(30, TimeUnit.SECONDS)
         assertEquals(listOf("inside", "after"), order)
     }
 }

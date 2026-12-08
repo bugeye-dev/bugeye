@@ -23,11 +23,33 @@ public final class dev/bugeye/Bugeye {
 	public static final fun open ()V
 	public static final fun open (Landroid/content/Context;)V
 	public static synthetic fun open$default (Landroid/content/Context;ILjava/lang/Object;)V
+	public static final fun registerAction (Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/ActionRun;)V
+	public static final fun registerAction (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/ActionRun;)V
+	public static final fun registerAction (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/ActionRun;)V
+	public static final fun registerAction (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/bugeye/tools/ActionRun;)V
+	public static synthetic fun registerAction$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/bugeye/tools/ActionRun;ILjava/lang/Object;)V
+	public static final fun registerCallAction (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/CallMatch;Ldev/bugeye/tools/CallPrefill;)V
+	public static final fun registerChoice (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ldev/bugeye/tools/InfoValue;Ldev/bugeye/tools/ChoiceSelect;)V
+	public static final fun registerChoice (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;Ldev/bugeye/tools/ChoiceSelect;)V
+	public static final fun registerChoice (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;Ldev/bugeye/tools/ChoiceSelect;)V
+	public static synthetic fun registerChoice$default (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;Ldev/bugeye/tools/ChoiceSelect;ILjava/lang/Object;)V
 	public static final fun registerFlags ([Ldev/bugeye/flags/Flag;)V
+	public static final fun registerForm (Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/FormContent;)V
+	public static final fun registerForm (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/FormContent;)V
+	public static final fun registerForm (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/FormContent;)V
+	public static synthetic fun registerForm$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/FormContent;ILjava/lang/Object;)V
+	public static final fun registerInfo (Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;)V
+	public static final fun registerInfo (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;)V
+	public static final fun registerInfo (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/bugeye/tools/InfoValue;)V
+	public static synthetic fun registerInfo$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/bugeye/tools/InfoValue;ILjava/lang/Object;)V
+	public static final fun registerSessionData (Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;)V
+	public static final fun registerSessionData (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;)V
+	public static synthetic fun registerSessionData$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;ILjava/lang/Object;)V
 	public static final fun registerSharedPreferences (Ljava/lang/String;Landroid/content/SharedPreferences;)V
 	public static final fun setFlag (Ljava/lang/String;Z)V
 	public static final fun setGlobalProperties (Ljava/util/Map;)V
 	public static final fun setLinks (Ljava/util/List;)V
+	public static final fun unregisterTool (Ljava/lang/String;)V
 }
 
 public final class dev/bugeye/BugeyeAppearance : java/lang/Enum {
@@ -138,6 +160,97 @@ public final class dev/bugeye/links/DevLink {
 public final class dev/bugeye/startup/LaunchTimer {
 	public static final field INSTANCE Ldev/bugeye/startup/LaunchTimer;
 	public static final fun install (Landroid/app/Application;Ljava/lang/Class;)V
+}
+
+public abstract interface class dev/bugeye/tools/ActionRun {
+	public abstract fun run ()Ljava/lang/String;
+}
+
+public final class dev/bugeye/tools/CallInfo {
+	public final fun getBodyTruncated ()Z
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getRequestBody ()Ljava/lang/String;
+	public final fun getRequestHeaders ()Ljava/util/Map;
+	public final fun getResponseBody ()Ljava/lang/String;
+	public final fun getResponseHeaders ()Ljava/util/Map;
+	public final fun getStatus ()Ljava/lang/Integer;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/bugeye/tools/CallMatch {
+	public abstract fun matches (Ldev/bugeye/tools/CallInfo;)Z
+}
+
+public abstract interface class dev/bugeye/tools/CallPrefill {
+	public abstract fun prefill (Ldev/bugeye/tools/CallInfo;)Ljava/util/Map;
+}
+
+public abstract interface class dev/bugeye/tools/ChoiceSelect {
+	public abstract fun select (Ljava/lang/String;)V
+}
+
+public final class dev/bugeye/tools/FormBuilder {
+	public final fun choice (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun choice (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public static synthetic fun choice$default (Ldev/bugeye/tools/FormBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun date (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun date (Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun date (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+	public static synthetic fun date$default (Ldev/bugeye/tools/FormBuilder;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)V
+	public final fun dateTime (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun dateTime (Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun dateTime (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+	public static synthetic fun dateTime$default (Ldev/bugeye/tools/FormBuilder;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)V
+	public final fun number (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun number (Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun number (Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+	public static synthetic fun number$default (Ldev/bugeye/tools/FormBuilder;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ILjava/lang/Object;)V
+	public final fun onSubmit (Ldev/bugeye/tools/FormSubmit;)V
+	public final fun text (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V
+	public final fun text (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;Z)V
+	public static synthetic fun text$default (Ldev/bugeye/tools/FormBuilder;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;ZILjava/lang/Object;)V
+	public final fun toggle (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun toggle (Ljava/lang/String;Ljava/lang/String;Z)V
+	public static synthetic fun toggle$default (Ldev/bugeye/tools/FormBuilder;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)V
+}
+
+public abstract interface class dev/bugeye/tools/FormContent {
+	public abstract fun define (Ldev/bugeye/tools/FormBuilder;)V
+}
+
+public final class dev/bugeye/tools/FormResult {
+	public static final field Companion Ldev/bugeye/tools/FormResult$Companion;
+	public static final fun error (Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public static final fun error (Ljava/lang/String;Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public final fun getBody ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun isError ()Z
+	public static final fun success ()Ldev/bugeye/tools/FormResult;
+	public static final fun success (Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public static final fun success (Ljava/lang/String;Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/bugeye/tools/FormResult$Companion {
+	public final fun error (Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public final fun error (Ljava/lang/String;Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public static synthetic fun error$default (Ldev/bugeye/tools/FormResult$Companion;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/bugeye/tools/FormResult;
+	public final fun success ()Ldev/bugeye/tools/FormResult;
+	public final fun success (Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public final fun success (Ljava/lang/String;Ljava/lang/String;)Ldev/bugeye/tools/FormResult;
+	public static synthetic fun success$default (Ldev/bugeye/tools/FormResult$Companion;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ldev/bugeye/tools/FormResult;
+}
+
+public abstract interface class dev/bugeye/tools/FormSubmit {
+	public abstract fun submit (Ljava/util/Map;)Ldev/bugeye/tools/FormResult;
+}
+
+public abstract interface class dev/bugeye/tools/InfoValue {
+	public abstract fun read ()Ljava/lang/String;
 }
 
 public final class dev/bugeye/webview/WebViewStorage {

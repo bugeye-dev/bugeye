@@ -6,6 +6,8 @@ import static org.junit.Assert.assertFalse;
 import dev.bugeye.events.EventDelivery;
 import dev.bugeye.flags.Flag;
 import dev.bugeye.links.DevLink;
+import dev.bugeye.tools.FormResult;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -48,6 +50,23 @@ public class JavaInteropTest {
         Bugeye.open();
         Bugeye.setFlag("java_interop_flag", true);
         Bugeye.close();
+        Bugeye.registerInfo("user-id", "User ID", () -> "u_48213");
+        Bugeye.registerInfo("push-token", "Push token", "Account", true, () -> null);
+        Bugeye.registerAction("log-out", "Log out", "Account", "Log out?", true, () -> "Logged out");
+        Bugeye.registerChoice("env", "Environment", Arrays.asList("Prod", "Staging"), () -> "Prod", option -> { });
+        Bugeye.registerForm("reschedule", "Reschedule order", form -> {
+            form.text("orderId", "Order ID");
+            form.number("days", "Days", true);
+            form.choice("type", "Type", Arrays.asList("A", "B"));
+            form.toggle("rush", "Rush");
+            form.date("on", "On");
+            form.dateTime("at", "At");
+            form.onSubmit(values -> FormResult.success("Moved"));
+        });
+        Bugeye.registerCallAction("reschedule-call", "Reschedule", "reschedule", call -> true, call -> properties.isEmpty() ? Collections.emptyMap() : Collections.singletonMap("orderId", "42"));
+        Bugeye.registerSessionData("cart", "Cart", () -> "{}");
+        Bugeye.unregisterTool("cart");
+        assertFalse(FormResult.error("Not found").getBody() != null);
         assertFalse(Bugeye.getVersion().isEmpty());
         assertFalse(Bugeye.isInstalled());
     }

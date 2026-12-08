@@ -9,6 +9,7 @@ import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.storage.AppPrefsSource
 import dev.bugeye.runtime.storage.PrefsSource
+import dev.bugeye.runtime.tools.ToolRegistry
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What must exist before [BugeyeHub], including the crash log for `Application.onCreate` crashes. */
@@ -28,4 +29,5 @@ internal class RuntimeState(val flagBoard: FlagBoard, val mockBook: MockBook, va
     val links = MutableStateFlow<List<DevLink>>(emptyList())
     val prefsSource = MutableStateFlow<PrefsSource?>(null)
     val preferenceStores = MutableStateFlow<List<PreferenceStore>>(emptyList())
+    val tools = ToolRegistry()
 }

@@ -42,6 +42,9 @@ public final class dev/bugeye/Bugeye {
 	public static final fun registerInfo (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;)V
 	public static final fun registerInfo (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/bugeye/tools/InfoValue;)V
 	public static synthetic fun registerInfo$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLdev/bugeye/tools/InfoValue;ILjava/lang/Object;)V
+	public static final fun registerSection (Ljava/lang/String;)V
+	public static final fun registerSection (Ljava/lang/String;Ldev/bugeye/BugeyeIcon;)V
+	public static synthetic fun registerSection$default (Ljava/lang/String;Ldev/bugeye/BugeyeIcon;ILjava/lang/Object;)V
 	public static final fun registerSessionData (Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;)V
 	public static final fun registerSessionData (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;)V
 	public static synthetic fun registerSessionData$default (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/bugeye/tools/InfoValue;ILjava/lang/Object;)V
@@ -89,6 +92,36 @@ public final class dev/bugeye/BugeyeConfig$Builder {
 	public final fun probeHosts (Ljava/util/List;)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun showBubble (Z)Ldev/bugeye/BugeyeConfig$Builder;
 	public final fun showNotification (Z)Ldev/bugeye/BugeyeConfig$Builder;
+}
+
+public final class dev/bugeye/BugeyeIcon : java/lang/Enum {
+	public static final field Bell Ldev/bugeye/BugeyeIcon;
+	public static final field Bolt Ldev/bugeye/BugeyeIcon;
+	public static final field Bug Ldev/bugeye/BugeyeIcon;
+	public static final field Calendar Ldev/bugeye/BugeyeIcon;
+	public static final field Cart Ldev/bugeye/BugeyeIcon;
+	public static final field Chart Ldev/bugeye/BugeyeIcon;
+	public static final field Chat Ldev/bugeye/BugeyeIcon;
+	public static final field Clock Ldev/bugeye/BugeyeIcon;
+	public static final field Cloud Ldev/bugeye/BugeyeIcon;
+	public static final field CreditCard Ldev/bugeye/BugeyeIcon;
+	public static final field Database Ldev/bugeye/BugeyeIcon;
+	public static final field Document Ldev/bugeye/BugeyeIcon;
+	public static final field Flask Ldev/bugeye/BugeyeIcon;
+	public static final field Globe Ldev/bugeye/BugeyeIcon;
+	public static final field Home Ldev/bugeye/BugeyeIcon;
+	public static final field Image Ldev/bugeye/BugeyeIcon;
+	public static final field Location Ldev/bugeye/BugeyeIcon;
+	public static final field Lock Ldev/bugeye/BugeyeIcon;
+	public static final field Mail Ldev/bugeye/BugeyeIcon;
+	public static final field Person Ldev/bugeye/BugeyeIcon;
+	public static final field Play Ldev/bugeye/BugeyeIcon;
+	public static final field Settings Ldev/bugeye/BugeyeIcon;
+	public static final field Star Ldev/bugeye/BugeyeIcon;
+	public static final field Wrench Ldev/bugeye/BugeyeIcon;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/bugeye/BugeyeIcon;
+	public static fun values ()[Ldev/bugeye/BugeyeIcon;
 }
 
 public abstract interface annotation class dev/bugeye/BugeyeInternalApi : java/lang/annotation/Annotation {

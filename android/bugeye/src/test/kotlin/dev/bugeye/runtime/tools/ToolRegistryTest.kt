@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.tools
 
+import dev.bugeye.BugeyeIcon
 import dev.bugeye.tools.ActionTool
 import dev.bugeye.tools.CustomTool
 import dev.bugeye.tools.FormField
@@ -113,5 +114,77 @@ class ToolRegistryTest {
         val form = registry.board.value.find("move") as FormTool
         assertEquals(listOf("order-id", "rush"), form.fields.map { it.key })
         assertEquals(3, warnings.size)
+    }
+
+    private fun icons(): List<Pair<String, BugeyeIcon?>> = registry.board.value.sections.map { it.title to it.icon }
+
+    @Test
+    fun aSectionIconSetBeforeItsItemsShowsOnceTheyArrive() {
+        registry.setSectionIcon("Account", BugeyeIcon.Person)
+        assertTrue(sections().isEmpty())
+        registry.register(info("a", "Account"))
+        assertEquals(listOf("Account" to BugeyeIcon.Person), icons())
+    }
+
+    @Test
+    fun aSectionIconSetAfterItsItemsAppliesAtOnce() {
+        registry.register(info("a", "Account"))
+        registry.register(info("b", "App"))
+        assertEquals(listOf("Account" to null, "App" to null), icons())
+        registry.setSectionIcon("App", BugeyeIcon.Settings)
+        assertEquals(listOf("Account" to null, "App" to BugeyeIcon.Settings), icons())
+    }
+
+    @Test
+    fun anotherIconReplacesAndNullClearsIt() {
+        registry.register(info("a", "Account"))
+        registry.setSectionIcon("Account", BugeyeIcon.Person)
+        registry.setSectionIcon("Account", BugeyeIcon.Lock)
+        assertEquals(listOf("Account" to BugeyeIcon.Lock), icons())
+        registry.setSectionIcon("Account", null)
+        assertEquals(listOf("Account" to null), icons())
+    }
+
+    @Test
+    fun anIconForASectionWithoutItemsCreatesNothing() {
+        registry.setSectionIcon("Ghost", BugeyeIcon.Bug)
+        registry.register(info("a", "Account"))
+        assertEquals(listOf("Account" to null), icons())
+        assertTrue(warnings.isEmpty())
+    }
+
+    @Test
+    fun aBlankSectionTitleIsIgnoredWithAWarning() {
+        registry.setSectionIcon("  ", BugeyeIcon.Bug)
+        registry.register(info("a", "  "))
+        assertEquals(1, warnings.size)
+        assertTrue(registry.board.value.icons.isEmpty())
+    }
+
+    @Test
+    fun theIconSurvivesItemChangesAndTheSectionComingBack() {
+        registry.register(info("a", "Account"))
+        registry.setSectionIcon("Account", BugeyeIcon.Person)
+        registry.register(info("b", "Account"))
+        registry.unregister("a")
+        assertEquals(listOf("Account" to BugeyeIcon.Person), icons())
+        registry.unregister("b")
+        registry.register(info("c", "Account"))
+        assertEquals(listOf("Account" to BugeyeIcon.Person), icons())
+    }
+
+    @Test
+    fun theLetterIsTheFirstCodePointUppercased() {
+        assertEquals("A", sectionLetter("account"))
+        assertEquals("O", sectionLetter("  orders"))
+        assertEquals("\uD83D\uDE80", sectionLetter("\uD83D\uDE80 Launch"))
+        assertEquals("?", sectionLetter(" "))
+    }
+
+    @Test
+    fun tintsRepeatEveryFifthBox() {
+        val tones = (0..5).map(::sectionTone)
+        assertEquals(tones[0], tones[5])
+        assertEquals(5, tones.take(5).toSet().size)
     }
 }

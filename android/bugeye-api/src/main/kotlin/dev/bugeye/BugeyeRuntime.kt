@@ -46,6 +46,7 @@ public interface BugeyeRuntime {
 
     public fun registerTool(tool: CustomTool) {}
     public fun unregisterTool(id: String) {}
+    public fun setSectionIcon(title: String, icon: BugeyeIcon?) {}
 
     public fun recordWebVisit(
         title: String,

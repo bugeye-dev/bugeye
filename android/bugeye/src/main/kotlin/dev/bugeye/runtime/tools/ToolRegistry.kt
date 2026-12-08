@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.tools
 
+import dev.bugeye.BugeyeIcon
 import dev.bugeye.runtime.persist.BugeyeStorage
 import dev.bugeye.tools.CustomTool
 import dev.bugeye.tools.FormField
@@ -8,17 +9,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-/** A section page: its title and items, in registration order. */
-internal class ToolSection(val title: String, val items: List<CustomTool>) {
+/** A section page: its title, optional icon and items, in registration order. */
+internal class ToolSection(val title: String, val items: List<CustomTool>, val icon: BugeyeIcon? = null) {
     /** A section that is one screen opens it straight from Home. */
     val singleScreen: ScreenTool? get() = items.singleOrNull() as? ScreenTool
 }
 
 /** Everything registered, plus the sections in the order they first appeared. */
-internal class ToolBoard(val tools: List<CustomTool> = emptyList(), val sectionOrder: List<String> = emptyList()) {
+internal class ToolBoard(
+    val tools: List<CustomTool> = emptyList(),
+    val sectionOrder: List<String> = emptyList(),
+    val icons: Map<String, BugeyeIcon> = emptyMap(),
+) {
     val sections: List<ToolSection> by lazy {
         val byTitle = tools.filter { it.section != null }.groupBy { it.section!! }
-        sectionOrder.mapNotNull { title -> byTitle[title]?.let { ToolSection(title, it) } }
+        sectionOrder.mapNotNull { title -> byTitle[title]?.let { ToolSection(title, it, icons[title]) } }
     }
 
     fun find(id: String): CustomTool? = tools.firstOrNull { it.id == id }
@@ -55,7 +60,7 @@ internal class ToolRegistry(private val warn: (String) -> Unit = BugeyeStorage::
             } else {
                 board.sectionOrder + section
             }
-            ToolBoard(tools, order.pruned(tools))
+            ToolBoard(tools, order.pruned(tools), board.icons)
         }
     }
 
@@ -63,7 +68,19 @@ internal class ToolRegistry(private val warn: (String) -> Unit = BugeyeStorage::
         _board.update { board ->
             if (board.tools.none { it.id == id }) return@update board
             val tools = board.tools.filterNot { it.id == id }
-            ToolBoard(tools, board.sectionOrder.pruned(tools))
+            ToolBoard(tools, board.sectionOrder.pruned(tools), board.icons)
+        }
+    }
+
+    /** Sets or, with null, clears the icon of the section titled [title]. It never creates a section. */
+    fun setSectionIcon(title: String, icon: BugeyeIcon?) {
+        if (title.isBlank()) {
+            warn("Ignored section icon: the title is blank")
+            return
+        }
+        _board.update { board ->
+            val icons = if (icon == null) board.icons - title else board.icons + (title to icon)
+            ToolBoard(board.tools, board.sectionOrder, icons)
         }
     }
 

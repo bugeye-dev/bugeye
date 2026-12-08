@@ -56,6 +56,7 @@ public object Bugeye {
     private var pendingLinks: List<DevLink>? = null
     private val pendingStores = LinkedHashMap<String, PreferenceStore>()
     private val pendingTools = LinkedHashMap<String, CustomTool>()
+    private val pendingSectionIcons = LinkedHashMap<String, BugeyeIcon>()
     private val flagRegistrations = CopyOnWriteArrayList<FlagsRegistration>()
 
     /** The version of this Bugeye build. Exported sessions record it. */
@@ -108,6 +109,7 @@ public object Bugeye {
             pendingLinks?.let(runtime::setLinks)
             pendingStores.values.forEach(runtime::registerPreferenceStore)
             pendingTools.values.forEach(runtime::registerTool)
+            pendingSectionIcons.forEach { (title, icon) -> runtime.setSectionIcon(title, icon) }
             flagRegistrations.forEach { it.attach(runtime) }
         }
     }
@@ -334,6 +336,24 @@ public object Bugeye {
         addTool(SessionDataTool(id, title, contentType, data))
     }
 
+    /**
+     * Gives the section titled [title] an [icon] on Home; null goes back to the title's first letter.
+     * It doesn't create a section, and it can be called before or after the section's tools are registered.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun registerSection(title: String, icon: BugeyeIcon? = null) {
+        if (!runtimePresent) return
+        if (title.isBlank()) {
+            warn("Ignored section icon: the title is blank")
+            return
+        }
+        synchronized(lock) {
+            if (icon != null) pendingSectionIcons[title] = icon else pendingSectionIcons.remove(title)
+            runtime?.setSectionIcon(title, icon)
+        }
+    }
+
     /** Removes the custom tool or screen with [id]. An unknown id does nothing. */
     @JvmStatic
     public fun unregisterTool(id: String) {
@@ -442,6 +462,7 @@ public object Bugeye {
             pendingLinks = null
             pendingStores.clear()
             pendingTools.clear()
+            pendingSectionIcons.clear()
             flagRegistrations.clear()
         }
     }

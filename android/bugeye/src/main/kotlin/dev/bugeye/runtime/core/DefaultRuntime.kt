@@ -3,6 +3,7 @@ package dev.bugeye.runtime.core
 import android.app.Application
 import android.content.Context
 import dev.bugeye.BugeyeConfig
+import dev.bugeye.BugeyeIcon
 import dev.bugeye.BugeyeRuntime
 import dev.bugeye.FlagsListener
 import dev.bugeye.crashes.ErrorOutcome
@@ -203,6 +204,8 @@ internal class DefaultRuntime(
     override fun registerTool(tool: CustomTool) = state.tools.register(tool)
 
     override fun unregisterTool(id: String) = state.tools.unregister(id)
+
+    override fun setSectionIcon(title: String, icon: BugeyeIcon?) = state.tools.setSectionIcon(title, icon)
 
     override fun recordWebVisit(
         title: String,

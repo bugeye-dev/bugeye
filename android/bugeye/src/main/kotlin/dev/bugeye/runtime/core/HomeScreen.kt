@@ -49,14 +49,15 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.Callout
-import dev.bugeye.runtime.theme.ListCard
-import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tile
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.ToolSquare
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.tools.ToolSection
+import dev.bugeye.runtime.tools.sectionLetter
+import dev.bugeye.runtime.tools.sectionTone
+import dev.bugeye.runtime.tools.symbol
 
 /** Who is being debugged: the host app's name, version (build), package, build type, device and system. */
 internal class AppIdentity(
@@ -222,19 +223,28 @@ private fun HomeBody(
     }
 }
 
-/** The app's own tools: one row per section, in the order the sections were first registered. */
+/** The app's own tools: one box per section, three across, in the order the sections were first registered. */
 @Composable
 private fun YourTools(sections: List<ToolSection>, onOpen: (ToolSection) -> Unit) {
     Column(modifier = Modifier.testTag(YOUR_TOOLS_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BugeyeText("Your tools", BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary)
-        ListCard {
-            sections.forEachIndexed { index, section ->
-                ListRow(
-                    title = section.title,
-                    subtitle = counted(section.items.size, "tool"),
-                    divider = index < sections.lastIndex,
-                    onClick = { onOpen(section) },
-                )
+        sections.withIndex().chunked(3).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                row.forEach { (index, section) ->
+                    ToolSquare(
+                        symbol = section.icon?.symbol(),
+                        tone = sectionTone(index),
+                        title = section.title,
+                        modifier = Modifier.weight(1f),
+                        letter = sectionLetter(section.title),
+                        description = "${section.title}, ${counted(section.items.size, "tool")}",
+                        onClick = { onOpen(section) },
+                    )
+                }
+                repeat(3 - row.size) { Column(modifier = Modifier.weight(1f)) {} }
             }
         }
     }

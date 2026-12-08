@@ -3,6 +3,7 @@ package dev.bugeye.tools
 import android.content.Context
 import dev.bugeye.Bugeye
 import dev.bugeye.BugeyeConfig
+import dev.bugeye.BugeyeIcon
 import dev.bugeye.BugeyeRuntime
 import dev.bugeye.FlagsListener
 import dev.bugeye.crashes.ErrorOutcome
@@ -90,8 +91,39 @@ class ToolRegistrationTest {
         assertEquals(null, FormResult.success().message)
     }
 
+    @Test
+    fun sectionIconsQueueReplayAndThenGoStraightThrough() {
+        Bugeye.resetForTest(runtimePresent = true)
+        Bugeye.registerSection("Account", BugeyeIcon.Person)
+        Bugeye.registerSection("Orders", BugeyeIcon.Cart)
+        Bugeye.registerSection("Orders", BugeyeIcon.Bell)
+        Bugeye.registerSection("Gone", BugeyeIcon.Bug)
+        Bugeye.registerSection("Gone")
+        Bugeye.registerSection(" ", BugeyeIcon.Bug)
+        val runtime = ToolsRuntime()
+        Bugeye.attachRuntime(runtime)
+        assertEquals(listOf("Account" to BugeyeIcon.Person, "Orders" to BugeyeIcon.Bell), runtime.icons)
+
+        Bugeye.registerSection("Account")
+        assertEquals("Account" to null, runtime.icons.last())
+    }
+
+    @Test
+    fun withoutTheRuntimeSectionIconsAreDropped() {
+        Bugeye.resetForTest(runtimePresent = false)
+        Bugeye.registerSection("Account", BugeyeIcon.Person)
+        val runtime = ToolsRuntime()
+        Bugeye.attachRuntime(runtime)
+        assertTrue(runtime.icons.isEmpty())
+    }
+
     private class ToolsRuntime : BugeyeRuntime {
         val tools = mutableListOf<CustomTool>()
+        val icons = mutableListOf<Pair<String, BugeyeIcon?>>()
+
+        override fun setSectionIcon(title: String, icon: BugeyeIcon?) {
+            icons += title to icon
+        }
         val removed = mutableListOf<String>()
 
         override fun registerTool(tool: CustomTool) {

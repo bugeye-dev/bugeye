@@ -45,7 +45,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,21 +108,30 @@ internal fun Divider(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxWidth().height(1.dp).background(BugeyeTheme.colors.border))
 }
 
-/** A tinted square with a symbol at 55 % of its size. */
+/** A tinted square with a symbol at 55 % of its size, or a [letter] in its place when there is no symbol. */
 @Composable
 internal fun IconTile(
-    symbol: Symbol,
+    symbol: Symbol?,
     tone: ToneKind,
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
     radius: Dp = BugeyeRadius.sm,
+    letter: String? = null,
 ) {
     val t = BugeyeTheme.colors.toneFor(tone)
     Box(
         modifier = modifier.size(size).clip(RoundedCornerShape(radius)).background(t.fill),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(symbol, t.ink, size = size * 0.55f)
+        if (symbol != null) {
+            Icon(symbol, t.ink, size = size * 0.55f)
+        } else if (letter != null) {
+            // Pinned like the symbol, which doesn't grow with the font scale either.
+            val pinned = with(LocalDensity.current) {
+                BugeyeType.titleLarge.copy(fontSize = 16.dp.toSp(), lineHeight = 22.dp.toSp())
+            }
+            BugeyeText(letter, pinned, color = t.ink, maxLines = 1)
+        }
     }
 }
 
@@ -150,15 +163,23 @@ internal fun Tile(
 /** A small "More tools" square: icon and name. */
 @Composable
 internal fun ToolSquare(
-    symbol: Symbol,
+    symbol: Symbol?,
     tone: ToneKind,
     title: String,
     modifier: Modifier = Modifier,
+    letter: String? = null,
+    description: String? = null,
     onClick: () -> Unit,
 ) {
-    Card(modifier = modifier, padding = 12.dp, onClick = onClick) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            IconTile(symbol, tone, size = 32.dp)
+    // A description replaces what the tile and title would read out.
+    val spoken = if (description == null) Modifier else Modifier.clearAndSetSemantics { }
+    Card(
+        modifier = if (description == null) modifier else modifier.semantics { contentDescription = description },
+        padding = 12.dp,
+        onClick = onClick,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().then(spoken), horizontalAlignment = Alignment.CenterHorizontally) {
+            IconTile(symbol, tone, size = 32.dp, letter = letter)
             VGap.H8()
             BugeyeText(title, BugeyeType.supportingStrong, maxLines = 2, minLines = 2, textAlign = TextAlign.Center)
         }

@@ -3,7 +3,9 @@ package dev.bugeye.runtime.screenshots
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.DialogInterface
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -11,7 +13,9 @@ import org.junit.Assert.assertTrue
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 import java.util.TimeZone
+import dev.bugeye.BugeyeIcon
 import dev.bugeye.runtime.core.AppIdentity
+import dev.bugeye.runtime.core.YOUR_TOOLS_TAG
 import dev.bugeye.runtime.core.HubScreen
 import androidx.compose.ui.test.onAllNodesWithText
 import dev.bugeye.runtime.network.ExchangeDetailScreen
@@ -216,18 +220,41 @@ internal class ToolsScreenshotTest : ScreenshotTest() {
     @Test
     fun home() {
         registerAccount()
+        hub.tools.setSectionIcon("Account", BugeyeIcon.Person)
         show(title = null) { HubScreen(identity) }
         scrollToEnd()
         capture("tools-home")
     }
 
     @Test
+    fun homeAtDoubleFontScale() {
+        registerAccount()
+        hub.tools.setSectionIcon("Account", BugeyeIcon.Person)
+        show(title = null, fontScale = 2f) { HubScreen(identity) }
+        rule.onNodeWithTag(YOUR_TOOLS_TAG).performScrollTo()
+        capture("tools-home", fontScale = 2f)
+    }
+
+    @Test
     fun homeDark() {
         useDark()
         registerAccount()
+        hub.tools.setSectionIcon("Account", BugeyeIcon.Person)
         show(title = null) { HubScreen(identity) }
         scrollToEnd()
         capture("tools-home")
+    }
+
+    @Test
+    fun homeShowsOneBoxPerSectionWithItsToolCount() {
+        registerAccount()
+        hub.tools.register(InfoTool("o1", "Order", "Orders", secret = false) { "1" })
+        hub.tools.setSectionIcon("Orders", BugeyeIcon.Cart)
+        show(title = null) { HubScreen(identity) }
+        rule.onNodeWithTag(YOUR_TOOLS_TAG).assertExists()
+        rule.onNodeWithContentDescription("Account, 5 tools").assertExists()
+        rule.onNodeWithContentDescription("Orders, 1 tool").assertExists()
+        rule.onNodeWithContentDescription("App, 1 tool").assertExists()
     }
 
     @Test

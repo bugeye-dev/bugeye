@@ -239,7 +239,16 @@ struct CodeEditor: UIViewRepresentable {
                 let end = textView.position(from: start, offset: range.length),
                 let textRange = textView.textRange(from: start, to: end)
             else { return }
+            let before = textView.textStorage.length
             textView.replace(textRange, withText: text)
+            // Smart Punctuation can still curl quotes here despite smartQuotesType = .no; put back what we meant.
+            let length = textView.textStorage.length - before + range.length
+            let inserted = NSRange(location: range.location, length: length)
+            guard NSMaxRange(inserted) <= textView.textStorage.length,
+                (textView.text as NSString).substring(with: inserted) != text
+            else { return }
+            textView.textStorage.replaceCharacters(in: inserted, with: text)
+            parent.text = textView.text
         }
 
         private func currentIndent(_ textView: UITextView) -> Int {

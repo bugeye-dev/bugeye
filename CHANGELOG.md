@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- iOS: JSON pasted into the mock body editor keeps straight quotes. With the keyboard's Smart Punctuation on, they could turn curly and break the body.
 - Android: the Preferences screen folds a file that holds only ciphertext (an SDK's own encryption, no Tink keysets) into one "Encrypted · N keys" row, with the file name in the middle-truncated header, instead of listing hundreds of base64 rows. Registered files are never folded.
 - iOS: the session manifest writes the locale as BCP 47 (`en-IN`), like Android, instead of `en_IN`. The spec now requires it.
 - HAR export: `response.statusText` is the reason phrase as received, else the standard phrase for the status, on both platforms. iOS used to leave it empty and Android did when the server sent none.

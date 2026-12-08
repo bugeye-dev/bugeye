@@ -3,6 +3,7 @@ package dev.bugeye.sample
 import android.content.Context
 import android.net.Uri
 import dev.bugeye.Bugeye
+import dev.bugeye.BugeyeIcon
 import dev.bugeye.tools.FormResult
 import org.json.JSONObject
 
@@ -10,6 +11,10 @@ import org.json.JSONObject
 internal fun registerSampleTools(context: Context) {
     val prefs = context.getSharedPreferences("sample_tools", Context.MODE_PRIVATE)
 
+    Bugeye.registerSection("Account", BugeyeIcon.Person)
+    Bugeye.registerSection("Orders", BugeyeIcon.Cart)
+    Bugeye.registerSection("App", BugeyeIcon.Settings)
+    Bugeye.registerSection("Design", BugeyeIcon.Image)
     Bugeye.registerInfo(id = "user-id", title = "User ID", section = "Account") {
         prefs.getString("user", "u-2048")
     }

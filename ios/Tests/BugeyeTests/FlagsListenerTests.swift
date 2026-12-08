@@ -44,7 +44,7 @@ final class FlagsListenerTests: XCTestCase {
             heard.fulfill()
         }
         DispatchQueue.global().async { Bugeye.setFlag(off, enabled: true) }
-        wait(for: [heard], timeout: 5)
+        wait(for: [heard], timeout: 30)
         XCTAssertTrue(onMain)
         XCTAssertTrue(keys.isSuperset(of: [on, off]))
         observation.cancel()

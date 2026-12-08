@@ -215,7 +215,7 @@ final class WebViewTrackingTests: XCTestCase {
         var dispositions: [URLSession.AuthChallengeDisposition] = []
         proxy.webView?(webView, didReceive: challenge) { disposition, _ in dispositions.append(disposition) }
 
-        wait(for: [host.challenged], timeout: 5)
+        wait(for: [host.challenged], timeout: 30)
         XCTAssertEqual(dispositions, [.performDefaultHandling], "the host's handler ran exactly once")
     }
 

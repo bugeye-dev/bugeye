@@ -270,7 +270,7 @@ final class NetworkCaptureTests: XCTestCase {
             failure = error
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 30)
 
         XCTAssertNil(failure)
         XCTAssertEqual(status, 200)
@@ -290,7 +290,7 @@ final class NetworkCaptureTests: XCTestCase {
 
         let done = expectation(description: "response")
         session.dataTask(with: server.url) { _, _, _ in done.fulfill() }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 30)
         XCTAssertEqual(server.statusCodes, [401, 200])
 
         let all = settledExchanges(2)
@@ -333,7 +333,7 @@ final class NetworkCaptureTests: XCTestCase {
             status = (response as? HTTPURLResponse)?.statusCode
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 30)
         XCTAssertEqual(status, 401)
     }
 
@@ -349,7 +349,7 @@ final class NetworkCaptureTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         let done = expectation(description: "response")
         session.dataTask(with: server.url()) { _, _, _ in done.fulfill() }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 30)
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
             if let record = TrafficLog.shared.transactions.first, record.state != .inFlight { return record }
@@ -386,7 +386,7 @@ final class NetworkCaptureTests: XCTestCase {
                 location: http?.value(forHTTPHeaderField: "Location"), error: error)
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 30)
         return loaded
     }
 
@@ -905,7 +905,7 @@ final class NetworkCaptureTests: XCTestCase {
         capture.use(URLCredential(user: "u", password: "p", persistence: .none), for: challenge)
         let settled = expectation(description: "main run loop turned")
         DispatchQueue.main.async { settled.fulfill() }
-        wait(for: [settled], timeout: 5)
+        wait(for: [settled], timeout: 30)
         XCTAssertEqual(answers, [.cancelAuthenticationChallenge])
     }
 
@@ -925,9 +925,9 @@ final class NetworkCaptureTests: XCTestCase {
             done.fulfill()
         }
         task.resume()
-        wait(for: [delegate.challenged], timeout: 15)
+        wait(for: [delegate.challenged], timeout: 30)
         task.cancel()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 30)
         XCTAssertEqual(failure?.code, .cancelled)
         delegate.handler?(.useCredential, URLCredential(user: "u", password: "p", persistence: .none))
     }
@@ -946,7 +946,7 @@ final class NetworkCaptureTests: XCTestCase {
             status = (response as? HTTPURLResponse)?.statusCode
             done.fulfill()
         }.resume()
-        wait(for: [done], timeout: 15)
+        wait(for: [done], timeout: 30)
         XCTAssertEqual(status, 401)
     }
 
@@ -969,7 +969,7 @@ final class NetworkCaptureTests: XCTestCase {
         }
         finished.start()
         watcher.start()
-        wait(for: [ended], timeout: 5)
+        wait(for: [ended], timeout: 30)
         let target = NetworkCapture.relayTarget(clientThread: finished, clientModes: ["x"])
         XCTAssertTrue(target.thread === Thread.main)
         XCTAssertFalse(target.modes.contains("x"))

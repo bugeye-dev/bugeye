@@ -131,7 +131,15 @@ struct ToolSectionView: View {
         case .action: actionRow(item)
         case .choice(let options, let note, _, let select):
             choiceRow(item, options: options, note: note, select: select)
-        case .form, .callAction, .sessionData: EmptyView()
+        case .form:
+            NavigationLink {
+                ToolFormView(formId: item.id)
+            } label: {
+                LinkRow(title: item.title)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("bugeye.tools.open.\(item.id)")
+        case .callAction, .sessionData: EmptyView()
         }
     }
 
@@ -270,6 +278,23 @@ struct ToolRow<Leading: View, Trailing: View>: View {
         }
         .padding(.horizontal, Space.s16).padding(.vertical, Space.s12)
         .frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .leading)
+    }
+}
+
+/// A row that opens a page of its own.
+struct LinkRow: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: Space.s12) {
+            ToolTitle(text: title)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
+                .foregroundColor(BugeyeTheme.textTertiary).accessibilityHidden(true)
+        }
+        .padding(.horizontal, Space.s16).padding(.vertical, Space.s12)
+        .frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

@@ -10,6 +10,7 @@ final class CustomToolsSnapshotTests: SnapshotTestCase {
 
     override func tearDown() {
         ToolRegistry.shared.removeAll()
+        FormDrafts.shared.clear()
         ToolRuns.shared.states.keys.forEach { ToolRuns.shared.set($0, nil) }
         super.tearDown()
     }
@@ -84,5 +85,70 @@ final class CustomToolsSnapshotTests: SnapshotTestCase {
         assertScreen(
             ToolSectionView(title: "Account", reads: readAccount()).environment(\.dynamicTypeSize, .accessibility5),
             named: "toolSectionLargestText", height: 2600)
+    }
+
+    private func registerReschedule() -> FormLaunch {
+        Bugeye.registerForm(
+            "reschedule", title: "Reschedule order", section: "Orders",
+            fields: [
+                .text("order-id", label: "Order ID", required: true),
+                .dateTime("start", label: "New start", required: true),
+                .choice("length", label: "Length", options: ["30 min", "1 hour", "2 hours"], default: "1 hour"),
+                .number("fee", label: "Change fee"),
+                .date("reply-by", label: "Reply by"),
+                .toggle("notify", label: "Notify the customer", default: true),
+                .text("note", label: "Note", placeholder: "Shown to the customer", multiline: true)
+            ]
+        ) { _ in .success() }
+        ToolRuns.shared.set(
+            "reschedule",
+            .finished(
+                .init(
+                    succeeded: true, message: "Moved order 42",
+                    body: #"{"orderId":"42","start":"2026-12-10T18:30:00Z","length":"1 hour","notified":true}"#)))
+        return FormLaunch(
+            formId: "reschedule", prefill: ["order-id": "42", "start": "2026-12-10T18:30:00Z"],
+            note: .filled(from: "GET /v1/orders/42"))
+    }
+
+    func testFormWithAResult() {
+        let launch = registerReschedule()
+        assertScreen(
+            ToolFormView(formId: "reschedule", launch: launch), named: "toolForm", styles: [.light, .dark],
+            height: 1500)
+    }
+
+    func testFormAtTheLargestText() {
+        let launch = registerReschedule()
+        assertScreen(
+            ToolFormView(formId: "reschedule", launch: launch).environment(\.dynamicTypeSize, .accessibility5),
+            named: "toolFormLargestText", height: 4200)
+    }
+
+    private func registerRefund() -> HttpExchange {
+        let call = SnapshotFixtures.detailCall()
+        TrafficLog.shared.insert(call)
+        Bugeye.registerForm("refund", title: "Refund order", fields: [.text("order-id", label: "Order ID")]) { _ in
+            .success()
+        }
+        Bugeye.registerCallAction(
+            "refund-call", title: "Refund this order", form: "refund", matches: { $0.url.path.hasSuffix("/checkout") }
+        ) { _ in [:] }
+        return call
+    }
+
+    func testCallDetailWithACallAction() {
+        let call = registerRefund()
+        assertScreen(
+            ExchangeDetailView(transactionId: call.id, callActions: ["refund-call"]), named: "callDetailCallAction",
+            styles: [.light, .dark])
+    }
+
+    func testCallDetailWithACallActionAtTheLargestText() {
+        let call = registerRefund()
+        assertScreen(
+            ExchangeDetailView(transactionId: call.id, callActions: ["refund-call"])
+                .environment(\.dynamicTypeSize, .accessibility5),
+            named: "callDetailCallActionLargestText")
     }
 }

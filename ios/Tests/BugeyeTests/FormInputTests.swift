@@ -17,6 +17,10 @@ final class FormInputTests: XCTestCase {
         .dateTime("start", label: "Start", required: true)
     ]
 
+    func testSmartPunctuationBecomesPlain() {
+        XCTAssertEqual(FormModel.plainPunctuation("{\u{201C}a\u{201D}: \u{2018}b\u{2019}}"), #"{"a": 'b'}"#)
+    }
+
     func testDefaultsAreText() {
         XCTAssertEqual(
             FormInput.defaults(fields),

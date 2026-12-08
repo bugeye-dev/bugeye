@@ -34,7 +34,7 @@
     "files": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "enum": ["network.har", "events.json", "crashes.jsonl", "web-trail.json", "launch-stats.json", "flags.json", "mock-rules.json", "screenshot.png"] }
+      "items": { "enum": ["network.har", "events.json", "crashes.jsonl", "web-trail.json", "launch-stats.json", "flags.json", "mock-rules.json", "app-data.json", "screenshot.png"] }
     },
     "masked": { "type": "boolean", "default": true },
     "notes": { "type": "string" }

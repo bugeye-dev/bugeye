@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "app-data.schema.json",
+  "title": "App data from custom tools (custom-tools.md)",
+  "type": "object",
+  "properties": {
+    "format": { "const": "bugeye/app-data" },
+    "version": { "$ref": "common.schema.json#/$defs/version" },
+    "info": { "type": "array", "items": { "$ref": "#/$defs/info" } },
+    "choices": { "type": "array", "items": { "$ref": "#/$defs/choice" } },
+    "data": { "type": "array", "items": { "$ref": "#/$defs/data" } }
+  },
+  "required": ["format", "version", "info", "choices", "data"],
+  "additionalProperties": true,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+    "error": { "enum": ["timeout", "too-large", "failed"] },
+    "info": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "section": { "type": "string" },
+        "title": { "type": "string" },
+        "value": { "type": ["string", "null"] },
+        "masked": { "type": "boolean" },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "required": ["id", "section", "title", "value"],
+      "additionalProperties": true
+    },
+    "choice": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "section": { "type": "string" },
+        "title": { "type": "string" },
+        "value": { "type": ["string", "null"] },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "required": ["id", "section", "title", "value"],
+      "additionalProperties": true
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "contentType": { "type": "string" },
+        "body": { "type": ["string", "null"] },
+        "error": { "$ref": "#/$defs/error" }
+      },
+      "required": ["id", "title", "contentType", "body"],
+      "additionalProperties": true
+    }
+  }
+}

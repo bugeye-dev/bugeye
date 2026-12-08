@@ -69,6 +69,7 @@ FORMAT_SCHEMAS = {
     "bugeye/web-trail": "web-trail",
     "bugeye/launch-stats": "launch-stats",
     "bugeye/flags": "flags",
+    "bugeye/app-data": "app-data",
 }
 
 ISO_MS_UTC = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")

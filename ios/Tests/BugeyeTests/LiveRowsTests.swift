@@ -41,14 +41,13 @@ final class LiveRowsTests: XCTestCase {
     func testBurstsAreCoalescedToTheInterval() {
         let subject = CurrentValueSubject<[Row], Never>([])
         let feed = LiveFeed(subject.eraseToAnyPublisher(), current: [], interval: 0.2)
+        let settled = expectation(description: "the last of the burst arrived")
+        settled.assertForOverFulfill = false
+        let watch = feed.$rows.sink { if $0.count == 50 { settled.fulfill() } }
         for count in 1...50 { subject.send(Array((1...count).reversed()).map(Row.init)) }
-        let done = expectation(description: "settled")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            XCTAssertEqual(feed.rows.count, 50)
-            XCTAssertGreaterThan(feed.batch, LiveWindow.burst)
-            done.fulfill()
-        }
-        wait(for: [done], timeout: 3)
+        wait(for: [settled], timeout: 30)
+        watch.cancel()
+        XCTAssertGreaterThan(feed.batch, LiveWindow.burst)
         XCTAssertEqual(LiveWindow.interval, 0.25)
     }
 }

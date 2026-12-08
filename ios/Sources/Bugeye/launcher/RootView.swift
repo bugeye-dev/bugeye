@@ -7,6 +7,7 @@ struct RootView: View {
     @State private var sharingSession = false
     @State private var showingTarget: Bool
     @StateObject private var rankings = ToolRankingStore.openingPanel()
+    @ObservedObject private var tools = ToolRegistry.shared
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(opening: BugeyeFailure.Source? = nil, onClose: @escaping () -> Void) {
@@ -36,6 +37,7 @@ struct RootView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    if !tools.sections.isEmpty { YourToolsGroup(sections: tools.sections) }
                     VStack(alignment: .leading, spacing: Space.s12) {
                         SectionLabel("More tools")
                         if stacked { moreToolsList } else { moreToolsGrid }

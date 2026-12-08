@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: session bundles carry `app-data.json` with the app's info values, choices and session data, read at export time within 2 s each. Secret info is always masked, sensitive names and data bodies are masked in masked exports, and data over 256 KiB is left out.
 - Android: experimental `BugeyeScreens.register(id, title, section)` adds the app's own Compose screen under Bugeye's top bar, opt-in with `@OptIn(ExperimentalBugeyeApi::class)`. A section that is a single screen opens it straight from Home, and a screen that throws shows an error in its place instead of crashing the app.
 - Session viewer: an **App data** tab shows a bundle's `app-data.json`, with info and choices by section and each data entry in the body viewer. The tab is hidden when the file is absent.
+- iOS: your own tools inside Bugeye. `Bugeye.registerInfo`, `registerAction` and `registerChoice` add values (with Copy; secrets show only their last 4 characters), buttons with an optional confirm, and pickers. They're grouped by section under **Your tools** on Home, and `unregisterTool` removes one. App code runs off the main thread with the spec's time limits, and an error it throws shows on its row instead of reaching the app.
 
 ### Fixed
 

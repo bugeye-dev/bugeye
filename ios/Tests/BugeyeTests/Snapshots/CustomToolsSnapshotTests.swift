@@ -1,0 +1,88 @@
+import SwiftUI
+import XCTest
+
+@testable import Bugeye
+
+final class CustomToolsSnapshotTests: SnapshotTestCase {
+    private struct NotLoaded: LocalizedError {
+        var errorDescription: String? { "Profile not loaded yet" }
+    }
+
+    override func tearDown() {
+        ToolRegistry.shared.removeAll()
+        ToolRuns.shared.states.keys.forEach { ToolRuns.shared.set($0, nil) }
+        super.tearDown()
+    }
+
+    private func registerAccount() {
+        Bugeye.registerInfo("user-id", title: "User ID", section: "Account") { "u_48213" }
+        Bugeye.registerInfo("push-token", title: "Push token", section: "Account", secret: true) {
+            "e3b0c44298fc1c149afbf4c8996fb924"
+        }
+        Bugeye.registerInfo("plan", title: "Plan", section: "Account") { throw NotLoaded() }
+        Bugeye.registerAction(
+            "logout", title: "Log out test user", section: "Account", confirm: "Log out?", destructive: true
+        ) { "Logged out" }
+        Bugeye.registerAction("sync", title: "Sync the cart", section: "Account") { nil }
+        Bugeye.registerAction("reindex", title: "Rebuild the search index", section: "Account") { nil }
+        Bugeye.registerChoice(
+            "env", title: "Environment", options: ["Production", "Staging", "Local"], section: "Account",
+            note: "Restart the app to apply", current: { "Staging" }
+        ) { _ in }
+        ToolRuns.shared.set("logout", .finished(.init(succeeded: true, message: "Logged out")))
+        ToolRuns.shared.set("sync", .finished(.init(succeeded: false, message: "The network connection was lost.")))
+        ToolRuns.shared.set("reindex", .running(since: Date().addingTimeInterval(-45)))
+    }
+
+    private func registerHome() {
+        Bugeye.registerInfo("user-id", title: "User ID", section: "Account") { "u_48213" }
+        Bugeye.registerAction("logout", title: "Log out test user", section: "Account") { nil }
+        Bugeye.registerChoice("env", title: "Environment", options: ["Production", "Staging"], current: { nil }) { _ in
+        }
+        Bugeye.registerAction("reset-onboarding", title: "Reset onboarding", section: "Debug") { nil }
+        Bugeye.registerSessionData("cart", title: "Cart") { "{}" }
+    }
+
+    /// The page reads on its first frame, which the snapshot takes at once; so read before it.
+    private func readAccount() -> SectionReads {
+        let reads = SectionReads(reading: ToolRegistry.shared.sections.first { $0.title == "Account" }?.items ?? [])
+        let done = expectation(description: "read")
+        func poll() {
+            if reads.reads.values.contains(.loading) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: poll)
+            } else {
+                done.fulfill()
+            }
+        }
+        poll()
+        wait(for: [done], timeout: 5)
+        return reads
+    }
+
+    func testHomeWithYourTools() {
+        registerHome()
+        assertScreen(
+            RootView(onClose: {}), named: "homeYourTools", wrapped: false, styles: [.light, .dark], height: 1000)
+    }
+
+    func testHomeWithYourToolsAtTheLargestText() {
+        registerHome()
+        assertScreen(
+            RootView(onClose: {}).environment(\.dynamicTypeSize, .accessibility5), named: "homeYourToolsLargestText",
+            wrapped: false, height: 2400)
+    }
+
+    func testSectionWithResults() {
+        registerAccount()
+        assertScreen(
+            ToolSectionView(title: "Account", reads: readAccount()), named: "toolSection", styles: [.light, .dark],
+            height: 960)
+    }
+
+    func testSectionAtTheLargestText() {
+        registerAccount()
+        assertScreen(
+            ToolSectionView(title: "Account", reads: readAccount()).environment(\.dynamicTypeSize, .accessibility5),
+            named: "toolSectionLargestText", height: 2600)
+    }
+}

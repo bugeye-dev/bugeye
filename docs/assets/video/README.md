@@ -10,3 +10,7 @@ docs/assets/video/edit.py /tmp/bugeye-video       # cuts the video, the poster a
 
 `record.sh` takes beat names to refilm only those (`record.sh /tmp/bugeye-video mock`). The beats and
 captions are in `storyboard.md`; the tour is `DemoTourTests` in the example app's UI tests.
+
+The Android clip (`demo-android.mp4`, `.gif` and `-poster.jpg`) is the same idea on the sample app, filmed on an
+emulator: `record-android.sh /tmp/bugeye-android` writes `raw.mp4`, then `edit-android.py /tmp/bugeye-android/raw.mp4`
+cuts it with this edit's background and type. It shows the bubble, Network, a mocked 500 and Share session.

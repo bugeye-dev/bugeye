@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Android and iOS: `Bugeye.registerSection(title, icon)` gives a **Your tools** section one of 24 `BugeyeIcon`s, drawn with Material Symbols on Android and SF Symbols on iOS (`spec/custom-tools.md`).
+
+### Changed
+
+- Android and iOS: Home shows **Your tools** as boxes, three across, like More tools. A section without an icon shows its first letter, and screen readers still hear its tool count.
+
 ## [0.1.0-alpha05] - 2026-12-08
 
 ### Added

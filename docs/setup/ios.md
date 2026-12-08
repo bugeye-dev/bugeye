@@ -453,7 +453,7 @@ Bugeye.install { $0.accent = Color("BrandPrimary") }
 
 ### Your own tools
 
-Add the app's own rows to Bugeye's Home, under **Your tools**, grouped by `section`
+Add the app's own tools to Bugeye's Home, under **Your tools**, grouped by `section`
 ([spec](../../spec/custom-tools.md)). Register them once at launch, next to `install`:
 
 ```swift
@@ -500,6 +500,15 @@ Bugeye.unregisterTool("log-out")
   `"false"`.
 - Secret info shows masked to its last 4 characters, and an export holds only the mask.
 - In App Store builds every call returns at once and keeps nothing.
+
+Each section is a box on Home. Give it an icon, or it shows the first letter of its title:
+
+```swift
+Bugeye.registerSection("Account", icon: .person)
+Bugeye.registerSection("Orders", icon: .cart)
+```
+
+Type `.` after `icon:` to list them, or see [all 24](../assets/section-icons-ios.png).
 
 A whole SwiftUI screen is experimental. Register it inside `#if DEBUG`, so its code stays out of
 release builds:

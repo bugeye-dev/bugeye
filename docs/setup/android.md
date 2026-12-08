@@ -513,7 +513,7 @@ Bugeye.configure { accent(0xFF6750A4.toInt()) }
 
 ### Your own tools
 
-Add the app's own rows to Bugeye's Home, under **Your tools**, grouped by `section`
+Add the app's own tools to Bugeye's Home, under **Your tools**, grouped by `section`
 ([spec](../../spec/custom-tools.md)). Register them once, from `Application.onCreate`:
 
 ```kotlin
@@ -553,6 +553,15 @@ Bugeye.unregisterTool("log-out")
   throw, and stops waiting for values after 2 s.
 - Secret info shows masked to its last 4 characters, and an export holds only the mask.
 - In release builds every call returns at once and keeps nothing, so no `if (BuildConfig.DEBUG)` is needed.
+
+Each section is a box on Home. Give it an icon, or it shows the first letter of its title:
+
+```kotlin
+Bugeye.registerSection("Account", icon = BugeyeIcon.Person)
+Bugeye.registerSection("Orders", icon = BugeyeIcon.Cart)
+```
+
+Type `BugeyeIcon.` to list them, or see [all 24](../assets/section-icons-android.png).
 
 A whole Compose screen is experimental and lives in the `bugeye` artifact, which release builds
 don't have. Register it from code in `src/debug`, with a no-op function of the same name in

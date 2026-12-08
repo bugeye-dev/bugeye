@@ -191,6 +191,7 @@ Bugeye.registerForm("reschedule", "Reschedule order", section = "Orders") {
 Bugeye.registerCallAction("reschedule-call", "Reschedule order", form = "reschedule",
     matches = { it.url.contains("/orders/") }) { call -> mapOf("orderId" to orderIdFrom(call.responseBody)) }
 Bugeye.registerSessionData("cart", "Cart") { cart.toJson() }   // travels in shared sessions, masked
+Bugeye.registerSection("Account", icon = BugeyeIcon.Person)       // a box with an icon on Home
 ```
 
 ```swift
@@ -202,6 +203,7 @@ Bugeye.registerForm("reschedule", title: "Reschedule order", section: "Orders",
                     fields: [.text("orderId", label: "Order ID", required: true), .dateTime("start", label: "New time", required: true)]) { values in
     .success("Moved", body: try await api.reschedule(values))
 }
+Bugeye.registerSection("Account", icon: .person)
 ```
 
 Your own Compose or SwiftUI screens (experimental): `BugeyeScreens.register(...)` from `src/debug` on Android, `Bugeye.registerScreen(...)` inside `#if DEBUG` on iOS. The rules are in [spec/custom-tools.md](spec/custom-tools.md).

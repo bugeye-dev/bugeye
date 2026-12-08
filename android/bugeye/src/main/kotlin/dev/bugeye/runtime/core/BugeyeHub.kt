@@ -43,6 +43,7 @@ import dev.bugeye.runtime.theme.BugeyeMotion
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.HostAccent
 import dev.bugeye.runtime.tools.ToolRegistry
+import dev.bugeye.runtime.tools.ToolRunner
 import dev.bugeye.runtime.webview.WebTrail
 import dev.bugeye.runtime.webview.WebVisit
 import dev.bugeye.webview.NavigationPhase
@@ -67,6 +68,7 @@ internal class BugeyeHub(private val application: Application, private val state
     val preferenceStores: StateFlow<List<PreferenceStore>> get() = state.preferenceStores
     val config: BugeyeConfig get() = state.config
     val tools: ToolRegistry get() = state.tools
+    val toolRunner = ToolRunner()
 
     private val entryPoints = EntryPoints(application, onBackground = ::flushStores)
     private val appearance = AppearanceStore(BugeyeStorage.uiPreferences(application))

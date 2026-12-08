@@ -49,11 +49,14 @@ import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.ListCard
+import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tile
 import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.ToolSquare
 import dev.bugeye.runtime.theme.VGap
+import dev.bugeye.runtime.tools.ToolSection
 
 /** Who is being debugged: the host app's name, version (build), package, build type, device and system. */
 internal class AppIdentity(
@@ -116,19 +119,32 @@ internal class AppIdentity(
 
 /** The home: the app header, four large tiles, then the rest as small squares. */
 @Composable
-internal fun HomeScreen(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit, onShare: () -> Unit) {
+internal fun HomeScreen(
+    identity: AppIdentity,
+    tiles: List<Tool>,
+    onOpen: (Tool) -> Unit,
+    onShare: () -> Unit,
+    toolSections: List<ToolSection> = emptyList(),
+    onOpenSection: (ToolSection) -> Unit = {},
+) {
     Box(modifier = Modifier.fillMaxSize()) {
-        HomeContent(identity, tiles, onOpen)
+        HomeContent(identity, tiles, onOpen, toolSections, onOpenSection)
         ShareBar(onShare, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 @Composable
-private fun HomeContent(identity: AppIdentity, tiles: List<Tool>, onOpen: (Tool) -> Unit) {
+private fun HomeContent(
+    identity: AppIdentity,
+    tiles: List<Tool>,
+    onOpen: (Tool) -> Unit,
+    toolSections: List<ToolSection>,
+    onOpenSection: (ToolSection) -> Unit,
+) {
     val facts = rememberToolFacts()
     Column(modifier = Modifier.fillMaxSize()) {
         HomeTopBar()
-        HomeBody(identity, tiles, facts, onOpen)
+        HomeBody(identity, tiles, facts, onOpen, toolSections, onOpenSection)
     }
 }
 
@@ -146,7 +162,14 @@ private fun HomeTopBar() {
 internal const val HOME_TOP_BAR_TAG = "bugeye.homeTopBar"
 
 @Composable
-private fun HomeBody(identity: AppIdentity, tiles: List<Tool>, facts: ToolFacts, onOpen: (Tool) -> Unit) {
+private fun HomeBody(
+    identity: AppIdentity,
+    tiles: List<Tool>,
+    facts: ToolFacts,
+    onOpen: (Tool) -> Unit,
+    toolSections: List<ToolSection>,
+    onOpenSection: (ToolSection) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -179,6 +202,7 @@ private fun HomeBody(identity: AppIdentity, tiles: List<Tool>, facts: ToolFacts,
                 }
             }
         }
+        if (toolSections.isNotEmpty()) YourTools(toolSections, onOpenSection)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             BugeyeText("More tools", BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary)
             ToolRanking.more(tiles).chunked(3).forEach { row ->
@@ -197,6 +221,26 @@ private fun HomeBody(identity: AppIdentity, tiles: List<Tool>, facts: ToolFacts,
         }
     }
 }
+
+/** The app's own tools: one row per section, in the order the sections were first registered. */
+@Composable
+private fun YourTools(sections: List<ToolSection>, onOpen: (ToolSection) -> Unit) {
+    Column(modifier = Modifier.testTag(YOUR_TOOLS_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BugeyeText("Your tools", BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary)
+        ListCard {
+            sections.forEachIndexed { index, section ->
+                ListRow(
+                    title = section.title,
+                    subtitle = counted(section.items.size, "tool"),
+                    divider = index < sections.lastIndex,
+                    onClick = { onOpen(section) },
+                )
+            }
+        }
+    }
+}
+
+internal const val YOUR_TOOLS_TAG = "bugeye.yourTools"
 
 /** Home's one primary action, pinned; the tiles scroll under a short fade into it. */
 @Composable

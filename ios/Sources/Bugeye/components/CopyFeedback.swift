@@ -9,16 +9,21 @@ final class Copier: ObservableObject {
     private let write: (String) -> Void
     private let confirm: () -> Void
     private let hold: TimeInterval
+    private let schedule: (TimeInterval, DispatchWorkItem) -> Void
     private var reset: DispatchWorkItem?
 
     init(
         hold: TimeInterval = Motion.copiedHold,
         write: @escaping (String) -> Void = { UIPasteboard.general.string = $0 },
-        confirm: @escaping () -> Void = Copier.confirmAndAnnounce
+        confirm: @escaping () -> Void = Copier.confirmAndAnnounce,
+        schedule: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
+            DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
+        }
     ) {
         self.hold = hold
         self.write = write
         self.confirm = confirm
+        self.schedule = schedule
     }
 
     /// Puts `value` on the pasteboard and marks `key` as copied until the hold is over.
@@ -29,7 +34,7 @@ final class Copier: ObservableObject {
         reset?.cancel()
         let item = DispatchWorkItem { [weak self] in self?.copied = nil }
         reset = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + hold, execute: item)
+        schedule(hold, item)
     }
 
     func isCopied(_ key: String) -> Bool { copied == key }

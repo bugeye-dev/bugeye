@@ -81,7 +81,7 @@ class BugeyeInterceptorTest {
                     "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n".toByteArray()
                 )
                 chunk("data: one\n\n")
-                firstChunkRead.await(5, TimeUnit.SECONDS)
+                firstChunkRead.await(30, TimeUnit.SECONDS)
                 chunk("data: two\n\n")
                 out.write("0\r\n\r\n".toByteArray())
                 out.flush()

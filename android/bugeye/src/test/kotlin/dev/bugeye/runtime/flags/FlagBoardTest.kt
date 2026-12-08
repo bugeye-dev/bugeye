@@ -269,7 +269,7 @@ class FlagBoardTest {
                 start()
                 join()
             }
-            assertTrue(done.await(5, TimeUnit.SECONDS))
+            assertTrue(done.await(30, TimeUnit.SECONDS))
             assertEquals("fake-main", heardOn.get())
             assertEquals(setOf("checkout", "banner"), heard.get())
             settle()

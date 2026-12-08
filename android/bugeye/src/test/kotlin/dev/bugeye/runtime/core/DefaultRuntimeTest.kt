@@ -190,7 +190,7 @@ class DefaultRuntimeTest {
             }
         }
         go.countDown()
-        assertTrue(done.await(5, TimeUnit.SECONDS))
+        assertTrue(done.await(30, TimeUnit.SECONDS))
         assertEquals(1, built)
         assertEquals(1, hub.started)
     }

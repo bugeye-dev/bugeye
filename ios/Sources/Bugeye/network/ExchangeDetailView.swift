@@ -14,6 +14,18 @@ struct ExchangeDetailView: View {
     @State private var mockNote: String?
     /// The footer steps aside while the keyboard is up, so more of the body shows.
     @State private var keyboardUp = false
+    @ObservedObject private var tools = ToolRegistry.shared
+    /// Ids of the app's call actions whose `matches` took this call.
+    @State private var callActions: [String]
+    @State private var preparing: String?
+    @State private var formLaunch: FormLaunch?
+
+    /// `callActions` is for tests, which need the buttons before the first frame.
+    init(transactionId: UUID, find: String = "", callActions: [String] = []) {
+        self.transactionId = transactionId
+        self.find = find
+        _callActions = State(initialValue: callActions)
+    }
 
     private static let shareKey = "share"
 
@@ -48,13 +60,16 @@ struct ExchangeDetailView: View {
             }
             if !keyboardUp {
                 FooterBar {
-                    BugeyeButton(title: "Mock this call", symbol: "checklist", identifier: "bugeye.call.mock") {
-                        mockNote = MockRule.prefillNote(for: call)
-                        mockDraft = MockRule.prefilled(from: call)
+                    // Side by side when every title fits whole, else stacked over Mock this call.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.s12) { footerButtons(call) }
+                        VStack(spacing: Space.s8) { footerButtons(call) }
                     }
                 }
             }
         }
+        .task(id: matchKey(call)) { await matchCallActions(call) }
+        .pushedDetail(item: $formLaunch) { launch in ToolFormView(formId: launch.formId, launch: launch) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardUp = true
         }
@@ -65,6 +80,58 @@ struct ExchangeDetailView: View {
             title: call.path, subtitle: "\(call.method) · \(Self.timeFormatter.string(from: call.startedAt))"
         ) {
             shareMenu(call)
+        }
+    }
+
+    // MARK: Call actions
+
+    @ViewBuilder
+    private func footerButtons(_ call: HttpExchange) -> some View {
+        ForEach(shownCallActions, id: \.id) { action in
+            BugeyeButton(
+                title: preparing == action.id ? "Opening…" : action.title, symbol: "square.and.pencil", kind: .outline,
+                identifier: "bugeye.call.action.\(action.id)"
+            ) { open(action, for: call) }
+            .disabled(preparing != nil)
+        }
+        BugeyeButton(title: "Mock this call", symbol: "checklist", identifier: "bugeye.call.mock") {
+            mockNote = MockRule.prefillNote(for: call)
+            mockDraft = MockRule.prefilled(from: call)
+        }
+    }
+
+    /// Matched actions still registered, with their form.
+    private var shownCallActions: [ToolItem] {
+        callActions.compactMap { id in
+            guard let action = tools.items.first(where: { $0.id == id }),
+                case .callAction(let form, _, _) = action.kind, tools.items.contains(where: { $0.id == form })
+            else { return nil }
+            return action
+        }
+    }
+
+    private func matchKey(_ call: HttpExchange) -> String {
+        let actions = tools.items.compactMap { item -> String? in
+            if case .callAction(let form, _, _) = item.kind { return "\(item.id)>\(form)" }
+            return nil
+        }
+        return "\(call.id)|\(call.state)|\(actions.joined(separator: ","))"
+    }
+
+    private func matchCallActions(_ call: HttpExchange) async {
+        guard let info = CallInfo(call) else { return }
+        let matched = await CallActions.matching(info, among: tools.items)
+        guard !Task.isCancelled else { return }
+        callActions = matched.map(\.id)
+    }
+
+    private func open(_ action: ToolItem, for call: HttpExchange) {
+        guard preparing == nil, let info = CallInfo(call) else { return }
+        preparing = action.id
+        Task { @MainActor in
+            let launch = await CallActions.launch(action, for: info)
+            preparing = nil
+            formLaunch = launch
         }
     }
 

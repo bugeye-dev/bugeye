@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: experimental `BugeyeScreens.register(id, title, section)` adds the app's own Compose screen under Bugeye's top bar, opt-in with `@OptIn(ExperimentalBugeyeApi::class)`. A section that is a single screen opens it straight from Home, and a screen that throws shows an error in its place instead of crashing the app.
 - Session viewer: an **App data** tab shows a bundle's `app-data.json`, with info and choices by section and each data entry in the body viewer. The tab is hidden when the file is absent.
 - iOS: your own tools inside Bugeye. `Bugeye.registerInfo`, `registerAction` and `registerChoice` add values (with Copy; secrets show only their last 4 characters), buttons with an optional confirm, and pickers. They're grouped by section under **Your tools** on Home, and `unregisterTool` removes one. App code runs off the main thread with the spec's time limits, and an error it throws shows on its row instead of reaching the app.
+- iOS: `Bugeye.registerForm` adds a form with text, number, choice, toggle, date and date-time fields. Required fields and numbers are checked before `submit` runs, and its result shows under the form with any body in the body viewer. `registerCallAction` adds a button next to Mock this call on Network call detail; it opens the form filled in from that call.
 
 ### Fixed
 

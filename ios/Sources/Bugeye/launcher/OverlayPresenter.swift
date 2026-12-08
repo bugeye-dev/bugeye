@@ -236,6 +236,7 @@ final class OverlayPresenter {
         appScreenshot = nil
         previousKeyWindow?.makeKey()
         ToolsOnScreen.shared.set(false)
+        FormDrafts.shared.clear()
         FloatingBubble.shared.setHiddenWhileToolsVisible(false, animated: true)
     }
 

@@ -7,7 +7,7 @@ import WebKit
 public enum Bugeye {
 
     /// The version of this build, written into every exported session.
-    public static let version = "0.1.0-alpha04"
+    public static let version = "0.1.0-alpha05"
 
     /// True once `install` has started Bugeye, false before it and in a build that refused to run.
     public static var isInstalled: Bool { BugeyeHub.isInstalled }

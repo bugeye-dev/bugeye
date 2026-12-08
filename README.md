@@ -35,9 +35,9 @@ A floating bubble opens it from anywhere. Press and hold the bubble to peek at t
 
 ```kotlin
 dependencies {
-    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha04")      // the facade; safe in release builds
-    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha04")   // optional: BugeyeInterceptor for OkHttp
-    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha04")     // the tools; debug builds only
+    implementation("io.github.bugeye-dev:bugeye-api:0.1.0-alpha05")      // the facade; safe in release builds
+    implementation("io.github.bugeye-dev:bugeye-okhttp:0.1.0-alpha05")   // optional: BugeyeInterceptor for OkHttp
+    debugImplementation("io.github.bugeye-dev:bugeye:0.1.0-alpha05")     // the tools; debug builds only
 }
 ```
 
@@ -45,7 +45,7 @@ Add `BugeyeInterceptor()` to your `OkHttpClient`. Bugeye starts itself in debug 
 
 ### iOS
 
-Add the Swift package `https://github.com/bugeye-dev/bugeye`, exact version `0.1.0-alpha04`, then install it as early as possible:
+Add the Swift package `https://github.com/bugeye-dev/bugeye`, exact version `0.1.0-alpha05`, then install it as early as possible:
 
 ```swift
 import Bugeye

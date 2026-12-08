@@ -1,0 +1,14 @@
+{
+  "format": "bugeye/app-data",
+  "version": 1,
+  "info": [
+    { "id": "user-id", "section": "Account", "title": "User ID", "value": "u_48213" },
+    { "id": "push-token", "section": "Account", "title": "Push token", "value": "••••", "masked": true },
+    { "id": "region", "section": "App", "title": "Region", "value": null, "error": "timeout" }
+  ],
+  "choices": [{ "id": "env", "section": "App", "title": "Environment", "value": "Staging" }],
+  "data": [
+    { "id": "cart", "title": "Cart", "contentType": "application/json", "body": "{\"items\":2,\"accessToken\":\"••••\"}" },
+    { "id": "feed-cache", "title": "Feed cache", "contentType": "application/json", "body": null, "error": "too-large" }
+  ]
+}

@@ -151,4 +151,19 @@ final class CustomToolsSnapshotTests: SnapshotTestCase {
                 .environment(\.dynamicTypeSize, .accessibility5),
             named: "callDetailCallActionLargestText")
     }
+
+    func testAScreenKeepsTheAppsLook() {
+        Bugeye.registerScreen("palette", title: "Colour palette", section: "Design") { _ in
+            List {
+                Section("Swatches") {
+                    Label("Teal", systemImage: "circle.fill")
+                    Toggle("High contrast", isOn: .constant(true))
+                    Button("Show the hex") {}
+                }
+            }
+        }
+        assertScreen(
+            ToolScreenView(id: "palette").tint(BugeyeTheme.accentText), named: "toolScreen", styles: [.light, .dark],
+            height: 560)
+    }
 }

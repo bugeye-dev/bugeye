@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 struct ToolForm {
     let fields: [FormField]
@@ -18,6 +18,7 @@ struct ToolItem: Identifiable {
             form: String, matches: @Sendable (CallInfo) async throws -> Bool,
             prefill: @Sendable (CallInfo) async throws -> [String: String])
         case sessionData(contentType: String, data: @Sendable () async throws -> String?)
+        case screen(@MainActor (BugeyeScreenScope) -> AnyView)
     }
 
     let id: String

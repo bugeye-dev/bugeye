@@ -23,7 +23,11 @@ struct YourToolsGroup: View {
 
     @ViewBuilder
     private func destination(_ section: ToolSection) -> some View {
-        ToolSectionView(title: section.title)
+        if let screen = section.soleScreen {
+            ToolScreenView(id: screen.id)
+        } else {
+            ToolSectionView(title: section.title)
+        }
     }
 }
 

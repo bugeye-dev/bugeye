@@ -9,7 +9,7 @@ final class ExportCrossCheckTests: XCTestCase {
             app: SessionManifest.App(id: "com.example.shop", name: "Shop", version: "2.1", build: "77"),
             device: SessionManifest.Device(
                 osVersion: "26.1", model: "iPhone17,1",
-                locale: "en_IN", timeZone: "Asia/Kolkata"),
+                locale: "en-IN", timeZone: "Asia/Kolkata"),
             clock: { ExportFixtures.base },
             outputDirectory: makeTempDirectory().appendingPathComponent("out"))
         let bundle = try exporter.export(

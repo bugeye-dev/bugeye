@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS: the session manifest writes the locale as BCP 47 (`en-IN`), like Android, instead of `en_IN`. The spec now requires it.
+
 ## [0.1.0-alpha04] - 2026-12-08
 
 ### Added

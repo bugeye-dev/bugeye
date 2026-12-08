@@ -32,7 +32,7 @@ struct SessionManifest: Encodable {
         static func current() -> Device {
             Device(
                 osVersion: UIDevice.current.systemVersion, model: machineIdentifier(),
-                locale: Locale.current.identifier, timeZone: TimeZone.current.identifier)
+                locale: Locale.current.identifier(.bcp47), timeZone: TimeZone.current.identifier)
         }
 
         /// On the simulator `utsname.machine` is the Mac's CPU, so the simulated device id is used.

@@ -5,7 +5,7 @@ final class SessionExportTests: XCTestCase {
 
     private let app = SessionManifest.App(id: "com.example.shop", name: "Shop App", version: "2.1", build: "77")
     private let device = SessionManifest.Device(
-        osVersion: "26.1", model: "iPhone17,1", locale: "en_IN", timeZone: "Asia/Kolkata")
+        osVersion: "26.1", model: "iPhone17,1", locale: "en-IN", timeZone: "Asia/Kolkata")
 
     private func exporter() -> SessionExporter {
         SessionExporter(
@@ -49,10 +49,16 @@ final class SessionExportTests: XCTestCase {
             device,
             [
                 "platform": "ios", "osVersion": "26.1", "model": "iPhone17,1",
-                "locale": "en_IN", "timeZone": "Asia/Kolkata"
+                "locale": "en-IN", "timeZone": "Asia/Kolkata"
             ])
         XCTAssertEqual(
             Set(try XCTUnwrap(manifest["files"] as? [String])), Set(zip.names).subtracting(["manifest.json"]))
+    }
+
+    func testTheDeviceLocaleIsBcp47() {
+        let locale = SessionManifest.Device.current().locale ?? ""
+        XCTAssertFalse(locale.isEmpty)
+        XCTAssertFalse(locale.contains("_"), locale)
     }
 
     func testNotesAndScreenshotAreOptional() throws {

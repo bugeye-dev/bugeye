@@ -120,6 +120,7 @@ Both platforms use the same names, rules and export format.
 - **Frame:** Bugeye draws the top bar (title and Back), and the content fills the rest.
 - **Theme:** Bugeye doesn't wrap the content in its own theme, so the app can use its own.
 - **Scope:** `BugeyeScreenScope` has `close()`, and `showMessage(text)` for a short message.
+- **Errors:** on Android, content that throws while composing, drawing, handling a tap or running an effect is replaced by an error message, and the app keeps running. Swift has no equivalent: a crash in a SwiftUI view stops the app.
 
 ## Export: `app-data.json`
 

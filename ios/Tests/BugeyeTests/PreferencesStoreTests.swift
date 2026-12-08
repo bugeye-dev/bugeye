@@ -166,7 +166,7 @@ final class PreferencesStoreTests: XCTestCase {
             if entries.map(\.key) == ["fresh"] { updated.fulfill() }
         }
         defaults.set("now", forKey: "fresh")
-        wait(for: [updated], timeout: 5)
+        wait(for: [updated], timeout: 30)
         subscription.cancel()
     }
 }

@@ -24,7 +24,7 @@ final class SessionExportTests: XCTestCase {
         XCTAssertEqual(
             zip.names,
             [
-                "manifest.json", "crashes.jsonl", "events.json", "flags.json", "launch-stats.json",
+                "manifest.json", "app-data.json", "crashes.jsonl", "events.json", "flags.json", "launch-stats.json",
                 "mock-rules.json", "network.har", "screenshot.png", "web-trail.json"
             ])
         XCTAssertFalse(zip.names.contains { $0.contains("/") }, "nothing is nested under a folder")

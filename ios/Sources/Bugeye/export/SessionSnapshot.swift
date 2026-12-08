@@ -9,6 +9,8 @@ struct SessionSnapshot {
     var launchSamples: [SpecLaunchSample] = []
     var flagOverrides: [String: Bool] = [:]
     var mockRules: [MockRule] = []
+    /// Their values are read at export time, off the main thread.
+    var tools: [ToolItem] = []
 
     /// Main thread.
     static func current() -> SessionSnapshot {
@@ -26,6 +28,7 @@ struct SessionSnapshot {
             webVisits: WebTrail.shared.sessions,
             launchSamples: launch,
             flagOverrides: FlagBoard.shared.currentOverrides,
-            mockRules: MockBook.shared.rules)
+            mockRules: MockBook.shared.rules,
+            tools: ToolRegistry.shared.all)
     }
 }

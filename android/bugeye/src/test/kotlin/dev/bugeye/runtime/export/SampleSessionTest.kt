@@ -17,7 +17,15 @@ import dev.bugeye.runtime.startup.LaunchRecord
 import dev.bugeye.runtime.webview.StorageOp
 import dev.bugeye.runtime.webview.WebPhase
 import dev.bugeye.runtime.webview.WebSession
+import dev.bugeye.runtime.tools.AppData
+import dev.bugeye.runtime.tools.ToolRegistry
+import dev.bugeye.runtime.tools.ToolRunner
+import dev.bugeye.tools.ActionTool
+import dev.bugeye.tools.ChoiceTool
+import dev.bugeye.tools.InfoTool
+import dev.bugeye.tools.SessionDataTool
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,7 +47,7 @@ class SampleSessionTest {
             SessionSnapshot(
                 exchanges = exchanges(), events = events(), crashLines = crashLines(), webVisits = webVisits(),
                 launchRecords = launches(), flagOverrides = mapOf("newCheckout" to true, "couponStacking" to false),
-                mockRules = rules(),
+                mockRules = rules(), appData = appData(),
             ),
             SessionExportOptions(
                 notes = "Checkout fails with coupon WINTER24, then the app crashes on retry.",
@@ -51,6 +59,9 @@ class SampleSessionTest {
         assertEquals("manifest.json", names.first())
         assertEquals(17, ExportFixtures.json(contents.getValue("network.har")).getJSONObject("log").getJSONArray("entries").length())
         assertEquals(9, ExportFixtures.json(contents.getValue("events.json")).getJSONArray("events").length())
+        val appData = ExportFixtures.json(contents.getValue("app-data.json"))
+        assertEquals(listOf("user-id", "push-token"), (0 until 2).map { appData.getJSONArray("info").getJSONObject(it).getString("id") })
+        assertEquals("••••", appData.getJSONArray("info").getJSONObject(1).getString("value"))
 
         if (dir == null) return
         dir.mkdirs()
@@ -69,6 +80,21 @@ class SampleSessionTest {
 
         val APP = SessionManifest.App(id = "com.example.fernway", name = "Fernway", version = "2.4.0", build = "412")
         val DEVICE = SessionManifest.Device(osVersion = "15", model = "Pixel 8", locale = "en-US", timeZone = "Europe/Lisbon")
+
+        /** Registered like the sample app's tools, and read the way an export reads them. */
+        fun appData() = runBlocking {
+            val tools = ToolRegistry { }
+            tools.register(InfoTool("user-id", "User ID", "Account", secret = false) { "u-2048" })
+            tools.register(InfoTool("push-token", "Push token", "Account", secret = true) { "fcm:APA91bG-sample-9f3a" })
+            tools.register(ActionTool("log-out", "Log out test user", "Account", "Signs the test user out.", true) { null })
+            tools.register(ChoiceTool("env", "Environment", "App", listOf("Prod", "Staging", "Local"), null, { "Staging" }) { })
+            tools.register(
+                SessionDataTool("cart", "Cart", "application/json") {
+                    "{\"cartId\":\"c-3317\",\"items\":[{\"sku\":\"tea-sampler\",\"qty\":2,\"price\":1299}],\"coupon\":\"WINTER24\",\"total\":2598}"
+                },
+            )
+            AppData.collect(tools.board.value, ToolRunner(), masked = true)!!
+        }
 
         fun at(seconds: Double) = START + (seconds * 1000).toLong()
 

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Android: custom tools (`spec/custom-tools.md`). `Bugeye.registerInfo`, `registerAction`, `registerChoice`, `registerForm`, `registerCallAction` and `registerSessionData` add the app's own tools, and `unregisterTool(id)` removes one. Like the rest of `bugeye-api`, they do nothing in release builds.
 - Android: Home shows a **Your tools** group, one row per section, between the main tiles and More tools. A section page lists its info values with Copy (secrets masked to their last 4 characters), actions with an optional confirm, a spinner, "Still running…" after 30 s and a result line, and choices with a picker and a note.
+- Android: custom forms with text, number, choice, toggle, date and date-time fields, validation and a result card that pretty-prints a JSON body. A call action adds a button to Network call detail that opens its form filled from the call.
 
 ### Fixed
 

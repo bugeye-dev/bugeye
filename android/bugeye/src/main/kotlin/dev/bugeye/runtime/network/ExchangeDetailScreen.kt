@@ -78,6 +78,9 @@ import dev.bugeye.runtime.theme.ToneKind
 import dev.bugeye.runtime.theme.VGap
 import dev.bugeye.runtime.theme.rememberCopier
 import dev.bugeye.runtime.theme.rememberReducedMotion
+import dev.bugeye.runtime.tools.CallActions
+import dev.bugeye.runtime.tools.PrefillRequest
+import dev.bugeye.runtime.tools.rememberCallActions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -87,7 +90,12 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockThisCall: () -> Unit) {
+internal fun ExchangeDetailScreen(
+    exchangeId: Long,
+    onBack: () -> Unit,
+    onMockThisCall: () -> Unit,
+    onCallAction: (PrefillRequest) -> Unit = {},
+) {
     // Collected because the response body is filled in after the call is first recorded.
     val exchanges by remember { BugeyeHub.instance?.traffic?.exchanges ?: MutableStateFlow(emptyList()) }
         .collectAsState()
@@ -102,6 +110,7 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val callActions = rememberCallActions(exchange)
     val shareBinary: (String, ByteArray) -> Unit = { label, bytes ->
         scope.launch {
             val name = label.lowercase(Locale.ROOT).replace(' ', '-') + ".bin"
@@ -152,7 +161,21 @@ internal fun ExchangeDetailScreen(exchangeId: Long, onBack: () -> Unit, onMockTh
         footer = if (WindowInsets.isImeVisible) {
             null
         } else {
-            { FooterBar { BugeyeButton("Mock this call", onMockThisCall, modifier = Modifier.fillMaxWidth()) } }
+            {
+                FooterBar {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        callActions.forEach { action ->
+                            BugeyeButton(
+                                action.title,
+                                onClick = { onCallAction(PrefillRequest(action, CallActions.callInfo(exchange))) },
+                                style = ButtonStyle.Outline,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        BugeyeButton("Mock this call", onMockThisCall, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
         },
     ) {
         BoxWithConstraints {

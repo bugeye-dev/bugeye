@@ -47,6 +47,7 @@ class SampleApp : Application() {
                 DevLink(title = "Sample details", url = "bugeyesample://demo/details"),
             ),
         )
+        registerSampleTools(this)
         Bugeye.setGlobalProperties(mapOf("app_version" to "0.1.0", "environment" to "sample"))
         getSharedPreferences("sample_prefs", MODE_PRIVATE).edit()
             .putString("greeting", "hello")

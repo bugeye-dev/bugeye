@@ -7,6 +7,10 @@ enum SampleTools {
     private static let prefs = UserDefaults(suiteName: "sample_tools") ?? .standard
 
     static func register() {
+        Bugeye.registerSection("Account", icon: .person)
+        Bugeye.registerSection("Orders", icon: .cart)
+        Bugeye.registerSection("Design", icon: .image)
+
         // The test user signs in again on each launch.
         prefs.set(false, forKey: "signed-out")
 

@@ -3,25 +3,22 @@ import Network
 @testable import Bugeye
 
 private final class BasicAuthServer {
-    private let listener: NWListener
+    private let listener: LoopbackListener
     private let queue = DispatchQueue(label: "bugeye.tests.server")
     private let lock = NSLock()
     private var served: [Int] = []
 
     var statusCodes: [Int] { lock.lock(); defer { lock.unlock() }; return served }
 
-    var url: URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)/secret")! }
+    var url: URL { URL(string: "http://127.0.0.1:\(listener.port)/secret")! }
 
     init() throws {
-        listener = try NWListener(using: .tcp, on: .any)
-        listener.newConnectionHandler = { [weak self] connection in self?.serve(connection) }
-        let ready = DispatchSemaphore(value: 0)
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
-        listener.start(queue: queue)
-        guard ready.wait(timeout: .now() + 5) == .success else { throw URLError(.cannotConnectToHost) }
+        listener = LoopbackListener(queue: queue)
+        listener.onConnection = { [weak self] in self?.serve($0) }
+        try listener.start()
     }
 
-    func stop() { listener.cancel() }
+    func stop() { listener.stop() }
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)
@@ -48,23 +45,20 @@ private final class ScriptedServer {
         var bodyDelay: TimeInterval = 0
     }
 
-    private let listener: NWListener
+    private let listener: LoopbackListener
     private let queue = DispatchQueue(label: "bugeye.tests.scripted")
     private let reply: Reply
 
-    func url(_ path: String = "/x") -> URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)\(path)")! }
+    func url(_ path: String = "/x") -> URL { URL(string: "http://127.0.0.1:\(listener.port)\(path)")! }
 
     init(_ reply: Reply) throws {
         self.reply = reply
-        listener = try NWListener(using: .tcp, on: .any)
-        listener.newConnectionHandler = { [weak self] connection in self?.serve(connection) }
-        let ready = DispatchSemaphore(value: 0)
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
-        listener.start(queue: queue)
-        guard ready.wait(timeout: .now() + 5) == .success else { throw URLError(.cannotConnectToHost) }
+        listener = LoopbackListener(queue: queue)
+        listener.onConnection = { [weak self] in self?.serve($0) }
+        try listener.start()
     }
 
-    func stop() { listener.cancel() }
+    func stop() { listener.stop() }
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)
@@ -87,7 +81,7 @@ private final class ScriptedServer {
 }
 
 private final class RedirectingServer {
-    private let listener: NWListener
+    private let listener: LoopbackListener
     private let queue = DispatchQueue(label: "bugeye.tests.redirecting")
     private let lock = NSLock()
     private var lines: [String] = []
@@ -95,18 +89,15 @@ private final class RedirectingServer {
     /// Request lines in arrival order, such as `GET /a`.
     var requests: [String] { lock.lock(); defer { lock.unlock() }; return lines }
 
-    func url(_ path: String) -> URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)\(path)")! }
+    func url(_ path: String) -> URL { URL(string: "http://127.0.0.1:\(listener.port)\(path)")! }
 
     init() throws {
-        listener = try NWListener(using: .tcp, on: .any)
-        listener.newConnectionHandler = { [weak self] connection in self?.serve(connection) }
-        let ready = DispatchSemaphore(value: 0)
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
-        listener.start(queue: queue)
-        guard ready.wait(timeout: .now() + 5) == .success else { throw URLError(.cannotConnectToHost) }
+        listener = LoopbackListener(queue: queue)
+        listener.onConnection = { [weak self] in self?.serve($0) }
+        try listener.start()
     }
 
-    func stop() { listener.cancel() }
+    func stop() { listener.stop() }
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)

@@ -4,21 +4,18 @@ import WebKit
 @testable import Bugeye
 
 private final class RedirectServer {
-    private let listener: NWListener
+    private let listener: LoopbackListener
     private let queue = DispatchQueue(label: "bugeye.tests.redirect")
 
-    func url(_ path: String) -> URL { URL(string: "http://127.0.0.1:\(listener.port!.rawValue)\(path)")! }
+    func url(_ path: String) -> URL { URL(string: "http://127.0.0.1:\(listener.port)\(path)")! }
 
     init() throws {
-        listener = try NWListener(using: .tcp, on: .any)
-        listener.newConnectionHandler = { [weak self] in self?.serve($0) }
-        let ready = DispatchSemaphore(value: 0)
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
-        listener.start(queue: queue)
-        guard ready.wait(timeout: .now() + 5) == .success else { throw URLError(.cannotConnectToHost) }
+        listener = LoopbackListener(queue: queue)
+        listener.onConnection = { [weak self] in self?.serve($0) }
+        try listener.start()
     }
 
-    func stop() { listener.cancel() }
+    func stop() { listener.stop() }
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)

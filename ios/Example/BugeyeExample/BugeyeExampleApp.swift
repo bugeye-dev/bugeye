@@ -29,6 +29,7 @@ struct BugeyeExampleApp: App {
             DevLink(title: "Example home", url: "bugeyeexample://home"),
             DevLink(title: "Example details", url: "bugeyeexample://details")
         ])
+        SampleTools.register()
     }
 
     var body: some Scene {

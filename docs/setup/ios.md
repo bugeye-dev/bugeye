@@ -451,6 +451,70 @@ are lifted until readable. If the app sets its colour only with SwiftUI's `.tint
 Bugeye.install { $0.accent = Color("BrandPrimary") }
 ```
 
+### Your own tools
+
+Add the app's own rows to Bugeye's Home, under **Your tools**, grouped by `section`
+([spec](../../spec/custom-tools.md)). Register them once at launch, next to `install`:
+
+```swift
+Bugeye.registerInfo("user-id", title: "User ID", section: "Account") { await session.userId }
+Bugeye.registerInfo("push-token", title: "Push token", section: "Account", secret: true) { push.token }
+Bugeye.registerAction(
+    "log-out", title: "Log out", section: "Account", confirm: "Signs you out.", destructive: true
+) {
+    try await session.logOut()
+    return "Signed out" // shown under the row; return nil for no message
+}
+Bugeye.registerChoice(
+    "env", title: "Environment", options: ["Prod", "Staging"],
+    note: "Takes effect on the next launch.",
+    current: { settings.env }
+) { option in settings.env = option } // on the main thread
+
+Bugeye.registerForm(
+    "reschedule", title: "Reschedule order", section: "Orders",
+    fields: [
+        .text("order", label: "Order ID", required: true),
+        .dateTime("when", label: "New time"), // "2026-12-08T14:30:00+05:30"
+    ]
+) { values in
+    try await orders.move(values["order"] ?? "", to: values["when"] ?? "")
+    return .success("Moved \(values["order"] ?? "")")
+}
+// A "Reschedule this order" button on matching calls in Network, which opens the form filled in
+Bugeye.registerCallAction(
+    "reschedule-call", title: "Reschedule this order", form: "reschedule",
+    matches: { $0.url.path.contains("/orders/") }
+) { call in ["order": call.url.lastPathComponent] }
+
+// Exported as app-data.json when a session is shared
+Bugeye.registerSessionData("cart", title: "Cart") { try cart.json() }
+
+Bugeye.unregisterTool("log-out")
+```
+
+- Ids are lowercase letters, digits, `.`, `_` and `-`. Registering an id again replaces that row in place.
+- Closures are `async throws` and run off the main thread, except `registerChoice`'s selection. Bugeye
+  catches anything they throw, and stops waiting for values after 2 s.
+- Every form value is a string. A `dateTime` carries the device's offset, and a toggle is `"true"` or
+  `"false"`.
+- Secret info shows masked to its last 4 characters, and an export holds only the mask.
+- In App Store builds every call returns at once and keeps nothing.
+
+A whole SwiftUI screen is experimental. Register it inside `#if DEBUG`, so its code stays out of
+release builds:
+
+```swift
+#if DEBUG
+Bugeye.registerScreen("palette", title: "Colour palette", section: "Design") { scope in
+    PaletteView(onDone: scope.close)
+}
+#endif
+```
+
+Bugeye draws the top bar with the title and Back. The content keeps the app's own tint, and
+`scope.showMessage("Copied")` shows a short message.
+
 ## Keep it out of production
 
 Bugeye decides at launch whether it may run:

@@ -75,7 +75,7 @@ class SnapshotTestCase: XCTestCase {
     /// pass `.dark` as well for the screens that keep a dark baseline. A taller `height` shows a whole page.
     func assertScreen<V: View>(
         _ view: V, named name: String, wrapped: Bool = true, styles: [UIUserInterfaceStyle] = [.light],
-        height: CGFloat = 844, file: StaticString = #filePath, line: UInt = #line
+        height: CGFloat = 844, precision: Float = 1, file: StaticString = #filePath, line: UInt = #line
     ) {
         settle()
         for style in styles {
@@ -89,7 +89,7 @@ class SnapshotTestCase: XCTestCase {
                     of: host,
                     as: .wait(
                         for: 0.8,
-                        on: .image(on: config, precision: 1, perceptualPrecision: 0.98, size: config.size)),
+                        on: .image(on: config, precision: precision, perceptualPrecision: 0.98, size: config.size)),
                     named: style == .dark ? "dark" : "light", file: file, testName: name, line: line)
             }
         }

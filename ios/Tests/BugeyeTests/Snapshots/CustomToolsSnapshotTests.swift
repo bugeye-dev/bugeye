@@ -115,7 +115,8 @@ final class CustomToolsSnapshotTests: SnapshotTestCase {
         let launch = registerReschedule()
         assertScreen(
             ToolFormView(formId: "reschedule", launch: launch), named: "toolForm", styles: [.light, .dark],
-            height: 1500)
+            // The system date picker's pills render a few pixels apart between Xcode versions.
+            height: 1500, precision: 0.99)
     }
 
     func testFormAtTheLargestText() {

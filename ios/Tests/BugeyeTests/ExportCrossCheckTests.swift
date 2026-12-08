@@ -22,6 +22,12 @@ final class ExportCrossCheckTests: XCTestCase {
         XCTAssertEqual((log["entries"] as? [Any])?.count, 6)
         XCTAssertEqual(try jsonObject(zip.contents(of: "manifest.json"))["format"] as? String, "bugeye/session")
         XCTAssertEqual(try jsonObject(zip.contents(of: "events.json"))["format"] as? String, "bugeye/events")
+        let appData = try jsonObject(zip.contents(of: "app-data.json"))
+        XCTAssertEqual(appData["format"] as? String, "bugeye/app-data")
+        XCTAssertEqual((appData["info"] as? [Any])?.count, 4)
+        XCTAssertEqual((appData["data"] as? [Any])?.count, 1)
+        let manifest = try jsonObject(zip.contents(of: "manifest.json"))
+        XCTAssertTrue((manifest["files"] as? [String] ?? []).contains("app-data.json"))
 
         guard let path = ProcessInfo.processInfo.environment["BUGEYE_EXPORT_DIR"], !path.isEmpty else { return }
         let directory = URL(fileURLWithPath: path, isDirectory: true)

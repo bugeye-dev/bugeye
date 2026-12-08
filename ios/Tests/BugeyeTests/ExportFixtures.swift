@@ -105,7 +105,33 @@ enum ExportFixtures {
                     action: .respond(
                         status: 200, headers: [MockHeader(name: "Content-Type", value: "application/json")], body: "{}")
                 )
-            ])
+            ],
+            tools: tools())
+    }
+
+    /// Every kind the export reads, and an action it leaves out.
+    static func tools() -> [ToolItem] {
+        [
+            ToolItem(
+                id: "user-id", title: "User ID", section: "Account", kind: .info(secret: false, value: { "u_48213" })),
+            ToolItem(
+                id: "push-token", title: "Push token", section: "Account",
+                kind: .info(secret: true, value: { "e3b0c44298fc1c14" })),
+            ToolItem(
+                id: "auth-token", title: "Session", section: "Account", kind: .info(secret: false, value: { "t-1" })),
+            ToolItem(id: "region", title: "Region", section: "App", kind: .info(secret: false, value: { nil })),
+            ToolItem(
+                id: "env", title: "Environment", section: "App",
+                kind: .choice(options: ["Production", "Staging"], note: nil, current: { "Staging" }, select: { _ in })),
+            ToolItem(
+                id: "logout", title: "Log out", section: "Account",
+                kind: .action(confirm: nil, destructive: false, run: { nil })),
+            ToolItem(
+                id: "cart", title: "Cart", section: nil,
+                kind: .sessionData(contentType: "application/json", data: { #"{"items":2,"accessToken":"a-1"}"# })),
+            ToolItem(
+                id: "draft", title: "Draft", section: nil, kind: .sessionData(contentType: "text/plain", data: { nil }))
+        ]
     }
 }
 

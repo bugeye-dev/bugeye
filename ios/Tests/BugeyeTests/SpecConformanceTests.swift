@@ -76,7 +76,10 @@ final class SpecConformanceTests: XCTestCase {
             make("mock-rules.", "bugeye/mock-rules", MockRulesDocument.self) { $0.rules.count },
             make("web-trail.", "bugeye/web-trail", WebTrailDocument.self) { $0.visits.count },
             make("launch-stats.", "bugeye/launch-stats", LaunchStatsDocument.self) { $0.samples.count },
-            make("flags.", "bugeye/flags", FlagsDocument.self) { $0.overrides.count }
+            make("flags.", "bugeye/flags", FlagsDocument.self) { $0.overrides.count },
+            make("app-data.", "bugeye/app-data", AppDataDocument.self) {
+                $0.info.count + $0.choices.count + $0.data.count
+            }
         ]
     }
 

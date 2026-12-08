@@ -86,6 +86,7 @@ struct SessionExporter {
         files["mock-rules.json"] = SpecFile.encodeDocument(
             format: "bugeye/mock-rules",
             body: MockRulesDocument(rules: masked ? snapshot.mockRules.map { $0.masked() } : snapshot.mockRules))
+        files[AppDataExporter.fileName] = AppDataExporter.data(for: snapshot.tools, masked: masked)
         return files
     }
 }

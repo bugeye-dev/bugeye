@@ -511,6 +511,65 @@ are lifted until readable. A Compose-only app has no `colorPrimary` to read, so 
 Bugeye.configure { accent(0xFF6750A4.toInt()) }
 ```
 
+### Your own tools
+
+Add the app's own rows to Bugeye's Home, under **Your tools**, grouped by `section`
+([spec](../../spec/custom-tools.md)). Register them once, from `Application.onCreate`:
+
+```kotlin
+import dev.bugeye.tools.FormResult
+
+Bugeye.registerInfo("user-id", "User ID", section = "Account") { session.userId }
+Bugeye.registerInfo("push-token", "Push token", section = "Account", secret = true) { push.token }
+Bugeye.registerAction("log-out", "Log out", section = "Account", confirm = "Signs you out.", destructive = true) {
+    session.logOut()
+    "Signed out" // shown under the row; return null for no message
+}
+Bugeye.registerChoice(
+    "env", "Environment", listOf("Prod", "Staging"),
+    note = "Takes effect on the next launch.",
+    current = { settings.env },
+) { option -> settings.env = option }
+
+Bugeye.registerForm("reschedule", "Reschedule order", section = "Orders") {
+    text("order", "Order ID", required = true)
+    dateTime("when", "New time") // "2026-12-08T14:30:00+05:30"
+    onSubmit { values -> FormResult.success("Moved ${values["order"]}") }
+}
+// A "Reschedule this order" button on matching calls in Network, which opens the form filled in
+Bugeye.registerCallAction(
+    "reschedule-call", "Reschedule this order", form = "reschedule",
+    matches = { call -> call.url.contains("/orders/") },
+) { call -> mapOf("order" to call.url.substringAfterLast('/')) }
+
+// Exported as app-data.json when a session is shared
+Bugeye.registerSessionData("cart", "Cart") { cart.toJson() }
+
+Bugeye.unregisterTool("log-out")
+```
+
+- Ids are lowercase letters, digits, `.`, `_` and `-`. Registering an id again replaces that row in place.
+- Callbacks run off the main thread, except `registerChoice`'s selection. Bugeye catches anything they
+  throw, and stops waiting for values after 2 s.
+- Secret info shows masked to its last 4 characters, and an export holds only the mask.
+- In release builds every call returns at once and keeps nothing, so no `if (BuildConfig.DEBUG)` is needed.
+
+A whole Compose screen is experimental and lives in the `bugeye` artifact, which release builds
+don't have. Register it from code in `src/debug`, with a no-op function of the same name in
+`src/release`:
+
+```kotlin
+@OptIn(ExperimentalBugeyeApi::class)
+fun registerDebugScreens() {
+    BugeyeScreens.register("palette", "Colour palette", section = "Design") { scope ->
+        MyTheme { Palette(onDone = scope::close) }
+    }
+}
+```
+
+Bugeye draws the top bar with the title and Back. The content keeps the app's theme, and if it throws,
+Bugeye shows an error in its place.
+
 ## Keep it out of production
 
 The setup above already does this:

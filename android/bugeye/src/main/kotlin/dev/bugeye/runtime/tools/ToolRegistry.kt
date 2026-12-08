@@ -9,7 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /** A section page: its title and items, in registration order. */
-internal class ToolSection(val title: String, val items: List<CustomTool>)
+internal class ToolSection(val title: String, val items: List<CustomTool>) {
+    /** A section that is one screen opens it straight from Home. */
+    val singleScreen: ScreenTool? get() = items.singleOrNull() as? ScreenTool
+}
 
 /** Everything registered, plus the sections in the order they first appeared. */
 internal class ToolBoard(val tools: List<CustomTool> = emptyList(), val sectionOrder: List<String> = emptyList()) {

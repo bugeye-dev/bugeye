@@ -344,6 +344,14 @@ public object Bugeye {
         }
     }
 
+    /** Adds a tool the runtime defines, such as an app screen. */
+    @BugeyeInternalApi
+    @JvmStatic
+    public fun registerTool(tool: CustomTool) {
+        if (!runtimePresent) return
+        addTool(tool)
+    }
+
     // Registering an id again replaces it in place: LinkedHashMap keeps the first insertion's position.
     private fun addTool(tool: CustomTool) {
         synchronized(lock) {

@@ -16,11 +16,56 @@ Both platforms use the same names, rules and export format.
 - **Sections:** `section` is a display title, defaulting to `App`.
   - Sections keep the order of their first registration, and items keep registration order within a section.
   - A section disappears when its last item is removed.
-- **Where they show:** Home shows a **Your tools** group after the four main tiles and before More tools, with one row per section: its title and "N tools".
+- **Where they show:** Home shows a **Your tools** group after the four main tiles and before More tools, with one box per section, three across, in section order. See [Sections on Home](#sections-on-home).
   - A section with exactly one item that is a screen opens the screen directly.
   - Every other section opens a section page that lists its items in order.
   - The group is absent when nothing is registered.
 - **Where to register:** from `Application.onCreate` or app start, so closures don't capture an Activity or a view.
+
+## Sections on Home
+
+`registerSection(title, icon?)` gives a section an icon on Home. It's optional.
+
+- **Android:** `Bugeye.registerSection(title: String, icon: BugeyeIcon? = null)` in `bugeye-api`.
+- **iOS:** `Bugeye.registerSection(_ title: String, icon: BugeyeIcon? = nil)`.
+- **Rules:**
+  - `title` matches an item's `section` exactly. It can be called before or after the section's items are registered.
+  - It doesn't create a section: a section shows only while it has items.
+  - Calling it again for the same title replaces the icon, and a null icon goes back to the letter.
+  - A blank title is ignored with a logged warning.
+- **The box:** the icon in a tinted tile, with the title below it in up to two lines, then an ellipsis.
+  - Without an icon, the tile shows the title's first character, uppercased.
+  - Tints follow the box's position: violet, amber, blue, green, accent, then violet again, so side-by-side boxes never match.
+  - Screen readers hear the title and the tool count, for example "Account, 5 tools".
+- **Icons:** a fixed set with the same names on both platforms, drawn with each platform's own icons. Android writes `BugeyeIcon.CreditCard`, iOS writes `.creditCard`.
+  - Icons may be added in any release. None is renamed or removed within a major version.
+
+| Name | Android (Material Symbols Rounded) | iOS (SF Symbols) |
+| --- | --- | --- |
+| `person` | `person` | `person` |
+| `lock` | `lock` | `lock` |
+| `creditCard` | `credit_card` | `creditcard` |
+| `cart` | `shopping_cart` | `cart` |
+| `bell` | `notifications` | `bell` |
+| `flask` | `science` | `flask` |
+| `settings` | `settings` | `gearshape` |
+| `bug` | `bug_report` | `ladybug` |
+| `location` | `location_on` | `mappin.and.ellipse` |
+| `globe` | `public` | `globe` |
+| `calendar` | `calendar_today` | `calendar` |
+| `clock` | `schedule` | `clock` |
+| `database` | `database` | `cylinder.split.1x2` |
+| `cloud` | `cloud` | `cloud` |
+| `chat` | `chat_bubble` | `bubble.left` |
+| `mail` | `mail` | `envelope` |
+| `star` | `star` | `star` |
+| `home` | `home` | `house` |
+| `wrench` | `build` | `wrench.adjustable` |
+| `bolt` | `bolt` | `bolt` |
+| `image` | `image` | `photo` |
+| `play` | `play_arrow` | `play` |
+| `document` | `description` | `doc.text` |
+| `chart` | `bar_chart` | `chart.bar` |
 
 ## Safety
 

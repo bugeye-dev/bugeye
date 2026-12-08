@@ -3,6 +3,7 @@ package dev.bugeye.runtime.export
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.mocking.MockRule
+import dev.bugeye.runtime.network.reasonPhrase
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.privacy.Redactor
 import java.io.StringWriter
@@ -154,7 +155,7 @@ internal class HarExporter(
         val location = headerValue(headers, "Location").orEmpty()
         return JSONObject()
             .put("status", exchange.responseCode ?: 0)
-            .put("statusText", exchange.responseMessage.orEmpty())
+            .put("statusText", exchange.reasonPhrase().orEmpty())
             .put("httpVersion", "unknown")
             .put("headers", headersJson(headers))
             .put("cookies", responseCookies(exchange.responseHeaders))

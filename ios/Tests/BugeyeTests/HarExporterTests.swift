@@ -46,6 +46,17 @@ final class HarExporterTests: XCTestCase {
         }
     }
 
+    func testStatusTextIsTheReceivedPhraseElseTheStandardOne() throws {
+        func text(_ code: Int, _ phrase: String?) throws -> String? {
+            var call = ExportFixtures.completed(ExportFixtures.exchange(url: "https://a.test/\(code)"), status: code)
+            call.reasonPhrase = phrase
+            return (try entries([call]).first?["response"] as? [String: Any])?["statusText"] as? String
+        }
+        XCTAssertEqual(try text(200, "Teapot"), "Teapot")
+        XCTAssertEqual(try text(404, nil), "Not Found")
+        XCTAssertEqual(try text(404, ""), "Not Found")
+    }
+
     func testStartedDateTimeIsIsoUtcWithMilliseconds() throws {
         let call = ExportFixtures.exchange(url: "https://a.test/", at: 0.5)
         let stamp = try XCTUnwrap(try entries([call]).first?["startedDateTime"] as? String)

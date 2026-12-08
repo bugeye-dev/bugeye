@@ -166,7 +166,7 @@ struct HarExporter {
         let location = Self.value("Location", in: headers) ?? ""
         return [
             "status": status,
-            "statusText": exchange.reasonPhrase ?? "",
+            "statusText": statusText(for: exchange, status: status),
             "httpVersion": "unknown",
             "headers": headers.map(Self.json(_:)),
             "cookies": responseCookies(headers: exchange.responseHeaders),
@@ -189,6 +189,10 @@ struct HarExporter {
             response["_error"] = exchange.errorDescription ?? "Failed"
         }
         return response
+    }
+
+    private func statusText(for exchange: HttpExchange, status: Int) -> String {
+        exchange.reasonPhrase.flatMap { $0.isEmpty ? nil : $0 } ?? ReasonPhrase.of(status)
     }
 
     private func responseCookies(headers: [HeaderPair]) -> [[String: Any]] {

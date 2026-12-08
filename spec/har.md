@@ -27,7 +27,7 @@
 | `request.headersSize` | `-1` |
 | `request.bodySize` | `body.byteCount` if present, else the UTF-8 length of `text`, else `-1` (`0` for `absent`) |
 | `response.status` | `response.status`; `0` when there is no response |
-| `response.statusText` | `response.statusText` or `""` |
+| `response.statusText` | `response.statusText` as received, else the standard reason phrase for `status` (as in `README.md`), `""` when there is no response |
 | `response.httpVersion` | `"unknown"` |
 | `response.headers` | `response.headers`, or `[]` |
 | `response.cookies` | parsed from every `Set-Cookie` header (`name`, `value`; attributes `path`, `domain`, `expires`, `httpOnly`, `secure` when present) |

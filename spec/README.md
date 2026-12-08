@@ -92,7 +92,7 @@ In-memory model of one HTTP call (used in session bundles and by agents). `id`, 
 
 - `inFlight`: no `durationMs`, no `response`.
 - `completed`: `durationMs` and `response {status, statusText?, headers, body}` required. HTTP error statuses (4xx/5xx) are still `completed`.
-- `statusText` is the reason phrase as received; HTTP/2 has none and URLSession never exposes one, so it is often absent. A screen that titles a response by its phrase shows `statusText` when present, else the standard phrase for the code from the IANA status code registry (RFC 9110, plus 418, 429, 431 and 451), else the class name (Informational, Success, Redirection, Client error, Server error). Exports keep `statusText` as received.
+- `statusText` is the reason phrase as received; HTTP/2 has none and URLSession never exposes one, so it is often absent. A screen that titles a response by its phrase shows `statusText` when present, else the standard phrase for the code from the IANA status code registry (RFC 9110, plus 418, 429, 431 and 451), else the class name (Informational, Success, Redirection, Client error, Server error). The HAR export fills in the standard phrase when none was received (`har.md`).
 - `failed`: transport failure; `durationMs` and `error` (string) required, `response` absent.
 - `mock {ruleId, ruleName, action, delayMs}` is present when a mock rule applied (`action`: `respond|fail|passthrough`).
 

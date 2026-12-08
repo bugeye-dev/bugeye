@@ -42,6 +42,13 @@ class HarExporterTest {
     }
 
     @Test
+    fun statusTextIsTheReceivedPhraseElseTheStandardOne() {
+        assertEquals("Teapot", one(exchange(1, code = 200, message = "Teapot")).getJSONObject("response").getString("statusText"))
+        assertEquals("Not Found", one(exchange(2, code = 404, message = null)).getJSONObject("response").getString("statusText"))
+        assertEquals("Not Found", one(exchange(3, code = 404, message = "")).getJSONObject("response").getString("statusText"))
+    }
+
+    @Test
     fun entriesAreOrderedOldestFirstAndStartedDateTimeIsIsoUtcWithMilliseconds() {
         val all = entries(ExportFixtures.exchanges())
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L), all.map { it.getJSONObject("_bugeye").getString("id").substring(0, 8).toLong(16) })

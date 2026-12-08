@@ -9,6 +9,7 @@ import dev.bugeye.mocking.MockOutcome
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.tools.CustomTool
 import dev.bugeye.webview.NavigationPhase
 
 /** What the `bugeye` runtime provides behind the [Bugeye] facade. */
@@ -42,6 +43,9 @@ public interface BugeyeRuntime {
     public fun setLinks(links: List<DevLink>)
 
     public fun registerPreferenceStore(store: PreferenceStore) {}
+
+    public fun registerTool(tool: CustomTool) {}
+    public fun unregisterTool(id: String) {}
 
     public fun recordWebVisit(
         title: String,

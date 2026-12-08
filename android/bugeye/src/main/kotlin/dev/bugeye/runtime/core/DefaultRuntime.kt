@@ -18,6 +18,7 @@ import dev.bugeye.runtime.events.EventValues
 import dev.bugeye.runtime.startup.LaunchSample
 import dev.bugeye.runtime.webview.WebVisit
 import dev.bugeye.startup.LaunchMetric
+import dev.bugeye.tools.CustomTool
 import dev.bugeye.webview.NavigationPhase
 import kotlinx.coroutines.flow.update
 
@@ -198,6 +199,10 @@ internal class DefaultRuntime(
             if (store in stores) stores else stores.filterNot { it.name == store.name } + store
         }
     }
+
+    override fun registerTool(tool: CustomTool) = state.tools.register(tool)
+
+    override fun unregisterTool(id: String) = state.tools.unregister(id)
 
     override fun recordWebVisit(
         title: String,

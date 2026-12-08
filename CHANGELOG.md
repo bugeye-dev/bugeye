@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Android: custom tools (`spec/custom-tools.md`). `Bugeye.registerInfo`, `registerAction`, `registerChoice`, `registerForm`, `registerCallAction` and `registerSessionData` add the app's own tools, and `unregisterTool(id)` removes one. Like the rest of `bugeye-api`, they do nothing in release builds.
+
 ### Fixed
 
 - Android: the Preferences screen folds a file that holds only ciphertext (an SDK's own encryption, no Tink keysets) into one "Encrypted · N keys" row, with the file name in the middle-truncated header, instead of listing hundreds of base64 rows. Registered files are never folded.

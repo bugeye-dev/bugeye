@@ -3,6 +3,7 @@ package dev.bugeye
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import dev.bugeye.api.BuildConfig
 import dev.bugeye.crashes.ErrorOutcome
 import dev.bugeye.events.EventDelivery
@@ -14,6 +15,19 @@ import dev.bugeye.preferences.PreferenceStore
 import dev.bugeye.preferences.SharedPreferencesStore
 import dev.bugeye.startup.LaunchMetric
 import dev.bugeye.startup.LaunchTimer
+import dev.bugeye.tools.ActionRun
+import dev.bugeye.tools.ActionTool
+import dev.bugeye.tools.CallActionTool
+import dev.bugeye.tools.CallMatch
+import dev.bugeye.tools.CallPrefill
+import dev.bugeye.tools.ChoiceSelect
+import dev.bugeye.tools.ChoiceTool
+import dev.bugeye.tools.CustomTool
+import dev.bugeye.tools.FormContent
+import dev.bugeye.tools.InfoTool
+import dev.bugeye.tools.InfoValue
+import dev.bugeye.tools.SessionDataTool
+import dev.bugeye.tools.formOf
 import dev.bugeye.webview.NavigationPhase
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -41,6 +55,7 @@ public object Bugeye {
     private val pendingFlagStates = LinkedHashMap<String, Boolean>()
     private var pendingLinks: List<DevLink>? = null
     private val pendingStores = LinkedHashMap<String, PreferenceStore>()
+    private val pendingTools = LinkedHashMap<String, CustomTool>()
     private val flagRegistrations = CopyOnWriteArrayList<FlagsRegistration>()
 
     /** The version of this Bugeye build. Exported sessions record it. */
@@ -92,6 +107,7 @@ public object Bugeye {
             pendingFlagStates.forEach { (key, enabled) -> runtime.setFlag(key, enabled) }
             pendingLinks?.let(runtime::setLinks)
             pendingStores.values.forEach(runtime::registerPreferenceStore)
+            pendingTools.values.forEach(runtime::registerTool)
             flagRegistrations.forEach { it.attach(runtime) }
         }
     }
@@ -233,6 +249,116 @@ public object Bugeye {
         registerPreferenceStore(SharedPreferencesStore(name, prefs))
     }
 
+    /** Shows a read-only value on its [section] page, with Copy. A [secret] one shows masked and exports masked. */
+    @JvmStatic
+    @JvmOverloads
+    public fun registerInfo(
+        id: String,
+        title: String,
+        section: String = DEFAULT_SECTION,
+        secret: Boolean = false,
+        value: InfoValue,
+    ) {
+        if (!runtimePresent) return
+        addTool(InfoTool(id, title, section, secret, value))
+    }
+
+    /** Adds a button that runs [run] off the main thread, after asking [confirm] when it is set. */
+    @JvmStatic
+    @JvmOverloads
+    public fun registerAction(
+        id: String,
+        title: String,
+        section: String = DEFAULT_SECTION,
+        confirm: String? = null,
+        destructive: Boolean = false,
+        run: ActionRun,
+    ) {
+        if (!runtimePresent) return
+        addTool(ActionTool(id, title, section, confirm, destructive, run))
+    }
+
+    /** Shows [current] and lets the tester pick one of [options]; [select] runs on the main thread. */
+    @JvmStatic
+    @JvmOverloads
+    public fun registerChoice(
+        id: String,
+        title: String,
+        options: List<String>,
+        section: String = DEFAULT_SECTION,
+        note: String? = null,
+        current: InfoValue,
+        select: ChoiceSelect,
+    ) {
+        if (!runtimePresent) return
+        addTool(ChoiceTool(id, title, section, options.toList(), note, current, select))
+    }
+
+    /** Adds a form whose fields and submit handler [content] declares. */
+    @JvmStatic
+    @JvmOverloads
+    public fun registerForm(
+        id: String,
+        title: String,
+        section: String = DEFAULT_SECTION,
+        submitLabel: String = "Submit",
+        content: FormContent,
+    ) {
+        if (!runtimePresent) return
+        val form = try {
+            formOf(id, title, section, submitLabel, content)
+        } catch (error: Throwable) {
+            warn("Ignored form \"$id\": its fields threw $error")
+            return
+        }
+        addTool(form)
+    }
+
+    /** Adds a button to Network call detail for calls that [matches], opening [form] filled by [prefill]. */
+    @JvmStatic
+    public fun registerCallAction(id: String, title: String, form: String, matches: CallMatch, prefill: CallPrefill) {
+        if (!runtimePresent) return
+        addTool(CallActionTool(id, title, form, matches, prefill))
+    }
+
+    /** Adds what [data] returns at export time to the session's `app-data.json`. Null leaves it out. */
+    @JvmStatic
+    @JvmOverloads
+    public fun registerSessionData(
+        id: String,
+        title: String,
+        contentType: String = "application/json",
+        data: InfoValue,
+    ) {
+        if (!runtimePresent) return
+        addTool(SessionDataTool(id, title, contentType, data))
+    }
+
+    /** Removes the custom tool or screen with [id]. An unknown id does nothing. */
+    @JvmStatic
+    public fun unregisterTool(id: String) {
+        if (!runtimePresent) return
+        synchronized(lock) {
+            pendingTools.remove(id)
+            runtime?.unregisterTool(id)
+        }
+    }
+
+    // Registering an id again replaces it in place: LinkedHashMap keeps the first insertion's position.
+    private fun addTool(tool: CustomTool) {
+        synchronized(lock) {
+            pendingTools[tool.id] = tool
+            runtime?.registerTool(tool)
+        }
+    }
+
+    private fun warn(message: String) {
+        try {
+            Log.w("Bugeye", message)
+        } catch (_: RuntimeException) {
+        }
+    }
+
     /** Opens a WebView visit that later storage writes and navigations attach to. */
     @BugeyeInternalApi
     @JvmStatic
@@ -307,10 +433,12 @@ public object Bugeye {
             pendingFlagStates.clear()
             pendingLinks = null
             pendingStores.clear()
+            pendingTools.clear()
             flagRegistrations.clear()
         }
     }
 
+    private const val DEFAULT_SECTION = "App"
     private const val RUNTIME_MARKER_CLASS = "dev.bugeye.runtime.launcher.BugeyeStartup"
 
     private class FlagsRegistration(private val listener: FlagsListener) : AutoCloseable {

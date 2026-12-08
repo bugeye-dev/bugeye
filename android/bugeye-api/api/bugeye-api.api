@@ -94,6 +94,9 @@ public final class dev/bugeye/BugeyeConfig$Builder {
 public abstract interface annotation class dev/bugeye/BugeyeInternalApi : java/lang/annotation/Annotation {
 }
 
+public abstract interface annotation class dev/bugeye/ExperimentalBugeyeApi : java/lang/annotation/Annotation {
+}
+
 public abstract interface class dev/bugeye/FlagsListener {
 	public abstract fun onFlagsChanged (Ljava/util/Set;)V
 }

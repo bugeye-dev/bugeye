@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
@@ -129,6 +130,13 @@ internal abstract class ScreenshotTest {
         val scale = if (fontScale == 1f) "" else "_font$fontScale"
         val theme = if (BugeyeTheme.colors.night) "_dark" else ""
         rule.onRoot().captureRoboImage("$BASELINES/$name$theme$scale.png", options)
+    }
+
+    /** Like [capture], for a screen that hosts a second Compose root, such as an app screen. */
+    protected fun captureFirstRoot(name: String) {
+        rule.waitForIdle()
+        val theme = if (BugeyeTheme.colors.night) "_dark" else ""
+        rule.onAllNodes(isRoot()).onFirst().captureRoboImage("$BASELINES/$name$theme.png", options)
     }
 
     /** Like [capture], for the node tagged [tag] only. */

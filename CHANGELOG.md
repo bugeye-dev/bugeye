@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: Home shows a **Your tools** group, one row per section, between the main tiles and More tools. A section page lists its info values with Copy (secrets masked to their last 4 characters), actions with an optional confirm, a spinner, "Still running…" after 30 s and a result line, and choices with a picker and a note.
 - Android: custom forms with text, number, choice, toggle, date and date-time fields, validation and a result card that pretty-prints a JSON body. A call action adds a button to Network call detail that opens its form filled from the call.
 - Android: session bundles carry `app-data.json` with the app's info values, choices and session data, read at export time within 2 s each. Secret info is always masked, sensitive names and data bodies are masked in masked exports, and data over 256 KiB is left out.
+- Android: experimental `BugeyeScreens.register(id, title, section)` adds the app's own Compose screen under Bugeye's top bar, opt-in with `@OptIn(ExperimentalBugeyeApi::class)`. A section that is a single screen opens it straight from Home, and a screen that throws shows an error in its place instead of crashing the app.
 
 ### Fixed
 

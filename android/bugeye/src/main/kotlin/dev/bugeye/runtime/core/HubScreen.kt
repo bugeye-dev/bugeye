@@ -77,10 +77,12 @@ import dev.bugeye.runtime.theme.backGestureTransition
 import dev.bugeye.runtime.theme.rememberReducedMotion
 import dev.bugeye.runtime.theme.routeTransition
 import dev.bugeye.runtime.tools.PrefillRequest
+import dev.bugeye.runtime.tools.ScreenTool
 import dev.bugeye.runtime.tools.ToolBoard
 import dev.bugeye.runtime.tools.ToolFormScreen
 import dev.bugeye.runtime.tools.ToolRunner
 import dev.bugeye.runtime.tools.ToolSectionScreen
+import dev.bugeye.runtime.tools.ToolScreenPage
 import dev.bugeye.runtime.tools.ToolSession
 import dev.bugeye.runtime.webview.WebTrailScreen
 import dev.bugeye.runtime.webview.WebVisitDetailScreen
@@ -235,7 +237,14 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                     toolSections = toolBoard.sections,
                                     onOpenSection = { section ->
                                         toolSection = section.title
-                                        route = ROUTE_TOOLS
+                                        val screen = section.singleScreen
+                                        if (screen != null) {
+                                            toolId = screen.id
+                                            toolBack = ROUTE_HOME
+                                            route = ROUTE_TOOL_SCREEN
+                                        } else {
+                                            route = ROUTE_TOOLS
+                                        }
                                     },
                                 )
                             } else if (target == ROUTE_TOOLS) {
@@ -249,7 +258,7 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                         toolId = tool.id
                                         formPrefill = null
                                         toolBack = ROUTE_TOOLS
-                                        route = ROUTE_TOOL_FORM
+                                        route = if (tool is ScreenTool) ROUTE_TOOL_SCREEN else ROUTE_TOOL_FORM
                                     })
                                 }
                             } else if (target == ROUTE_TOOL_FORM) {
@@ -260,6 +269,15 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                     }
                                 } else {
                                     ToolFormScreen(form, toolSession, toolRunner, formPrefill, onBack = goBack)
+                                }
+                            } else if (target == ROUTE_TOOL_SCREEN) {
+                                val screen = toolBoard.find(toolId) as? ScreenTool
+                                if (screen == null) {
+                                    Screen(title = toolSection, onBack = goBack) {
+                                        EmptyState(Symbol.Info, "Nothing here", "The app removed this screen.")
+                                    }
+                                } else {
+                                    ToolScreenPage(screen, onBack = goBack)
                                 }
                             } else if (target == ROUTE_NETWORK_DETAIL) {
                                 ExchangeDetailScreen(
@@ -378,7 +396,7 @@ internal fun parentOf(
     ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
     ROUTE_CRASH_DETAIL -> crashDetailBack
     ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
-    ROUTE_TOOL_FORM -> toolBack
+    ROUTE_TOOL_FORM, ROUTE_TOOL_SCREEN -> toolBack
     else -> ROUTE_HOME
 }
 
@@ -387,7 +405,7 @@ internal fun routeDepth(route: String): Int = when (route) {
     ROUTE_HOME -> 0
 
     ROUTE_NETWORK_DETAIL, ROUTE_MOCK_EDIT, ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES,
-    ROUTE_CRASH_DETAIL, ROUTE_WEB_DETAIL, ROUTE_TOOL_FORM,
+    ROUTE_CRASH_DETAIL, ROUTE_WEB_DETAIL, ROUTE_TOOL_FORM, ROUTE_TOOL_SCREEN,
     -> 2
 
     else -> 1
@@ -447,6 +465,7 @@ private const val ROUTE_CONNECTIVITY = "connectivity"
 private const val ROUTE_SHARE = "share"
 private const val ROUTE_TOOLS = "tools"
 private const val ROUTE_TOOL_FORM = "tool_form"
+private const val ROUTE_TOOL_SCREEN = "tool_screen"
 
 @Composable
 private fun ActivityScreen(

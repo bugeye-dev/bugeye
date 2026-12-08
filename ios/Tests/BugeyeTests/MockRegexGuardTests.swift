@@ -18,11 +18,12 @@ final class MockRegexGuardTests: XCTestCase {
         XCTAssertLessThan(first, 1.0)
         XCTAssertTrue(rule.isRegexTooSlow)
 
+        // A retry spends the whole budget each time: 100 of them would take 5 s.
         let again = Date()
-        XCTAssertFalse(rule.matches(method: "GET", url: input))
-        let second = Date().timeIntervalSince(again)
-        print("catastrophic second match: \(second)s")
-        XCTAssertLessThan(second, 0.01, "a slow rule is skipped, not retried")
+        for _ in 0..<100 { XCTAssertFalse(rule.matches(method: "GET", url: input)) }
+        let more = Date().timeIntervalSince(again)
+        print("catastrophic next 100 matches: \(more)s")
+        XCTAssertLessThan(more, 1.0, "a slow rule is skipped, not retried")
 
         var edited = rule
         edited.match.url.value = "a+!"

@@ -139,6 +139,14 @@ struct ToolSectionView: View {
             }
             .buttonStyle(PressableStyle())
             .accessibilityIdentifier("bugeye.tools.open.\(item.id)")
+        case .screen:
+            NavigationLink {
+                ToolScreenView(id: item.id)
+            } label: {
+                LinkRow(title: item.title)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("bugeye.tools.open.\(item.id)")
         case .callAction, .sessionData: EmptyView()
         }
     }

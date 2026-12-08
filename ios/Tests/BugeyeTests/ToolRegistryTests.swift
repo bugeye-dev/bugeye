@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Bugeye
@@ -132,9 +133,10 @@ final class ToolRegistryTests: XCTestCase {
         Bugeye.registerForm("f", title: "Form", fields: [.text("a", label: "A")]) { _ in .success() }
         Bugeye.registerCallAction("c", title: "Call", form: "f", matches: { _ in true }) { _ in [:] }
         Bugeye.registerSessionData("cart", title: "Cart") { "{}" }
+        Bugeye.registerScreen("palette", title: "Palette", section: "Design") { _ in Text("Palette") }
         let shared = ToolRegistry.shared
-        XCTAssertEqual(shared.all.map(\.id), ["user-id", "logout", "env", "f", "c", "cart"])
-        XCTAssertEqual(shared.sections.map(\.title), ["Account", "App"])
+        XCTAssertEqual(shared.all.map(\.id), ["user-id", "logout", "env", "f", "c", "cart", "palette"])
+        XCTAssertEqual(shared.sections.map(\.title), ["Account", "App", "Design"])
         Bugeye.unregisterTool("env")
         XCTAssertNil(shared.item("env"))
     }
@@ -145,6 +147,20 @@ final class ToolRegistryTests: XCTestCase {
         }
         Bugeye.registerInfo("user-id", title: "User ID") { "u_1" }
         Bugeye.registerSessionData("cart", title: "Cart") { "{}" }
+        Bugeye.registerScreen("palette", title: "Palette") { _ in Text("Palette") }
         XCTAssertTrue(ToolRegistry.shared.all.isEmpty)
+    }
+
+    func testOnlyASectionThatIsOneScreenOpensItDirectly() {
+        func screen(_ id: String, section: String) -> ToolItem {
+            ToolItem(id: id, title: id, section: section, kind: .screen { _ in AnyView(Text(id)) })
+        }
+        registry.register(screen("palette", section: "Design"))
+        registry.register(screen("type", section: "Type"))
+        registry.register(screen("icons", section: "Type"))
+        registry.register(screen("grid", section: "Mixed"))
+        registry.register(info("user-id", section: "Mixed"))
+        registry.register(info("env", section: "Lone"))
+        XCTAssertEqual(registry.sections.map { $0.soleScreen?.id }, ["palette", nil, nil, nil])
     }
 }

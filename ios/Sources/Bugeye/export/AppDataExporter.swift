@@ -105,7 +105,7 @@ enum AppDataExporter {
             case .info(_, let value): reads[item.id] = ToolCalls.start(limit: ToolCalls.readLimit, value)
             case .choice(_, _, let current, _): reads[item.id] = ToolCalls.start(limit: ToolCalls.readLimit, current)
             case .sessionData(_, let data): reads[item.id] = ToolCalls.start(limit: ToolCalls.readLimit, data)
-            case .action, .form, .callAction: continue
+            case .action, .form, .callAction, .screen: continue
             }
         }
         var document = AppDataDocument(info: [], choices: [], data: [])
@@ -122,7 +122,7 @@ enum AppDataExporter {
                 if let entry = entry(item, contentType: contentType, outcome: outcome, masked: masked) {
                     document.data.append(entry)
                 }
-            case .action, .form, .callAction: continue
+            case .action, .form, .callAction, .screen: continue
             }
         }
         let exported = tools.contains {

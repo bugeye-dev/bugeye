@@ -6,6 +6,7 @@ import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.mocking.masked
 import dev.bugeye.runtime.persist.SpecFile
 import dev.bugeye.runtime.startup.LaunchStats
+import dev.bugeye.runtime.tools.AppData
 import dev.bugeye.runtime.webview.WebTrail
 import java.io.File
 import java.io.IOException
@@ -32,7 +33,10 @@ internal class SessionExporter(
     fun export(snapshot: SessionSnapshot, options: SessionExportOptions, isCancelled: () -> Boolean = { false }): File {
         val now = clock()
         val masked = !options.includeSecrets
-        val names = (DOCUMENTS + listOfNotNull(options.screenshotPng?.let { SCREENSHOT })).sorted()
+        val names = (
+            DOCUMENTS +
+                listOfNotNull(options.screenshotPng?.let { SCREENSHOT }, snapshot.appData?.let { AppData.FILE_NAME })
+            ).sorted()
         if (isCancelled()) throw CancellationException("export cancelled")
 
         val manifest = SessionManifest(
@@ -120,6 +124,12 @@ internal class SessionExporter(
             "mock-rules.json" -> SpecFile.encodeDocument(
                 MockBook.FORMAT,
                 MockBook.documentOf(if (masked) snapshot.mockRules.map { it.masked() } else snapshot.mockRules),
+            )
+
+            // Masked as it was read: secrets were never read at all.
+            AppData.FILE_NAME -> SpecFile.encodeDocument(
+                AppData.FORMAT,
+                checkNotNull(snapshot.appData) { "no app data" }.document(),
             )
 
             else -> throw IllegalArgumentException("unknown document $name")

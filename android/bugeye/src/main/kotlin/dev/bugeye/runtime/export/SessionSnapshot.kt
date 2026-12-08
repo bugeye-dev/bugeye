@@ -5,6 +5,7 @@ import dev.bugeye.runtime.core.BugeyeHub
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.mocking.MockRule
 import dev.bugeye.runtime.startup.LaunchRecord
+import dev.bugeye.runtime.tools.AppDataSnapshot
 import dev.bugeye.runtime.webview.WebSession
 
 internal data class SessionSnapshot(
@@ -15,6 +16,8 @@ internal data class SessionSnapshot(
     val launchRecords: List<LaunchRecord> = emptyList(),
     val flagOverrides: Map<String, Boolean> = emptyMap(),
     val mockRules: List<MockRule> = emptyList(),
+    /** Null when the app registered nothing to export. */
+    val appData: AppDataSnapshot? = null,
 ) {
     companion object {
         fun current(hub: BugeyeHub): SessionSnapshot = SessionSnapshot(

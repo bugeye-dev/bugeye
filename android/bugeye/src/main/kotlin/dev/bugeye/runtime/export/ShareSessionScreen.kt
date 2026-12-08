@@ -42,6 +42,7 @@ import dev.bugeye.runtime.theme.ListCard
 import dev.bugeye.runtime.theme.ListRow
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.ToneKind
+import dev.bugeye.runtime.tools.AppData
 import java.io.File
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -132,13 +133,19 @@ internal fun ShareSessionScreen() {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
+                    // The app's own values are read now, off the main thread, each within its 2 s.
+                    val appData = AppData.collect(
+                        hub.tools.board.value,
+                        hub.toolRunner,
+                        masked = !options.includeSecrets,
+                    )
                     val exporter = SessionExporter(
                         app = SessionManifest.App.current(context),
                         device = SessionManifest.Device.current(),
                         outputDirectory = ExportFiles.directory(context),
                     )
                     exporter.export(
-                        snapshot,
+                        snapshot.copy(appData = appData),
                         options.copy(screenshotPng = if (withScreenshot) AppSnapshot.png() else null),
                         isCancelled = { current.isCancelled },
                     )

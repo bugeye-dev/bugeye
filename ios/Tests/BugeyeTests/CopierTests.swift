@@ -5,9 +5,13 @@ import XCTest
 final class CopierTests: XCTestCase {
     private var written: [String] = []
     private var confirms = 0
+    private var resets: [(hold: TimeInterval, item: DispatchWorkItem)] = []
 
+    // Resets run when a test says so, not on the clock.
     private func copier(hold: TimeInterval) -> Copier {
-        Copier(hold: hold, write: { self.written.append($0) }, confirm: { self.confirms += 1 })
+        Copier(
+            hold: hold, write: { self.written.append($0) }, confirm: { self.confirms += 1 },
+            schedule: { self.resets.append(($0, $1)) })
     }
 
     func testCopyWritesOnceAndConfirms() {
@@ -19,28 +23,29 @@ final class CopierTests: XCTestCase {
     }
 
     func testCheckRevertsAfterTheHold() {
-        let copier = copier(hold: 0.04)
+        let copier = copier(hold: 0.4)
         copier.copy("a", as: "URL")
-        let done = expectation(description: "reverts")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            XCTAssertNil(copier.copied)
-            done.fulfill()
-        }
-        wait(for: [done], timeout: 2)
+        XCTAssertEqual(resets.map(\.hold), [0.4])
+        resets[0].item.perform()
+        XCTAssertNil(copier.copied)
     }
 
     func testASecondCopyRestartsTheHoldAndMovesTheCheck() {
         let copier = copier(hold: 0.4)
         copier.copy("a", as: "URL")
-        let done = expectation(description: "still checked")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            copier.copy("b", as: "cURL")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                XCTAssertEqual(copier.copied, "cURL")
-                done.fulfill()
-            }
-        }
-        wait(for: [done], timeout: 2)
+        copier.copy("b", as: "cURL")
+        XCTAssertEqual(resets.map(\.hold), [0.4, 0.4])
+        resets[0].item.perform()
+        XCTAssertEqual(copier.copied, "cURL", "the first hold no longer clears the check")
+        resets[1].item.perform()
+        XCTAssertNil(copier.copied)
+    }
+
+    func testTheDefaultScheduleStillClearsTheCheck() {
+        let copier = Copier(hold: 0.01, write: { _ in }, confirm: {})
+        copier.copy("a", as: "URL")
+        let cleared = expectation(for: NSPredicate { _, _ in copier.copied == nil }, evaluatedWith: nil)
+        wait(for: [cleared], timeout: 30)
     }
 
     func testHoldIsOnePointTwoSeconds() {

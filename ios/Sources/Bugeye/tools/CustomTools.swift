@@ -55,6 +55,12 @@ extension Bugeye {
         addTool(id, title: title, section: nil, kind: .sessionData(contentType: contentType, data: data))
     }
 
+    /// Gives the section `title` an icon on Home; nil goes back to the title's first letter. Shows only with tools.
+    public static func registerSection(_ title: String, icon: BugeyeIcon? = nil) {
+        guard BugeyeHub.isAllowedInThisBuild else { return }
+        ToolRegistry.shared.setIcon(icon, for: title)
+    }
+
     /// Removes the tool registered under `id`; an unknown id does nothing.
     public static func unregisterTool(_ id: String) {
         guard BugeyeHub.isAllowedInThisBuild else { return }

@@ -158,17 +158,7 @@ struct RootView: View {
     private var stacked: Bool { typeSize.isAccessibilitySize }
 
     private var moreToolsGrid: some View {
-        VStack(spacing: Space.s12) {
-            ForEach(rows(of: rankings.ranking.others, size: 3), id: \.first) { row in
-                HStack(spacing: Space.s12) {
-                    ForEach(row, id: \.self) { tool in square(tool) }
-                    ForEach(0..<(3 - row.count), id: \.self) { _ in
-                        Color.clear.frame(maxWidth: .infinity)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+        SquareGrid(items: rankings.ranking.others, id: \.self) { square($0) }
     }
 
     private var moreToolsList: some View {

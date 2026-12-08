@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XCTest
 
 @testable import Bugeye
@@ -162,5 +163,82 @@ final class ToolRegistryTests: XCTestCase {
         registry.register(info("user-id", section: "Mixed"))
         registry.register(info("env", section: "Lone"))
         XCTAssertEqual(registry.sections.map { $0.soleScreen?.id }, ["palette", nil, nil, nil])
+    }
+
+    func testAnIconSetBeforeTheItemsShowsOnceTheyExist() {
+        registry.setIcon(.person, for: "Account")
+        XCTAssertTrue(registry.sections.isEmpty)
+        registry.register(info("a", section: "Account"))
+        XCTAssertEqual(registry.sections.first?.icon, .person)
+    }
+
+    func testAnIconSetAfterTheItemsShowsAtOnce() {
+        registry.register(info("a", section: "Account"))
+        XCTAssertNil(registry.sections.first?.icon)
+        registry.setIcon(.lock, for: "Account")
+        XCTAssertEqual(registry.sections.first?.icon, .lock)
+    }
+
+    func testSettingAnIconAgainReplacesIt() {
+        registry.register(info("a", section: "Account"))
+        registry.setIcon(.lock, for: "Account")
+        registry.setIcon(.bell, for: "Account")
+        XCTAssertEqual(registry.sections.first?.icon, .bell)
+    }
+
+    func testANilIconClearsIt() {
+        registry.register(info("a", section: "Account"))
+        registry.setIcon(.lock, for: "Account")
+        registry.setIcon(nil, for: "Account")
+        XCTAssertNil(registry.sections.first?.icon)
+    }
+
+    func testABlankTitleIsIgnored() {
+        registry.register(info("a", section: "App"))
+        registry.setIcon(.lock, for: "  ")
+        registry.setIcon(.lock, for: "")
+        XCTAssertEqual(sectionTitles(), ["App"])
+        XCTAssertNil(registry.sections.first?.icon)
+    }
+
+    func testTheTitleMatchesExactly() {
+        registry.register(info("a", section: "Account"))
+        registry.setIcon(.lock, for: "Account ")
+        registry.setIcon(.lock, for: "account")
+        XCTAssertNil(registry.sections.first?.icon)
+    }
+
+    func testTheLetterIsTheTitlesFirstCharacterUppercased() {
+        XCTAssertEqual(YourToolsGroup.letter(of: "account"), "A")
+        XCTAssertEqual(YourToolsGroup.letter(of: "  orders"), "O")
+        XCTAssertEqual(YourToolsGroup.letter(of: "🚀 Launch"), "🚀")
+    }
+
+    func testAnIconWithoutItemsShowsNothing() {
+        registry.setIcon(.star, for: "Ghost")
+        XCTAssertTrue(registry.sections.isEmpty)
+        XCTAssertTrue(registry.items.isEmpty)
+    }
+
+    func testAnIconStaysWithItsSectionWhenItsOrderChanges() {
+        registry.register(info("a", section: "One"))
+        registry.register(info("b", section: "Two"))
+        registry.setIcon(.cloud, for: "Two")
+        registry.unregister("a")
+        XCTAssertEqual(registry.sections.map(\.icon), [.cloud])
+    }
+
+    func testRegisterSectionReachesTheSharedRegistry() {
+        BugeyeHub.resetForTesting()
+        Bugeye.registerInfo("a", title: "A", section: "Account") { nil }
+        Bugeye.registerSection("Account", icon: .person)
+        let shared = ToolRegistry.shared
+        XCTAssertEqual(shared.sections.first?.icon, .person)
+    }
+
+    func testEveryIconHasAnSFSymbolOnThisSystem() {
+        for icon in BugeyeIcon.allCases {
+            XCTAssertNotNil(UIImage(systemName: icon.symbol), "\(icon) -> \(icon.symbol)")
+        }
     }
 }

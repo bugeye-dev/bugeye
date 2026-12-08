@@ -1,22 +1,34 @@
 import SwiftUI
 
-/// Home's group of the app's own tools: one row per section.
+/// Home's group of the app's own tools: one box per section, three across.
 struct YourToolsGroup: View {
     let sections: [ToolSection]
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private static let tones: [BugeyeTheme.Tone] = [.violet, .amber, .blue, .green, .accent]
+
+    static func letter(of title: String) -> String {
+        String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s12) {
             SectionLabel("Your tools")
-            ListCard {
-                DividedRows(data: sections) { section in
-                    NavigationLink {
-                        destination(section)
-                    } label: {
-                        SectionRow(section: section)
-                    }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityIdentifier("bugeye.yourTools.\(section.title)")
+            SquareGrid(
+                items: Array(sections.enumerated()), id: \.element.id, columns: typeSize.isAccessibilitySize ? 1 : 3
+            ) { index, section in
+                NavigationLink {
+                    destination(section)
+                } label: {
+                    ToolSquare(
+                        symbol: section.icon?.symbol ?? "", title: section.title,
+                        tone: Self.tones[index % Self.tones.count],
+                        letter: section.icon == nil ? Self.letter(of: section.title) : nil)
                 }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("\(section.title), \(counted(section.items.count, "tool"))")
+                .accessibilityIdentifier("bugeye.yourTools.\(section.title)")
             }
         }
     }
@@ -28,26 +40,5 @@ struct YourToolsGroup: View {
         } else {
             ToolSectionView(title: section.title)
         }
-    }
-}
-
-private struct SectionRow: View {
-    let section: ToolSection
-
-    var body: some View {
-        HStack(spacing: Space.s12) {
-            VStack(alignment: .leading, spacing: Space.s2) {
-                ToolTitle(text: section.title)
-                Text(counted(section.items.count, "tool")).font(.bugeye(.supporting))
-                    .foregroundColor(BugeyeTheme.textSecondary)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold))
-                .foregroundColor(BugeyeTheme.textTertiary).accessibilityHidden(true)
-        }
-        .padding(.horizontal, Space.s16).padding(.vertical, Space.s12)
-        .frame(maxWidth: .infinity, minHeight: Space.touch, alignment: .leading)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }

@@ -39,6 +39,7 @@ struct ToolItem: Identifiable {
 struct ToolSection: Identifiable {
     let title: String
     let items: [ToolItem]
+    let icon: BugeyeIcon?
 
     var id: String { title }
 }
@@ -55,6 +56,7 @@ final class ToolRegistry: ObservableObject {
     private var stored: [ToolItem] = []
     /// Sections in the order they first appeared; one leaves when its last item does.
     private var sectionOrder: [String] = []
+    private var icons: [String: BugeyeIcon] = [:]
 
     /// `^[a-z0-9][a-z0-9._-]{0,63}$`, also used for form field keys.
     static func isValidId(_ id: String) -> Bool {
@@ -88,6 +90,18 @@ final class ToolRegistry: ObservableObject {
         return true
     }
 
+    /// Sets or clears (nil) a section's icon. It doesn't create the section. A blank title is logged and ignored.
+    func setIcon(_ icon: BugeyeIcon?, for title: String) {
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            NSLog("%@", "Bugeye: ignored registerSection: the title is blank")
+            return
+        }
+        lock.lock()
+        icons[title] = icon
+        lock.unlock()
+        publish()
+    }
+
     func unregister(_ id: String) {
         lock.lock()
         let count = stored.count
@@ -112,6 +126,7 @@ final class ToolRegistry: ObservableObject {
         lock.lock()
         stored = []
         sectionOrder = []
+        icons = [:]
         lock.unlock()
         publish()
     }
@@ -146,9 +161,12 @@ final class ToolRegistry: ObservableObject {
             lock.lock()
             let items = stored
             let order = sectionOrder
+            let icons = icons
             lock.unlock()
             self.items = items
-            sections = order.map { title in ToolSection(title: title, items: items.filter { $0.section == title }) }
+            sections = order.map { title in
+                ToolSection(title: title, items: items.filter { $0.section == title }, icon: icons[title])
+            }
         }
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }

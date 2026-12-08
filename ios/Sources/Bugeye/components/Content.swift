@@ -3,16 +3,26 @@ import UIKit
 
 struct IconTile: View {
     let symbol: String
+    /// Shown instead of the symbol when set.
+    var letter: String?
     var tone = BugeyeTheme.Tone.violet
     var size: CGFloat = 36
     var radius: CGFloat = Radius.sm
 
     var body: some View {
-        Image(systemName: symbol).font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundColor(tone.ink)
+        glyph.foregroundColor(tone.ink)
             .frame(width: size, height: size)
             .background(tone.fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var glyph: some View {
+        if let letter {
+            // Pinned like the symbols, which don't grow with Dynamic Type either.
+            Text(letter).font(.bugeye(.bodyStrong)).dynamicTypeSize(.large)
+        } else {
+            Image(systemName: symbol).font(.system(size: size * 0.5, weight: .semibold))
+        }
     }
 }
 
@@ -48,16 +58,50 @@ struct ToolTile<Pill: View>: View {
 struct ToolSquare: View {
     let symbol: String
     let title: String
+    /// Set to draw the icon in a tinted tile; `letter` then replaces the symbol.
+    var tone: BugeyeTheme.Tone?
+    var letter: String?
 
     var body: some View {
         VStack(spacing: Space.s8) {
-            Image(systemName: symbol).font(.system(size: 20, weight: .regular)).foregroundColor(BugeyeTheme.textPrimary)
+            if let tone {
+                IconTile(symbol: symbol, letter: letter, tone: tone)
+            } else {
+                Image(systemName: symbol).font(.system(size: 20, weight: .regular))
+                    .foregroundColor(BugeyeTheme.textPrimary)
+            }
             Text(title).font(.bugeye(.supportingStrong)).foregroundColor(BugeyeTheme.textPrimary)
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
         }
-        .frame(maxWidth: .infinity, minHeight: 84).padding(.horizontal, Space.s8).padding(.vertical, Space.s12)
+        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity).padding(.horizontal, Space.s8).padding(
+            .vertical, Space.s12
+        )
         .cardBackground()
         .contentShape(Rectangle())
+    }
+}
+
+/// Squares `columns` across (three by default), the last row padded so they keep one width.
+struct SquareGrid<Item, ID: Hashable, Cell: View>: View {
+    let items: [Item]
+    let id: KeyPath<Item, ID>
+    var columns = 3
+    @ViewBuilder let cell: (Item) -> Cell
+
+    var body: some View {
+        VStack(spacing: Space.s12) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: Space.s12) {
+                    ForEach(row, id: id) { cell($0) }
+                    ForEach(0..<(columns - row.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var rows: [[Item]] {
+        stride(from: 0, to: items.count, by: columns).map { Array(items[$0..<min($0 + columns, items.count)]) }
     }
 }
 

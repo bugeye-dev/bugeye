@@ -42,6 +42,9 @@ final class CustomToolsSnapshotTests: SnapshotTestCase {
         }
         Bugeye.registerAction("reset-onboarding", title: "Reset onboarding", section: "Debug") { nil }
         Bugeye.registerSessionData("cart", title: "Cart") { "{}" }
+        Bugeye.registerAction("refund", title: "Refund the last order", section: "Orders") { nil }
+        Bugeye.registerSection("Account", icon: .person)
+        Bugeye.registerSection("Orders", icon: .cart)
     }
 
     /// The page reads on its first frame, which the snapshot takes at once; so read before it.
@@ -71,6 +74,10 @@ final class CustomToolsSnapshotTests: SnapshotTestCase {
         assertScreen(
             RootView(onClose: {}).environment(\.dynamicTypeSize, .accessibility5), named: "homeYourToolsLargestText",
             wrapped: false, height: 2400)
+    }
+
+    func testSectionIconsGallery() {
+        assertScreen(SectionIconsGallery(), named: "sectionIcons", wrapped: false, height: 640)
     }
 
     func testSectionWithResults() {
@@ -166,5 +173,24 @@ final class CustomToolsSnapshotTests: SnapshotTestCase {
         assertScreen(
             ToolScreenView(id: "palette").tint(BugeyeTheme.accentText), named: "toolScreen", styles: [.light, .dark],
             height: 560)
+    }
+}
+
+/// Every icon in its tinted tile, named underneath. Used for the docs.
+private struct SectionIconsGallery: View {
+    private let tones: [BugeyeTheme.Tone] = [.violet, .amber, .blue, .green, .accent]
+
+    var body: some View {
+        SquareGrid(items: Array(BugeyeIcon.allCases.enumerated()), id: \.element) { index, icon in
+            VStack(spacing: Space.s4) {
+                IconTile(symbol: icon.symbol, tone: tones[index % tones.count])
+                Text(icon.rawValue).font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(Space.gutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(BugeyeTheme.canvas)
     }
 }

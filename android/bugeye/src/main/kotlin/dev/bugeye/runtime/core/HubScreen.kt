@@ -76,12 +76,15 @@ import dev.bugeye.runtime.theme.ThemeFadeHost
 import dev.bugeye.runtime.theme.backGestureTransition
 import dev.bugeye.runtime.theme.rememberReducedMotion
 import dev.bugeye.runtime.theme.routeTransition
+import dev.bugeye.runtime.tools.PrefillRequest
 import dev.bugeye.runtime.tools.ToolBoard
+import dev.bugeye.runtime.tools.ToolFormScreen
 import dev.bugeye.runtime.tools.ToolRunner
 import dev.bugeye.runtime.tools.ToolSectionScreen
 import dev.bugeye.runtime.tools.ToolSession
 import dev.bugeye.runtime.webview.WebTrailScreen
 import dev.bugeye.runtime.webview.WebVisitDetailScreen
+import dev.bugeye.tools.FormTool
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -111,6 +114,9 @@ internal fun HubScreen(identity: AppIdentity? = null) {
     // Lives here because the Activity screen leaves composition while a detail is open.
     var activityTab by rememberSaveable { mutableIntStateOf(0) }
     var toolSection by rememberSaveable { mutableStateOf("") }
+    var toolId by rememberSaveable { mutableStateOf("") }
+    var toolBack by rememberSaveable { mutableStateOf(ROUTE_HOME) }
+    var formPrefill by remember { mutableStateOf<PrefillRequest?>(null) }
     val toolBoard by remember { BugeyeHub.instance?.tools?.board ?: MutableStateFlow(ToolBoard()) }.collectAsState()
     val toolRunner = remember { BugeyeHub.instance?.toolRunner ?: ToolRunner() }
     val toolScope = rememberCoroutineScope()
@@ -125,7 +131,7 @@ internal fun HubScreen(identity: AppIdentity? = null) {
         CrashKind.ABNORMAL_EXIT -> "Abnormal exit"
         else -> "Crash"
     }
-    val parentRoute = parentOf(route, mockEditorExit, crashDetailBack)
+    val parentRoute = parentOf(route, mockEditorExit, crashDetailBack, toolBack)
     val goBack = {
         if (route == ROUTE_MOCK_EDIT && mockEditorDirty) askDiscard = true else route = parentRoute
     }
@@ -239,7 +245,21 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                         EmptyState(Symbol.Info, "Nothing here", "The app removed these tools.")
                                     }
                                 } else {
-                                    ToolSectionScreen(section, toolSession, toolRunner, onBack = goBack, onOpen = {})
+                                    ToolSectionScreen(section, toolSession, toolRunner, onBack = goBack, onOpen = { tool ->
+                                        toolId = tool.id
+                                        formPrefill = null
+                                        toolBack = ROUTE_TOOLS
+                                        route = ROUTE_TOOL_FORM
+                                    })
+                                }
+                            } else if (target == ROUTE_TOOL_FORM) {
+                                val form = toolBoard.find(toolId) as? FormTool
+                                if (form == null) {
+                                    Screen(title = "Form", onBack = goBack) {
+                                        EmptyState(Symbol.Info, "Nothing here", "The app removed this form.")
+                                    }
+                                } else {
+                                    ToolFormScreen(form, toolSession, toolRunner, formPrefill, onBack = goBack)
                                 }
                             } else if (target == ROUTE_NETWORK_DETAIL) {
                                 ExchangeDetailScreen(
@@ -249,6 +269,12 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                         editingRuleId = null
                                         prefillExchangeId = selectedExchangeId
                                         route = ROUTE_MOCK_EDIT
+                                    },
+                                    onCallAction = { request ->
+                                        toolId = request.action.form
+                                        formPrefill = request
+                                        toolBack = ROUTE_NETWORK_DETAIL
+                                        route = ROUTE_TOOL_FORM
                                     },
                                 )
                             } else if (target == ROUTE_NETWORK) {
@@ -341,12 +367,18 @@ internal fun HubScreen(identity: AppIdentity? = null) {
 }
 
 /** Where back from [route] lands; the editor and crash detail return to wherever they were opened from. */
-internal fun parentOf(route: String, mockEditorExit: String, crashDetailBack: String): String = when (route) {
+internal fun parentOf(
+    route: String,
+    mockEditorExit: String,
+    crashDetailBack: String,
+    toolBack: String = ROUTE_HOME,
+): String = when (route) {
     ROUTE_NETWORK_DETAIL -> ROUTE_NETWORK
     ROUTE_MOCK_EDIT -> mockEditorExit
     ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES -> ROUTE_ACTIVITY
     ROUTE_CRASH_DETAIL -> crashDetailBack
     ROUTE_WEB_DETAIL -> ROUTE_WEB_TRAIL
+    ROUTE_TOOL_FORM -> toolBack
     else -> ROUTE_HOME
 }
 
@@ -355,7 +387,7 @@ internal fun routeDepth(route: String): Int = when (route) {
     ROUTE_HOME -> 0
 
     ROUTE_NETWORK_DETAIL, ROUTE_MOCK_EDIT, ROUTE_EVENT_DETAIL, ROUTE_GLOBAL_PROPERTIES,
-    ROUTE_CRASH_DETAIL, ROUTE_WEB_DETAIL,
+    ROUTE_CRASH_DETAIL, ROUTE_WEB_DETAIL, ROUTE_TOOL_FORM,
     -> 2
 
     else -> 1
@@ -414,6 +446,7 @@ private const val ROUTE_PREFS = "prefs"
 private const val ROUTE_CONNECTIVITY = "connectivity"
 private const val ROUTE_SHARE = "share"
 private const val ROUTE_TOOLS = "tools"
+private const val ROUTE_TOOL_FORM = "tool_form"
 
 @Composable
 private fun ActivityScreen(

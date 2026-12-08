@@ -2,6 +2,10 @@ package dev.bugeye.runtime.tools
 
 import dev.bugeye.tools.ActionTool
 import dev.bugeye.tools.ChoiceTool
+import dev.bugeye.tools.FormField
+import dev.bugeye.tools.FormResult
+import dev.bugeye.tools.FormSubmit
+import dev.bugeye.tools.FormTool
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -72,6 +76,47 @@ class ToolSessionTest {
         release.countDown()
         waitFor { session.runs.isEmpty() }
         assertNull(session.results["log-out"])
+    }
+
+    private fun form(submit: FormSubmit?) = FormTool(
+        "reschedule",
+        "Reschedule",
+        "Orders",
+        "Submit",
+        listOf(FormField(FormField.Kind.TEXT, "orderId", "Order", default = "1")),
+        submit,
+    )
+
+    @Test
+    fun aFormShowsItsResultWithItsBody() {
+        val form = form { values -> FormResult.success("Moved ${values["orderId"]}", body = "{\"ok\":true}") }
+        now.submit(form, mapOf("orderId" to "42"))
+        assertEquals(ToolResult.Success("Moved 42", "{\"ok\":true}"), now.results["reschedule"])
+        now.submit(form { FormResult.error("Not found", body = "{}") }, emptyMap())
+        assertEquals(ToolResult.Failure("Not found", "{}"), now.results["reschedule"])
+        now.submit(form { FormResult.success() }, emptyMap())
+        assertEquals(ToolResult.Success("Done"), now.results["reschedule"])
+    }
+
+    @Test
+    fun aThrowingNullOrMissingSubmitIsAnErrorWithNoBody() {
+        now.submit(form { throw IllegalStateException("Order is locked") }, emptyMap())
+        assertEquals(ToolResult.Failure("Order is locked"), now.results["reschedule"])
+        now.submit(form(JavaNulls.submit()), emptyMap())
+        assertEquals(ToolResult.Failure("onSubmit returned null"), now.results["reschedule"])
+        now.submit(form(null), emptyMap())
+        assertEquals(ToolResult.Failure("This form has no onSubmit"), now.results["reschedule"])
+    }
+
+    @Test
+    fun formValuesStayUntilAPrefillResetsThem() {
+        val form = form { FormResult.success() }
+        val first = now.values(form)
+        assertEquals("1", first["orderId"])
+        first["orderId"] = "7"
+        assertEquals("7", now.values(form)["orderId"])
+        assertEquals("42", now.values(form, mapOf("orderId" to "42"), reset = true)["orderId"])
+        assertEquals("1", now.values(form, emptyMap(), reset = true)["orderId"])
     }
 
     @Test

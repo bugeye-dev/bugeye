@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.bugeye.runtime.core.counted
 import dev.bugeye.runtime.theme.BugeyeButton
 import dev.bugeye.runtime.theme.BugeyeDialog
 import dev.bugeye.runtime.theme.BugeyeRadius
@@ -49,6 +50,7 @@ import dev.bugeye.runtime.theme.rememberCopier
 import dev.bugeye.tools.ActionTool
 import dev.bugeye.tools.ChoiceTool
 import dev.bugeye.tools.CustomTool
+import dev.bugeye.tools.FormTool
 import dev.bugeye.tools.InfoTool
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -105,6 +107,8 @@ internal fun ToolSectionScreen(
                             values[tool.id] = ToolValue.Ready(it)
                             refreshes++
                         }
+
+                        is FormTool -> OpenRow(tool, divider, counted(tool.fields.size, "field")) { onOpen(tool) }
 
                         else -> OpenRow(tool, divider) { onOpen(tool) }
                     }

@@ -155,21 +155,27 @@ struct ToolSectionView: View {
 
     private func infoRow(_ item: ToolItem, secret: Bool) -> some View {
         let raw = model.reads[item.id]?.text
-        // The copy glyph is narrow, so it stays at the end at every size.
-        return ToolRow(stacked: false) {
+        let copy = { if let raw { copier.copy(raw, as: item.id) } }
+        return ToolRow(stacked: stacked) {
             VStack(alignment: .leading, spacing: Space.s2) {
                 ToolTitle(text: item.title)
                 ReadValue(read: model.reads[item.id], secret: secret)
             }
         } trailing: {
-            BarButton(
-                symbol: "doc.on.doc", label: "Copy \(item.title)", identifier: "bugeye.tools.copy.\(item.id)",
-                copied: copier.isCopied(item.id)
-            ) {
-                if let raw { copier.copy(raw, as: item.id) }
+            let identifier = "bugeye.tools.copy.\(item.id)"
+            Group {
+                if stacked {
+                    CopyButton(kind: .outline, copied: copier.isCopied(item.id), action: copy)
+                        .accessibilityLabel("Copy \(item.title)").accessibilityIdentifier(identifier)
+                } else {
+                    BarButton(
+                        symbol: "doc.on.doc", label: "Copy \(item.title)", identifier: identifier,
+                        copied: copier.isCopied(item.id), action: copy
+                    )
+                    .padding(.vertical, -Space.s8)
+                }
             }
             .disabled(raw == nil).opacity(raw == nil ? 0.3 : 1)
-            .padding(.vertical, -Space.s8)
         }
     }
 
@@ -219,10 +225,14 @@ struct ToolSectionView: View {
                 }
             }
         } label: {
-            ToolRow(stacked: false) {
+            ToolRow(stacked: stacked) {
                 VStack(alignment: .leading, spacing: Space.s2) {
                     ToolTitle(text: item.title)
-                    ReadValue(read: model.reads[item.id], secret: false)
+                    // Stacked, the chevron follows the value, like a pop-up button.
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s8) {
+                        ReadValue(read: model.reads[item.id], secret: false)
+                        if stacked { chevron }
+                    }
                     if let error = model.selectErrors[item.id] {
                         RunResultLine(result: .init(succeeded: false, message: error))
                     }
@@ -233,12 +243,16 @@ struct ToolSectionView: View {
                 }
                 .multilineTextAlignment(.leading)
             } trailing: {
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(BugeyeTheme.textSecondary).accessibilityHidden(true)
+                if !stacked { chevron }
             }
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("bugeye.tools.choice.\(item.id)")
+    }
+
+    private var chevron: some View {
+        Image(systemName: "chevron.up.chevron.down").font(.bugeye(.supportingStrong))
+            .foregroundColor(BugeyeTheme.textSecondary).accessibilityHidden(true)
     }
 
     private func choose(
@@ -319,20 +333,23 @@ struct ToolTitle: View {
 private struct ReadValue: View {
     let read: SectionReads.Read?
     let secret: Bool
+    /// The mono role's size, grown with Dynamic Type like the text around it.
+    @ScaledMetric(relativeTo: .footnote) private var monoSize = TypeRole.mono.size
 
     var body: some View {
         switch read {
         case nil, .loading?: Reading()
         case .done(.value(nil))?: quiet("—")
         case .done(.value(let text?))?:
-            quiet(secret ? ToolItem.secretPreview(text) : text, role: .mono)
+            quiet(secret ? ToolItem.secretPreview(text) : text, mono: true)
         case .done(.timedOut)?: failure("Timed out")
         case .done(.failed(let message))?: failure(message)
         }
     }
 
-    private func quiet(_ text: String, role: TypeRole = .supporting) -> some View {
-        Text(text).font(.bugeye(role)).foregroundColor(BugeyeTheme.textSecondary)
+    private func quiet(_ text: String, mono: Bool = false) -> some View {
+        let font = mono ? .system(size: monoSize, design: .monospaced).leading(.standard) : Font.bugeye(.supporting)
+        return Text(text).font(font).foregroundColor(BugeyeTheme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 

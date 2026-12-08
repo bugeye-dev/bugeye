@@ -44,6 +44,19 @@ internal class PrefsScreenshotTest : ScreenshotTest() {
         ),
     )
 
+    private val opaqueState = PrefsEditorState(
+        entries = listOf(PrefEntry("shopfront_prefs/greeting", PrefType.STRING, "Welcome back")),
+        encrypted = listOf(
+            EncryptedPrefsFile(
+                "90bd96d1c0b3dbe341cc5a33f37a1b2c4d5e6f708192a3b4",
+                List(263) {
+                    PrefEntry("90bd96d1c0b3dbe341cc5a33f37a1b2c4d5e6f708192a3b4/k$it", PrefType.STRING, "xrrvXh5P")
+                },
+                opaque = true,
+            ),
+        ),
+    )
+
     private fun screen() = show("Preferences") { PrefsEditorContent(state, dispatch = {}) }
 
     @Test
@@ -70,5 +83,11 @@ internal class PrefsScreenshotTest : ScreenshotTest() {
         useDark()
         show("Preferences") { PrefsEditorContent(encryptedState, dispatch = {}) }
         capture("prefs-encrypted")
+    }
+
+    @Test
+    fun withAnOpaqueFile() {
+        show("Preferences") { PrefsEditorContent(opaqueState, dispatch = {}) }
+        capture("prefs-encrypted-opaque")
     }
 }

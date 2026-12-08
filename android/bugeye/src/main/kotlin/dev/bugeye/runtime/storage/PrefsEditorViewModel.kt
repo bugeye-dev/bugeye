@@ -55,8 +55,8 @@ internal data class PrefEntry(val key: String, val type: PrefType, val value: An
     }
 }
 
-/** An `EncryptedSharedPreferences` file nobody registered; [entries] are its raw, read-only contents. */
-internal data class EncryptedPrefsFile(val name: String, val entries: List<PrefEntry>) {
+/** An encrypted file nobody registered, Tink-based or [opaque] SDK ciphertext; [entries] are its raw, read-only contents. */
+internal data class EncryptedPrefsFile(val name: String, val entries: List<PrefEntry>, val opaque: Boolean = false) {
     val keyCount: Int = EncryptedPrefs.keyCount(entries.map { it.key.substringAfter('/') })
 }
 
@@ -134,13 +134,19 @@ internal class PrefsEditorViewModel(
 
     private fun publish() {
         val files = shared.groupBy { it.key.substringBefore('/') }
-        val encryptedNames = files.filterValues {
+        val registeredNames = stores.value.mapTo(HashSet()) { it.name }
+        val tinkNames = files.filterValues {
             EncryptedPrefs.isEncrypted(it.map { e -> e.key.substringAfter('/') })
         }
             .keys
-        val registeredNames = stores.value.mapTo(HashSet()) { it.name }
+        val opaqueNames = files.filter { (name, es) ->
+            name !in tinkNames && name !in registeredNames &&
+                EncryptedPrefs.isOpaque(name, es.associate { e -> e.key.substringAfter('/') to e.value })
+        }
+            .keys
+        val encryptedNames = tinkNames + opaqueNames
         val encrypted = encryptedNames.filterNot { it in registeredNames }.sorted()
-            .map { EncryptedPrefsFile(it, files.getValue(it).sortedBy { e -> e.key.lowercase() }) }
+            .map { EncryptedPrefsFile(it, files.getValue(it).sortedBy { e -> e.key.lowercase() }, it in opaqueNames) }
         val entries = shared.filterNot { it.key.substringBefore('/') in encryptedNames }
             .sortedBy { it.key.lowercase() } +
             registered.entries.sortedBy { it.key.lowercase() }.flatMap { (_, entries) ->

@@ -48,6 +48,34 @@ internal object EncryptedPrefs {
 
     fun isEncrypted(keys: Collection<String>) = keys.any { it in KEYSETS }
 
+    private const val MIN_OPAQUE_ENTRIES = 8
+    private val HEX = Regex("[0-9a-fA-F]{24,}")
+    private val BASE64 = Regex("[A-Za-z0-9+/]{16,}={0,2}")
+    private val CIPHERTEXT = Regex("[A-Za-z0-9+/_-]{16,}={0,2}")
+    private val WORD = Regex("[a-z]{6}")
+
+    private fun mixed(s: String) = s.any { it.isUpperCase() } && s.any { it.isLowerCase() } &&
+        s.any { it.isDigit() || it == '+' || it == '/' }
+
+    /** A value that is base64 or base64url of length 16+ with upper, lower and digit or `+/`: not a word, number, UUID or URL. */
+    fun looksLikeCiphertext(value: Any?) = value is String && CIPHERTEXT.matches(value) && mixed(value)
+
+    /** A name that is hex of 24+ characters, or mixed base64 of 16+ without `_`, `.` or a lowercase run of six. */
+    fun looksOpaque(name: String) =
+        HEX.matches(name) || (BASE64.matches(name) && mixed(name) && !WORD.containsMatchIn(name))
+
+    /**
+     * A file of 8+ entries where 90% of values look like ciphertext and either 90% of the keys
+     * or the file name look opaque: some SDK's own encryption, with no Tink keysets to give it away.
+     */
+    fun isOpaque(file: String, entries: Map<String, Any?>): Boolean {
+        if (entries.size < MIN_OPAQUE_ENTRIES) return false
+        if (!atLeast90(entries.values.count(::looksLikeCiphertext), entries.size)) return false
+        return looksOpaque(file) || atLeast90(entries.keys.count(::looksOpaque), entries.size)
+    }
+
+    private fun atLeast90(count: Int, total: Int) = count * 10 >= total * 9
+
     /** The keyset entries are not the app's keys, so they stay out of the count. */
     fun keyCount(keys: Collection<String>) = keys.count { it !in KEYSETS }
 }
@@ -106,9 +134,12 @@ internal class AppPrefsSource(private val context: Context) : PrefsSource {
         prefs(file).edit { remove(name) }
     }
 
-    // Wiping an encrypted file's keysets would make its data unreadable for good.
+    // Wiping an encrypted file's keysets, or an SDK's ciphertext, would make its data unreadable for good.
     override fun clear() {
-        files.map(::prefs).filterNot { EncryptedPrefs.isEncrypted(it.all.keys) }.forEach { it.edit { clear() } }
+        files.filterNot {
+            val all = prefs(it).all
+            EncryptedPrefs.isEncrypted(all.keys) || EncryptedPrefs.isOpaque(it, all)
+        }.forEach { prefs(it).edit { clear() } }
     }
 
     private fun split(key: String): Pair<String, String>? {

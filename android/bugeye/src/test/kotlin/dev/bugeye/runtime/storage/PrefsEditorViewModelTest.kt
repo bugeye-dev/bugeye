@@ -301,6 +301,32 @@ class PrefsEditorViewModelTest {
         assertEquals("secure", state.encrypted.single().name)
     }
 
+    private fun opaqueFixture(name: String) = MemoryPrefs(
+        "app/greeting" to "hi",
+        *(0 until 263).map { "$name/key$it" to "Ab9/xQ${"Zk3pLm".repeat(5)}$it==" }.toTypedArray(),
+    )
+
+    @Test
+    fun aFileOfOnlyCiphertextFoldsAsOpaque() {
+        val name = "90bd96d1c0b3dbe341cc5a33f37a1b2c"
+        val state = viewModel(opaqueFixture(name)).await("the opaque file") { it.encrypted.isNotEmpty() }
+
+        assertEquals(listOf("app/greeting"), state.entries.map { it.key })
+        val file = state.encrypted.single()
+        assertEquals(name, file.name)
+        assertEquals(263, file.keyCount)
+        assertTrue(file.opaque)
+    }
+
+    @Test
+    fun registeringAnOpaqueFileNameKeepsItUnfolded() {
+        val name = "90bd96d1c0b3dbe341cc5a33f37a1b2c"
+        stores.value = listOf(MemoryStore(name, "token" to "plain"))
+        val state = viewModel(opaqueFixture(name)).await("all rows") { it.entries.size == 265 }
+
+        assertTrue(state.encrypted.isEmpty())
+    }
+
     @Test
     fun theEncryptedRowOpensAndClosesAndClearAllSparesIt() {
         val vm = viewModel(encryptedFixture())

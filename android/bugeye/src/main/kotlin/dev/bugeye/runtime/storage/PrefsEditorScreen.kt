@@ -194,11 +194,21 @@ private fun PrefGroup(
 @Composable
 private fun EncryptedGroup(file: EncryptedPrefsFile, open: Boolean, dispatch: (PrefsEditorIntent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BugeyeText(file.name, BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary, maxLines = 1)
+        BugeyeText(
+            file.name,
+            BugeyeType.supportingStrong,
+            color = BugeyeTheme.colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.MiddleEllipsis,
+        )
         ListCard {
             ListRow(
                 title = "Encrypted · ${counted(file.keyCount, "key")}",
-                subtitle = "Register it with Bugeye to read and edit it.",
+                subtitle = if (file.opaque) {
+                    "The app or an SDK encrypts this file, so Bugeye can't read it."
+                } else {
+                    "Register it with Bugeye to read and edit it."
+                },
                 subtitleMaxLines = 2,
                 trailing = { Tag(if (open) "Hide" else "Show", BugeyeTheme.colors.tagNeutral) },
                 chevron = false,

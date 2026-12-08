@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Android: `Bugeye.registerSharedPreferences(name, prefs)` shows an `EncryptedSharedPreferences` instance decrypted, live and editable on the Preferences screen. Unregistered encrypted files fold into one "Encrypted · N keys" row instead of listing their encoded keys.
+- An `appearance` setting on both platforms: `Light` (the default), `Dark` or `Auto`. Auto follows the app's mode; on iOS it honours the app's window style override and `UIUserInterfaceStyle` in Info.plist, not only the system setting.
+- A sun/moon button at the top right of Bugeye's home: tap to switch between light and dark, long-press for Auto, Light or Dark. The choice is saved on the device in Bugeye's own storage.
 
 ### Changed
 
@@ -47,9 +49,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Android: the tools no longer read the cache directory or load their font on the main thread, which tripped StrictMode with `penaltyDeath`.
 - Android: copying or sharing a very large body no longer crashes the app: the clipboard gets the first 100 KB with a note, and Share sends big text as a file.
 - Android: image, video and audio bodies keep only their size and type, shown as "Image, 340 KB (not kept)", and the amount of body text held scales with the device's memory class. Apps that share a client with an image loader no longer fill the heap.
-- An `appearance` setting on both platforms: `Auto` (the default), `Light` or `Dark`. A light-only app sets `Light`, so Bugeye no longer opens dark over it when the phone is in dark mode. On iOS, Auto now also honours the app's window style override and `UIUserInterfaceStyle` in Info.plist.
-- An `appearance` setting on both platforms: `Light` (the default), `Dark` or `Auto`. Auto follows the app's mode; on iOS it honours the app's window style override and `UIUserInterfaceStyle` in Info.plist, not only the system setting.
-- A sun/moon button at the top right of Bugeye's home: tap to switch between light and dark, long-press for Auto, Light or Dark. The choice is saved on the device in Bugeye's own storage.
 
 ## [0.1.0-alpha03] - 2026-12-07
 
@@ -273,8 +272,6 @@ First preview. Install it from Maven Central and SwiftPM; the API may still chan
 - iOS: the web trail counts page loads instead of callbacks, names a page without a title by its host, and folds empty Query params, Auth token and Local storage into one line.
 - iOS: Connectivity waits for a direct TLS dial that goes `.waiting` until its timeout instead of failing at once, attaches URLSession metrics to the app-path attempt however late they arrive, names a root URL `host`, and no longer prints the report, with the host and IPs, to the console.
 - iOS: Share session no longer attaches a screenshot unless you turn it on, since a screenshot is not masked. Both switches use the accent colour, and the screenshot switch is off and disabled when no screenshot is stored.
-
-[Unreleased]: https://github.com/bugeye-dev/bugeye/commits/main
 - iOS: tapping anywhere on a row opens it in the network, exceptions, events, mock rule and web trail lists, not only at the left edge.
 - iOS: Back on call detail and other full-screen views is a chevron, like the rest of Bugeye.
 - iOS: the call detail's action chips keep equal heights and no longer wrap mid-word.
@@ -292,3 +289,8 @@ First preview. Install it from Maven Central and SwiftPM; the API may still chan
 - iOS: in dark mode the in-flight shimmer is clearly visible on its tile. The band was the surface colour, which vanished on the dark tile; it is now a faint white.
 - iOS: the Activity tile on the hub counts crashes, freezes and handled errors only, and reads "2 crashes" as on Android. Breadcrumbs and suppressed errors used to read as crashes.
 - iOS: nothing on the hub, in section titles such as "Response body" or in the bubble's peek card truncates or breaks mid-word at the accessibility text sizes. The hub's tiles take a row each and the other tools become a list, the app name moves under its icon, titles put their buttons on the next line, and the peek card follows Dynamic Type, widens and wraps at word boundaries. Text never shrinks to fit.
+
+[Unreleased]: https://github.com/bugeye-dev/bugeye/compare/v0.1.0-alpha04...HEAD
+[0.1.0-alpha04]: https://github.com/bugeye-dev/bugeye/releases/tag/v0.1.0-alpha04
+[0.1.0-alpha03]: https://github.com/bugeye-dev/bugeye/releases/tag/v0.1.0-alpha03
+[0.1.0-alpha01]: https://github.com/bugeye-dev/bugeye/releases/tag/v0.1.0-alpha01

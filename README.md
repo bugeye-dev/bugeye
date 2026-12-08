@@ -23,6 +23,7 @@
 - **Analytics events**: each event with typed properties, and what each destination received.
 - **Crashes and freezes**: uncaught exceptions (then passed on to your crash reporter), handled errors, breadcrumbs, and main-thread freezes of 250 ms or more with the main thread's stack.
 - **Flags and preferences**: flags you register appear as switches, and your code reads them with `Bugeye.isEnabled`. View and edit SharedPreferences, Preferences DataStore or UserDefaults, live.
+- **Your own tools**: add info rows, actions, pickers and forms to Bugeye's Home in a few lines, put your own buttons on matching network calls, and attach app state to shared sessions. Bugeye draws them, so they look like the rest. Your own full screens are experimental.
 - **Debug-only and masked**: Android release builds get a small no-op facade, and iOS switches Bugeye off in App Store builds. Secrets are masked in the UI, in copies and in exports.
 - **Performance, WebView and links**: live CPU, memory and frame rate, recent freezes and abnormal exits, launch timings and time to full display; each tracked web view's visits and `localStorage` writes; a launcher for your deep links; and how the device reaches a host.
 
@@ -173,6 +174,37 @@ Only `install`, `open`, `close`, `handleQuickAction` and `WebViewTracker` are `@
 **Home Screen quick action.** Bugeye adds "Open Bugeye" to your app's quick actions, after your own; `addQuickAction = false` turns it off. iOS hands the tap to your app, so pass it to `Bugeye.handleQuickAction` from your scene delegate, or from your app delegate without scenes. The code for UIKit and SwiftUI apps is in [Launchers](docs/setup/ios.md#launchers).
 
 A runnable app that uses every feature is in [`ios/Example`](ios/Example).
+
+### Your own tools
+
+Register them at app start. On Android they live in the no-op API, so release builds skip them.
+
+```kotlin
+Bugeye.registerInfo("user-id", "User ID", section = "Account") { session.userId }
+Bugeye.registerAction("logout", "Log out test user", section = "Account", confirm = "Log out?") { session.logout(); "Signed out" }
+Bugeye.registerChoice("env", "Environment", listOf("Prod", "Staging"), current = { env.name }) { env.switchTo(it) }
+Bugeye.registerForm("reschedule", "Reschedule order", section = "Orders") {
+    text("orderId", "Order ID", required = true)
+    dateTime("start", "New time", required = true)
+    onSubmit { values -> FormResult.success("Moved", body = api.reschedule(values)) }
+}
+Bugeye.registerCallAction("reschedule-call", "Reschedule order", form = "reschedule",
+    matches = { it.url.contains("/orders/") }) { call -> mapOf("orderId" to orderIdFrom(call.responseBody)) }
+Bugeye.registerSessionData("cart", "Cart") { cart.toJson() }   // travels in shared sessions, masked
+```
+
+```swift
+Bugeye.registerInfo("user-id", title: "User ID", section: "Account") { session.userId }
+Bugeye.registerAction("logout", title: "Log out test user", section: "Account", confirm: "Log out?") {
+    try await session.logout(); return "Signed out"
+}
+Bugeye.registerForm("reschedule", title: "Reschedule order", section: "Orders",
+                    fields: [.text("orderId", label: "Order ID", required: true), .dateTime("start", label: "New time", required: true)]) { values in
+    .success("Moved", body: try await api.reschedule(values))
+}
+```
+
+Your own Compose or SwiftUI screens (experimental): `BugeyeScreens.register(...)` from `src/debug` on Android, `Bugeye.registerScreen(...)` inside `#if DEBUG` on iOS. The rules are in [spec/custom-tools.md](spec/custom-tools.md).
 
 ## Contributing
 

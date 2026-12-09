@@ -9,6 +9,8 @@
 
 [![A short demo of Bugeye inside an app](docs/assets/demo.gif)](https://bugeye-dev.github.io/bugeye/)
 
+**[Open the session viewer →](https://bugeye-dev.github.io/bugeye/viewer/)** Drop in a `.bugeye` file and read the network log, events and crashes in your browser. Nothing is uploaded.
+
 ## Why Bugeye
 
 - **Test error states without the backend.** Mock any call with a status and body, a timeout, going offline or added latency, from the device. "Mock this call" turns a recorded call into a rule.

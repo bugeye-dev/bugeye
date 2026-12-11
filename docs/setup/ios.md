@@ -3,7 +3,7 @@
 This guide covers everything you need to add Bugeye to an iOS app. You can hand it to an AI coding
 assistant as is: the last section has step-by-step instructions written for one.
 
-Version in this guide: `0.1.0-alpha06`. The API may still change before `0.1.0`.
+Version in this guide: `0.1.0`. The API may still change before 1.0.
 
 ## What you get
 
@@ -83,13 +83,13 @@ has no third-party dependencies. UIKit and SwiftUI apps are both supported, with
 
 ## Install
 
-Package URL: `https://github.com/bugeye-dev/bugeye`. Pin the exact version while Bugeye is in alpha.
+Package URL: `https://github.com/bugeye-dev/bugeye`. Use up to next minor: before 1.0, a minor release may include breaking changes.
 
 ### Xcode
 
 1. **File → Add Package Dependencies…**
 2. Paste `https://github.com/bugeye-dev/bugeye` into the search field.
-3. Set **Dependency Rule** to **Exact Version** and enter `0.1.0-alpha06`.
+3. Set **Dependency Rule** to **Up to Next Minor Version** and enter `0.1.0`.
 4. Click **Add Package**, then add the **Bugeye** library to your app target.
 
 ### `Package.swift`
@@ -98,7 +98,7 @@ For a modular app whose code lives in Swift packages:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/bugeye-dev/bugeye", exact: "0.1.0-alpha06"),
+    .package(url: "https://github.com/bugeye-dev/bugeye", .upToNextMinor(from: "0.1.0")),
 ],
 targets: [
     .target(
@@ -631,7 +631,7 @@ Follow these steps in order. Use only the APIs shown in this guide.
 2. **Check the requirements.** The deployment target must be iOS 16 or later. If it is lower, stop and
    tell the user instead of raising it yourself.
 3. **Add the package.** If the app is an Xcode project, tell the user to add
-   `https://github.com/bugeye-dev/bugeye` at exact version `0.1.0-alpha06` through
+   `https://github.com/bugeye-dev/bugeye` at version `0.1.0` (up to next minor) through
    **File → Add Package Dependencies…** and link **Bugeye** to the app target, unless you can edit the
    project safely. If the code that needs it lives in a local Swift package, add it to that
    `Package.swift` as shown in [Install](#install).
@@ -671,7 +671,7 @@ Follow these steps in order. Use only the APIs shown in this guide.
 
 Final checklist:
 
-- [ ] The Bugeye package is added at `0.1.0-alpha06` and linked to the app target
+- [ ] The Bugeye package is added at `0.1.0` and linked to the app target
 - [ ] `Bugeye.install()` runs once at launch, inside `#if DEBUG` (or the app's own condition)
 - [ ] Every custom `URLSessionConfiguration` is attached before its session is created, under the same condition
 - [ ] Existing networking code is otherwise untouched

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+First release outside the alpha series. It contains everything in 0.1.0-alpha01 to 0.1.0-alpha06 below; no code changes since alpha06.
+
 ## [0.1.0-alpha06] - 2026-12-09
 
 ### Added
@@ -317,7 +321,8 @@ First preview. Install it from Maven Central and SwiftPM; the API may still chan
 - iOS: the Activity tile on the hub counts crashes, freezes and handled errors only, and reads "2 crashes" as on Android. Breadcrumbs and suppressed errors used to read as crashes.
 - iOS: nothing on the hub, in section titles such as "Response body" or in the bubble's peek card truncates or breaks mid-word at the accessibility text sizes. The hub's tiles take a row each and the other tools become a list, the app name moves under its icon, titles put their buttons on the next line, and the peek card follows Dynamic Type, widens and wraps at word boundaries. Text never shrinks to fit.
 
-[Unreleased]: https://github.com/bugeye-dev/bugeye/compare/v0.1.0-alpha06...HEAD
+[Unreleased]: https://github.com/bugeye-dev/bugeye/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/bugeye-dev/bugeye/releases/tag/v0.1.0
 [0.1.0-alpha06]: https://github.com/bugeye-dev/bugeye/releases/tag/v0.1.0-alpha06
 [0.1.0-alpha05]: https://github.com/bugeye-dev/bugeye/releases/tag/v0.1.0-alpha05
 [0.1.0-alpha04]: https://github.com/bugeye-dev/bugeye/releases/tag/v0.1.0-alpha04

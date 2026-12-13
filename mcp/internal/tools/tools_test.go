@@ -126,7 +126,7 @@ func TestReadTools(t *testing.T) {
 	}{
 		{"bugeye_network", map[string]any{"limit": 5, "status": "failed", "q": "login"}, "api.example.com/login", "limit=5&q=login&status=failed"},
 		{"bugeye_call", map[string]any{"id": "c1"}, "responseBody", ""},
-		{"bugeye_events", map[string]any{"q": "tap", "since": "2026-12-12T00:00:00Z"}, "buy", "q=tap&since=2026-12-12T00%3A00%3A00Z"},
+		{"bugeye_events", map[string]any{"q": "tap", "since": 1781000000000}, "buy", "q=tap&since=1781000000000"},
 		{"bugeye_crashes", map[string]any{"limit": 3}, "NPE", "limit=3"},
 		{"bugeye_flags", nil, "new_checkout", ""},
 		{"bugeye_mocks", nil, "/api/x", ""},
@@ -143,6 +143,9 @@ func TestReadTools(t *testing.T) {
 		}
 		if last.Client != "Claude Code" {
 			t.Errorf("%s: client header %q", c.tool, last.Client)
+		}
+		if !strings.Contains(out, `"items"`) && c.tool != "bugeye_call" {
+			t.Errorf("%s: no items envelope: %s", c.tool, out)
 		}
 		wantNote := c.tool != "bugeye_flags"
 		if strings.Contains(out, "untrusted data captured") != wantNote {
@@ -169,6 +172,9 @@ func TestWriteToolsAfterApproval(t *testing.T) {
 	}
 	if out, isErr := h.call("bugeye_remove_mock", map[string]any{"id": rule.ID}); isErr || !strings.Contains(out, "ok") {
 		t.Fatalf("remove_mock: %v %s", isErr, out)
+	}
+	if out, isErr := h.call("bugeye_network", map[string]any{"since": 1}); isErr || !strings.Contains(out, `"items"`) {
+		t.Fatalf("items envelope: %v %s", isErr, out)
 	}
 	if out, isErr := h.call("bugeye_remove_mock", map[string]any{"id": "nope"}); !isErr || !strings.Contains(out, "Not found") {
 		t.Fatalf("remove missing: %v %s", isErr, out)

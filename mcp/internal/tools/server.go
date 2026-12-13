@@ -211,7 +211,9 @@ func query(kv ...string) url.Values {
 	return q
 }
 
-func itoa(n int) string {
+func itoa(n int) string { return itoa64(int64(n)) }
+
+func itoa64(n int64) string {
 	if n <= 0 {
 		return ""
 	}
@@ -231,7 +233,7 @@ type networkArgs struct {
 	Limit  int    `json:"limit,omitempty" jsonschema:"how many calls, newest first (default 50, max 200)"`
 	Q      string `json:"q,omitempty" jsonschema:"text to search for in the call"`
 	Status string `json:"status,omitempty" jsonschema:"filter: failed, slow or mocked"`
-	Since  string `json:"since,omitempty" jsonschema:"only calls after this timestamp or id"`
+	Since  int64  `json:"since,omitempty" jsonschema:"only calls after this time, epoch milliseconds"`
 }
 
 type callArgs struct {
@@ -243,7 +245,7 @@ type eventsArgs struct {
 	deviceArg
 	Limit int    `json:"limit,omitempty" jsonschema:"how many events"`
 	Q     string `json:"q,omitempty" jsonschema:"text to search for"`
-	Since string `json:"since,omitempty" jsonschema:"only events after this timestamp"`
+	Since int64  `json:"since,omitempty" jsonschema:"only events after this time, epoch milliseconds"`
 }
 
 type crashesArgs struct {
@@ -287,7 +289,7 @@ func (s *server) register(m *mcp.Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_network", Annotations: ro,
 		Description: "List recent network calls from the app, newest first, as summaries (id, method, url, status, durationMs, mocked, timestamp). Filter with q or status=failed|slow|mocked. Use bugeye_call for one call's headers and bodies." + untrusted},
 		func(ctx context.Context, req *mcp.CallToolRequest, a networkArgs) (*mcp.CallToolResult, any, error) {
-			q := query("limit", itoa(a.Limit), "q", a.Q, "status", a.Status, "since", a.Since)
+			q := query("limit", itoa(a.Limit), "q", a.Q, "status", a.Status, "since", itoa64(a.Since))
 			return s.run(ctx, req, a.Device, true, get(ctx, "/v1/network", q))
 		})
 
@@ -303,7 +305,7 @@ func (s *server) register(m *mcp.Server) {
 	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_events", Annotations: ro,
 		Description: "List recent app events (analytics and logged events), newest first." + untrusted},
 		func(ctx context.Context, req *mcp.CallToolRequest, a eventsArgs) (*mcp.CallToolResult, any, error) {
-			q := query("limit", itoa(a.Limit), "q", a.Q, "since", a.Since)
+			q := query("limit", itoa(a.Limit), "q", a.Q, "since", itoa64(a.Since))
 			return s.run(ctx, req, a.Device, true, get(ctx, "/v1/events", q))
 		})
 

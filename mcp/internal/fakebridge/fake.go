@@ -96,15 +96,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]any{"bridge": 1, "platform": "android", "appId": "com.example.app",
 			"appVersion": "1.2.3", "bugeyeVersion": "0.1.0", "device": "Pixel 8", "writesApproved": approved})
 	case r.Method == "GET" && p == "/v1/network":
-		limit := 50
-		if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil {
-			limit = v
+		if v := r.URL.Query().Get("since"); v != "" {
+			if _, err := strconv.ParseInt(v, 10, 64); err != nil {
+				fail(w, 400, "bad_request", "since must be epoch milliseconds")
+				return
+			}
 		}
-		if limit > 200 {
-			limit = 200
-		}
-		_ = limit
-		reply(w, map[string]any{"untrusted": true, "calls": []map[string]any{
+		reply(w, map[string]any{"untrusted": true, "items": []map[string]any{
 			{"id": "c2", "method": "POST", "url": "https://api.example.com/login", "status": 500, "durationMs": 120, "mocked": false, "timestamp": "2026-12-12T10:00:01Z"},
 			{"id": "c1", "method": "GET", "url": "https://api.example.com/me", "status": 200, "durationMs": 40, "mocked": false, "timestamp": "2026-12-12T10:00:00Z"},
 		}})
@@ -117,11 +115,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]any{"untrusted": true, "id": id, "method": "GET", "url": "https://api.example.com/me",
 			"status": 200, "responseBody": map[string]any{"text": "{\"name\":\"a\"}", "truncated": false}})
 	case r.Method == "GET" && p == "/v1/events":
-		reply(w, map[string]any{"untrusted": true, "events": []map[string]any{{"name": "tap", "value": "buy"}}})
+		reply(w, map[string]any{"untrusted": true, "items": []map[string]any{{"name": "tap", "value": "buy"}}})
 	case r.Method == "GET" && p == "/v1/crashes":
-		reply(w, map[string]any{"untrusted": true, "crashes": []map[string]any{{"id": "x1", "message": "NPE"}}})
+		reply(w, map[string]any{"untrusted": true, "items": []map[string]any{{"id": "x1", "message": "NPE"}}})
 	case r.Method == "GET" && p == "/v1/flags":
-		reply(w, map[string]any{"flags": s.Flags})
+		reply(w, map[string]any{"untrusted": true, "items": s.Flags})
 	case r.Method == "PUT" && strings.HasPrefix(p, "/v1/flags/"):
 		key := strings.TrimPrefix(p, "/v1/flags/")
 		var in struct {
@@ -140,7 +138,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		fail(w, 404, "not_found", "no such flag")
 	case r.Method == "GET" && p == "/v1/mocks":
-		reply(w, map[string]any{"rules": s.Mocks})
+		reply(w, map[string]any{"untrusted": true, "items": s.Mocks})
 	case r.Method == "POST" && p == "/v1/mocks":
 		var rule map[string]any
 		if json.Unmarshal(body, &rule) != nil || rule == nil {
@@ -187,7 +185,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/zip")
 		io.WriteString(w, "PK\x03\x04fake-bundle")
 	case r.Method == "GET" && p == "/v1/audit":
-		reply(w, map[string]any{"changes": []map[string]any{}})
+		reply(w, map[string]any{"untrusted": true, "items": []map[string]any{}})
 	default:
 		fail(w, 404, "not_found", "unknown endpoint")
 	}

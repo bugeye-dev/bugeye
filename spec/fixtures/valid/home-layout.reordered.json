@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "order": ["activity", "network", "mocks", "prefs", "flags", "section:Account", "section:Debug menu"],
+  "hidden": ["links", "section:Debug menu"]
+}

@@ -19,6 +19,7 @@ import org.json.JSONObject
 internal class BridgeWrites(private val sources: BridgeSources, private val audit: BridgeAudit) {
 
     fun setFlag(key: String, body: ByteArray, client: String): BridgeResponse {
+        if (audit.full) return auditFull()
         val enabled = enabledOf(body) ?: return bad("Send {\"enabled\": true} or {\"enabled\": false}.")
         val flag = sources.flags.registered.value.firstOrNull { it.key == key }
             ?: return notFound("There is no flag \"$key\".")
@@ -35,6 +36,7 @@ internal class BridgeWrites(private val sources: BridgeSources, private val audi
     }
 
     fun addMock(body: ByteArray, client: String): BridgeResponse {
+        if (audit.full) return auditFull()
         val json = parse(body) ?: return bad("The body must be a JSON object, one mock rule.")
         val rule = try {
             if (!json.has("id")) json.put("id", SpecJson.newId())
@@ -63,6 +65,7 @@ internal class BridgeWrites(private val sources: BridgeSources, private val audi
     }
 
     fun setMockEnabled(id: String, body: ByteArray, client: String): BridgeResponse {
+        if (audit.full) return auditFull()
         val enabled = enabledOf(body) ?: return bad("Send {\"enabled\": true} or {\"enabled\": false}.")
         val rule = sources.mocks.findById(id.lowercase(Locale.ROOT)) ?: return notFound("There is no such rule.")
         sources.mocks.setEnabled(rule.id, enabled)
@@ -77,6 +80,7 @@ internal class BridgeWrites(private val sources: BridgeSources, private val audi
     }
 
     fun deleteMock(id: String, client: String): BridgeResponse {
+        if (audit.full) return auditFull()
         val removed: MockBook.Deleted = sources.mocks.delete(id.lowercase(Locale.ROOT))
             ?: return notFound("There is no such rule.")
         audit.record(
@@ -111,6 +115,9 @@ internal class BridgeWrites(private val sources: BridgeSources, private val audi
     }
 
     private fun enabledOf(body: ByteArray): Boolean? = parse(body)?.opt("enabled") as? Boolean
+
+    private fun auditFull() =
+        BridgeResponse.error(429, "audit_full", "The AI change list is full; revert and clear it on the device first.")
 
     private fun bad(message: String) = BridgeResponse.error(400, "bad_request", message)
 

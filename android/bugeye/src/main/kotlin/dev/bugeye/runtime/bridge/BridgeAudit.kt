@@ -53,7 +53,7 @@ internal data class AuditEntry(
 
 /**
  * Every write the bridge made, newest first, kept in `bridge-audit.json` so a revert still works after a restart.
- * Capped at [CAPACITY] entries.
+ * Entries are never evicted; at [CAPACITY] the bridge refuses further writes.
  */
 internal class BridgeAudit(private val file: File, private val clock: () -> Long = System::currentTimeMillis) {
     private val lock = Any()
@@ -64,10 +64,13 @@ internal class BridgeAudit(private val file: File, private val clock: () -> Long
         BugeyeStorage.post { load() }
     }
 
+    /** True once [CAPACITY] changes are kept; nothing is ever dropped, so writes stop instead. */
+    val full: Boolean get() = _entries.value.size >= CAPACITY
+
     fun record(client: String, action: String, target: String, detail: String, undo: Undo) {
         val entry = AuditEntry(UUID.randomUUID().toString(), clock(), client, action, target, detail, undo)
         synchronized(lock) {
-            _entries.value = (listOf(entry) + _entries.value).take(CAPACITY)
+            _entries.value = listOf(entry) + _entries.value
         }
         save()
     }
@@ -117,12 +120,12 @@ internal class BridgeAudit(private val file: File, private val clock: () -> Long
         val saved = runCatching { decodeAll(file.readText()) }.getOrDefault(emptyList())
         synchronized(lock) {
             val known = _entries.value.mapTo(HashSet()) { it.id }
-            _entries.value = (_entries.value + saved.filter { it.id !in known }).take(CAPACITY)
+            _entries.value = _entries.value + saved.filter { it.id !in known }
         }
     }
 
     companion object {
-        const val CAPACITY = 200
+        const val CAPACITY = 1000
 
         fun encode(entry: AuditEntry): JSONObject = entry.toJson().put("undo", encode(entry.undo))
 

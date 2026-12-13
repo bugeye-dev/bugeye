@@ -146,8 +146,9 @@ internal fun SettingsContent(
         }
         if (enabled) {
             Connection(port, token, connected, onRegenerate)
-            AiChanges(changes, onRevertAll)
         }
+        // Switching the bridge off must not hide what an agent changed.
+        if (enabled || changes.isNotEmpty()) AiChanges(changes, onRevertAll)
     }
 }
 

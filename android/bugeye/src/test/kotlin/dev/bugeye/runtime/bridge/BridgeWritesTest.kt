@@ -409,9 +409,17 @@ class BridgeWritesTest {
     }
 
     @Test
-    fun theAuditKeepsTheNewestTwoHundred() {
+    fun theAuditIsNeverEvictedAndAFullOneRefusesWrites() {
         bridge.approveWrites()
-        repeat(BridgeAudit.CAPACITY + 5) { put("/v1/flags/checkout", """{"enabled":${it % 2 == 0}}""") }
+        repeat(BridgeAudit.CAPACITY) { bridge.audit.record("c", AuditEntry.Action.SET_FLAG, "k$it", "d", Undo.Flag("k$it", null)) }
         assertEquals(BridgeAudit.CAPACITY, bridge.audit.entries.value.size)
+        val first = bridge.audit.entries.value.last().id
+        val flag = put("/v1/flags/checkout", """{"enabled":true}""")
+        assertEquals(429, flag.status)
+        assertEquals("audit_full", flag.json().getJSONObject("error").getString("code"))
+        assertEquals(429, bridge.call("POST", "/v1/mocks", probe("contains", "/a", respond), headers = agent()).status)
+        assertEquals(BridgeAudit.CAPACITY, bridge.audit.entries.value.size)
+        assertEquals(first, bridge.audit.entries.value.last().id)
+        assertNull(bridge.flags.overrides.value["checkout"])
     }
 }

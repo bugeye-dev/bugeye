@@ -45,6 +45,13 @@ internal class BridgeScreenshotTest : ScreenshotTest() {
     }
 
     @Test
+    fun settingsOffStillListsAiChanges() {
+        val changes = listOf(change("Checkout on", "Claude Code", 1_796_470_500_000))
+        show("Settings") { SettingsContent(false, null, null, false, changes, {}, {}, {}) }
+        capture("settings-off-changes")
+    }
+
+    @Test
     fun settingsOnDark() {
         useDark()
         show("Settings") { SettingsContent(true, 47831, token, false, emptyList(), {}, {}, {}) }

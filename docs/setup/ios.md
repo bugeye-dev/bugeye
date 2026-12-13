@@ -173,6 +173,13 @@ Bugeye.install(config)
 
 The config is read once. Later `install` calls are ignored, so settings can't change after launch.
 
+**Match your app's colour.** Bugeye follows the `AccentColor` asset or the window's tint. If your app
+sets its colour per view with SwiftUI's `.tint(...)`, Bugeye can't see it and shows cyan. Set it once:
+
+```swift
+Bugeye.install { $0.accent = Color("BrandPrimary") }
+```
+
 ### Config options
 
 | Property | Default | What it does |
@@ -651,6 +658,8 @@ Follow these steps in order. Use only the APIs shown in this guide.
    - `WKWebView`s: use `WebViewTracker` as in [WebView](#webview), passing the existing navigation
      delegate to `track(_:navigationDelegate:)`;
    - shared `UserDefaults` suites: list them in `preferenceSuites`;
+   - the app's colour: if the app has no `AccentColor` in its asset catalog and sets its colour only with
+     SwiftUI's `.tint(...)`, set `accent` to the app's brand colour, or the tools will be cyan;
    - dark mode: set `appearance` to `.auto` only if the app supports dark mode and you want Bugeye to
      follow it, or `.dark` for a dark-only app. Leave it out for a light-only app;
    - an existing scene delegate: add `Bugeye.handleQuickAction` as in [Launchers](#launchers), in

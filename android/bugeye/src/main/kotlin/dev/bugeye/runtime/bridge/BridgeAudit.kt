@@ -53,7 +53,7 @@ internal data class AuditEntry(
 
 /**
  * Every write the bridge made, newest first, kept in `bridge-audit.json` so a revert still works after a restart.
- * Entries are never evicted; at [CAPACITY] the bridge refuses further writes.
+ * At [CAPACITY] the oldest reverted entry makes room; if none is reverted the bridge refuses writes.
  */
 internal class BridgeAudit(private val file: File, private val clock: () -> Long = System::currentTimeMillis) {
     private val lock = Any()
@@ -64,13 +64,20 @@ internal class BridgeAudit(private val file: File, private val clock: () -> Long
         BugeyeStorage.post { load() }
     }
 
-    /** True once [CAPACITY] changes are kept; nothing is ever dropped, so writes stop instead. */
-    val full: Boolean get() = _entries.value.size >= CAPACITY
+    /** True when [CAPACITY] changes are kept and every one can still be undone, so none may be dropped. */
+    val full: Boolean get() = _entries.value.let { it.size >= CAPACITY && it.none { e -> e.reverted } }
 
     fun record(client: String, action: String, target: String, detail: String, undo: Undo) {
         val entry = AuditEntry(UUID.randomUUID().toString(), clock(), client, action, target, detail, undo)
         synchronized(lock) {
-            _entries.value = listOf(entry) + _entries.value
+            var kept = _entries.value
+            // Only an entry already undone can make room, so nothing undoable is ever lost.
+            if (kept.size >= CAPACITY) {
+                kept = kept.toMutableList().also { list ->
+                    list.indexOfLast { it.reverted }.takeIf { it >= 0 }?.let { list.removeAt(it) }
+                }
+            }
+            _entries.value = listOf(entry) + kept
         }
         save()
     }

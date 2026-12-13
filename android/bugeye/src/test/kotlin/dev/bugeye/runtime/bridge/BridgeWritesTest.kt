@@ -409,7 +409,7 @@ class BridgeWritesTest {
     }
 
     @Test
-    fun theAuditIsNeverEvictedAndAFullOneRefusesWrites() {
+    fun aFullAuditOfUndoableChangesRefusesWritesUntilRevertAll() {
         bridge.approveWrites()
         repeat(BridgeAudit.CAPACITY) { bridge.audit.record("c", AuditEntry.Action.SET_FLAG, "k$it", "d", Undo.Flag("k$it", null)) }
         assertEquals(BridgeAudit.CAPACITY, bridge.audit.entries.value.size)
@@ -421,5 +421,11 @@ class BridgeWritesTest {
         assertEquals(BridgeAudit.CAPACITY, bridge.audit.entries.value.size)
         assertEquals(first, bridge.audit.entries.value.last().id)
         assertNull(bridge.flags.overrides.value["checkout"])
+        // Revert all makes room again; only reverted entries are dropped.
+        bridge.audit.revertAll(bridge.flags, bridge.mocks)
+        assertEquals(200, put("/v1/flags/checkout", """{"enabled":true}""").status)
+        assertEquals(BridgeAudit.CAPACITY, bridge.audit.entries.value.size)
+        assertFalse(bridge.audit.entries.value.first().reverted)
+        assertEquals(1, bridge.audit.entries.value.count { !it.reverted })
     }
 }

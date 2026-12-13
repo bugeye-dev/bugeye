@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- MCP server (`mcp/`, Go, stdio): `bugeye-mcp` lets an AI agent read network calls, events, crashes, flags and mock rules through the AI bridge (`spec/bridge.md`), and switch a flag or add and remove a mock rule once the user approves on the device. Finds Android through `adb forward`, iOS Simulators on loopback and iOS devices through Bonjour. Needs the bridge in the app, which is not in this release.
+
 ## [0.1.0] - 2026-12-11
 
 First release outside the alpha series. It contains everything in 0.1.0-alpha01 to 0.1.0-alpha06 below; no code changes since alpha06.

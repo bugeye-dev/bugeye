@@ -24,12 +24,11 @@ enum BridgeEncoding {
     private static let har = HarExporter(masked: true)
 
     static func summary(_ call: HttpExchange) -> [String: Any] {
-        var item: [String: Any] = [
+        let item: [String: Any] = [
             "id": SpecJSON.string(call.id), "method": call.method, "url": Redactor.maskURL(call.url),
-            "mocked": call.isMocked, "timestamp": SpecJSON.milliseconds(call.startedAt)
+            "mocked": call.isMocked, "timestamp": SpecJSON.milliseconds(call.startedAt),
+            "status": call.statusCode as Any? ?? NSNull(), "durationMs": call.durationMs as Any? ?? NSNull()
         ]
-        if let status = call.statusCode { item["status"] = status }
-        if let duration = call.durationMs { item["durationMs"] = duration }
         return item
     }
 
@@ -111,10 +110,12 @@ enum BridgeEncoding {
         let capped = entry.capped()
         let safe = CrashEntry(
             id: capped.id, kind: capped.kind, type: capped.type,
-            message: capped.message.map { Redactor.maskBody($0) },
-            stackTrace: capped.stackTrace.map { Redactor.maskBody($0) }, threadName: capped.threadName,
+            message: capped.message.map(BridgeFreeText.mask),
+            stackTrace: capped.stackTrace.map(BridgeFreeText.mask), threadName: capped.threadName,
             timestamp: capped.timestamp,
-            details: capped.details.mapValues { Redactor.maskBody($0) })
+            details: capped.details.reduce(into: [:]) { result, pair in
+                result[pair.key] = Redactor.isSensitiveName(pair.key) ? Redactor.mask : BridgeFreeText.mask(pair.value)
+            })
         return object(safe)
     }
 
@@ -172,7 +173,7 @@ extension BridgeService {
         var rows: [[String: Any]] = []
         for call in context.stores.traffic.transactions {
             if let sinceValue, SpecJSON.milliseconds(call.startedAt) <= sinceValue { continue }
-            if !query.isEmpty, !call.matches(query: query) { continue }
+            if !query.isEmpty, !Self.matches(masked: call, query: query) { continue }
             switch filter {
             case "failed": if !(call.state == .failed || (call.statusCode ?? 0) >= 400) { continue }
             case "slow": if (call.durationMs ?? 0) < BridgeEncoding.slowMs { continue }
@@ -183,6 +184,20 @@ extension BridgeService {
             if rows.count == limit { break }
         }
         return list(rows)
+    }
+
+    /// Case-insensitive substring of the masked url, method or host, or the exact status.
+    private static func matches(masked call: HttpExchange, query: String) -> Bool {
+        let needle = query.trimmingCharacters(in: .whitespaces)
+        guard !needle.isEmpty else { return true }
+        let url = Redactor.maskURL(call.url)
+        let host = URL(string: url)?.host ?? call.host
+        return [url, call.method, host].contains { $0.range(of: needle, options: .caseInsensitive) != nil }
+            || call.statusCode.map(String.init) == needle
+    }
+
+    private static func text(of object: [String: Any]) -> String {
+        (try? JSONSerialization.data(withJSONObject: object)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
     func networkCall(id: String) -> BridgeResponse {
@@ -204,8 +219,10 @@ extension BridgeService {
         let rows =
             all.sorted { $0.timestamp > $1.timestamp }
             .filter { sinceValue == nil || SpecJSON.milliseconds($0.timestamp) > sinceValue! }
-            .filter { query.isEmpty || $0.matches(query: query) }
-            .prefix(limit).map { exporter.record(for: $0) }
+            .map { exporter.record(for: $0) }
+            // Matched on the masked record, so a search cannot probe a hidden value.
+            .filter { query.isEmpty || Self.text(of: $0).range(of: query, options: .caseInsensitive) != nil }
+            .prefix(limit)
         return list(Array(rows))
     }
 

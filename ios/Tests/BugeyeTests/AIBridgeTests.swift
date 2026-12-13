@@ -82,16 +82,16 @@ final class AIBridgeTests: XCTestCase {
         let port = started(rig)
         rig.bridge.context.stores.flags.register([Flag(key: "dark", title: "Dark")])
         settle()
-        rig.bridge.context.approvals.approve("A")
+        rig.bridge.context.approvals.approve()
         let body = Data(#"{"enabled":true}"#.utf8)
         XCTAssertEqual(rig.send(port, "PUT", "/v1/flags/dark", body: body, client: "A")?.status, 200)
         XCTAssertTrue(rig.bridge.context.stores.flags.isEnabled("dark"))
         rig.bridge.revertAll()
         XCTAssertFalse(rig.bridge.context.stores.flags.isEnabled("dark"))
         rig.bridge.setEnabled(false)
-        XCTAssertFalse(rig.bridge.context.approvals.isApproved("A"))
+        XCTAssertFalse(rig.bridge.context.approvals.isApproved)
         rig.bridge.setEnabled(true)
-        XCTAssertFalse(rig.bridge.context.approvals.isApproved("A"), "approval does not outlive an off switch")
+        XCTAssertFalse(rig.bridge.context.approvals.isApproved, "approval does not outlive an off switch")
         rig.bridge.setEnabled(false)
     }
 
@@ -100,10 +100,10 @@ final class AIBridgeTests: XCTestCase {
         defer { rig.bridge.setEnabled(false) }
         let port = started(rig)
         let old = rig.token
-        rig.bridge.context.approvals.approve("A")
+        rig.bridge.context.approvals.approve()
         rig.bridge.regenerateToken()
         XCTAssertEqual(rig.get(port, "/v1/info", token: old)?.status, 401)
         XCTAssertEqual(rig.get(port, "/v1/info")?.status, 200)
-        XCTAssertFalse(rig.bridge.context.approvals.isApproved("A"))
+        XCTAssertFalse(rig.bridge.context.approvals.isApproved)
     }
 }

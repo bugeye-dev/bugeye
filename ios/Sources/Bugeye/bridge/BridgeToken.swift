@@ -79,52 +79,78 @@ final class BridgeToken {
     }
 }
 
-/// Which clients may write, until the app restarts, the bridge goes off, or an hour passes.
+/// One approval covers every write until the app restarts, the bridge goes off, the token changes, or an hour passes.
 final class BridgeApprovals {
     static let lifetime: TimeInterval = 3600
-    /// After a refusal the prompt stays away this long, so a retrying agent is not a nag.
-    static let denyPause: TimeInterval = 60
+    /// After "Don't allow" the prompt stays away this long.
+    static let denyPause: TimeInterval = 10
 
     private let lock = NSLock()
-    private var approvedAt: [String: Date] = [:]
-    private var deniedAt: [String: Date] = [:]
+    private var approvedAt: Date?
+    private var deniedAt: Date?
     var clock: () -> Date = Date.init
 
-    func isApproved(_ client: String) -> Bool {
+    var isApproved: Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard let date = approvedAt[client] else { return false }
+        guard let date = approvedAt else { return false }
         if clock().timeIntervalSince(date) >= Self.lifetime {
-            approvedAt[client] = nil
+            approvedAt = nil
             return false
         }
         return true
     }
 
-    func approve(_ client: String) {
+    func approve() {
         lock.lock()
-        approvedAt[client] = clock()
-        deniedAt[client] = nil
+        approvedAt = clock()
+        deniedAt = nil
         lock.unlock()
     }
 
-    func deny(_ client: String) {
+    func deny() {
         lock.lock()
-        deniedAt[client] = clock()
+        deniedAt = clock()
         lock.unlock()
     }
 
-    func wasDeniedRecently(_ client: String) -> Bool {
+    var wasDeniedRecently: Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard let date = deniedAt[client] else { return false }
+        guard let date = deniedAt else { return false }
         return clock().timeIntervalSince(date) < Self.denyPause
     }
 
     func revokeAll() {
         lock.lock()
-        approvedAt = [:]
-        deniedAt = [:]
+        approvedAt = nil
+        deniedAt = nil
+        lock.unlock()
+    }
+}
+
+/// Distinct client names seen in the last 30 seconds; a sixth is turned away.
+final class BridgeClients {
+    static let window: TimeInterval = 30
+
+    private let lock = NSLock()
+    private var seen: [String: Date] = [:]
+    var clock: () -> Date = Date.init
+
+    /// False when this is a new client and five are already active.
+    func touch(_ client: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let now = clock()
+        seen = seen.filter { now.timeIntervalSince($0.value) < Self.window }
+        if seen[client] == nil, seen.count >= BridgeLimits.maxClients { return false }
+        seen[client] = now
+        return true
+    }
+
+    func clear() {
+        lock.lock()
+        seen = [:]
         lock.unlock()
     }
 }

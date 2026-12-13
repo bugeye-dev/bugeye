@@ -26,6 +26,8 @@ final class BridgeReadTests: XCTestCase {
         XCTAssertEqual(times, times.sorted(by: >))
         let login = try XCTUnwrap(rows.first { ($0["method"] as? String) == "POST" })
         XCTAssertEqual(Set(login.keys), ["id", "method", "url", "status", "durationMs", "mocked", "timestamp"])
+        let pending = try XCTUnwrap(rows.first { ($0["url"] as? String ?? "").hasSuffix("/v1/slow") })
+        XCTAssertTrue(pending["status"] is NSNull, "no response yet reads null")
         XCTAssertEqual(login["status"] as? Int, 200)
         XCTAssertEqual(login["durationMs"] as? Int, 240)
         XCTAssertEqual(login["mocked"] as? Bool, false)
@@ -38,6 +40,10 @@ final class BridgeReadTests: XCTestCase {
         XCTAssertEqual(network(["status": "failed"]).count, 1)
         XCTAssertEqual(network(["status": "slow"]).count, 1)
         XCTAssertEqual(network(["q": "login"]).count, 1)
+        XCTAssertEqual(network(["q": "POST"]).count, 1)
+        XCTAssertEqual(network(["q": "cdn.example.test"]).count, 1)
+        XCTAssertEqual(network(["q": "200"]).count, 3)
+        XCTAssertEqual(network(["q": "abc123"]).count, 0, "a hidden value cannot be searched for")
         XCTAssertEqual(network(["q": "nothing-matches"]).count, 0)
         XCTAssertEqual(network(["limit": "2"]).count, 2)
         XCTAssertEqual(network(["limit": "100000"]).count, 6)
@@ -262,5 +268,20 @@ final class BridgeReadTests: XCTestCase {
         XCTAssertEqual(api.call("/v1/network", token: nil).status, 401)
         XCTAssertEqual(api.call("/v1/network", token: "wrong").status, 401)
         XCTAssertEqual(api.call("/v1/network", headers: ["origin": "https://x.example"]).status, 403)
+    }
+}
+
+final class BridgeFreeTextTests: XCTestCase {
+    func testMasksPairsAndBearerTokensInPlainText() {
+        let text = "Request failed: token=abc12345 for user ann, Authorization: Bearer abcdefgh12345678, retry=3"
+        let masked = BridgeFreeText.mask(text)
+        XCTAssertFalse(masked.contains("abc12345"))
+        XCTAssertFalse(masked.contains("abcdefgh12345678"))
+        XCTAssertTrue(masked.contains("user ann"))
+        XCTAssertTrue(masked.contains("retry=3"))
+    }
+
+    func testLeavesPlainTextAlone() {
+        XCTAssertEqual(BridgeFreeText.mask("The request timed out."), "The request timed out.")
     }
 }

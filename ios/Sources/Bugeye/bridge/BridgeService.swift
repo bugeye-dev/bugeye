@@ -5,10 +5,11 @@ import UIKit
 final class BridgeContext {
     var token: BridgeToken
     var approvals = BridgeApprovals()
+    var clients = BridgeClients()
     var app: () -> SessionManifest.App = { SessionManifest.App.current() }
     var device: () -> SessionManifest.Device = { SessionManifest.Device.current() }
     var stores = BridgeStores.live
-    let audit = BridgeAudit()
+    var audit = BridgeAudit()
     /// Raises the on-device prompt for a client's first write. Main thread.
     var requestApproval: (String) -> Void = { _ in }
     var snapshot: () -> SessionSnapshot = { SessionSnapshot.current() }
@@ -22,7 +23,7 @@ final class BridgeContext {
 
 /// Auth and routing for `/v1`. Answers go to `reply` from any thread.
 final class BridgeService {
-    static let unknownClient = "Unknown client"
+    static let unknownClient = "AI agent"
 
     let context: BridgeContext
 
@@ -42,6 +43,9 @@ final class BridgeService {
             return reply(response)
         }
         let client = Self.clientName(from: request)
+        guard context.clients.touch(client) else {
+            return reply(.error(429, "too_many_clients", "Five clients are already connected."))
+        }
         context.clientSeen(client)
         DispatchQueue.main.async { self.route(request, client: client, reply: reply) }
     }
@@ -69,7 +73,7 @@ final class BridgeService {
         guard parts.count >= 2, parts[0].isEmpty, parts[1] == "v1" else { return reply(.notFound) }
         let rest = Array(parts.dropFirst(2))
         switch (request.method, rest) {
-        case ("GET", ["info"]): reply(info(client: client))
+        case ("GET", ["info"]): reply(info())
         case ("GET", ["network"]): reply(networkList(request))
         case ("GET", let path) where path.count == 2 && path[0] == "network": reply(networkCall(id: path[1]))
         case ("GET", ["events"]): reply(eventList(request))
@@ -89,11 +93,11 @@ final class BridgeService {
         }
     }
 
-    private func info(client: String) -> BridgeResponse {
+    private func info() -> BridgeResponse {
         let app = context.app()
         var body: [String: Any] = [
             "bridge": 1, "platform": "ios", "appId": app.id, "bugeyeVersion": Bugeye.version,
-            "device": deviceObject(), "writesApproved": context.approvals.isApproved(client)
+            "device": deviceObject(), "writesApproved": context.approvals.isApproved
         ]
         if let name = app.name { body["appName"] = name }
         if let version = app.version { body["appVersion"] = version }

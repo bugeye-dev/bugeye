@@ -3,10 +3,12 @@ import Foundation
 enum BridgeLimits {
     static let headerBytes = 16 * 1024
     static let headerCount = 64
-    static let bodyBytes = 1_048_576
+    static let bodyBytes = 64 * 1024
     /// The whole request must arrive within this, so a stalled client frees its slot.
     static var requestSeconds: TimeInterval = 10
     static let maxClients = 5
+    /// A backstop on open sockets, apart from the five named clients.
+    static let maxConnections = 32
     static let clientNameLength = 40
 }
 
@@ -56,12 +58,14 @@ struct BridgeRequestParser {
         case malformed(String)
         case headerTooLarge
         case bodyTooLarge
+        case unsupported
 
         var response: BridgeResponse {
             switch self {
             case .malformed(let why): return .error(400, "bad_request", why)
             case .headerTooLarge: return .error(431, "bad_request", "Request headers are too large.")
             case .bodyTooLarge: return .error(413, "bad_request", "Request body is too large.")
+            case .unsupported: return .error(501, "bad_request", "Chunked bodies are not supported.")
             }
         }
     }
@@ -105,7 +109,7 @@ struct BridgeRequestParser {
     }
 
     private static func contentLength(of request: BridgeRequest) throws -> Int {
-        if request.header("transfer-encoding") != nil { throw Failure.malformed("Chunked bodies are not supported.") }
+        if request.header("transfer-encoding") != nil { throw Failure.unsupported }
         guard let raw = request.header("content-length") else { return 0 }
         guard !raw.isEmpty, raw.utf8.allSatisfy({ $0 >= 0x30 && $0 <= 0x39 }), raw.count <= 10, let length = Int(raw)
         else { throw Failure.malformed("Bad Content-Length.") }

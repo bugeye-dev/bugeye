@@ -6,6 +6,7 @@ final class BridgeSnapshotTests: SnapshotTestCase {
     private func makeBridge() -> AIBridge {
         AIBridge(
             preferences: makeDefaults(), tokenFile: makeTempDirectory().appendingPathComponent("t"),
+            auditFile: makeTempDirectory().appendingPathComponent("a.json"),
             loopbackOnly: true, ports: [0])
     }
 

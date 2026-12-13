@@ -194,17 +194,12 @@ enum BridgePrompt {
         return true
     }
 
-    /// The highest window of the app or Bugeye, so the question is not hidden behind the open tools.
+    /// Bugeye's tools while they are open, so the question is not hidden behind them; else the app's window.
     private static func topController(in host: PresentationHost) -> UIViewController? {
-        let windows: [UIWindow]
-        switch host {
-        case .scene(let scene): windows = scene.windows
-        case .window(let window): windows = [window]
+        let tools = host.scene?.windows.first { $0 is ToolsWindow && !$0.isHidden }
+        guard let window = tools ?? host.appWindow ?? host.keyWindow, var top = window.rootViewController else {
+            return nil
         }
-        let candidates = windows.filter { !($0 is BubbleWindow) && !$0.isHidden && $0.rootViewController != nil }
-        guard let window = candidates.max(by: { $0.windowLevel < $1.windowLevel }),
-            var top = window.rootViewController
-        else { return nil }
         while let presented = top.presentedViewController { top = presented }
         return top
     }

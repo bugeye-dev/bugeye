@@ -17,7 +17,7 @@ final class BridgeWriteTests: XCTestCase {
         settle()
     }
 
-    private func approve(_ client: String = "Test client") { api.context.approvals.approve(client) }
+    private func approve() { api.context.approvals.approve() }
 
     private let rule: [String: Any] = [
         "name": "Stub login",
@@ -54,14 +54,13 @@ final class BridgeWriteTests: XCTestCase {
         XCTAssertTrue(rules()[0].enabled)
     }
 
-    func testApprovalIsPerClientAndShowsInInfo() {
-        approve("Claude")
+    func testApprovalCoversEveryClientAndShowsInInfo() {
+        XCTAssertEqual(api.json(api.call("/v1/info"))["writesApproved"] as? Bool, false)
+        approve()
         XCTAssertEqual(api.json(api.call("/v1/info", client: "Claude"))["writesApproved"] as? Bool, true)
-        XCTAssertEqual(api.json(api.call("/v1/info", client: "Other"))["writesApproved"] as? Bool, false)
+        XCTAssertEqual(api.json(api.call("/v1/info", client: "Other"))["writesApproved"] as? Bool, true)
         let allowed = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false], client: "Claude")
         XCTAssertEqual(allowed.status, 200)
-        let other = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": true], client: "Other")
-        XCTAssertEqual(other.status, 403)
     }
 
     func testApprovalEndsAfterAnHour() {
@@ -75,7 +74,7 @@ final class BridgeWriteTests: XCTestCase {
     }
 
     func testADeniedClientIsNotPromptedAgainRightAway() {
-        api.context.approvals.deny("Test client")
+        api.context.approvals.deny()
         let response = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false])
         XCTAssertEqual(response.status, 403)
         XCTAssertTrue(prompts.isEmpty)
@@ -127,7 +126,7 @@ final class BridgeWriteTests: XCTestCase {
     func testAddMockMarksItAsBridgeAndGivesItAnId() throws {
         approve()
         let response = api.call("/v1/mocks", method: "POST", body: rule)
-        XCTAssertEqual(response.status, 200)
+        XCTAssertEqual(response.status, 201)
         let added = api.json(response)
         XCTAssertNotNil(UUID(uuidString: added["id"] as? String ?? ""))
         XCTAssertEqual(added["source"] as? String, "bridge")
@@ -140,15 +139,15 @@ final class BridgeWriteTests: XCTestCase {
         XCTAssertNil(rules()[0].source, "the tester's own rule is not marked")
     }
 
-    func testAddMockKeepsAFreeIdAndReplacesATakenOne() {
+    func testAddMockKeepsAFreeIdAndRefusesATakenOne() {
         approve()
         let free = UUID()
         var body = rule
         body["id"] = SpecJSON.string(free)
         XCTAssertEqual(
             api.json(api.call("/v1/mocks", method: "POST", body: body))["id"] as? String, SpecJSON.string(free))
-        let again = api.json(api.call("/v1/mocks", method: "POST", body: body))
-        XCTAssertNotEqual(again["id"] as? String, SpecJSON.string(free))
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: body).status, 400)
+        XCTAssertEqual(rules().count, 2)
         body["id"] = "nope"
         XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: body).status, 400)
     }
@@ -179,6 +178,15 @@ final class BridgeWriteTests: XCTestCase {
         }
         XCTAssertEqual(api.call("/v1/mocks", method: "POST").status, 400)
         XCTAssertEqual(rules().count, 1)
+    }
+
+    func testAtMost50BridgeRules() {
+        approve()
+        for _ in 0..<BridgeService.maxBridgeRules {
+            XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: rule).status, 201)
+        }
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: rule).status, 400)
+        XCTAssertEqual(rules().count, 1 + BridgeService.maxBridgeRules)
     }
 
     func testPatchTogglesARuleAndDeleteRemovesIt() {
@@ -226,7 +234,7 @@ final class BridgeWriteTests: XCTestCase {
         XCTAssertEqual(api.json(response)["untrusted"] as? Bool, true)
         let rows = api.items(response)
         XCTAssertEqual(
-            rows.compactMap { $0["action"] as? String }, ["mock.delete", "mock.add", "mock.disable", "flag.set"])
+            rows.compactMap { $0["action"] as? String }, ["deleteMock", "addMock", "disableMock", "setFlag"])
         XCTAssertEqual(rows[3]["target"] as? String, "dark")
         XCTAssertEqual(rows[3]["client"] as? String, "Test client")
         XCTAssertEqual(rows[2]["target"] as? String, id)
@@ -284,9 +292,33 @@ final class BridgeWriteTests: XCTestCase {
     func testAuditKeepsAtMost200() {
         for index in 0..<(BridgeAudit.capacity + 5) {
             api.context.audit.record(
-                client: "c", action: "flag.set", target: "k\(index)", detail: "", undo: .flag(key: "k", previous: nil))
+                client: "c", action: "setFlag", target: "k\(index)", detail: "", undo: .flag(key: "k", previous: nil))
         }
         XCTAssertEqual(api.context.audit.changes.count, BridgeAudit.capacity)
         XCTAssertEqual(api.context.audit.changes.first?.target, "k\(BridgeAudit.capacity + 4)")
+    }
+
+    func testAuditSurvivesARestartAndStillReverts() throws {
+        let file = makeTempDirectory().appendingPathComponent("audit.json")
+        let audit = BridgeAudit(fileURL: file)
+        let original = rules()[0]
+        audit.record(
+            client: "A", action: "deleteMock", target: SpecJSON.string(original.id), detail: "Deleted",
+            undo: .restoreRule(original, index: 0))
+        audit.record(
+            client: "A", action: "setFlag", target: "dark", detail: "Dark", undo: .flag(key: "dark", previous: nil))
+        audit.record(
+            client: "A", action: "disableMock", target: "x", detail: "x", undo: .setEnabled(original.id, true))
+        audit.record(client: "A", action: "addMock", target: "y", detail: "y", undo: .removeRule(UUID()))
+        api.stores.mocks.delete(id: original.id)
+        settle()
+
+        let reopened = BridgeAudit(fileURL: file)
+        XCTAssertEqual(reopened.changes.map(\.action), ["addMock", "disableMock", "setFlag", "deleteMock"])
+        XCTAssertEqual(reopened.changes.map(\.id), audit.changes.map(\.id))
+        reopened.revertAll(in: api.stores)
+        settle()
+        XCTAssertEqual(rules(), [original])
+        XCTAssertEqual(BridgeAudit(fileURL: file).revertableCount, 0, "reverted marks are saved too")
     }
 }

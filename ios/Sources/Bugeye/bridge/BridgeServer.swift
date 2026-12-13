@@ -110,7 +110,7 @@ final class BridgeServer {
     }
 
     private func accept(_ nw: NWConnection) {
-        guard connections.count < BridgeLimits.maxClients else {
+        guard connections.count < BridgeLimits.maxConnections else {
             nw.start(queue: queue)
             let reply = BridgeResponse.error(429, "too_many_clients", "Too many clients are connected.")
             nw.send(content: reply.serialized(), completion: .contentProcessed { _ in nw.cancel() })

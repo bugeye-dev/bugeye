@@ -64,13 +64,28 @@ final class BridgeParserTests: XCTestCase {
         }
     }
 
+    func testChunkedBodiesAreNotImplemented() {
+        var parser = BridgeRequestParser()
+        XCTAssertThrowsError(try parser.feed(Data("POST /a HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n".utf8))) {
+            XCTAssertEqual($0 as? BridgeRequestParser.Failure, .unsupported)
+            XCTAssertEqual(($0 as? BridgeRequestParser.Failure)?.response.status, 501)
+        }
+    }
+
+    func testLimitsMatchTheSpec() {
+        XCTAssertEqual(BridgeLimits.headerBytes, 16 * 1024)
+        XCTAssertEqual(BridgeLimits.bodyBytes, 64 * 1024)
+        XCTAssertEqual(BridgeLimits.requestSeconds, 10)
+        XCTAssertEqual(BridgeLimits.maxClients, 5)
+    }
+
     func testRefusesMalformedRequests() {
         for text in [
             "GET /a\r\n\r\n", "get /a HTTP/1.1\r\n\r\n", "GET a HTTP/1.1\r\n\r\n", "GET /a HTTP/2\r\n\r\n",
             "GET /a HTTP/1.1\r\nbad header\r\n\r\n", "GET /a HTTP/1.1\r\n: v\r\n\r\n",
             "POST /a HTTP/1.1\r\nContent-Length: -1\r\n\r\n",
             "POST /a HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n",
-            "POST /a HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n", "GET /%00 HTTP/1.1\r\n\r\n"
+            "GET /%00 HTTP/1.1\r\n\r\n"
         ] {
             var parser = BridgeRequestParser()
             XCTAssertThrowsError(try parser.feed(Data(text.utf8)), text) { error in
@@ -115,21 +130,43 @@ final class BridgeTokenTests: XCTestCase {
         XCTAssertFalse(BridgeToken.constantTimeEqual([1, 2], [1, 3]))
     }
 
-    func testApprovalsEndAfterAnHourAndOnRevoke() {
+    func testOneApprovalCoversEveryWriteForAnHour() {
         let approvals = BridgeApprovals()
         var now = Date(timeIntervalSince1970: 1_000)
         approvals.clock = { now }
-        XCTAssertFalse(approvals.isApproved("a"))
-        approvals.approve("a")
-        XCTAssertTrue(approvals.isApproved("a"))
-        XCTAssertFalse(approvals.isApproved("b"))
+        XCTAssertFalse(approvals.isApproved)
+        approvals.approve()
+        XCTAssertTrue(approvals.isApproved)
         now = now.addingTimeInterval(BridgeApprovals.lifetime - 1)
-        XCTAssertTrue(approvals.isApproved("a"))
+        XCTAssertTrue(approvals.isApproved)
         now = now.addingTimeInterval(2)
-        XCTAssertFalse(approvals.isApproved("a"))
-        approvals.approve("a")
+        XCTAssertFalse(approvals.isApproved)
+        approvals.approve()
         approvals.revokeAll()
-        XCTAssertFalse(approvals.isApproved("a"))
+        XCTAssertFalse(approvals.isApproved)
+    }
+
+    func testADenialPausesPromptsForTenSeconds() {
+        let approvals = BridgeApprovals()
+        var now = Date(timeIntervalSince1970: 1_000)
+        approvals.clock = { now }
+        XCTAssertFalse(approvals.wasDeniedRecently)
+        approvals.deny()
+        XCTAssertTrue(approvals.wasDeniedRecently)
+        now = now.addingTimeInterval(BridgeApprovals.denyPause + 1)
+        XCTAssertFalse(approvals.wasDeniedRecently)
+        XCTAssertEqual(BridgeApprovals.denyPause, 10)
+    }
+
+    func testAClientIsANameSeenInTheLast30Seconds() {
+        let clients = BridgeClients()
+        var now = Date(timeIntervalSince1970: 1_000)
+        clients.clock = { now }
+        for name in ["a", "b", "c", "d", "e"] { XCTAssertTrue(clients.touch(name)) }
+        XCTAssertTrue(clients.touch("a"), "a known client is always let in")
+        XCTAssertFalse(clients.touch("f"))
+        now = now.addingTimeInterval(BridgeClients.window + 1)
+        XCTAssertTrue(clients.touch("f"), "the others have gone quiet")
     }
 }
 
@@ -230,16 +267,17 @@ final class BridgeServerTests: XCTestCase {
 
     func testASixthClientIsTurnedAway() {
         let port = rig.start()
-        let reply = offMain { () -> RawReply? in
-            let open = (0..<BridgeLimits.maxClients).compactMap { _ in RawClient.connect(port: port) }
-            defer { open.forEach { close($0) } }
-            // Let the listener register all five before the sixth arrives.
-            Thread.sleep(forTimeInterval: 0.5)
-            return RawClient.request(port: port, path: "/v1/info", headers: ["Authorization": "Bearer x"])
-        }
-        XCTAssertEqual(reply?.status, 429)
-        XCTAssertEqual(reply?.errorCode, "too_many_clients")
-        XCTAssertEqual(rig.get(port, "/v1/info")?.status, 200)
+        for name in ["a", "b", "c", "d", "e"] { XCTAssertEqual(rig.get(port, "/v1/info", client: name)?.status, 200) }
+        let sixth = rig.get(port, "/v1/info", client: "f")
+        XCTAssertEqual(sixth?.status, 429)
+        XCTAssertEqual(sixth?.errorCode, "too_many_clients")
+        XCTAssertEqual(rig.get(port, "/v1/info", client: "a")?.status, 200)
+    }
+
+    func testChunkedUploadsGet501OverTheWire() {
+        let port = rig.start()
+        let reply = rig.send(port, "POST", "/v1/mocks", headers: ["Transfer-Encoding": "chunked"])
+        XCTAssertEqual(reply?.status, 501)
     }
 
     func testFallsToTheNextPortWhenOneIsBusy() throws {

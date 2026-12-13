@@ -106,6 +106,7 @@ final class BridgeRig {
         bridge = AIBridge(
             preferences: preferences,
             tokenFile: test.makeTempDirectory().appendingPathComponent("bridge-token"),
+            auditFile: test.makeTempDirectory().appendingPathComponent("bridge-audit.json"),
             loopbackOnly: true, ports: ports, isAllowed: allowed)
     }
 

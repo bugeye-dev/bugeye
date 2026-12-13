@@ -49,6 +49,7 @@ final class AIBridge: ObservableObject {
     init(
         preferences: UserDefaults = BugeyeStorage.preferences,
         tokenFile: URL? = BugeyeStorage.fileURL("bridge-token"),
+        auditFile: URL? = BugeyeStorage.fileURL("bridge-audit.json"),
         loopbackOnly: Bool = BuildEnvironment.current.isSimulator,
         ports: [UInt16] = BridgeServer.defaultPorts,
         isAllowed: @escaping () -> Bool = { BugeyeHub.isInstalled && BugeyeHub.isAllowedInThisBuild }
@@ -58,6 +59,7 @@ final class AIBridge: ObservableObject {
         self.ports = ports
         self.isAllowed = isAllowed
         context = BridgeContext(token: BridgeToken(fileURL: tokenFile))
+        context.audit = BridgeAudit(fileURL: auditFile)
         context.port = { [weak self] in self?.currentPort }
         context.isRunning = { [weak self] in self?.isServing ?? false }
         context.clientSeen = { [weak self] client in
@@ -118,7 +120,7 @@ final class AIBridge: ObservableObject {
 
     /// Asks the tester on screen. Retries while the app has no window to show it in.
     private func showPrompts() {
-        promptWatch = $pendingApproval.removeDuplicates().sink { [weak self] client in
+        promptWatch = $pendingApproval.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] client in
             guard let client else { return }
             self?.ask(client, attempts: 10)
         }
@@ -141,7 +143,7 @@ final class AIBridge: ObservableObject {
     func answerApproval(allow: Bool) {
         guard let client = pendingApproval else { return }
         pendingApproval = nil
-        if allow { context.approvals.approve(client) } else { context.approvals.deny(client) }
+        if allow { context.approvals.approve() } else { context.approvals.deny() }
     }
 
     func regenerateToken() {
@@ -154,6 +156,7 @@ final class AIBridge: ObservableObject {
         if let foreground { NotificationCenter.default.removeObserver(foreground) }
         foreground = nil
         context.approvals.revokeAll()
+        context.clients.clear()
         pendingApproval = nil
         connectedClient = nil
         server?.stop()

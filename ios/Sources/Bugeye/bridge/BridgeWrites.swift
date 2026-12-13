@@ -2,12 +2,13 @@ import Foundation
 
 extension BridgeService {
     static let source = "bridge"
+    static let maxBridgeRules = 50
 
     /// Writes wait for the tester. The first one raises the prompt and is refused until it is answered.
     private func refusal(for client: String) -> BridgeResponse? {
-        if context.approvals.isApproved(client) { return nil }
-        if context.approvals.wasDeniedRecently(client) {
-            return .error(403, "approval_required", "The user declined. Writes are paused for a minute.")
+        if context.approvals.isApproved { return nil }
+        if context.approvals.wasDeniedRecently {
+            return .error(403, "approval_required", "The user declined. Try again in a few seconds.")
         }
         context.requestApproval(client)
         return .error(403, "approval_required", "Waiting for the user to approve on the device. Try again after.")
@@ -41,7 +42,7 @@ extension BridgeService {
         let previous = board.currentOverrides[key]
         board.set(key, enabled: value)
         context.audit.record(
-            client: client, action: "flag.set", target: key,
+            client: client, action: "setFlag", target: key,
             detail: "\(flag.title): \(before ? "on" : "off") to \(value ? "on" : "off")",
             undo: .flag(key: key, previous: previous))
         return .json(BridgeEncoding.flag(flag, enabled: value))
@@ -53,16 +54,21 @@ extension BridgeService {
         if let refused = refusal(for: client) { return refused }
         let book = context.stores.mocks
         var rule: MockRule
-        switch Self.parseRule(request.body, taken: Set(book.snapshot().map(\.id))) {
+        let existing = book.snapshot()
+        if existing.filter({ $0.source == Self.source }).count >= Self.maxBridgeRules {
+            return .error(
+                400, "bad_request", "The bridge may hold at most \(Self.maxBridgeRules) rules; delete some first.")
+        }
+        switch Self.parseRule(request.body, taken: Set(existing.map(\.id))) {
         case .failure(let problem): return .error(400, "bad_request", problem.message)
         case .success(let parsed): rule = parsed
         }
         rule.source = Self.source
         book.append([rule])
         context.audit.record(
-            client: client, action: "mock.add", target: SpecJSON.string(rule.id), detail: "Added \"\(rule.name)\"",
+            client: client, action: "addMock", target: SpecJSON.string(rule.id), detail: "Added \"\(rule.name)\"",
             undo: .removeRule(rule.id))
-        return .json(BridgeEncoding.mock(rule))
+        return .json(BridgeEncoding.mock(rule), status: 201)
     }
 
     func setMockEnabled(id: String, request: BridgeRequest, client: String) -> BridgeResponse {
@@ -77,7 +83,7 @@ extension BridgeService {
         var changed = rule
         changed.enabled = value
         context.audit.record(
-            client: client, action: value ? "mock.enable" : "mock.disable", target: SpecJSON.string(uuid),
+            client: client, action: value ? "enableMock" : "disableMock", target: SpecJSON.string(uuid),
             detail: "\(value ? "Enabled" : "Disabled") \"\(rule.name)\"", undo: .setEnabled(uuid, rule.enabled))
         return .json(BridgeEncoding.mock(changed))
     }
@@ -91,14 +97,14 @@ extension BridgeService {
         let rule = all[index]
         context.stores.mocks.delete(id: uuid)
         context.audit.record(
-            client: client, action: "mock.delete", target: SpecJSON.string(uuid), detail: "Deleted \"\(rule.name)\"",
+            client: client, action: "deleteMock", target: SpecJSON.string(uuid), detail: "Deleted \"\(rule.name)\"",
             undo: .restoreRule(rule, index: index))
         return .json(BridgeEncoding.mock(rule))
     }
 
     struct RuleProblem: Error { let message: String }
 
-    /// A rule from the agent: the spec shape, checked before it can match a real call. `id` is optional.
+    /// A rule from the agent: the spec shape, checked before it can match a real call. A free `id` is kept.
     static func parseRule(_ body: Data, taken: Set<UUID>) -> Result<MockRule, RuleProblem> {
         guard var fields = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
             return .failure(RuleProblem(message: "The body must be one mock rule as a JSON object."))
@@ -107,7 +113,7 @@ extension BridgeService {
             guard let text = given as? String, let uuid = UUID(uuidString: text) else {
                 return .failure(RuleProblem(message: "id must be a UUID."))
             }
-            if taken.contains(uuid) { fields["id"] = SpecJSON.string(UUID()) }
+            if taken.contains(uuid) { return .failure(RuleProblem(message: "A rule with this id already exists.")) }
         } else {
             fields["id"] = SpecJSON.string(UUID())
         }

@@ -138,14 +138,36 @@ struct RootView: View {
         animated { draft = next }
     }
 
-    private func hideBox(_ id: String) {
+    private func hideBox(_ id: String, announcing title: String? = nil) {
         Haptics.confirm()
         animated { draft = draft.hiding(id, in: defaultIds) }
+        if let title { announce("\(title) hidden") }
     }
 
-    private func restoreBox(_ id: String) {
+    private func restoreBox(_ id: String, announcing title: String? = nil) {
         Haptics.confirm()
         animated { draft = draft.restoring(id, in: defaultIds) }
+        if let title { announce("\(title) restored") }
+    }
+
+    private func stepBox(_ id: String, by step: Int, title: String) {
+        guard let next = draft.moving(id, by: step, in: defaultIds) else {
+            announce(step < 0 ? "\(title) is already first" : "\(title) is already last")
+            return
+        }
+        Haptics.tick()
+        animated { draft = next }
+        announce("\(title), \(positionText(of: id))")
+    }
+
+    /// "2 of 5" among the shown boxes of the same group.
+    private func positionText(of id: String) -> String {
+        let group = draft.shown(defaultIds).filter { HomeLayout.isSection($0) == HomeLayout.isSection(id) }
+        return "\((group.firstIndex(of: id) ?? 0) + 1) of \(group.count)"
+    }
+
+    private func announce(_ text: String) {
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     // MARK: Edit mode
@@ -211,6 +233,12 @@ struct RootView: View {
             content: content
         )
         .draggableBox(id, dragging: $dragging, move: dropBox)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(positionText(of: id))")
+        .accessibilityHint("Drag, or use the actions to move or hide")
+        .accessibilityAction(named: "Move up") { stepBox(id, by: -1, title: title) }
+        .accessibilityAction(named: "Move down") { stepBox(id, by: 1, title: title) }
+        .accessibilityAction(named: "Hide") { hideBox(id, announcing: title) }
         .accessibilityIdentifier("bugeye.edit.\(id)")
     }
 
@@ -220,11 +248,13 @@ struct RootView: View {
             EditableBox(restores: true, badgeLabel: "Restore \(tool.title)", onBadge: { restoreBox(id) }) {
                 ToolSquare(symbol: tool.symbol, title: tool.title)
             }
+            .restorable("\(tool.title), hidden") { restoreBox(id, announcing: tool.title) }
             .accessibilityIdentifier("bugeye.hidden.\(id)")
         } else if let section = sections([id]).first {
             EditableBox(restores: true, badgeLabel: "Restore \(section.title)", onBadge: { restoreBox(id) }) {
                 sectionSquare(section, at: 0)
             }
+            .restorable("\(section.title), hidden") { restoreBox(id, announcing: section.title) }
             .accessibilityIdentifier("bugeye.hidden.\(id)")
         }
     }

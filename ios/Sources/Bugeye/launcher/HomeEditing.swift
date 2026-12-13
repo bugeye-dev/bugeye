@@ -82,3 +82,12 @@ extension View {
         .onDrop(of: [UTType.text], delegate: BoxDrop(id: id, dragging: dragging, move: move))
     }
 }
+
+extension View {
+    /// A hidden box reads as one element whose action brings it back.
+    func restorable(_ label: String, restore: @escaping () -> Void) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAction(named: "Restore", restore)
+    }
+}

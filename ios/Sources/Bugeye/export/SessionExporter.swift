@@ -5,6 +5,8 @@ struct SessionExportOptions {
     var screenshot: Data?
     /// True writes the network capture and events unmasked, and `masked: false` in the manifest.
     var includeSecrets = false
+    /// For an AI agent: free text is masked too, and the app's own data is left out.
+    var forAgent = false
 }
 
 enum SessionExportError: Error, LocalizedError {
@@ -34,7 +36,8 @@ struct SessionExporter {
     func export(_ snapshot: SessionSnapshot, options: SessionExportOptions) throws -> URL {
         let now = clock()
         let masked = !options.includeSecrets
-        var files: [String: Data] = try documents(for: snapshot, masked: masked)
+        let freeText: (String) -> String = options.forAgent ? BridgeFreeText.mask : { $0 }
+        var files: [String: Data] = try documents(for: snapshot, masked: masked, forAgent: options.forAgent)
         if let screenshot = options.screenshot { files["screenshot.png"] = screenshot }
         let manifest = SessionManifest(
             createdAt: now, app: app, device: device,
@@ -54,7 +57,7 @@ struct SessionExporter {
             for name in (Array(files.keys) + [Self.harName]).sorted() {
                 if name == Self.harName {
                     try writer.addEntry(name: name) { sink in
-                        try HarExporter(masked: masked).write(snapshot.exchanges, to: sink)
+                        try HarExporter(masked: masked, freeText: freeText).write(snapshot.exchanges, to: sink)
                     }
                 } else {
                     try writer.addEntry(name: name, data: files[name] ?? Data())
@@ -66,13 +69,15 @@ struct SessionExporter {
 
     private static let harName = "network.har"
 
-    func documents(for snapshot: SessionSnapshot, masked: Bool) throws -> [String: Data] {
+    func documents(for snapshot: SessionSnapshot, masked: Bool, forAgent: Bool = false) throws -> [String: Data] {
         var files: [String: Data] = [:]
         files["events.json"] = try EventsExporter(masked: masked).data(events: snapshot.events)
         let encoder = SpecJSON.makeEncoder()
         files["crashes.jsonl"] = SpecFile.encodeLines(
             format: "bugeye/crash-log",
-            lines: snapshot.crashes.reversed().compactMap { try? encoder.encode($0.capped()) })
+            lines: snapshot.crashes.reversed().compactMap {
+                try? encoder.encode(forAgent ? BridgeFreeText.masked($0.capped()) : $0.capped())
+            })
         // Written as stored: masked, without the auth token.
         files["web-trail.json"] = SpecFile.encodeDocument(
             format: "bugeye/web-trail",
@@ -86,7 +91,7 @@ struct SessionExporter {
         files["mock-rules.json"] = SpecFile.encodeDocument(
             format: "bugeye/mock-rules",
             body: MockRulesDocument(rules: masked ? snapshot.mockRules.map { $0.masked() } : snapshot.mockRules))
-        files[AppDataExporter.fileName] = AppDataExporter.data(for: snapshot.tools, masked: masked)
+        if !forAgent { files[AppDataExporter.fileName] = AppDataExporter.data(for: snapshot.tools, masked: masked) }
         return files
     }
 }

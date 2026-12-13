@@ -36,6 +36,9 @@ public struct BugeyeConfig: Sendable {
     /// Launch argument that opens the tools at startup. iOS only.
     public var autoOpenArgument = "-bugeyeOpen"
 
+    /// Starts the AI bridge at launch until the tester changes it in Bugeye's Settings. Off by default.
+    public var aiBridge = false
+
     /// Adds an "Open Bugeye" Home Screen quick action; pass its taps to `Bugeye.handleQuickAction`. Off removes it.
     public var addQuickAction = true
 

@@ -52,7 +52,8 @@ final class SpecFile {
     static var accessObserver: ((URL) -> Void)?
 
     let url: URL
-    let format: String
+    /// Nil for a document that has no `format` key, like `home-layout.json`.
+    let format: String?
     private let fileSystem: SpecFileSystem
     private let clock: () -> Date
     /// Once set, every write, rewrite and removal is refused.
@@ -65,7 +66,7 @@ final class SpecFile {
     var onNoticeChange: (() -> Void)?
     private var versionChecked = false
 
-    init(url: URL, format: String, fileSystem: SpecFileSystem = .live, clock: @escaping () -> Date = Date.init) {
+    init(url: URL, format: String?, fileSystem: SpecFileSystem = .live, clock: @escaping () -> Date = Date.init) {
         self.url = url
         self.format = format
         self.fileSystem = fileSystem
@@ -79,7 +80,7 @@ final class SpecFile {
     func readDocument<Body: Decodable>(_ type: Body.Type) -> DocumentRead<Body> {
         guard let data = beginRead() else { return readFailed() ? .unreadable : .missing }
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-            object["format"] as? String == format,
+            format == nil || object["format"] as? String == format,
             let version = Self.integer(object["version"]), version >= 1
         else {
             return setAside()
@@ -100,6 +101,11 @@ final class SpecFile {
             return false
         }
         return replaceContents(with: data)
+    }
+
+    /// The user chose to replace a file from a newer Bugeye; the next write may go ahead.
+    func allowOverwritingNewerVersion() {
+        if readOnlyReason == .newerVersion { readOnlyReason = nil }
     }
 
     static func encodeDocument<Body: Encodable>(format: String, body: Body) -> Data? {
@@ -334,19 +340,19 @@ final class SpecFile {
     }
 
     private struct Header: Encodable {
-        let format: String
+        let format: String?
         var version = SpecFile.supportedVersion
     }
 
     private struct Envelope<Body: Encodable>: Encodable {
-        let format: String
+        let format: String?
         let body: Body
 
         private enum Keys: String, CodingKey { case format, version }
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: Keys.self)
-            try container.encode(format, forKey: .format)
+            try container.encodeIfPresent(format, forKey: .format)
             try container.encode(SpecFile.supportedVersion, forKey: .version)
             try body.encode(to: encoder)
         }

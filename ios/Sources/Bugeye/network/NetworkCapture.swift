@@ -81,7 +81,7 @@ final class NetworkCapture: URLProtocol {
             rule = MockBook.shared.firstMatch(
                 method: transaction.method, url: transaction.url, headers: transaction.requestHeaders)
         }
-        if let rule {
+        if let rule, rule.marksTheCall {
             transaction.mockRuleName = rule.name
             transaction.mockRuleId = rule.id
             transaction.injectedLatencyMs = rule.delayMs

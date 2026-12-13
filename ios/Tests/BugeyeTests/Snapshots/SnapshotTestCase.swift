@@ -66,6 +66,7 @@ class SnapshotTestCase: XCTestCase {
         LaunchStats.shared.clear()
         WebTrail.shared.clear()
         SdkEventLog.shared.sdks.forEach { SdkEventLog.shared.clear($0) }
+        BugeyeStorage.fileURL(HomeLayoutStore.fileName).map { try? FileManager.default.removeItem(at: $0) }
         let book = MockBook.shared
         book.delete(at: IndexSet(integersIn: 0..<book.rules.count))
         settle()

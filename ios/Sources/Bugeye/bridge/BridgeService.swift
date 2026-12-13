@@ -8,6 +8,9 @@ final class BridgeContext {
     var app: () -> SessionManifest.App = { SessionManifest.App.current() }
     var device: () -> SessionManifest.Device = { SessionManifest.Device.current() }
     var stores = BridgeStores.live
+    let audit = BridgeAudit()
+    /// Raises the on-device prompt for a client's first write. Main thread.
+    var requestApproval: (String) -> Void = { _ in }
     var snapshot: () -> SessionSnapshot = { SessionSnapshot.current() }
     var port: () -> UInt16? = { nil }
     var isRunning: () -> Bool = { true }
@@ -74,6 +77,14 @@ final class BridgeService {
         case ("GET", ["flags"]): reply(flagList())
         case ("GET", ["mocks"]): reply(mockList())
         case ("GET", ["session"]): session(reply)
+        case ("GET", ["audit"]): reply(auditList())
+        case ("PUT", let path) where path.count == 2 && path[0] == "flags":
+            reply(setFlag(key: path[1], request: request, client: client))
+        case ("POST", ["mocks"]): reply(addMock(request, client: client))
+        case ("PATCH", let path) where path.count == 2 && path[0] == "mocks":
+            reply(setMockEnabled(id: path[1], request: request, client: client))
+        case ("DELETE", let path) where path.count == 2 && path[0] == "mocks":
+            reply(deleteMock(id: path[1], client: client))
         default: reply(.notFound)
         }
     }

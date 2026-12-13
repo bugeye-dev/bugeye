@@ -232,12 +232,15 @@ struct MockRule: Identifiable, Equatable {
     var match: Match
     var action: Action
     var delayMs: Int = 0
+    /// `bridge` for a rule an AI agent added through the AI bridge; unset for the tester's own.
+    var source: String?
 
     init(
         id: UUID = UUID(), name: String, enabled: Bool = true, method: String? = nil,
         url: URLMatch, query: [MockCondition] = [], headers: [MockCondition] = [],
-        action: Action, delayMs: Int = 0
+        action: Action, delayMs: Int = 0, source: String? = nil
     ) {
+        self.source = source
         self.id = id
         self.name = name
         self.enabled = enabled
@@ -460,7 +463,7 @@ extension MockRule.Action: Codable {
 }
 
 extension MockRule: Codable {
-    private enum Keys: String, CodingKey { case id, name, enabled, match, action, delayMs }
+    private enum Keys: String, CodingKey { case id, name, enabled, match, action, delayMs, source }
     private enum MatchKeys: String, CodingKey { case method, url, query, headers }
     private enum URLKeys: String, CodingKey { case type, value, caseSensitive }
 
@@ -494,7 +497,7 @@ extension MockRule: Codable {
             query: try m.decodeIfPresent([MockCondition].self, forKey: .query) ?? [],
             headers: try m.decodeIfPresent([MockCondition].self, forKey: .headers) ?? [],
             action: try c.decode(Action.self, forKey: .action),
-            delayMs: delay)
+            delayMs: delay, source: try c.decodeIfPresent(String.self, forKey: .source))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -512,6 +515,7 @@ extension MockRule: Codable {
         if !match.headers.isEmpty { try m.encode(match.headers, forKey: .headers) }
         try c.encode(action, forKey: .action)
         if delayMs != 0 { try c.encode(delayMs, forKey: .delayMs) }
+        try c.encodeIfPresent(source, forKey: .source)
     }
 }
 

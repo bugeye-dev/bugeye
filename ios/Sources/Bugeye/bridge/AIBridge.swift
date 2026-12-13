@@ -16,9 +16,12 @@ final class AIBridge: ObservableObject {
 
     @Published private(set) var status: Status = .off
     @Published private(set) var isEnabled = false
+    /// The client waiting for Allow or Don't allow.
+    @Published private(set) var pendingApproval: String?
 
     let context: BridgeContext
     var token: BridgeToken { context.token }
+    var audit: BridgeAudit { context.audit }
 
     private let preferences: UserDefaults
     private let loopbackOnly: Bool
@@ -45,6 +48,10 @@ final class AIBridge: ObservableObject {
         context = BridgeContext(token: BridgeToken(fileURL: tokenFile))
         context.port = { [weak self] in self?.currentPort }
         context.isRunning = { [weak self] in self?.isServing ?? false }
+        context.requestApproval = { [weak self] client in
+            guard let self, self.pendingApproval == nil else { return }
+            self.pendingApproval = client
+        }
     }
 
     private var currentPort: UInt16? {
@@ -82,6 +89,12 @@ final class AIBridge: ObservableObject {
         ) { [weak self] _ in self?.restartIfStalled() }
     }
 
+    func answerApproval(allow: Bool) {
+        guard let client = pendingApproval else { return }
+        pendingApproval = nil
+        if allow { context.approvals.approve(client) } else { context.approvals.deny(client) }
+    }
+
     func regenerateToken() {
         token.regenerate()
         context.approvals.revokeAll()
@@ -92,6 +105,7 @@ final class AIBridge: ObservableObject {
         if let foreground { NotificationCenter.default.removeObserver(foreground) }
         foreground = nil
         context.approvals.revokeAll()
+        pendingApproval = nil
         server?.stop()
         server = nil
         setServing(nil)

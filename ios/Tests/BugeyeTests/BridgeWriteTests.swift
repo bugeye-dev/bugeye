@@ -1,0 +1,292 @@
+import XCTest
+@testable import Bugeye
+
+final class BridgeWriteTests: XCTestCase {
+    private var api: BridgeHarness!
+    private var prompts: [String] = []
+
+    override func setUp() {
+        super.setUp()
+        api = BridgeHarness(test: self)
+        api.fill()
+        api.context.requestApproval = { [unowned self] in prompts.append($0) }
+        api.stores.flags.register([
+            Flag(key: "new_checkout", title: "New checkout", defaultEnabled: false),
+            Flag(key: "dark", title: "Dark", defaultEnabled: true)
+        ])
+        settle()
+    }
+
+    private func approve(_ client: String = "Test client") { api.context.approvals.approve(client) }
+
+    private let rule: [String: Any] = [
+        "name": "Stub login",
+        "match": ["method": "POST", "url": ["type": "contains", "value": "/login"]],
+        "action": [
+            "type": "respond", "status": 503, "headers": [["name": "Content-Type", "value": "application/json"]],
+            "body": #"{"error":"down"}"#
+        ]
+    ]
+
+    private func rules() -> [MockRule] { api.stores.mocks.snapshot() }
+
+    // MARK: approval
+
+    func testFirstWriteIsRefusedAndRaisesThePrompt() {
+        let response = api.call("/v1/flags/new_checkout", method: "PUT", body: ["enabled": true])
+        XCTAssertEqual(response.status, 403)
+        XCTAssertEqual((api.json(response)["error"] as? [String: Any])?["code"] as? String, "approval_required")
+        XCTAssertEqual(prompts, ["Test client"])
+        XCTAssertFalse(api.stores.flags.isEnabled("new_checkout"))
+        XCTAssertTrue(api.context.audit.changes.isEmpty)
+    }
+
+    func testEveryWriteKindNeedsApproval() {
+        let id = SpecJSON.string(rules()[0].id)
+        for (method, path, body) in [
+            ("PUT", "/v1/flags/dark", ["enabled": false] as Any), ("POST", "/v1/mocks", rule as Any),
+            ("PATCH", "/v1/mocks/\(id)", ["enabled": false] as Any), ("DELETE", "/v1/mocks/\(id)", NSNull())
+        ] {
+            let response = api.call(path, method: method, body: body is NSNull ? nil : body)
+            XCTAssertEqual(response.status, 403, "\(method) \(path)")
+        }
+        XCTAssertEqual(rules().count, 1)
+        XCTAssertTrue(rules()[0].enabled)
+    }
+
+    func testApprovalIsPerClientAndShowsInInfo() {
+        approve("Claude")
+        XCTAssertEqual(api.json(api.call("/v1/info", client: "Claude"))["writesApproved"] as? Bool, true)
+        XCTAssertEqual(api.json(api.call("/v1/info", client: "Other"))["writesApproved"] as? Bool, false)
+        let allowed = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false], client: "Claude")
+        XCTAssertEqual(allowed.status, 200)
+        let other = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": true], client: "Other")
+        XCTAssertEqual(other.status, 403)
+    }
+
+    func testApprovalEndsAfterAnHour() {
+        var now = Date(timeIntervalSince1970: 5_000)
+        api.context.approvals.clock = { now }
+        approve()
+        XCTAssertEqual(api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false]).status, 200)
+        now = now.addingTimeInterval(BridgeApprovals.lifetime + 1)
+        XCTAssertEqual(api.call("/v1/flags/dark", method: "PUT", body: ["enabled": true]).status, 403)
+        XCTAssertEqual(prompts, ["Test client"])
+    }
+
+    func testADeniedClientIsNotPromptedAgainRightAway() {
+        api.context.approvals.deny("Test client")
+        let response = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false])
+        XCTAssertEqual(response.status, 403)
+        XCTAssertTrue(prompts.isEmpty)
+        XCTAssertTrue(api.stores.flags.isEnabled("dark"))
+    }
+
+    func testReadsStillWorkBeforeApproval() {
+        XCTAssertEqual(api.call("/v1/flags").status, 200)
+        XCTAssertEqual(api.call("/v1/mocks").status, 200)
+        XCTAssertTrue(prompts.isEmpty)
+    }
+
+    func testUnlistedWritesAreNotFoundEvenWhenApproved() {
+        approve()
+        for (method, path) in [
+            ("POST", "/v1/flags"), ("DELETE", "/v1/flags/dark"), ("PUT", "/v1/mocks"), ("POST", "/v1/preferences"),
+            ("POST", "/v1/network"), ("DELETE", "/v1/network"), ("POST", "/v1/tools/run"), ("PUT", "/v1/settings")
+        ] {
+            XCTAssertEqual(api.call(path, method: method, body: [:]).status, 404, "\(method) \(path)")
+        }
+    }
+
+    // MARK: flags
+
+    func testSetFlagChangesItAndReturnsTheFlag() {
+        approve()
+        let response = api.call("/v1/flags/new_checkout", method: "PUT", body: ["enabled": true])
+        XCTAssertEqual(response.status, 200)
+        let flag = api.json(response)
+        XCTAssertEqual(flag["key"] as? String, "new_checkout")
+        XCTAssertEqual(flag["enabled"] as? Bool, true)
+        XCTAssertTrue(api.stores.flags.isEnabled("new_checkout"))
+        let listed = api.items(api.call("/v1/flags")).first { ($0["key"] as? String) == "new_checkout" }
+        XCTAssertEqual(listed?["enabled"] as? Bool, true)
+    }
+
+    func testSetFlagRejectsUnknownKeysAndBadBodies() {
+        approve()
+        XCTAssertEqual(api.call("/v1/flags/nope", method: "PUT", body: ["enabled": true]).status, 404)
+        for body in [[:], ["enabled": "yes"], ["enabled": 1]] as [[String: Any]] {
+            XCTAssertEqual(api.call("/v1/flags/dark", method: "PUT", body: body).status, 400, "\(body)")
+        }
+        XCTAssertEqual(api.call("/v1/flags/dark", method: "PUT").status, 400)
+        XCTAssertTrue(api.context.audit.changes.isEmpty)
+    }
+
+    // MARK: mock rules
+
+    func testAddMockMarksItAsBridgeAndGivesItAnId() throws {
+        approve()
+        let response = api.call("/v1/mocks", method: "POST", body: rule)
+        XCTAssertEqual(response.status, 200)
+        let added = api.json(response)
+        XCTAssertNotNil(UUID(uuidString: added["id"] as? String ?? ""))
+        XCTAssertEqual(added["source"] as? String, "bridge")
+        XCTAssertEqual(added["name"] as? String, "Stub login")
+        XCTAssertEqual(added["enabled"] as? Bool, true)
+        let stored = try XCTUnwrap(rules().last)
+        XCTAssertEqual(stored.source, "bridge")
+        XCTAssertEqual(SpecJSON.string(stored.id), added["id"] as? String)
+        XCTAssertTrue(stored.matches(method: "POST", url: "https://x.test/login", headers: []))
+        XCTAssertNil(rules()[0].source, "the tester's own rule is not marked")
+    }
+
+    func testAddMockKeepsAFreeIdAndReplacesATakenOne() {
+        approve()
+        let free = UUID()
+        var body = rule
+        body["id"] = SpecJSON.string(free)
+        XCTAssertEqual(
+            api.json(api.call("/v1/mocks", method: "POST", body: body))["id"] as? String, SpecJSON.string(free))
+        let again = api.json(api.call("/v1/mocks", method: "POST", body: body))
+        XCTAssertNotEqual(again["id"] as? String, SpecJSON.string(free))
+        body["id"] = "nope"
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: body).status, 400)
+    }
+
+    func testAddMockRejectsBadRules() {
+        approve()
+        func with(_ edit: (inout [String: Any]) -> Void) -> [String: Any] {
+            var copy = rule
+            edit(&copy)
+            return copy
+        }
+        let bad: [[String: Any]] = [
+            [:], ["name": "x"], with { $0["name"] = " " },
+            with { $0["match"] = ["url": ["type": "regex", "value": "("]] },
+            with { $0["match"] = ["url": ["type": "bogus", "value": "x"]] },
+            with { $0["match"] = ["url": ["type": "contains", "value": ""]] },
+            with { $0["action"] = ["type": "respond", "status": 99, "headers": [], "body": ""] },
+            with {
+                $0["action"] = ["type": "respond", "status": 200, "headers": [], "body": "!!", "bodyEncoding": "base64"]
+            },
+            with { $0["action"] = ["type": "fail", "error": "custom"] },
+            with { $0["action"] = ["type": "explode"] }
+        ]
+        for (index, body) in bad.enumerated() {
+            let response = api.call("/v1/mocks", method: "POST", body: body)
+            XCTAssertEqual(response.status, 400, "case \(index)")
+            XCTAssertEqual((api.json(response)["error"] as? [String: Any])?["code"] as? String, "bad_request")
+        }
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST").status, 400)
+        XCTAssertEqual(rules().count, 1)
+    }
+
+    func testPatchTogglesARuleAndDeleteRemovesIt() {
+        approve()
+        let id = SpecJSON.string(rules()[0].id)
+        let off = api.call("/v1/mocks/\(id)", method: "PATCH", body: ["enabled": false])
+        XCTAssertEqual(off.status, 200)
+        XCTAssertEqual(api.json(off)["enabled"] as? Bool, false)
+        XCTAssertFalse(rules()[0].enabled)
+        XCTAssertEqual(api.call("/v1/mocks/\(id)", method: "PATCH", body: ["enabled": 3]).status, 400)
+        let gone = api.call("/v1/mocks/\(id)", method: "DELETE")
+        XCTAssertEqual(gone.status, 200)
+        XCTAssertEqual(api.json(gone)["id"] as? String, id)
+        XCTAssertTrue(rules().isEmpty)
+        XCTAssertEqual(api.call("/v1/mocks/\(id)", method: "DELETE").status, 404)
+        XCTAssertEqual(api.call("/v1/mocks/\(id)", method: "PATCH", body: ["enabled": true]).status, 404)
+        XCTAssertEqual(api.call("/v1/mocks/not-an-id", method: "DELETE").status, 404)
+    }
+
+    func testWriteRepliesAreMasked() {
+        approve()
+        var body = rule
+        body["action"] = [
+            "type": "respond", "status": 200, "headers": [["name": "Set-Cookie", "value": "sid=reply-cookie"]],
+            "body": #"{"accessToken":"reply-secret"}"#
+        ]
+        let response = api.call("/v1/mocks", method: "POST", body: body)
+        let text = String(decoding: response.body, as: UTF8.self)
+        XCTAssertFalse(text.contains("reply-secret"))
+        XCTAssertFalse(text.contains("reply-cookie"))
+        XCTAssertTrue(text.contains("••••"))
+        XCTAssertTrue(String(describing: rules().last?.action).contains("reply-secret"), "stored as sent")
+    }
+
+    // MARK: audit and revert
+
+    func testAuditListsEveryWriteNewestFirst() {
+        approve()
+        let id = SpecJSON.string(rules()[0].id)
+        _ = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false], client: "Test client")
+        _ = api.call("/v1/mocks/\(id)", method: "PATCH", body: ["enabled": false])
+        _ = api.call("/v1/mocks", method: "POST", body: rule)
+        _ = api.call("/v1/mocks/\(id)", method: "DELETE")
+        let response = api.call("/v1/audit")
+        XCTAssertEqual(api.json(response)["untrusted"] as? Bool, true)
+        let rows = api.items(response)
+        XCTAssertEqual(
+            rows.compactMap { $0["action"] as? String }, ["mock.delete", "mock.add", "mock.disable", "flag.set"])
+        XCTAssertEqual(rows[3]["target"] as? String, "dark")
+        XCTAssertEqual(rows[3]["client"] as? String, "Test client")
+        XCTAssertEqual(rows[2]["target"] as? String, id)
+        XCTAssertNotNil(rows[0]["timestamp"] as? Int64)
+        XCTAssertNotNil(rows[0]["detail"] as? String)
+        XCTAssertEqual(rows[0]["reverted"] as? Bool, false)
+    }
+
+    func testRefusedAndBadWritesLeaveNoAuditEntry() {
+        _ = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false])
+        approve()
+        _ = api.call("/v1/flags/dark", method: "PUT", body: ["bad": 1])
+        XCTAssertTrue(api.items(api.call("/v1/audit")).isEmpty)
+    }
+
+    func testRevertAllRestoresFlagsAndRules() throws {
+        approve()
+        let original = rules()[0]
+        let id = SpecJSON.string(original.id)
+        // The flag had a saved choice before; the other had none.
+        api.stores.flags.set("dark", enabled: true)
+        settle()
+        _ = api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false])
+        _ = api.call("/v1/flags/new_checkout", method: "PUT", body: ["enabled": true])
+        _ = api.call("/v1/mocks/\(id)", method: "PATCH", body: ["enabled": false])
+        _ = api.call("/v1/mocks", method: "POST", body: rule)
+        _ = api.call("/v1/mocks/\(id)", method: "DELETE")
+        XCTAssertEqual(rules().count, 1)
+        XCTAssertEqual(api.context.audit.revertableCount, 5)
+
+        XCTAssertEqual(api.context.audit.revertAll(in: api.stores), 5)
+        settle()
+        XCTAssertEqual(rules(), [original])
+        XCTAssertTrue(api.stores.flags.isEnabled("dark"))
+        XCTAssertEqual(api.stores.flags.currentOverrides["dark"], true)
+        XCTAssertFalse(api.stores.flags.isEnabled("new_checkout"))
+        XCTAssertNil(api.stores.flags.currentOverrides["new_checkout"], "no saved choice again")
+        XCTAssertEqual(api.context.audit.revertableCount, 0)
+        XCTAssertTrue(api.items(api.call("/v1/audit")).allSatisfy { $0["reverted"] as? Bool == true })
+        XCTAssertEqual(api.context.audit.revertAll(in: api.stores), 0)
+    }
+
+    func testRevertPutsADeletedRuleBackInPlace() {
+        approve()
+        _ = api.call("/v1/mocks", method: "POST", body: rule)
+        let ids = rules().map(\.id)
+        _ = api.call("/v1/mocks/\(SpecJSON.string(ids[0]))", method: "DELETE")
+        XCTAssertEqual(rules().map(\.id), [ids[1]])
+        api.context.audit.revertAll(in: api.stores)
+        settle()
+        // The added rule is removed again, the deleted one is back first.
+        XCTAssertEqual(rules().map(\.id), [ids[0]])
+    }
+
+    func testAuditKeepsAtMost200() {
+        for index in 0..<(BridgeAudit.capacity + 5) {
+            api.context.audit.record(
+                client: "c", action: "flag.set", target: "k\(index)", detail: "", undo: .flag(key: "k", previous: nil))
+        }
+        XCTAssertEqual(api.context.audit.changes.count, BridgeAudit.capacity)
+        XCTAssertEqual(api.context.audit.changes.first?.target, "k\(BridgeAudit.capacity + 4)")
+    }
+}

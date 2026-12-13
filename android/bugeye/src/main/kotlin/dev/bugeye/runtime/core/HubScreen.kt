@@ -198,6 +198,8 @@ internal fun HubScreen(identity: AppIdentity? = null) {
 
     val context = LocalContext.current
     val usage = remember { ToolUsage(context) }
+    val homeLayout = BugeyeHub.instance?.homeLayout
+    val layout by (homeLayout?.layout ?: remember { MutableStateFlow(HomeLayout()) }).collectAsState()
     // Ranked once as the panel opens: tiles never move while it is showing.
     var tileIds by rememberSaveable { mutableStateOf(usage.rankOnOpen().map { it.id }) }
     // Remembered, so Home can skip when the hub recomposes for a route change.
@@ -234,6 +236,8 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                         route = routeOf(tool)
                                     },
                                     onShare = { route = ROUTE_SHARE },
+                                    layout = layout,
+                                    onLayoutChange = { homeLayout?.save(it) },
                                     toolSections = toolBoard.sections,
                                     onOpenSection = { section ->
                                         toolSection = section.title

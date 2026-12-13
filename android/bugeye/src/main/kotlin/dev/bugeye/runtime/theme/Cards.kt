@@ -145,7 +145,7 @@ internal fun Tile(
     modifier: Modifier = Modifier,
     badge: String? = null,
     badgeTone: BadgeTone = BadgeTone.Accent,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val colors = BugeyeTheme.colors
     Card(modifier = modifier, padding = 14.dp, onClick = onClick) {
@@ -169,7 +169,7 @@ internal fun ToolSquare(
     modifier: Modifier = Modifier,
     letter: String? = null,
     description: String? = null,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     // A description replaces what the tile and title would read out.
     val spoken = if (description == null) Modifier else Modifier.clearAndSetSemantics { }

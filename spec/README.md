@@ -40,6 +40,7 @@ Both platforms store these in a directory named `bugeye/`, excluded from backups
 | `web-trail.json` | web visits | `bugeye/web-trail` |
 | `launch-stats.json` | launch samples | `bugeye/launch-stats` |
 | `flags.json` | persisted flag overrides | `bugeye/flags` |
+| `home-layout.json` | Home box order and hidden boxes | none (see [Home layout](#home-layout)) |
 
 Network exchanges and events are in memory only; they appear in session bundles.
 
@@ -336,6 +337,25 @@ Not stored data, but both platforms show the same badge on the Performance card 
 
 ### session bundle
 A `.bugeye` file is a zip. `manifest.json`: `{format: "bugeye/session", version: 1, createdAt, bugeyeVersion, app {id, name?, version?, build?}, device {platform: android|ios, osVersion, model, locale? (BCP 47, such as `en-IN`, never `en_IN`), timeZone?}, files, masked?, notes?}`. `masked` (optional boolean, default true) says whether the export was masked. Writers always write it explicitly. `false` means secrets were included in `network.har` and `events.json`; the web trail is masked regardless, and web auth tokens and payloads are never exported. `files` lists the entries present. `crashes.jsonl` holds the stored lines as they are on disk (already within the field caps), not re-serialised. The bundle is named `<app-name>-<yyyyMMdd-HHmmss>.bugeye`; a HAR exported on its own is `<app-name>-<yyyyMMdd-HHmmss>.har`, and exported rules are `mock-rules.json`. Allowed entries: `network.har` (see `har.md`), `events.json`, `crashes.jsonl`, `web-trail.json`, `launch-stats.json`, `flags.json`, `mock-rules.json`, `app-data.json` (see [custom-tools.md](custom-tools.md)), `screenshot.png`. Exports are **masked by default** with the redaction rule above. In a masked export, mock rules are masked too: `respond` bodies through the body rule (by the rule's `Content-Type`), the values of sensitive headers in `respond.headers` and `match.headers`, the values of sensitive names in `match.query`, and `match.url.value` with the URL rule when it is an absolute URL. The rule on the device stays unmasked. `masked` covers text data only: `screenshot.png` is the screen as it was shown (never captured from a window marked secure, such as Android `FLAG_SECURE`). It is taken whenever the tools open, from any entry point, of the app screen last in front and without the bubble; a capture that fails leaves the export without one. Text masking does not reach it, and crash messages and stack traces are the host's own text; the share screen says so.
+
+## Home layout
+
+Home can be rearranged: **Edit layout** in Home's menu lets the user drag boxes into a new order and hide the ones they never use. The choice is saved on the device in `home-layout.json`. It is never exported.
+
+```json
+{"version": 1, "order": ["network", "mocks", "section:Account"], "hidden": ["links"]}
+```
+
+- **No `format` key.** This file is the one exception to the envelope convention. `version` is the only header.
+- `order`: ids of every box, first to last. `hidden`: ids of boxes that sit in the Hidden tray. A hidden id may also appear in `order`; hidden wins.
+- **Ids:** a built-in tile uses its tool id (`network`, `performance`, ...). A box in Your tools uses `section:<title>`, with the section's display title as written.
+- **Two groups, one list each.** Built-in boxes are one ordered list: the first N are the large tiles (N is the same four Home uses without a layout) and the rest are More tools. Your tools sections are a second list, shown in its own group. An id is placed in its own group, so a `section:` id in the built-in list is ignored, and the other way round.
+- **Applying it.** Take the saved ids in order, skipping unknown ids and repeats. Then append every box the file does not list, in default order, so new tools and newly registered sections still show. Hidden boxes are taken out last.
+- **Never hidden:** Edit layout itself and Settings. Hidden boxes stay reachable: restore them from the tray in edit mode, and `open(tool)` and deep links still work.
+- **No file, or an empty `order`:** the default order and nothing hidden, including today's choice of the four large tiles.
+- **Reading:** unknown keys are ignored. A `version` above 1, or a file that does not parse, shows the default layout and leaves the file alone. The next save by the user replaces it. A file that does not parse is first renamed to `home-layout.json.unreadable-<timestamp>`, as in reader rule 2.
+- **Saving:** when the user taps Done, with the temp-and-rename write above. Reset asks first, then removes the saved layout and shows the default order in edit mode. Back leaves edit mode without saving.
+- **Edit mode:** every box shows a drag handle and a hide badge; hidden boxes sit in a Hidden tray with a restore badge. Screen readers get Move up, Move down and Hide actions on each box, and Restore in the tray, so dragging is never the only way. Pick-up and drop give one light haptic each; under Reduce Motion boxes jump instead of gliding.
 
 ## Body viewer
 

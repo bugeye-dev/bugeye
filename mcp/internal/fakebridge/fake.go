@@ -2,7 +2,10 @@
 package fakebridge
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -16,6 +19,7 @@ import (
 type Request struct {
 	Method, Path, Query, Client string
 	Body                        string
+	Authed                      bool // carried a bearer header
 }
 
 // Server behaves like a bridge. Set Approved, Raw and the data before use.
@@ -25,6 +29,8 @@ type Server struct {
 
 	mu       sync.Mutex
 	Approved bool
+	NoHello  bool              // behave like a bridge that has no /v1/hello
+	BadProof bool              // answer /v1/hello with a wrong proof
 	Raw      map[string]string // "GET /v1/path" -> raw reply body, overrides the handler
 	Flags    []map[string]any
 	Mocks    []map[string]any
@@ -65,13 +71,28 @@ func reply(w http.ResponseWriter, v any) {
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	s.mu.Lock()
-	s.Requests = append(s.Requests, Request{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("X-Bugeye-Client"), string(body)})
+	s.Requests = append(s.Requests, Request{r.Method, r.URL.Path, r.URL.RawQuery, r.Header.Get("X-Bugeye-Client"), string(body), r.Header.Get("Authorization") != ""})
 	approved := s.Approved
+	noHello, badProof := s.NoHello, s.BadProof
 	raw, hasRaw := s.Raw[r.Method+" "+r.URL.Path]
 	s.mu.Unlock()
 
 	if r.Header.Get("Origin") != "" {
 		fail(w, 403, "forbidden_origin", "browser access is refused")
+		return
+	}
+	if r.Method == "GET" && r.URL.Path == "/v1/hello" {
+		nonce := r.URL.Query().Get("nonce")
+		if noHello || len(nonce) < 32 {
+			fail(w, 404, "not_found", "unknown endpoint")
+			return
+		}
+		m := hmac.New(sha256.New, []byte(s.Token))
+		if badProof {
+			m = hmac.New(sha256.New, []byte("other"))
+		}
+		m.Write([]byte(nonce))
+		reply(w, map[string]any{"bridge": 1, "proof": hex.EncodeToString(m.Sum(nil))})
 		return
 	}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")

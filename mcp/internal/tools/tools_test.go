@@ -225,7 +225,7 @@ func TestSession(t *testing.T) {
 func TestAuthFailure(t *testing.T) {
 	h := setup(t, func() (string, error) { return "wrong", nil }, nil)
 	out, isErr := h.call("bugeye_flags", nil)
-	if !isErr || !strings.Contains(out, "rejected the token") {
+	if !isErr || !strings.Contains(out, "did not prove it holds your token") {
 		t.Fatalf("%v %s", isErr, out)
 	}
 	if strings.Contains(out, "wrong") && strings.Contains(out, "secret-token") {
@@ -310,10 +310,70 @@ func TestExplainCodes(t *testing.T) {
 		{"too_many_clients", "5 clients"},
 		{"forbidden_origin", "Origin header"},
 		{"bad_request", "rejected the request"},
+		{"unauthorized", "rejected the token"},
 	} {
 		msg := explain(&bridge.Error{Status: 503, Code: c.code, Message: "m"}, "x")
 		if !strings.Contains(msg, c.want) {
 			t.Errorf("%s: %s", c.code, msg)
 		}
+	}
+}
+
+func TestNeverSendsTokenToUnprovenBridge(t *testing.T) {
+	for name, mutate := range map[string]func(*fakebridge.Server){
+		"wrong proof": func(f *fakebridge.Server) { f.BadProof = true },
+		"no hello":    func(f *fakebridge.Server) { f.NoHello = true },
+	} {
+		h := setup(t, nil, nil)
+		mutate(h.fake)
+		for tool, args := range map[string]map[string]any{
+			"bugeye_flags":    nil,
+			"bugeye_set_flag": {"key": "new_checkout", "enabled": true},
+			"bugeye_devices":  nil,
+		} {
+			out, isErr := h.call(tool, args)
+			if tool != "bugeye_devices" && (!isErr || !strings.Contains(out, "did not prove")) {
+				t.Errorf("%s/%s: %v %s", name, tool, isErr, out)
+			}
+			if tool == "bugeye_devices" && (!strings.Contains(out, "did not prove") || strings.Contains(out, "com.example.app")) {
+				t.Errorf("%s/devices: %s", name, out)
+			}
+		}
+		for _, r := range h.fake.Seen() {
+			if r.Authed || r.Path != "/v1/hello" {
+				t.Errorf("%s: sent %s %s (authed=%v) to an unproven bridge", name, r.Method, r.Path, r.Authed)
+			}
+		}
+	}
+}
+
+func TestAutoPickSkipsUnprovenCandidate(t *testing.T) {
+	evil := fakebridge.New("attacker-token")
+	defer evil.Close()
+	h := setup(t, nil, func(f *fakebridge.Server) []discover.Candidate {
+		return []discover.Candidate{{ID: "bonjour:evil", BaseURL: evil.URL}, {ID: "android:emu", BaseURL: f.URL}}
+	})
+	if out, isErr := h.call("bugeye_flags", nil); isErr || !strings.Contains(out, "new_checkout") {
+		t.Fatalf("%v %s", isErr, out)
+	}
+	if out, isErr := h.call("bugeye_flags", map[string]any{"device": "bonjour:evil"}); !isErr || !strings.Contains(out, "did not prove") {
+		t.Fatalf("%v %s", isErr, out)
+	}
+	for _, r := range evil.Seen() {
+		if r.Authed {
+			t.Fatal("token reached the unproven bridge")
+		}
+	}
+}
+
+func TestOnlyUnprovenCandidateIsNotPicked(t *testing.T) {
+	evil := fakebridge.New("attacker-token")
+	defer evil.Close()
+	h := setup(t, nil, func(*fakebridge.Server) []discover.Candidate {
+		return []discover.Candidate{{ID: "bonjour:evil", BaseURL: evil.URL}}
+	})
+	out, isErr := h.call("bugeye_flags", nil)
+	if !isErr || !strings.Contains(out, "did not prove") {
+		t.Fatalf("%v %s", isErr, out)
 	}
 }

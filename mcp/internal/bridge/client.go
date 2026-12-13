@@ -5,6 +5,10 @@ package bridge
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,6 +46,9 @@ var ErrMalformed = errors.New("bridge sent malformed JSON")
 
 // ErrTooLarge means the reply went over the read cap.
 var ErrTooLarge = errors.New("bridge reply too large")
+
+// ErrUnproven means the peer did not prove it holds our token, so the token was not sent.
+var ErrUnproven = errors.New("bridge did not prove it holds the token")
 
 // Client talks to one bridge.
 type Client struct {
@@ -176,4 +183,47 @@ func (c *Client) Download(ctx context.Context, path, dest string) (int64, error)
 		return 0, fmt.Errorf("saving session: %w", err)
 	}
 	return n, nil
+}
+
+// Verify asks the peer to prove it holds the token, without sending the token:
+// GET /v1/hello?nonce=N must answer HMAC-SHA256(token, N). Call it before any
+// authenticated request to a bridge found by discovery.
+func (c *Client) Verify(ctx context.Context) error {
+	n := make([]byte, 16)
+	if _, err := rand.Read(n); err != nil {
+		return err
+	}
+	nonce := hex.EncodeToString(n)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Base+"/v1/hello?nonce="+nonce, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrUnreachable
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ErrUnproven
+	}
+	var out struct {
+		Bridge int    `json:"bridge"`
+		Proof  string `json:"proof"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&out) != nil || out.Bridge != 1 {
+		return ErrUnproven
+	}
+	got, err := hex.DecodeString(out.Proof)
+	if err != nil {
+		return ErrUnproven
+	}
+	m := hmac.New(sha256.New, []byte(c.Token))
+	m.Write([]byte(nonce))
+	if !hmac.Equal(got, m.Sum(nil)) {
+		return ErrUnproven
+	}
+	return nil
 }

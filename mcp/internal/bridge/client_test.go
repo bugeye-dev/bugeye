@@ -109,3 +109,32 @@ func TestDownload(t *testing.T) {
 		t.Fatal("failed download left a file")
 	}
 }
+
+func TestVerify(t *testing.T) {
+	f := fakebridge.New("tok")
+	defer f.Close()
+	ctx := context.Background()
+	if err := New(f.URL, "tok", "t").Verify(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := New(f.URL, "other-token", "t").Verify(ctx); !errors.Is(err, ErrUnproven) {
+		t.Fatalf("wrong token: %v", err)
+	}
+	f.BadProof = true
+	if err := New(f.URL, "tok", "t").Verify(ctx); !errors.Is(err, ErrUnproven) {
+		t.Fatalf("bad proof: %v", err)
+	}
+	f.BadProof, f.NoHello = false, true
+	if err := New(f.URL, "tok", "t").Verify(ctx); !errors.Is(err, ErrUnproven) {
+		t.Fatalf("no hello: %v", err)
+	}
+	for _, r := range f.Seen() {
+		if r.Authed {
+			t.Fatal("Verify sent the token")
+		}
+	}
+	f.Close()
+	if err := New(f.URL, "tok", "t").Verify(ctx); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("closed: %v", err)
+	}
+}

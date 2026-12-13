@@ -39,8 +39,9 @@ type Config struct {
 type server struct {
 	cfg Config
 
-	mu    sync.Mutex
-	cache []discover.Candidate
+	mu       sync.Mutex
+	cache    []discover.Candidate
+	verified map[string]bool // base URL -> proved it holds the token
 }
 
 // New builds the MCP server with every tool registered.
@@ -48,7 +49,7 @@ func New(cfg Config) *mcp.Server {
 	if cfg.MaxOutput == 0 {
 		cfg.MaxOutput = DefaultMaxOutput
 	}
-	s := &server{cfg: cfg}
+	s := &server{cfg: cfg, verified: map[string]bool{}}
 	m := mcp.NewServer(&mcp.Implementation{Name: "bugeye-mcp", Version: cfg.Version}, nil)
 	s.register(m)
 	return m
@@ -101,6 +102,8 @@ func explain(err error, client string) string {
 			return "The bridge rejected the request: " + be.Message
 		}
 		return fmt.Sprintf("The bridge returned %d %s: %s", be.Status, be.Code, be.Message)
+	case errors.Is(err, bridge.ErrUnproven):
+		return "That bridge did not prove it holds your token, so the token was not sent to it. Either the token is out of date (copy the current one from Bugeye Settings > AI bridge and run `bugeye-mcp token set`), the app's Bugeye is too old to support this server, or something other than Bugeye is listening there."
 	case errors.Is(err, bridge.ErrUnreachable):
 		return "The device is unreachable. Check that the app is running, the AI bridge is on in Bugeye Settings, and the device is connected (adb for Android, same network for an iOS device). Call bugeye_devices to see what is visible."
 	case errors.Is(err, bridge.ErrMalformed):
@@ -123,6 +126,7 @@ func (s *server) find(ctx context.Context, refresh bool) ([]discover.Candidate, 
 	}
 	c, notes := s.cfg.Finder.Find(ctx)
 	s.cache = c
+	s.verified = map[string]bool{}
 	return c, notes
 }
 
@@ -135,17 +139,63 @@ func (s *server) clientName(req *mcp.CallToolRequest) string {
 	return "bugeye-mcp"
 }
 
-func pick(cands []discover.Candidate, device string) (discover.Candidate, error) {
+// proven returns the candidates that proved they hold the token. The token is
+// only ever sent to these. Results are cached per address until rediscovery.
+func (s *server) proven(ctx context.Context, cands []discover.Candidate, tok, name string) (ok []discover.Candidate, why map[string]error) {
+	why = map[string]error{}
+	for _, c := range cands {
+		s.mu.Lock()
+		done, hit := s.verified[c.BaseURL]
+		s.mu.Unlock()
+		if !hit {
+			vctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			err := bridge.New(c.BaseURL, tok, name).Verify(vctx)
+			cancel()
+			done = err == nil
+			if errors.Is(err, bridge.ErrUnreachable) {
+				why[c.ID] = err
+				continue
+			}
+			s.mu.Lock()
+			s.verified[c.BaseURL] = done
+			s.mu.Unlock()
+			if err != nil {
+				why[c.ID] = err
+			}
+		}
+		if done {
+			ok = append(ok, c)
+		} else if why[c.ID] == nil {
+			why[c.ID] = bridge.ErrUnproven
+		}
+	}
+	return ok, why
+}
+
+func pick(cands []discover.Candidate, why map[string]error, device string) (discover.Candidate, error) {
 	if device != "" {
 		for _, c := range cands {
 			if c.ID == device {
 				return c, nil
 			}
 		}
+		if err, found := why[device]; found {
+			return discover.Candidate{}, err
+		}
 		return discover.Candidate{}, fmt.Errorf("no device %q. Call bugeye_devices to list them", device)
 	}
 	switch len(cands) {
 	case 0:
+		var seen error
+		for _, err := range why {
+			if errors.Is(err, bridge.ErrUnproven) {
+				return discover.Candidate{}, err
+			}
+			seen = err
+		}
+		if seen != nil {
+			return discover.Candidate{}, seen
+		}
 		return discover.Candidate{}, errors.New("no device found. Start the app with Bugeye, turn on AI bridge in its Settings, and connect the device (adb for Android). Call bugeye_devices for details")
 	case 1:
 		return cands[0], nil
@@ -170,10 +220,14 @@ func (s *server) run(ctx context.Context, req *mcp.CallToolRequest, device strin
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
 		cands, _ := s.find(ctx, attempt > 0)
-		cand, err := pick(cands, device)
+		good, why := s.proven(ctx, cands, tok, name)
+		cand, err := pick(good, why, device)
 		if err != nil {
-			if attempt == 0 && len(cands) == 0 {
+			if attempt == 0 && (len(cands) == 0 || errors.Is(err, bridge.ErrUnreachable)) {
 				continue
+			}
+			if errors.Is(err, bridge.ErrUnproven) || errors.Is(err, bridge.ErrUnreachable) {
+				return failure(explain(err, name))
 			}
 			return failure(err.Error())
 		}
@@ -400,8 +454,13 @@ func (s *server) devices(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Ca
 		if terr != nil {
 			e.Error = explain(terr, name)
 		} else {
+			cl := bridge.New(c.BaseURL, tok, name)
 			pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-			info, err := bridge.New(c.BaseURL, tok, name).JSON(pctx, http.MethodGet, "/v1/info", nil, nil)
+			err := cl.Verify(pctx)
+			var info json.RawMessage
+			if err == nil {
+				info, err = cl.JSON(pctx, http.MethodGet, "/v1/info", nil, nil)
+			}
 			cancel()
 			if err != nil {
 				e.Error = explain(err, name)

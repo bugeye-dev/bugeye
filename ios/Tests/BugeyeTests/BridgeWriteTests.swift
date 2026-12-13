@@ -64,11 +64,11 @@ final class BridgeWriteTests: XCTestCase {
     }
 
     func testApprovalEndsAfterAnHour() {
-        var now = Date(timeIntervalSince1970: 5_000)
+        var now: TimeInterval = 5_000
         api.context.approvals.clock = { now }
         approve()
         XCTAssertEqual(api.call("/v1/flags/dark", method: "PUT", body: ["enabled": false]).status, 200)
-        now = now.addingTimeInterval(BridgeApprovals.lifetime + 1)
+        now += BridgeApprovals.lifetime + 1
         XCTAssertEqual(api.call("/v1/flags/dark", method: "PUT", body: ["enabled": true]).status, 403)
         XCTAssertEqual(prompts, ["Test client"])
     }

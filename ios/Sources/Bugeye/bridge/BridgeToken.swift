@@ -79,6 +79,14 @@ final class BridgeToken {
     }
 }
 
+/// Seconds on a clock that moves only forward, including while the phone sleeps. Changing the date cannot
+/// extend an approval or free a client slot.
+enum BridgeClock {
+    static func now() -> TimeInterval {
+        TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1_000_000_000
+    }
+}
+
 /// One approval covers every write until the app restarts, the bridge goes off, the token changes, or an hour passes.
 final class BridgeApprovals {
     static let lifetime: TimeInterval = 3600
@@ -86,15 +94,15 @@ final class BridgeApprovals {
     static let denyPause: TimeInterval = 10
 
     private let lock = NSLock()
-    private var approvedAt: Date?
-    private var deniedAt: Date?
-    var clock: () -> Date = Date.init
+    private var approvedAt: TimeInterval?
+    private var deniedAt: TimeInterval?
+    var clock: () -> TimeInterval = BridgeClock.now
 
     var isApproved: Bool {
         lock.lock()
         defer { lock.unlock() }
         guard let date = approvedAt else { return false }
-        if clock().timeIntervalSince(date) >= Self.lifetime {
+        if clock() - date >= Self.lifetime {
             approvedAt = nil
             return false
         }
@@ -118,7 +126,7 @@ final class BridgeApprovals {
         lock.lock()
         defer { lock.unlock() }
         guard let date = deniedAt else { return false }
-        return clock().timeIntervalSince(date) < Self.denyPause
+        return clock() - date < Self.denyPause
     }
 
     func revokeAll() {
@@ -134,15 +142,15 @@ final class BridgeClients {
     static let window: TimeInterval = 30
 
     private let lock = NSLock()
-    private var seen: [String: Date] = [:]
-    var clock: () -> Date = Date.init
+    private var seen: [String: TimeInterval] = [:]
+    var clock: () -> TimeInterval = BridgeClock.now
 
     /// False when this is a new client and five are already active.
     func touch(_ client: String) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         let now = clock()
-        seen = seen.filter { now.timeIntervalSince($0.value) < Self.window }
+        seen = seen.filter { now - $0.value < Self.window }
         if seen[client] == nil, seen.count >= BridgeLimits.maxClients { return false }
         seen[client] = now
         return true

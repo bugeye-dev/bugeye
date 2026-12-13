@@ -132,40 +132,46 @@ final class BridgeTokenTests: XCTestCase {
 
     func testOneApprovalCoversEveryWriteForAnHour() {
         let approvals = BridgeApprovals()
-        var now = Date(timeIntervalSince1970: 1_000)
+        var now: TimeInterval = 1_000
         approvals.clock = { now }
         XCTAssertFalse(approvals.isApproved)
         approvals.approve()
         XCTAssertTrue(approvals.isApproved)
-        now = now.addingTimeInterval(BridgeApprovals.lifetime - 1)
+        now += BridgeApprovals.lifetime - 1
         XCTAssertTrue(approvals.isApproved)
-        now = now.addingTimeInterval(2)
+        now += 2
         XCTAssertFalse(approvals.isApproved)
         approvals.approve()
         approvals.revokeAll()
         XCTAssertFalse(approvals.isApproved)
     }
 
+    func testExpiryUsesAClockTheDateCannotMove() {
+        let first = BridgeClock.now()
+        XCTAssertGreaterThanOrEqual(BridgeClock.now(), first)
+        XCTAssertLessThan(first, Date().timeIntervalSince1970 / 2, "time since boot, not the wall clock")
+    }
+
     func testADenialPausesPromptsForTenSeconds() {
         let approvals = BridgeApprovals()
-        var now = Date(timeIntervalSince1970: 1_000)
+        var now: TimeInterval = 1_000
         approvals.clock = { now }
         XCTAssertFalse(approvals.wasDeniedRecently)
         approvals.deny()
         XCTAssertTrue(approvals.wasDeniedRecently)
-        now = now.addingTimeInterval(BridgeApprovals.denyPause + 1)
+        now += BridgeApprovals.denyPause + 1
         XCTAssertFalse(approvals.wasDeniedRecently)
         XCTAssertEqual(BridgeApprovals.denyPause, 10)
     }
 
     func testAClientIsANameSeenInTheLast30Seconds() {
         let clients = BridgeClients()
-        var now = Date(timeIntervalSince1970: 1_000)
+        var now: TimeInterval = 1_000
         clients.clock = { now }
         for name in ["a", "b", "c", "d", "e"] { XCTAssertTrue(clients.touch(name)) }
         XCTAssertTrue(clients.touch("a"), "a known client is always let in")
         XCTAssertFalse(clients.touch("f"))
-        now = now.addingTimeInterval(BridgeClients.window + 1)
+        now += BridgeClients.window + 1
         XCTAssertTrue(clients.touch("f"), "the others have gone quiet")
     }
 }

@@ -31,14 +31,18 @@ internal class BridgeController(
     directory: File,
     private val switch: BridgeSwitch,
     private val configDefault: () -> Boolean,
-    sources: BridgeSources,
+    private val sources: BridgeSources,
     clock: () -> Long = System::currentTimeMillis,
+    onApprovalNeeded: (client: String) -> Unit = {},
     private val serverFactory: (handler: (BridgeRequest) -> BridgeResponse) -> BridgeServer = { BridgeServer(it) },
 ) {
     val token = BridgeToken(File(directory, BridgeToken.FILE_NAME))
     val clients = BridgeClients(clock)
 
-    private val service = BridgeService(sources, token, clients, isOn = { _enabled.value })
+    val approval = BridgeApproval(clock, onApprovalNeeded)
+    val audit = BridgeAudit(File(directory, AUDIT_FILE), clock)
+
+    private val service = BridgeService(sources, token, clients, approval, audit, isOn = { _enabled.value })
     private val server = serverFactory(service::handle)
 
     private val _enabled = MutableStateFlow(false)
@@ -71,7 +75,15 @@ internal class BridgeController(
             if (!_enabled.value) return@post
             _tokenText.value = token.regenerate()
             clients.clear()
+            approval.reset()
         }
+    }
+
+    /** Restores what the agent changed. Off the main thread. */
+    fun revertAll(): Int = audit.revertAll(sources.flags, sources.mocks)
+
+    private companion object {
+        const val AUDIT_FILE = "bridge-audit.json"
     }
 
     private fun open() {
@@ -87,6 +99,7 @@ internal class BridgeController(
     private fun close() {
         server.stop()
         clients.clear()
+        approval.reset()
         _port.value = null
         _tokenText.value = null
     }

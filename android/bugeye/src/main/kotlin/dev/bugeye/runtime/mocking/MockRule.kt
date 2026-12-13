@@ -57,6 +57,8 @@ internal data class MockRule(
     val match: Match,
     val action: Action,
     val delayMs: Long = 0,
+    /** Who made the rule when it was not the person at the device, such as "bridge". Kept in the file. */
+    val source: String? = null,
 ) {
     data class UrlMatch(
         val type: MockMatchType = MockMatchType.CONTAINS,
@@ -207,6 +209,7 @@ internal data class MockRule(
         )
         put("action", actionJson(action))
         if (delayMs != 0L) put("delayMs", delayMs)
+        source?.let { put("source", it) }
     }
 
     private fun conditions(list: List<MockCondition>) = JSONArray().also { array ->
@@ -259,7 +262,7 @@ internal data class MockRule(
 
         const val REGEX_BUDGET_MS = 50L
 
-        private val RULE_KEYS = setOf("id", "name", "enabled", "match", "action", "delayMs")
+        private val RULE_KEYS = setOf("id", "name", "enabled", "match", "action", "delayMs", "source")
         private val MATCH_KEYS = setOf("method", "url", "query", "headers")
         private val URL_KEYS = setOf("type", "value", "caseSensitive")
         private val NAME_VALUE_KEYS = setOf("name", "value")
@@ -294,6 +297,7 @@ internal data class MockRule(
                 ),
                 action = actionOf(SpecJson.requiredObject(json, "action"), notes),
                 delayMs = minOf(SpecJson.duration(json, "delayMs", default = 0), MAX_DELAY_MS),
+                source = SpecJson.optString(json, "source"),
             )
         }
 

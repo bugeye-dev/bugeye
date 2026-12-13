@@ -1,10 +1,12 @@
 package dev.bugeye.runtime.bridge
 
+import dev.bugeye.flags.Flag
 import dev.bugeye.runtime.crashes.CrashRecord
 import dev.bugeye.runtime.events.EventJson
 import dev.bugeye.runtime.export.ExportFiles
 import dev.bugeye.runtime.export.SessionExportOptions
 import dev.bugeye.runtime.export.SessionExporter
+import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.masked
 import dev.bugeye.runtime.network.CallFilter
 import dev.bugeye.runtime.network.matches
@@ -63,16 +65,7 @@ internal class BridgeReads(private val sources: BridgeSources) {
         return list(sources.crashes.records.value.take(limit).map(::crash))
     }
 
-    fun flags(): BridgeResponse {
-        val overrides = sources.flags.overrides.value
-        val items = sources.flags.registered.value.map { flag ->
-            JSONObject().put("key", flag.key).put("title", flag.title)
-                .apply { if (flag.summary.isNotBlank()) put("description", flag.summary) }
-                .put("defaultValue", flag.defaultEnabled)
-                .put("enabled", sources.flags.isEnabled(flag, overrides))
-        }
-        return list(items)
-    }
+    fun flags(): BridgeResponse = list(sources.flags.registered.value.map { flagJson(sources.flags, it) })
 
     fun mocks(): BridgeResponse = list(sources.mocks.rules.value.map { it.masked().toJson() })
 
@@ -136,6 +129,13 @@ internal class BridgeReads(private val sources: BridgeSources) {
     private fun notFound(message: String) = BridgeResponse.error(404, "not_found", message)
 
     companion object {
+        /** A flag definition with its current value. */
+        fun flagJson(board: FlagBoard, flag: Flag): JSONObject =
+            JSONObject().put("key", flag.key).put("title", flag.title)
+                .apply { if (flag.summary.isNotBlank()) put("description", flag.summary) }
+                .put("defaultValue", flag.defaultEnabled)
+                .put("enabled", board.isEnabled(flag))
+
         const val DEFAULT_LIMIT = 50
         const val MAX_LIMIT = 200
     }

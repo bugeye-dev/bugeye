@@ -8,6 +8,7 @@ import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
 import java.io.File
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** What `GET /v1/info` says about the app. */
@@ -40,10 +41,13 @@ internal class BridgeService(
     private val sources: BridgeSources,
     private val token: BridgeToken,
     private val clients: BridgeClients,
+    private val approval: BridgeApproval,
+    private val audit: BridgeAudit,
     private val isOn: () -> Boolean,
 ) {
 
     private val reads = BridgeReads(sources)
+    private val writes = BridgeWrites(sources, audit)
 
     fun handle(request: BridgeRequest): BridgeResponse {
         if (!isOn()) return BridgeResponse.error(503, "bridge_off", "The AI bridge is turned off on the device.")
@@ -72,20 +76,65 @@ internal class BridgeService(
         val rest = segments.drop(1)
         return when {
             request.method == "GET" -> get(rest, request)
-            else -> null
+            else -> write(request.method, rest, request, client)
         }
     }
 
     private fun get(rest: List<String>, request: BridgeRequest): BridgeResponse? = when {
         rest == listOf("info") -> info()
+
         rest == listOf("network") -> reads.network(request.query)
+
         rest.size == 2 && rest[0] == "network" -> reads.call(rest[1])
+
         rest == listOf("events") -> reads.events(request.query)
+
         rest == listOf("crashes") -> reads.crashes(request.query)
+
         rest == listOf("flags") -> reads.flags()
+
         rest == listOf("mocks") -> reads.mocks()
+
         rest == listOf("session") -> reads.session()
+
+        rest == listOf("audit") -> BridgeResponse.json(
+            200,
+            JSONObject().put("items", JSONArray(audit.entries.value.map { it.toJson() })).put("untrusted", true),
+        )
+
         else -> null
+    }
+
+    /** A write that matches a route needs approval first; one that matches nothing is a plain 404. */
+    private fun write(method: String, rest: List<String>, request: BridgeRequest, client: String): BridgeResponse? {
+        val run: (() -> BridgeResponse)? = when {
+            method == "PUT" && rest.size == 2 && rest[0] == "flags" -> {
+                { writes.setFlag(rest[1], request.body, client) }
+            }
+
+            method == "POST" && rest == listOf("mocks") -> {
+                { writes.addMock(request.body, client) }
+            }
+
+            method == "PATCH" && rest.size == 2 && rest[0] == "mocks" -> {
+                { writes.setMockEnabled(rest[1], request.body, client) }
+            }
+
+            method == "DELETE" && rest.size == 2 && rest[0] == "mocks" -> {
+                { writes.deleteMock(rest[1], client) }
+            }
+
+            else -> null
+        }
+        if (run == null) return null
+        if (!approval.check(client)) {
+            return BridgeResponse.error(
+                403,
+                "approval_required",
+                "Waiting for the person at the device to allow changes. Ask them to approve the prompt in Bugeye, then retry.",
+            )
+        }
+        return run()
     }
 
     private fun info(): BridgeResponse {
@@ -99,7 +148,7 @@ internal class BridgeService(
                 .put("appVersion", identity.appVersion)
                 .put("bugeyeVersion", identity.bugeyeVersion)
                 .put("device", identity.device)
-                .put("writesApproved", false),
+                .put("writesApproved", approval.isApproved()),
         )
     }
 

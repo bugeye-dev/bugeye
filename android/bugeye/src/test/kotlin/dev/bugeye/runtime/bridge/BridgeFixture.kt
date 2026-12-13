@@ -92,7 +92,10 @@ internal class BridgeFixture(root: File, clock: () -> Long = System::currentTime
         device = { SessionManifest.Device("14", "Pixel Test") },
         exportDir = { File(root, "exports") },
     )
-    val service = BridgeService(sources, token, clients, isOn = { on })
+    val prompts = mutableListOf<String>()
+    val approval = BridgeApproval(clock, onPrompt = { prompts += it })
+    val audit = BridgeAudit(File(directory, "bridge-audit.json"), clock)
+    val service = BridgeService(sources, token, clients, approval, audit, isOn = { on })
     val server = BridgeServer(service::handle, ports = 0..0)
     val port: Int = server.start()!!
 
@@ -121,6 +124,12 @@ internal class BridgeFixture(root: File, clock: () -> Long = System::currentTime
     private val exports = File(root, "exports")
 
     fun exportFolder(): File = exports.also { it.mkdirs() }
+
+    /** What the person does at the device: accept the prompt the first write raised. */
+    fun approveWrites() {
+        approval.check("test")
+        approval.approve()
+    }
 
     fun close() = server.stop()
 }

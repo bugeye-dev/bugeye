@@ -9,16 +9,19 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -34,21 +37,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.bridge.AiConnectedChip
 import dev.bugeye.runtime.crashes.CrashRecord
 import dev.bugeye.runtime.launcher.Failures
 import dev.bugeye.runtime.launcher.LauncherNotification
 import dev.bugeye.runtime.perf.rememberPerfUnseen
 import dev.bugeye.runtime.theme.BadgeTone
 import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeSpace
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.Icon
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tile
 import dev.bugeye.runtime.theme.ToneKind
@@ -127,9 +136,10 @@ internal fun HomeScreen(
     onShare: () -> Unit,
     toolSections: List<ToolSection> = emptyList(),
     onOpenSection: (ToolSection) -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        HomeContent(identity, tiles, onOpen, toolSections, onOpenSection)
+        HomeContent(identity, tiles, onOpen, toolSections, onOpenSection, onSettings)
         ShareBar(onShare, Modifier.align(Alignment.BottomCenter))
     }
 }
@@ -141,24 +151,40 @@ private fun HomeContent(
     onOpen: (Tool) -> Unit,
     toolSections: List<ToolSection>,
     onOpenSection: (ToolSection) -> Unit,
+    onSettings: () -> Unit,
 ) {
     val facts = rememberToolFacts()
     Column(modifier = Modifier.fillMaxSize()) {
-        HomeTopBar()
+        HomeTopBar(onSettings)
         HomeBody(identity, tiles, facts, onOpen, toolSections, onOpenSection)
     }
 }
 
-/** Only the appearance toggle, at the trailing end; its glyph lines up with the cards below. */
+/** The "AI connected" chip while an agent is on, then Settings and the appearance toggle at the trailing end. */
 @Composable
-private fun HomeTopBar() {
+private fun HomeTopBar(onSettings: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp).testTag(HOME_TOP_BAR_TAG),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 6.dp).testTag(HOME_TOP_BAR_TAG),
         horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        AiConnectedChip()
+        Spacer(Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .size(BugeyeSpace.touch)
+                .clickable(role = Role.Button, onClick = onSettings)
+                .semantics { contentDescription = "Settings" }
+                .testTag(SETTINGS_TAG),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Symbol.Settings, BugeyeTheme.colors.textPrimary, size = 24.dp)
+        }
         AppearanceToggle()
     }
 }
+
+internal const val SETTINGS_TAG = "bugeye.settings"
 
 internal const val HOME_TOP_BAR_TAG = "bugeye.homeTopBar"
 

@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.bridge.BridgeApprovalPrompt
+import dev.bugeye.runtime.bridge.SettingsScreen
 import dev.bugeye.runtime.connectivity.ConnectivityScreen
 import dev.bugeye.runtime.crashes.CrashDetailScreen
 import dev.bugeye.runtime.crashes.CrashKind
@@ -203,6 +205,7 @@ internal fun HubScreen(identity: AppIdentity? = null) {
     // Remembered, so Home can skip when the hub recomposes for a route change.
     val tiles = remember(tileIds) { tileIds.mapNotNull(Tool::byId) }
 
+    BridgeApprovalPrompt()
     ThemeFadeHost {
         Surface(modifier = Modifier.fillMaxSize(), color = BugeyeTheme.colors.canvas) {
             // Insets are applied once here, and the Surface stays edge-to-edge so the bars match the canvas.
@@ -234,6 +237,7 @@ internal fun HubScreen(identity: AppIdentity? = null) {
                                         route = routeOf(tool)
                                     },
                                     onShare = { route = ROUTE_SHARE },
+                                    onSettings = { route = ROUTE_SETTINGS },
                                     toolSections = toolBoard.sections,
                                     onOpenSection = { section ->
                                         toolSection = section.title
@@ -372,6 +376,8 @@ internal fun HubScreen(identity: AppIdentity? = null) {
 
                                         ROUTE_SHARE -> ShareSessionScreen()
 
+                                        ROUTE_SETTINGS -> SettingsScreen()
+
                                         else -> Unit
                                     }
                                 }
@@ -442,6 +448,7 @@ private fun titleFor(route: String, editingRuleId: String?, crashDetailTitle: St
     ROUTE_PREFS -> "Preferences"
     ROUTE_CONNECTIVITY -> "Connectivity"
     ROUTE_SHARE -> "Share session"
+    ROUTE_SETTINGS -> "Settings"
     else -> "Bugeye"
 }
 
@@ -463,6 +470,7 @@ private const val ROUTE_FLAGS = "flags"
 private const val ROUTE_PREFS = "prefs"
 private const val ROUTE_CONNECTIVITY = "connectivity"
 private const val ROUTE_SHARE = "share"
+private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_TOOLS = "tools"
 private const val ROUTE_TOOL_FORM = "tool_form"
 private const val ROUTE_TOOL_SCREEN = "tool_screen"

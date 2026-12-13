@@ -83,6 +83,7 @@ internal class BugeyeHub(private val application: Application, private val state
         directory = BugeyeStorage.directory(application),
         switch = SharedBridgeSwitch(BugeyeStorage.uiPreferences(application)),
         configDefault = { config.aiBridge },
+        onApprovalNeeded = { open(null) },
         sources = BridgeSources(
             traffic = traffic,
             events = eventLog,

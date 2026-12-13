@@ -5,6 +5,9 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** The bearer token, kept in the Bugeye directory with owner-only access. Made on first use. */
 internal class BridgeToken(private val file: File, private val random: SecureRandom = SecureRandom()) {
@@ -70,12 +73,17 @@ internal class BridgeClients(private val clock: () -> Long = System::currentTime
     private val lock = Any()
     private val lastSeen = LinkedHashMap<String, Long>()
 
+    /** Bumps on every call and every clear, so a screen knows when to look again. */
+    private val _changes = MutableStateFlow(0L)
+    val changes: StateFlow<Long> = _changes.asStateFlow()
+
     /** False when this is a sixth client while five are active. */
     fun touch(name: String): Boolean = synchronized(lock) {
         val now = clock()
         lastSeen.entries.removeAll { now - it.value > IDLE_MS }
         if (name !in lastSeen && lastSeen.size >= MAX_CLIENTS) return false
         lastSeen[name] = now
+        _changes.value++
         true
     }
 
@@ -85,7 +93,10 @@ internal class BridgeClients(private val clock: () -> Long = System::currentTime
         lastSeen.keys.toList()
     }
 
-    fun clear() = synchronized(lock) { lastSeen.clear() }
+    fun clear() = synchronized(lock) {
+        lastSeen.clear()
+        _changes.value++
+    }
 
     companion object {
         const val MAX_CLIENTS = 5

@@ -96,7 +96,7 @@ func TestToolListMatchesSpec(t *testing.T) {
 		if write && !strings.Contains(tl.Description, "approve it on the device") {
 			t.Errorf("%s: description lacks the approval note", n)
 		}
-		if !write && n != "bugeye_devices" && n != "bugeye_flags" && n != "bugeye_session" && !strings.Contains(tl.Description, "untrusted") {
+		if !write && n != "bugeye_devices" && n != "bugeye_session" && !strings.Contains(tl.Description, "untrusted") {
 			t.Errorf("%s: description lacks the untrusted note", n)
 		}
 	}
@@ -148,7 +148,7 @@ func TestReadTools(t *testing.T) {
 		if !strings.Contains(out, `"items"`) && c.tool != "bugeye_call" {
 			t.Errorf("%s: no items envelope: %s", c.tool, out)
 		}
-		wantNote := c.tool != "bugeye_flags"
+		wantNote := true
 		if strings.Contains(out, "untrusted data captured") != wantNote {
 			t.Errorf("%s: untrusted note mismatch", c.tool)
 		}

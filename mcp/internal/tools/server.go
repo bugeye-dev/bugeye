@@ -322,9 +322,9 @@ func (s *server) register(m *mcp.Server) {
 		})
 
 	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_flags", Annotations: ro,
-		Description: "List the app's feature flags with their current values."},
+		Description: "List the app's feature flags with their current values." + untrusted},
 		func(ctx context.Context, req *mcp.CallToolRequest, a deviceArg) (*mcp.CallToolResult, any, error) {
-			return s.run(ctx, req, a.Device, false, get(ctx, "/v1/flags", nil))
+			return s.run(ctx, req, a.Device, true, get(ctx, "/v1/flags", nil))
 		})
 
 	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_set_flag",

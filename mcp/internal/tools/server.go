@@ -269,6 +269,12 @@ type removeMockArgs struct {
 	ID string `json:"id" jsonschema:"mock rule id from bugeye_mocks"`
 }
 
+type setMockEnabledArgs struct {
+	deviceArg
+	ID      string `json:"id" jsonschema:"mock rule id from bugeye_mocks"`
+	Enabled bool   `json:"enabled" jsonschema:"true to enable the rule, false to disable it"`
+}
+
 type sessionArgs struct {
 	deviceArg
 	Path string `json:"path,omitempty" jsonschema:"where to save the .bugeye file; defaults to a new file in the temp directory"`
@@ -345,6 +351,15 @@ func (s *server) register(m *mcp.Server) {
 			return s.run(ctx, req, a.Device, false, send(ctx, http.MethodPost, "/v1/mocks", a.Rule))
 		})
 
+	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_set_mock_enabled",
+		Description: "Enable or disable one network mock rule by id without deleting it." + approval},
+		func(ctx context.Context, req *mcp.CallToolRequest, a setMockEnabledArgs) (*mcp.CallToolResult, any, error) {
+			if a.ID == "" {
+				return failure("id is required")
+			}
+			return s.run(ctx, req, a.Device, false, send(ctx, http.MethodPatch, "/v1/mocks/"+url.PathEscape(a.ID), map[string]bool{"enabled": a.Enabled}))
+		})
+
 	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_remove_mock",
 		Description: "Delete one network mock rule by id." + approval},
 		func(ctx context.Context, req *mcp.CallToolRequest, a removeMockArgs) (*mcp.CallToolResult, any, error) {
@@ -352,6 +367,12 @@ func (s *server) register(m *mcp.Server) {
 				return failure("id is required")
 			}
 			return s.run(ctx, req, a.Device, false, send(ctx, http.MethodDelete, "/v1/mocks/"+url.PathEscape(a.ID), nil))
+		})
+
+	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_audit", Annotations: ro,
+		Description: "List the changes AI clients made to the app (time, client name, action, target), as shown in Bugeye Settings > AI bridge > AI changes." + untrusted},
+		func(ctx context.Context, req *mcp.CallToolRequest, a deviceArg) (*mcp.CallToolResult, any, error) {
+			return s.run(ctx, req, a.Device, true, get(ctx, "/v1/audit", nil))
 		})
 
 	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_session", Annotations: ro,

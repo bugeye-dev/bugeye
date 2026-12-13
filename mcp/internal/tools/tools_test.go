@@ -79,7 +79,7 @@ func TestToolListMatchesSpec(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"bugeye_devices", "bugeye_network", "bugeye_call", "bugeye_events", "bugeye_crashes", "bugeye_flags",
-		"bugeye_set_flag", "bugeye_mocks", "bugeye_add_mock", "bugeye_remove_mock", "bugeye_session"}
+		"bugeye_set_flag", "bugeye_mocks", "bugeye_add_mock", "bugeye_set_mock_enabled", "bugeye_remove_mock", "bugeye_audit", "bugeye_session"}
 	got := map[string]*mcp.Tool{}
 	for _, tl := range res.Tools {
 		got[tl.Name] = tl
@@ -92,7 +92,7 @@ func TestToolListMatchesSpec(t *testing.T) {
 		if tl == nil {
 			t.Fatalf("missing %s", n)
 		}
-		write := n == "bugeye_set_flag" || n == "bugeye_add_mock" || n == "bugeye_remove_mock"
+		write := n == "bugeye_set_flag" || n == "bugeye_set_mock_enabled" || n == "bugeye_add_mock" || n == "bugeye_remove_mock"
 		if write && !strings.Contains(tl.Description, "approve it on the device") {
 			t.Errorf("%s: description lacks the approval note", n)
 		}
@@ -130,6 +130,7 @@ func TestReadTools(t *testing.T) {
 		{"bugeye_crashes", map[string]any{"limit": 3}, "NPE", "limit=3"},
 		{"bugeye_flags", nil, "new_checkout", ""},
 		{"bugeye_mocks", nil, "/api/x", ""},
+		{"bugeye_audit", nil, "items", ""},
 	}
 	for _, c := range cases {
 		out, isErr := h.call(c.tool, c.args)
@@ -165,6 +166,9 @@ func TestWriteToolsAfterApproval(t *testing.T) {
 	if isErr || !strings.Contains(out, `"source":"bridge"`) {
 		t.Fatalf("add_mock: %v %s", isErr, out)
 	}
+	if out, isErr := h.call("bugeye_set_mock_enabled", map[string]any{"id": "m1", "enabled": false}); isErr || !strings.Contains(out, `"enabled":false`) {
+		t.Fatalf("set_mock_enabled: %v %s", isErr, out)
+	}
 	var rule struct{ ID string }
 	json.Unmarshal([]byte(out), &rule)
 	if rule.ID == "" {
@@ -184,9 +188,10 @@ func TestWriteToolsAfterApproval(t *testing.T) {
 func TestApprovalRequired(t *testing.T) {
 	h := setup(t, nil, nil)
 	for tool, args := range map[string]map[string]any{
-		"bugeye_set_flag":    {"key": "new_checkout", "enabled": true},
-		"bugeye_add_mock":    {"rule": map[string]any{"url": "/x"}},
-		"bugeye_remove_mock": {"id": "m1"},
+		"bugeye_set_flag":         {"key": "new_checkout", "enabled": true},
+		"bugeye_add_mock":         {"rule": map[string]any{"url": "/x"}},
+		"bugeye_remove_mock":      {"id": "m1"},
+		"bugeye_set_mock_enabled": {"id": "m1", "enabled": true},
 	} {
 		out, isErr := h.call(tool, args)
 		if !isErr || !strings.Contains(out, "tap Allow on the device") || !strings.Contains(out, "Allow Claude Code to change mock rules and flags?") {

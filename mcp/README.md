@@ -63,14 +63,15 @@ With more than one device, pass `device` (an id from `bugeye_devices`) to a tool
 | Tool | What it does |
 |---|---|
 | `bugeye_devices` | Lists the apps it can reach, with app id, version and whether writes are approved |
-| `bugeye_network` | Recent network calls, newest first. Filter with `q`, `status` (`failed`, `slow`, `mocked`), `limit`, `since` |
+| `bugeye_network` | Recent network calls, newest first. Filter with `q`, `status` (`failed`, `slow`, `mocked`), `limit`, `since` (epoch ms) |
 | `bugeye_call` | One call in full: headers and bodies (masked, 256 KiB cap per body) |
 | `bugeye_events`, `bugeye_crashes` | Recent events and crash records |
+| `bugeye_audit` | The changes AI clients made to the app |
 | `bugeye_flags` | Feature flags and their values |
 | `bugeye_mocks` | Mock rules |
 | `bugeye_session` | Saves the masked `.bugeye` bundle to a file and returns the path |
 | `bugeye_set_flag` | Turns a flag on or off (write) |
-| `bugeye_add_mock`, `bugeye_remove_mock` | Adds or deletes a mock rule (write) |
+| `bugeye_add_mock`, `bugeye_set_mock_enabled`, `bugeye_remove_mock` | Adds, enables or disables, or deletes a mock rule (write) |
 
 Results can be long; the server cuts each one at 256 KiB and says so. Narrow with `limit`, `q` or `status`.
 
@@ -78,7 +79,7 @@ Results can be long; the server cuts each one at 256 KiB and says so. Narrow wit
 
 It can read everything Bugeye captured, always masked the same way as Bugeye's own exports; there is no option to include secrets.
 
-It can change only three things, and only after approval: **flags**, **adding a mock rule**, **deleting a mock rule**. The first write in a connection makes Bugeye show "Allow &lt;client&gt; to change mock rules and flags?" on the device. Until you tap Allow, the tool fails and tells the agent to ask you. Approval ends when the app restarts, the bridge is switched off, or after 1 hour.
+It can change only these, and only after approval: **flags**, and **adding, enabling or disabling, and deleting mock rules**. The first write in a connection makes Bugeye show "Allow &lt;client&gt; to change mock rules and flags?" on the device. Until you tap Allow, the tool fails and tells the agent to ask you. Approval ends when the app restarts, the bridge is switched off, or after 1 hour.
 
 It cannot run custom tools or actions, clear data, touch Preferences, or change Bugeye's settings. Every write is listed in Settings, AI bridge, AI changes, where **Revert all** undoes them. Mock rules added this way are marked `source: "bridge"`.
 

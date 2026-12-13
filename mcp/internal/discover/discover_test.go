@@ -97,3 +97,32 @@ func TestReusesExistingForward(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestCloseRemovesOnlyOwnForwards(t *testing.T) {
+	var removed []string
+	d := &Default{
+		Adb: func(_ context.Context, args ...string) ([]byte, error) {
+			switch {
+			case args[0] == "devices":
+				return []byte("List of devices attached\nemu-1\tdevice\n"), nil
+			case args[0] == "forward":
+				return []byte("emu-1 tcp:5555 tcp:47831\n"), nil // an older forward, not ours
+			case args[len(args)-2] == "--remove":
+				removed = append(removed, args[len(args)-1])
+				return nil, nil
+			case args[len(args)-1] == "tcp:47832":
+				return []byte("6001\n"), nil
+			}
+			return nil, errors.New("closed")
+		},
+		Alive: func(context.Context, string) bool { return true },
+		Open:  func(context.Context, int) bool { return false },
+	}
+	if got, _ := d.Find(context.Background()); len(got) != 2 {
+		t.Fatalf("%v", got)
+	}
+	d.Close(context.Background())
+	if len(removed) != 1 || removed[0] != "tcp:6001" {
+		t.Fatalf("removed %v", removed)
+	}
+}

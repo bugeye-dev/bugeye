@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/term"
@@ -54,8 +55,14 @@ func run(args []string, in *os.File, out, errw io.Writer) int {
 func serve(store token.Store, errw io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	finder := discover.NewDefault()
+	defer func() {
+		cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		finder.Close(cctx)
+	}()
 	srv := tools.New(tools.Config{
-		Finder:  discover.NewDefault(),
+		Finder:  finder,
 		Token:   tools.TokenFromStore(store),
 		Version: version,
 	})

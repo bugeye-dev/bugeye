@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hashicorp/mdns"
@@ -40,6 +41,14 @@ type Default struct {
 	Open  func(ctx context.Context, port int) bool       // is something listening on loopback:port
 	Alive func(ctx context.Context, baseURL string) bool // does it answer HTTP
 	Bonjr func(ctx context.Context) ([]Candidate, error)
+
+	mu      sync.Mutex
+	created []forward // adb forwards this process made, removed by Close
+}
+
+type forward struct {
+	serial string
+	local  int
 }
 
 // NewDefault wires the real adb, loopback dial and Bonjour browse.
@@ -170,11 +179,16 @@ func (d *Default) android(ctx context.Context) ([]Candidate, error) {
 					continue
 				}
 			}
+			if !reused {
+				d.mu.Lock()
+				d.created = append(d.created, forward{serial, local})
+				d.mu.Unlock()
+			}
 			base := "http://127.0.0.1:" + strconv.Itoa(local)
 			if !d.Alive(ctx, base) {
 				// adb forwards happily to a closed port; drop the ones we made for nothing.
 				if !reused {
-					d.Adb(ctx, "-s", serial, "forward", "--remove", "tcp:"+strconv.Itoa(local))
+					d.removeForward(ctx, serial, local)
 				}
 				continue
 			}
@@ -187,6 +201,29 @@ func (d *Default) android(ctx context.Context) ([]Candidate, error) {
 		}
 	}
 	return out, nil
+}
+
+func (d *Default) removeForward(ctx context.Context, serial string, local int) {
+	d.Adb(ctx, "-s", serial, "forward", "--remove", "tcp:"+strconv.Itoa(local))
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for i, f := range d.created {
+		if f.serial == serial && f.local == local {
+			d.created = append(d.created[:i], d.created[i+1:]...)
+			break
+		}
+	}
+}
+
+// Close removes the adb forwards this process created, so a device bridge is
+// not left reachable on host loopback after we exit.
+func (d *Default) Close(ctx context.Context) {
+	d.mu.Lock()
+	left := append([]forward(nil), d.created...)
+	d.mu.Unlock()
+	for _, f := range left {
+		d.removeForward(ctx, f.serial, f.local)
+	}
 }
 
 // ParseDevices returns serials in state "device" from `adb devices` output.

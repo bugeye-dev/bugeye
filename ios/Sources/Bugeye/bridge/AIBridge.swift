@@ -1,9 +1,16 @@
 import Foundation
+import Combine
 import UIKit
 
 /// Owns the bridge: the on/off choice, the server and its token. Main thread unless noted.
 final class AIBridge: ObservableObject {
-    static let shared = AIBridge()
+    static let shared: AIBridge = {
+        let bridge = AIBridge()
+        bridge.showPrompts()
+        return bridge
+    }()
+    /// An agent counts as connected this long after its last request.
+    static var connectedFor: TimeInterval = 30
     static let enabledKey = "aiBridge.enabled"
 
     enum Status: Equatable {
@@ -18,6 +25,8 @@ final class AIBridge: ObservableObject {
     @Published private(set) var isEnabled = false
     /// The client waiting for Allow or Don't allow.
     @Published private(set) var pendingApproval: String?
+    /// Who is calling right now, for the "AI connected" chip.
+    @Published private(set) var connectedClient: String?
 
     let context: BridgeContext
     var token: BridgeToken { context.token }
@@ -25,6 +34,9 @@ final class AIBridge: ObservableObject {
 
     private let preferences: UserDefaults
     private let loopbackOnly: Bool
+    var isLoopbackOnly: Bool { loopbackOnly }
+    private var lastSeen = Date.distantPast
+    private var promptWatch: AnyCancellable?
     private let ports: [UInt16]
     private let isAllowed: () -> Bool
     private var server: BridgeServer?
@@ -48,6 +60,9 @@ final class AIBridge: ObservableObject {
         context = BridgeContext(token: BridgeToken(fileURL: tokenFile))
         context.port = { [weak self] in self?.currentPort }
         context.isRunning = { [weak self] in self?.isServing ?? false }
+        context.clientSeen = { [weak self] client in
+            DispatchQueue.main.async { self?.noteClient(client) }
+        }
         context.requestApproval = { [weak self] client in
             guard let self, self.pendingApproval == nil else { return }
             self.pendingApproval = client
@@ -89,6 +104,40 @@ final class AIBridge: ObservableObject {
         ) { [weak self] _ in self?.restartIfStalled() }
     }
 
+    private func noteClient(_ client: String) {
+        guard isEnabled else { return }
+        lastSeen = Date()
+        connectedClient = client
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.connectedFor + 0.1) { [weak self] in
+            guard let self, Date().timeIntervalSince(self.lastSeen) >= Self.connectedFor else { return }
+            self.connectedClient = nil
+        }
+    }
+
+    func revertAll() { audit.revertAll(in: context.stores) }
+
+    /// Asks the tester on screen. Retries while the app has no window to show it in.
+    private func showPrompts() {
+        promptWatch = $pendingApproval.removeDuplicates().sink { [weak self] client in
+            guard let client else { return }
+            self?.ask(client, attempts: 10)
+        }
+    }
+
+    private func ask(_ client: String, attempts: Int) {
+        guard pendingApproval == client else { return }
+        let shown = BridgePrompt.present(client: client) { [weak self] allow in
+            if self?.pendingApproval == client { self?.answerApproval(allow: allow) }
+        }
+        if !shown, attempts > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.ask(client, attempts: attempts - 1)
+            }
+        } else if !shown {
+            answerApproval(allow: false)
+        }
+    }
+
     func answerApproval(allow: Bool) {
         guard let client = pendingApproval else { return }
         pendingApproval = nil
@@ -106,6 +155,7 @@ final class AIBridge: ObservableObject {
         foreground = nil
         context.approvals.revokeAll()
         pendingApproval = nil
+        connectedClient = nil
         server?.stop()
         server = nil
         setServing(nil)

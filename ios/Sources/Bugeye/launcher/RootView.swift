@@ -71,6 +71,11 @@ struct RootView: View {
         HStack(spacing: Space.s12) {
             IconButton(symbol: "xmark", label: "Close Bugeye", action: onClose)
             Spacer()
+            AIConnectedChip(bridge: .shared)
+            NavigationLink(destination: SettingsView()) { IconFace(symbol: "gearshape") }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Settings")
+                .accessibilityIdentifier("bugeye.settings")
             AppearanceButton()
         }
         .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)

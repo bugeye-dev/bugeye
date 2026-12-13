@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // maxJSON caps what we read for a JSON reply. The bridge caps bodies at 256 KiB
@@ -69,9 +70,7 @@ func NewHTTPClient(timeout time.Duration) *http.Client {
 
 // New makes a client with a short default timeout.
 func New(base, token, name string) *Client {
-	if len(name) > 40 {
-		name = name[:40]
-	}
+	name = cleanName(name)
 	return &Client{
 		Base:  strings.TrimRight(base, "/"),
 		Token: token,
@@ -252,4 +251,20 @@ func (c *Client) Verify(ctx context.Context) error {
 		return ErrUnproven
 	}
 	return nil
+}
+
+// cleanName drops control and format characters (bidi overrides, zero-width)
+// and cuts to 40 characters, on a character boundary.
+func cleanName(s string) string {
+	var out []rune
+	for _, r := range s {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			continue
+		}
+		if len(out) == 40 {
+			break
+		}
+		out = append(out, r)
+	}
+	return string(out)
 }

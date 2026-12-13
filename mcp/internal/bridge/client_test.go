@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/bugeye-dev/bugeye/mcp/internal/fakebridge"
 )
@@ -156,5 +157,12 @@ func TestIgnoresProxyEnvironment(t *testing.T) {
 	tr, ok := c.HTTP.Transport.(*http.Transport)
 	if !ok || tr.Proxy != nil {
 		t.Fatal("client would use a proxy")
+	}
+}
+
+func TestClientNameIsCleaned(t *testing.T) {
+	got := New("http://x", "t", "Cl\u202eau\u200bde\n"+strings.Repeat("é", 60)).Name
+	if strings.ContainsAny(got, "\u202e\u200b\n") || len([]rune(got)) != 40 || !utf8.ValidString(got) {
+		t.Fatalf("%q", got)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -154,19 +155,36 @@ func (c *Client) JSON(ctx context.Context, method, path string, q url.Values, bo
 	return b, nil
 }
 
-// Download saves GET path to dest (mode 0600) and returns the byte count.
-func (c *Client) Download(ctx context.Context, path, dest string) (int64, error) {
+// Download saves GET path as a new file in dir and returns its path and size.
+// The name is generated, the file is created exclusively (mode 0600), and only
+// that file is removed if the copy fails.
+func (c *Client) Download(ctx context.Context, path, dir string) (string, int64, error) {
 	resp, err := c.request(ctx, http.MethodGet, path, nil, nil)
 	if err != nil {
-		return 0, err
+		return "", 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return 0, readError(resp)
+		return "", 0, readError(resp)
 	}
-	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return 0, err
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", 0, fmt.Errorf("creating %s: %w", dir, err)
+	}
+	var f *os.File
+	var dest string
+	for i := 0; i < 5 && f == nil; i++ {
+		r := make([]byte, 8)
+		if _, err := rand.Read(r); err != nil {
+			return "", 0, err
+		}
+		dest = filepath.Join(dir, "session-"+hex.EncodeToString(r)+".bugeye")
+		f, err = os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err != nil && !errors.Is(err, os.ErrExist) {
+			return "", 0, fmt.Errorf("saving session: %w", err)
+		}
+	}
+	if f == nil {
+		return "", 0, errors.New("saving session: could not pick a free file name")
 	}
 	n, err := io.Copy(f, io.LimitReader(resp.Body, maxSession+1))
 	if cerr := f.Close(); err == nil {
@@ -178,11 +196,11 @@ func (c *Client) Download(ctx context.Context, path, dest string) (int64, error)
 	if err != nil {
 		os.Remove(dest)
 		if errors.Is(err, ErrTooLarge) {
-			return 0, err
+			return "", 0, err
 		}
-		return 0, fmt.Errorf("saving session: %w", err)
+		return "", 0, fmt.Errorf("saving session: %w", err)
 	}
-	return n, nil
+	return dest, n, nil
 }
 
 // Verify asks the peer to prove it holds the token, without sending the token:

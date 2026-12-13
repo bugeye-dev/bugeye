@@ -202,23 +202,55 @@ func TestApprovalRequired(t *testing.T) {
 
 func TestSession(t *testing.T) {
 	h := setup(t, nil, nil)
-	out, isErr := h.call("bugeye_session", nil)
-	if isErr {
-		t.Fatal(out)
-	}
-	var r struct {
+	save := func() struct {
 		Path  string
 		Bytes int64
+	} {
+		out, isErr := h.call("bugeye_session", nil)
+		if isErr {
+			t.Fatal(out)
+		}
+		var r struct {
+			Path  string
+			Bytes int64
+		}
+		if err := json.Unmarshal([]byte(out), &r); err != nil || r.Bytes == 0 {
+			t.Fatalf("%s %v", out, err)
+		}
+		return r
 	}
-	if err := json.Unmarshal([]byte(out), &r); err != nil || r.Bytes == 0 {
-		t.Fatalf("%s %v", out, err)
+	a, b := save(), save()
+	if a.Path == b.Path {
+		t.Fatal("second save reused the first file")
 	}
-	b, err := os.ReadFile(r.Path)
-	if err != nil || !strings.HasPrefix(string(b), "PK") {
+	data, err := os.ReadFile(a.Path)
+	if err != nil || !strings.HasPrefix(string(data), "PK") {
 		t.Fatalf("bundle not saved: %v", err)
 	}
-	if out, isErr := h.call("bugeye_session", map[string]any{"path": "relative.bugeye"}); !isErr {
-		t.Fatalf("relative path accepted: %s", out)
+	if fi, _ := os.Stat(a.Path); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %v", fi.Mode().Perm())
+	}
+}
+
+func TestSessionHasNoPathArgument(t *testing.T) {
+	h := setup(t, nil, nil)
+	victim := t.TempDir() + "/.zshrc"
+	os.WriteFile(victim, []byte("keep"), 0o600)
+	res, err := h.cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "bugeye_session", Arguments: map[string]any{"path": victim}})
+	if err == nil && !res.IsError {
+		t.Fatal("path argument was accepted")
+	}
+	if b, _ := os.ReadFile(victim); string(b) != "keep" {
+		t.Fatal("file was touched")
+	}
+	tools, _ := h.cs.ListTools(context.Background(), nil)
+	for _, tl := range tools.Tools {
+		if tl.Name == "bugeye_session" {
+			b, _ := json.Marshal(tl)
+			if strings.Contains(string(b), `"path"`) || tl.Annotations != nil && tl.Annotations.ReadOnlyHint {
+				t.Fatalf("bad definition: %s", b)
+			}
+		}
 	}
 }
 

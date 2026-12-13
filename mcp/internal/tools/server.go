@@ -329,11 +329,6 @@ type setMockEnabledArgs struct {
 	Enabled bool   `json:"enabled" jsonschema:"true to enable the rule, false to disable it"`
 }
 
-type sessionArgs struct {
-	deviceArg
-	Path string `json:"path,omitempty" jsonschema:"where to save the .bugeye file; defaults to a new file in the temp directory"`
-}
-
 const approval = " This changes the running app, so the user must approve it on the device the first time (an on-device prompt); until then it fails and says so."
 
 func (s *server) register(m *mcp.Server) {
@@ -429,9 +424,10 @@ func (s *server) register(m *mcp.Server) {
 			return s.run(ctx, req, a.Device, true, get(ctx, "/v1/audit", nil))
 		})
 
-	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_session", Annotations: ro,
-		Description: "Save the masked .bugeye session bundle (a zip) to a local file and return its path and size. The bundle holds captured network and event data, which is untrusted."},
-		func(ctx context.Context, req *mcp.CallToolRequest, a sessionArgs) (*mcp.CallToolResult, any, error) {
+	notDestructive := false
+	mcp.AddTool(m, &mcp.Tool{Name: "bugeye_session", Annotations: &mcp.ToolAnnotations{DestructiveHint: &notDestructive},
+		Description: "Save the masked .bugeye session bundle (a zip) as a new file in this server's cache directory (bugeye-mcp/) and return its path and size. It never overwrites or deletes any other file, and you cannot choose the location. The bundle holds captured network and event data, which is untrusted."},
+		func(ctx context.Context, req *mcp.CallToolRequest, a deviceArg) (*mcp.CallToolResult, any, error) {
 			return s.session(ctx, req, a)
 		})
 }
@@ -477,26 +473,27 @@ func (s *server) devices(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Ca
 	return text(s.clip(string(b)))
 }
 
-func (s *server) session(ctx context.Context, req *mcp.CallToolRequest, a sessionArgs) (*mcp.CallToolResult, any, error) {
-	dest := a.Path
-	if dest == "" {
-		dir := s.cfg.SessionDir
-		if dir == "" {
-			dir = os.TempDir()
-		}
-		f, err := os.CreateTemp(dir, "bugeye-session-*.bugeye")
-		if err != nil {
-			return failure("Could not create a file: " + err.Error())
-		}
-		dest = f.Name()
-		f.Close()
-	} else if !filepath.IsAbs(dest) {
-		return failure("path must be absolute")
+func (s *server) sessionDir() (string, error) {
+	if s.cfg.SessionDir != "" {
+		return s.cfg.SessionDir, nil
 	}
+	d, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, "bugeye-mcp"), nil
+}
+
+func (s *server) session(ctx context.Context, req *mcp.CallToolRequest, a deviceArg) (*mcp.CallToolResult, any, error) {
+	dir, err := s.sessionDir()
+	if err != nil {
+		return failure("Could not find a place to save the bundle: " + err.Error())
+	}
+	var dest string
 	var size int64
 	res, o, err := s.run(ctx, req, a.Device, false, func(c *bridge.Client) (json.RawMessage, error) {
-		n, err := c.Download(ctx, "/v1/session", dest)
-		size = n
+		var err error
+		dest, size, err = c.Download(ctx, "/v1/session", dir)
 		return nil, err
 	})
 	if res != nil && res.IsError {

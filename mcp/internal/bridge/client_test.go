@@ -92,21 +92,32 @@ func TestErrorWithoutEnvelope(t *testing.T) {
 func TestDownload(t *testing.T) {
 	f := fakebridge.New("tok")
 	defer f.Close()
-	dest := filepath.Join(t.TempDir(), "s.bugeye")
-	n, err := New(f.URL, "tok", "t").Download(context.Background(), "/v1/session", dest)
-	if err != nil || n == 0 {
-		t.Fatalf("%d %v", n, err)
+	dir := filepath.Join(t.TempDir(), "cache", "bugeye-mcp")
+	keep := filepath.Join(t.TempDir(), "keep.txt")
+	os.WriteFile(keep, []byte("mine"), 0o600)
+
+	p1, n, err := New(f.URL, "tok", "t").Download(context.Background(), "/v1/session", dir)
+	if err != nil || n == 0 || filepath.Dir(p1) != dir {
+		t.Fatalf("%q %d %v", p1, n, err)
 	}
-	fi, _ := os.Stat(dest)
+	p2, _, err := New(f.URL, "tok", "t").Download(context.Background(), "/v1/session", dir)
+	if err != nil || p1 == p2 {
+		t.Fatalf("second download reused %q: %v", p1, err)
+	}
+	fi, _ := os.Stat(p1)
 	if fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", fi.Mode().Perm())
 	}
-	_, err = New(f.URL, "bad", "t").Download(context.Background(), "/v1/session", dest+"2")
-	if err == nil {
+	if b, _ := os.ReadFile(keep); string(b) != "mine" {
+		t.Fatal("unrelated file changed")
+	}
+
+	before, _ := os.ReadDir(dir)
+	if _, _, err = New(f.URL, "bad", "t").Download(context.Background(), "/v1/session", dir); err == nil {
 		t.Fatal("expected auth error")
 	}
-	if _, serr := os.Stat(dest + "2"); serr == nil {
-		t.Fatal("failed download left a file")
+	if after, _ := os.ReadDir(dir); len(after) != len(before) {
+		t.Fatal("failed download left a file or removed one")
 	}
 }
 

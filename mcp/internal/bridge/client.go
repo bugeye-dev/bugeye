@@ -59,6 +59,14 @@ type Client struct {
 	HTTP  *http.Client
 }
 
+// NewHTTPClient returns a client that ignores HTTP(S)_PROXY: the token and the
+// captured data must go straight to the device, never through a proxy.
+func NewHTTPClient(timeout time.Duration) *http.Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = nil
+	return &http.Client{Timeout: timeout, Transport: t}
+}
+
 // New makes a client with a short default timeout.
 func New(base, token, name string) *Client {
 	if len(name) > 40 {
@@ -68,7 +76,7 @@ func New(base, token, name string) *Client {
 		Base:  strings.TrimRight(base, "/"),
 		Token: token,
 		Name:  name,
-		HTTP:  &http.Client{Timeout: 30 * time.Second},
+		HTTP:  NewHTTPClient(30 * time.Second),
 	}
 }
 

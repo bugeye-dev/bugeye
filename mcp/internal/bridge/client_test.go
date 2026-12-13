@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -147,5 +148,13 @@ func TestVerify(t *testing.T) {
 	f.Close()
 	if err := New(f.URL, "tok", "t").Verify(ctx); !errors.Is(err, ErrUnreachable) {
 		t.Fatalf("closed: %v", err)
+	}
+}
+
+func TestIgnoresProxyEnvironment(t *testing.T) {
+	c := New("http://192.0.2.1:47831", "tok", "t") // a LAN address, not exempt from proxies
+	tr, ok := c.HTTP.Transport.(*http.Transport)
+	if !ok || tr.Proxy != nil {
+		t.Fatal("client would use a proxy")
 	}
 }

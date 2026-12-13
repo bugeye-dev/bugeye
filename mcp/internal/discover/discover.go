@@ -63,6 +63,12 @@ func dialLoopback(ctx context.Context, port int) bool {
 	return true
 }
 
+var probeClient = &http.Client{Transport: func() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = nil // never via a proxy
+	return t
+}()}
+
 // httpAlive sends a tokenless request: a live bridge answers 401, a dead
 // forward drops the connection.
 func httpAlive(ctx context.Context, base string) bool {
@@ -72,7 +78,7 @@ func httpAlive(ctx context.Context, base string) bool {
 	if err != nil {
 		return false
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := probeClient.Do(req)
 	if err != nil {
 		return false
 	}

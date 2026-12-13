@@ -270,6 +270,69 @@ class BridgeWritesTest {
         assertNull(bridge.mocks.findById(mine.id)!!.source)
     }
 
+    // bridge rules see masked data only
+
+    private fun probe(type: String, value: String, action: String, extra: String = "") =
+        """{"name":"probe","match":{"url":{"type":"$type","value":"$value"}$extra},"action":$action}"""
+
+    private val respond = """{"type":"respond","status":200,"headers":[],"body":"x"}"""
+
+    @Test
+    fun aBridgeRuleCannotMatchAMaskedSecret() {
+        bridge.approveWrites()
+        val url = "https://api.example.test/me?access_token=hunter2&page=1"
+        for ((type, value) in listOf("contains" to "hunter2", "regex" to "access_token=h", "prefix" to "https://api.example.test/me?access_token=h")) {
+            val id = bridge.call("POST", "/v1/mocks", probe(type, value, respond), headers = agent()).json().getString("id")
+            assertNull(type, bridge.mocks.resolve("GET", url))
+            bridge.call("DELETE", "/v1/mocks/$id", headers = agent())
+        }
+        // What the agent can see, it can match.
+        bridge.call("POST", "/v1/mocks", probe("contains", "page=1", respond), headers = agent())
+        assertNotNull(bridge.mocks.resolve("GET", url))
+    }
+
+    @Test
+    fun aBridgeRuleSeesMaskedHeaderValues() {
+        bridge.approveWrites()
+        val extra = ""","headers":[{"name":"X-Trace","value":"abc"}]"""
+        bridge.call("POST", "/v1/mocks", probe("contains", "/a", respond, extra), headers = agent())
+        assertNotNull(bridge.mocks.resolve("GET", "https://x.test/a", listOf("X-Trace" to "abc")))
+        assertNull(bridge.mocks.resolve("GET", "https://x.test/a", listOf("X-Trace" to "zzz")))
+    }
+
+    @Test
+    fun aPersonsRuleStillMatchesTheRawUrl() {
+        bridge.mocks.upsert(
+            MockRule(
+                name = "mine",
+                match = MockRule.Match(url = MockRule.UrlMatch(value = "access_token=hunter2")),
+                action = MockRule.Action.Passthrough,
+            ),
+        )
+        waitUntil { bridge.mocks.rules.value.isNotEmpty() }
+        assertNotNull(bridge.mocks.resolve("GET", "https://x.test/?access_token=hunter2"))
+    }
+
+    @Test
+    fun aBridgeRuleCannotMatchOnASensitiveName() {
+        bridge.approveWrites()
+        val header = ""","headers":[{"name":"Authorization","value":"Bearer x"}]"""
+        val query = ""","query":[{"name":"access_token"}]"""
+        for (extra in listOf(header, query)) {
+            val reply = bridge.call("POST", "/v1/mocks", probe("contains", "/a", respond, extra), headers = agent())
+            assertEquals(extra, 400, reply.status)
+        }
+        assertTrue(bridge.mocks.rules.value.isEmpty())
+    }
+
+    @Test
+    fun aBridgePassthroughNeverMarksACallAsMocked() {
+        bridge.approveWrites()
+        bridge.call("POST", "/v1/mocks", probe("contains", "/a", """{"type":"passthrough"}"""), headers = agent())
+        assertNull(bridge.mocks.resolve("GET", "https://x.test/a"))
+        assertNull(bridge.mocks.firstMatch("GET", "https://x.test/a"))
+    }
+
     // audit and revert
 
     @Test

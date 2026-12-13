@@ -8,6 +8,7 @@ import dev.bugeye.runtime.persist.ReadNotes
 import dev.bugeye.runtime.persist.SpecFormatException
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.UnknownContentException
+import dev.bugeye.runtime.privacy.Redactor
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import org.json.JSONArray
@@ -112,8 +113,12 @@ internal data class MockRule(
     val cannotMatch: Boolean
         get() = match.url.type == MockMatchType.REGEX && (compiledRegex == null || isRegexTooSlow || isRegexBroken)
 
-    fun matches(requestMethod: String, url: String, requestHeaders: List<Pair<String, String>> = emptyList()): Boolean {
+    fun matches(requestMethod: String, rawUrl: String, rawHeaders: List<Pair<String, String>> = emptyList()): Boolean {
         if (!enabled) return false
+        // A rule the bridge made sees only what the bridge may show, or its hits would reveal masked values.
+        val viaBridge = source == SOURCE_BRIDGE
+        val url = if (viaBridge) Redactor.maskUrl(rawUrl) else rawUrl
+        val requestHeaders = if (viaBridge) Redactor.maskHeaders(rawHeaders) else rawHeaders
         match.method?.takeIf { it.isNotEmpty() }?.let { if (!it.equals(requestMethod, ignoreCase = true)) return false }
         if (!urlMatches(url)) return false
         if (match.query.isNotEmpty()) {
@@ -249,6 +254,9 @@ internal data class MockRule(
     }
 
     companion object {
+        /** The [source] of rules added over the AI bridge. */
+        const val SOURCE_BRIDGE = "bridge"
+
         const val MAX_DELAY_MS = 60_000L
 
         const val MAX_PATTERN_LENGTH = 1_000

@@ -66,7 +66,9 @@ internal class MockBook(
     fun firstMatch(method: String, url: String, headers: List<Pair<String, String>> = emptyList()): MockRule? {
         gate.await()
         return _rules.value.firstOrNull { rule ->
-            runCatching { rule.matches(method, url, headers) }.getOrDefault(false)
+            // A bridge passthrough does nothing, so it must not show up on the call as a mock.
+            !(rule.source == MockRule.SOURCE_BRIDGE && rule.action is MockRule.Action.Passthrough) &&
+                runCatching { rule.matches(method, url, headers) }.getOrDefault(false)
         }
     }
 

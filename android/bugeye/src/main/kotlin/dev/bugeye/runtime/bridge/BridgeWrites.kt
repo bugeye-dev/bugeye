@@ -7,6 +7,7 @@ import dev.bugeye.runtime.mocking.masked
 import dev.bugeye.runtime.persist.SpecFormatException
 import dev.bugeye.runtime.persist.SpecJson
 import dev.bugeye.runtime.persist.UnknownContentException
+import dev.bugeye.runtime.privacy.Redactor
 import java.util.Locale
 import org.json.JSONException
 import org.json.JSONObject
@@ -96,6 +97,10 @@ internal class BridgeWrites(private val sources: BridgeSources, private val audi
             if (!MockRule.isValidRegex(url.value)) return "The pattern is not a valid regular expression."
         }
         if (url.value.isEmpty()) return "The URL to match is empty."
+        // Bridge rules see masked values, so a condition on a secret's name could never match.
+        (rule.match.query + rule.match.headers).firstOrNull { Redactor.isSensitiveName(it.name) }?.let {
+            return "A rule cannot match on \"${it.name}\": its value is masked."
+        }
         return null
     }
 
@@ -112,7 +117,7 @@ internal class BridgeWrites(private val sources: BridgeSources, private val audi
     private fun notFound(message: String) = BridgeResponse.error(404, "not_found", message)
 
     companion object {
-        const val SOURCE = "bridge"
+        const val SOURCE = MockRule.SOURCE_BRIDGE
         const val MAX_BRIDGE_RULES = 50
         const val MAX_NAME = 200
     }

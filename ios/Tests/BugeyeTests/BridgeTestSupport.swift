@@ -199,3 +199,11 @@ final class BridgeHarness {
 
     func items(_ response: BridgeResponse) -> [[String: Any]] { json(response)["items"] as? [[String: Any]] ?? [] }
 }
+
+extension BridgeResponse {
+    var errorCode: String? {
+        ((try? JSONSerialization.jsonObject(with: body)) as? [String: Any]).flatMap {
+            ($0["error"] as? [String: Any])?["code"] as? String
+        }
+    }
+}

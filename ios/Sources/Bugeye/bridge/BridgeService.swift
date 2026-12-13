@@ -1,4 +1,6 @@
 import Foundation
+import CryptoKit
+import Network
 import UIKit
 
 /// What the service needs from the app, so tests can swap the pieces.
@@ -37,6 +39,13 @@ final class BridgeService {
         if request.header("origin") != nil {
             return reply(.error(403, "forbidden_origin", "Requests with an Origin header are refused."))
         }
+        // A page that rebinds its own name to this address still sends its own name as the host.
+        if let host = request.header("host"), !Self.isLocalHost(host) {
+            return reply(.error(400, "bad_request", "The Host must be localhost, an IP address or a .local name."))
+        }
+        if request.method == "GET", request.path == "/v1/hello" {
+            return reply(hello(request))
+        }
         guard let presented = Self.bearer(from: request), context.token.matches(presented) else {
             var response = BridgeResponse.error(401, "unauthorized", "Send the token as Authorization: Bearer <token>.")
             response.headers["WWW-Authenticate"] = "Bearer"
@@ -48,6 +57,35 @@ final class BridgeService {
         }
         context.clientSeen(client)
         DispatchQueue.main.async { self.route(request, client: client, reply: reply) }
+    }
+
+    /// Proves this bridge holds the token without sending it, so an agent can tell it from an impostor.
+    private func hello(_ request: BridgeRequest) -> BridgeResponse {
+        let nonce = request.query["nonce"] ?? ""
+        let isHex = nonce.utf8.allSatisfy {
+            ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) || ($0 >= 65 && $0 <= 70)
+        }
+        guard nonce.utf8.count >= 32, nonce.utf8.count <= 256, isHex else {
+            return .error(400, "bad_request", "Send nonce as at least 16 random bytes in hex.")
+        }
+        let key = SymmetricKey(data: Data(context.token.value.utf8))
+        let mac = HMAC<SHA256>.authenticationCode(for: Data(nonce.utf8), using: key)
+        let proof = mac.map { String(format: "%02x", $0) }.joined()
+        return .json(["bridge": 1, "proof": proof])
+    }
+
+    static func isLocalHost(_ header: String) -> Bool {
+        var host = header.trimmingCharacters(in: .whitespaces).lowercased()
+        if host.hasPrefix("[") {
+            guard let close = host.firstIndex(of: "]") else { return false }
+            return IPv6Address(String(host[host.index(after: host.startIndex)..<close])) != nil
+        }
+        if let colon = host.lastIndex(of: ":"), host.firstIndex(of: ":") == colon {
+            guard Int(host[host.index(after: colon)...]) != nil else { return false }
+            host = String(host[..<colon])
+        }
+        if host == "localhost" || host.hasSuffix(".local") && host.count > 6 { return true }
+        return IPv4Address(host) != nil || IPv6Address(host) != nil
     }
 
     static func bearer(from request: BridgeRequest) -> String? {

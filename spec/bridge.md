@@ -39,3 +39,13 @@ Client name comes from header `X-Bugeye-Client` (shown in the prompt, max 40 cha
 ## MCP server (`mcp/`, Go, stdio)
 
 Finds the app: `adb forward` for Android devices/emulators, loopback for iOS simulators, Bonjour for iOS devices. The token comes from `BUGEYE_TOKEN` or `bugeye-mcp token set` (kept in the user config dir, mode 0600). Tools: `bugeye_devices`, `bugeye_network` (list/filter), `bugeye_call`, `bugeye_events`, `bugeye_crashes`, `bugeye_flags`, `bugeye_set_flag`, `bugeye_mocks`, `bugeye_add_mock`, `bugeye_set_mock_enabled`, `bugeye_remove_mock`, `bugeye_audit`, `bugeye_session` (saves the zip to a file and returns its path). Write tools say in their description that the user must approve on the device. One static binary, no runtime.
+
+## Details both platforms follow
+
+- **Network summary:** `{id, method, url, status, durationMs, mocked, timestamp}`. `status` is null with no response; `timestamp` is the start time; `since` filters on it. `slow` means 1 s or more. `q` is a case-insensitive substring of url, method, host or status, matched on the masked data. `limit` defaults to 50, max 200; a bad `limit`, `since` or `status` is `400 bad_request`.
+- **Flag item:** `{key, title, description?, defaultValue, enabled}`.
+- **Audit entry:** `{id, timestamp, client, action, target, detail, reverted}`; actions `setFlag`, `addMock`, `enableMock`, `disableMock`, `deleteMock`. Revert all marks entries `reverted` and restores a flag to "no override".
+- **Writes return the changed item:** PUT flag gives the flag; POST mock gives `201` and the rule (a valid unused `id` from the client is kept, else generated; a bad or duplicate id is `400`); PATCH gives the rule; DELETE gives the removed rule. Rules are returned masked, always `source:"bridge"`, at most 50 bridge rules. `mock-rules.json` may carry the optional string `source`.
+- **Bodies** over 256 KiB are cut and marked `truncated:true`. Crash text gets an extra free-text masking pass.
+- **Clients:** a client is a distinct `X-Bugeye-Client` seen in the last 30 s (default "AI agent"); the sixth gets `429 too_many_clients`. Approval is bridge-wide and ends after 1 hour, when the bridge is turned off, when the token is regenerated, and on restart. After "Don't allow", wait 10 s before prompting again.
+- **Limits:** 16 KiB headers, 64 KiB body, 10 s per request, one request per connection, `Transfer-Encoding` is `501`. Token is 43 base64url characters.

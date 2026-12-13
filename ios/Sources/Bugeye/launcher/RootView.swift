@@ -288,6 +288,11 @@ struct RootView: View {
             } else {
                 IconButton(symbol: "xmark", label: "Close Bugeye", action: onClose)
                 Spacer()
+                AIConnectedChip(bridge: .shared)
+                NavigationLink(destination: SettingsView()) { IconFace(symbol: "gearshape") }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("bugeye.settings")
                 homeMenu
                 AppearanceButton()
             }

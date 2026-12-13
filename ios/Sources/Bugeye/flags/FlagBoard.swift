@@ -86,6 +86,11 @@ final class FlagBoard: ObservableObject {
         update { $0[key] = enabled }
     }
 
+    /// Drops one saved choice, so the flag follows its default again.
+    func clearOverride(_ key: String) {
+        update { $0.removeValue(forKey: key) }
+    }
+
     func reset() {
         lock.lock()
         let keys = Set(defaults.keys)

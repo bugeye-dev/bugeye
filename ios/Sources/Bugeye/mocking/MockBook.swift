@@ -42,6 +42,9 @@ final class MockBook: ObservableObject {
         state.read().first { $0.matches(method: method, url: url, headers: headers) }
     }
 
+    /// Every rule in order, current even right after an edit. Safe off the main thread.
+    func snapshot() -> [MockRule] { state.read() }
+
     func upsert(_ rule: MockRule) {
         change { list in
             if let index = list.firstIndex(where: { $0.id == rule.id }) {
@@ -73,6 +76,18 @@ final class MockBook: ObservableObject {
     func delete(at offsets: IndexSet) {
         change { list in
             for index in offsets.sorted(by: >) where list.indices.contains(index) { list.remove(at: index) }
+        }
+    }
+
+    func delete(id: UUID) {
+        change { $0.removeAll { $0.id == id } }
+    }
+
+    /// Puts a rule back where it was; does nothing if the id is already in the list.
+    func insert(_ rule: MockRule, at index: Int) {
+        change { list in
+            guard !list.contains(where: { $0.id == rule.id }) else { return }
+            list.insert(rule, at: min(max(0, index), list.count))
         }
     }
 

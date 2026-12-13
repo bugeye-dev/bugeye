@@ -43,7 +43,8 @@ internal class BridgeController(
     val approval = BridgeApproval(monotonic, onApprovalNeeded)
     val audit = BridgeAudit(File(directory, AUDIT_FILE), clock)
 
-    private val service = BridgeService(sources, token, clients, approval, audit, isOn = { _enabled.value })
+    private val service =
+        BridgeService(sources, token, clients, approval, audit, isOn = { _enabled.value }, port = { _port.value })
     private val server = serverFactory(service::handle)
 
     private val _enabled = MutableStateFlow(false)

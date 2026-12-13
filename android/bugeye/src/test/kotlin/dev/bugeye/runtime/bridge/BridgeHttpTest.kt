@@ -197,7 +197,9 @@ class BridgeHttpTest {
             if (fail) throw IllegalStateException("boom")
             BridgeResponse.json(200, JSONObject())
         }.start()!!
-        assertEquals(500, send(port, "GET / HTTP/1.1\r\n\r\n")!!.status)
+        val failed = send(port, "GET / HTTP/1.1\r\n\r\n")!!
+        assertEquals(500, failed.status)
+        assertTrue(failed.text.contains("internal_error"))
         fail = false
         assertEquals(200, send(port, "GET / HTTP/1.1\r\n\r\n")!!.status)
     }

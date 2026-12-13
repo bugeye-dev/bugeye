@@ -160,7 +160,7 @@ internal class BridgeServer(
             } catch (error: Throwable) {
                 BugeyeStorage.warn("bridge request failed: $error")
                 runCatching {
-                    write(connection, BridgeResponse.error(500, "internal", "The bridge failed on this request."))
+                    write(connection, BridgeResponse.error(500, "internal_error", "The bridge failed on this request."))
                 }
             }
         }

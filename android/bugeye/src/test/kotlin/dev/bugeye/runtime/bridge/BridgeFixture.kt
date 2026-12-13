@@ -78,7 +78,7 @@ internal class BridgeFixture(root: File, clock: () -> Long = System::currentTime
         crashes,
         flags,
         mocks,
-        identity = { BridgeIdentity("android", "dev.example", "1.2.3", "0.1.0", "Pixel Test") },
+        identity = { BridgeIdentity("android", "0.1.0") },
         snapshot = {
             SessionSnapshot(
                 exchanges = traffic.exchanges.value,
@@ -95,7 +95,7 @@ internal class BridgeFixture(root: File, clock: () -> Long = System::currentTime
     val prompts = mutableListOf<String>()
     val approval = BridgeApproval(clock, onPrompt = { prompts += it })
     val audit = BridgeAudit(File(directory, "bridge-audit.json"), clock)
-    val service = BridgeService(sources, token, clients, approval, audit, isOn = { on })
+    val service = BridgeService(sources, token, clients, approval, audit, isOn = { on }, port = { port })
     val server = BridgeServer(service::handle, ports = 0..0)
     val port: Int = server.start()!!
 

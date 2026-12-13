@@ -77,7 +77,7 @@ internal class BridgeReads(private val sources: BridgeSources) {
         val file = try {
             exporter.export(sources.snapshot(), SessionExportOptions(includeSecrets = false, maskFreeText = true))
         } catch (_: java.io.IOException) {
-            return BridgeResponse.error(500, "internal", "The session file could not be built.")
+            return BridgeResponse.error(500, "internal_error", "The session file could not be built.")
         }
         return BridgeResponse(
             200,

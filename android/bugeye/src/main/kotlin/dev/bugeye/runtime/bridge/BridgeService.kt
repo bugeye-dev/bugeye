@@ -12,13 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** What `GET /v1/info` says about the app. */
-internal data class BridgeIdentity(
-    val platform: String,
-    val appId: String,
-    val appVersion: String,
-    val bugeyeVersion: String,
-    val device: String,
-)
+internal data class BridgeIdentity(val platform: String, val bugeyeVersion: String)
 
 /** The stores the bridge reads and changes. They are the app's own, never copies. */
 internal class BridgeSources(
@@ -44,6 +38,7 @@ internal class BridgeService(
     private val approval: BridgeApproval,
     private val audit: BridgeAudit,
     private val isOn: () -> Boolean,
+    private val port: () -> Int? = { null },
 ) {
 
     private val reads = BridgeReads(sources)
@@ -159,17 +154,24 @@ internal class BridgeService(
 
     private fun info(): BridgeResponse {
         val identity = sources.identity()
-        return BridgeResponse.json(
-            200,
-            JSONObject()
-                .put("bridge", 1)
-                .put("platform", identity.platform)
-                .put("appId", identity.appId)
-                .put("appVersion", identity.appVersion)
-                .put("bugeyeVersion", identity.bugeyeVersion)
-                .put("device", identity.device)
-                .put("writesApproved", approval.isApproved()),
-        )
+        val app = sources.app()
+        val device = sources.device()
+        val info = JSONObject()
+            .put("bridge", 1)
+            .put("platform", identity.platform)
+            .put("appId", app.id)
+            .put("appName", app.name ?: app.id)
+        app.version?.let { info.put("appVersion", it) }
+        app.build?.let { info.put("appBuild", it) }
+        info.put("bugeyeVersion", identity.bugeyeVersion)
+            .put(
+                "device",
+                JSONObject().put("platform", device.platform).put("osVersion", device.osVersion)
+                    .put("model", device.model),
+            )
+            .put("port", port() ?: JSONObject.NULL)
+            .put("writesApproved", approval.isApproved())
+        return BridgeResponse.json(200, info)
     }
 
     private fun notFound() = BridgeResponse.error(404, "not_found", "There is no such endpoint.")

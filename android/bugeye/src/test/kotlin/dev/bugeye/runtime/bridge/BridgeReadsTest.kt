@@ -45,12 +45,24 @@ class BridgeReadsTest {
     @Test
     fun infoDescribesTheApp() {
         val info = bridge.get("/v1/info").json()
+        assertEquals(
+            setOf(
+                "bridge", "platform", "appId", "appName", "appVersion", "appBuild", "bugeyeVersion",
+                "device", "port", "writesApproved",
+            ),
+            info.keys().asSequence().toSet(),
+        )
         assertEquals(1, info.getInt("bridge"))
         assertEquals("android", info.getString("platform"))
         assertEquals("dev.example", info.getString("appId"))
+        assertEquals("Example", info.getString("appName"))
         assertEquals("1.2.3", info.getString("appVersion"))
+        assertEquals("7", info.getString("appBuild"))
         assertEquals("0.1.0", info.getString("bugeyeVersion"))
-        assertEquals("Pixel Test", info.getString("device"))
+        assertEquals(bridge.port, info.getInt("port"))
+        val device = info.getJSONObject("device")
+        assertEquals(setOf("platform", "osVersion", "model"), device.keys().asSequence().toSet())
+        assertEquals("Pixel Test", device.getString("model"))
         assertFalse(info.getBoolean("writesApproved"))
     }
 
@@ -194,6 +206,26 @@ class BridgeReadsTest {
     }
 
     @Test
+    fun aBigBinaryBodyIsCutLikeTextAndFlagged() {
+        val encoded = java.util.Base64.getEncoder().encodeToString(ByteArray(400 * 1024) { 7 })
+        call(1) { it.copy(responseBody = BodyCapture.Binary(400L * 1024, encoded)) }
+        val body = bridge.get("/v1/network/00000001-0001-4000-8000-000000000001").json()
+            .getJSONObject("response").getJSONObject("body")
+        assertTrue(body.getBoolean("truncated"))
+        assertEquals("base64", body.getString("encoding"))
+        assertTrue(body.getString("text").length <= 256 * 1024)
+        assertEquals(400L * 1024, body.getLong("byteCount"))
+    }
+
+    @Test
+    fun aStatusQueryMatchesTheExactCodeOnly() {
+        call(1) { it.copy(responseCode = 418) }
+        assertEquals(1, bridge.get("/v1/network?q=418").items().length())
+        assertEquals(0, bridge.get("/v1/network?q=41").items().length())
+        assertEquals(0, bridge.get("/v1/network?q=4180").items().length())
+    }
+
+    @Test
     fun aSmallBodyHasNoTruncatedFlag() {
         call(1)
         val body = bridge.get("/v1/network/00000001-0001-4000-8000-000000000001").json()
@@ -283,6 +315,8 @@ class BridgeReadsTest {
         assertFalse(b.has("description"))
         assertTrue(b.getBoolean("defaultValue"))
         assertTrue(b.getBoolean("enabled"))
+        assertEquals(setOf("key", "title", "description", "defaultValue", "enabled"), a.keys().asSequence().toSet())
+        assertEquals(setOf("items", "untrusted"), reply.json().keys().asSequence().toSet())
     }
 
     @Test

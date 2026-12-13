@@ -94,15 +94,7 @@ internal class BugeyeHub(private val application: Application, private val state
             app = { SessionManifest.App.current(application) },
             device = { SessionManifest.Device.current() },
             exportDir = { ExportFiles.directory(application) },
-            identity = {
-                BridgeIdentity(
-                    platform = "android",
-                    appId = application.packageName,
-                    appVersion = SessionManifest.App.current(application).version ?: "unknown",
-                    bugeyeVersion = BugeyeBuild.VERSION,
-                    device = Build.MODEL.orEmpty().ifEmpty { "unknown" },
-                )
-            },
+            identity = { BridgeIdentity(platform = "android", bugeyeVersion = BugeyeBuild.VERSION) },
         ),
     )
 

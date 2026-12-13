@@ -7,6 +7,8 @@ final class BridgeContext {
     var approvals = BridgeApprovals()
     var app: () -> SessionManifest.App = { SessionManifest.App.current() }
     var device: () -> SessionManifest.Device = { SessionManifest.Device.current() }
+    var stores = BridgeStores.live
+    var snapshot: () -> SessionSnapshot = { SessionSnapshot.current() }
     var port: () -> UInt16? = { nil }
     var isRunning: () -> Bool = { true }
     /// Called off the main thread for each authorised request.
@@ -65,6 +67,13 @@ final class BridgeService {
         let rest = Array(parts.dropFirst(2))
         switch (request.method, rest) {
         case ("GET", ["info"]): reply(info(client: client))
+        case ("GET", ["network"]): reply(networkList(request))
+        case ("GET", let path) where path.count == 2 && path[0] == "network": reply(networkCall(id: path[1]))
+        case ("GET", ["events"]): reply(eventList(request))
+        case ("GET", ["crashes"]): reply(crashList(request))
+        case ("GET", ["flags"]): reply(flagList())
+        case ("GET", ["mocks"]): reply(mockList())
+        case ("GET", ["session"]): session(reply)
         default: reply(.notFound)
         }
     }

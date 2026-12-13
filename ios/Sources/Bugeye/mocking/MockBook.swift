@@ -42,6 +42,9 @@ final class MockBook: ObservableObject {
         state.read().first { $0.matches(method: method, url: url, headers: headers) }
     }
 
+    /// Every rule in order, current even right after an edit. Safe off the main thread.
+    func snapshot() -> [MockRule] { state.read() }
+
     func upsert(_ rule: MockRule) {
         change { list in
             if let index = list.firstIndex(where: { $0.id == rule.id }) {

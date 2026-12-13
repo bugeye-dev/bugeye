@@ -137,3 +137,64 @@ final class BridgeRig {
         return test.offMain { RawClient.request(port: port, method: method, path: path, headers: all, body: body) }
     }
 }
+
+/// Calls the service directly, with stores of its own, and fills them from the export fixtures.
+final class BridgeHarness {
+    let context: BridgeContext
+    let service: BridgeService
+    unowned let test: XCTestCase
+    static let valid = "<valid>"
+
+    init(test: XCTestCase) {
+        self.test = test
+        let directory = test.makeTempDirectory()
+        context = BridgeContext(token: BridgeToken(fileURL: directory.appendingPathComponent("token")))
+        context.stores = BridgeStores(
+            traffic: TrafficLog(), events: EventLog(), sdkEvents: SdkEventLog(),
+            crashes: CrashLog(fileURL: directory.appendingPathComponent("crashes.jsonl")),
+            flags: FlagBoard(fileURL: directory.appendingPathComponent("flags.json")),
+            mocks: MockBook(fileURL: directory.appendingPathComponent("mocks.json")))
+        service = BridgeService(context: context)
+    }
+
+    var bearer: String { context.token.value }
+    var stores: BridgeStores { context.stores }
+
+    /// Puts the export fixtures into the stores, the way the app would have recorded them.
+    func fill(with snapshot: SessionSnapshot = ExportFixtures.snapshot()) {
+        for call in snapshot.exchanges.reversed() { stores.traffic.insert(call) }
+        for event in snapshot.events {
+            if event.isFromApp { stores.events.insert(event) } else { stores.sdkEvents.insert(event) }
+        }
+        for crash in snapshot.crashes.reversed() { stores.crashes.record(crash) }
+        stores.mocks.append(snapshot.mockRules)
+        context.snapshot = { snapshot }
+        test.settle()
+    }
+
+    @discardableResult
+    func call(
+        _ path: String, method: String = "GET", query: [String: String] = [:], body: Any? = nil,
+        client: String? = "Test client", token: String? = BridgeHarness.valid, headers: [String: String] = [:]
+    ) -> BridgeResponse {
+        var request = BridgeRequest(method: method, path: path, query: query)
+        request.headers = headers
+        if let token { request.headers["authorization"] = "Bearer \(token == Self.valid ? bearer : token)" }
+        if let client { request.headers["x-bugeye-client"] = client }
+        if let body { request.body = (try? JSONSerialization.data(withJSONObject: body)) ?? Data() }
+        let done = test.expectation(description: "reply \(path)")
+        var result: BridgeResponse?
+        service.handle(request) {
+            result = $0
+            done.fulfill()
+        }
+        test.wait(for: [done], timeout: 30)
+        return result!
+    }
+
+    func json(_ response: BridgeResponse) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
+    }
+
+    func items(_ response: BridgeResponse) -> [[String: Any]] { json(response)["items"] as? [[String: Any]] ?? [] }
+}

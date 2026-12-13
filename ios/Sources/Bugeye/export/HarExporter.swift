@@ -245,7 +245,7 @@ struct HarExporter {
         return custom
     }
 
-    private static func stateName(_ state: HttpExchange.State) -> String {
+    static func stateName(_ state: HttpExchange.State) -> String {
         switch state {
         case .inFlight: return "inFlight"
         case .completed: return "completed"
@@ -254,12 +254,12 @@ struct HarExporter {
     }
 
     /// The exchange does not record the rule's action, so it is read from the outcome.
-    private static func mockAction(of exchange: HttpExchange) -> String {
+    static func mockAction(of exchange: HttpExchange) -> String {
         if exchange.mockReachedNetwork { return "passthrough" }
         return exchange.state == .failed ? "fail" : "respond"
     }
 
-    private static func bodyState(_ body: PayloadState) -> [String: Any] {
+    static func bodyState(_ body: PayloadState) -> [String: Any] {
         switch body {
         case .absent:
             return ["state": "absent"]
@@ -282,12 +282,12 @@ struct HarExporter {
 
     // MARK: - Helpers
 
-    private func shown(_ text: String, contentType: String?) -> String {
+    func shown(_ text: String, contentType: String?) -> String {
         masked ? Redactor.maskBody(text, contentType: contentType) : text
     }
 
     /// Masked: only valid UTF-8 goes through the body rule, and a still content-encoded body is dropped.
-    private func shownBinary(_ base64: String?, reason: String?, contentType: String?) -> String? {
+    func shownBinary(_ base64: String?, reason: String?, contentType: String?) -> String? {
         guard let base64 else { return nil }
         guard masked else { return base64 }
         if reason != nil { return nil }

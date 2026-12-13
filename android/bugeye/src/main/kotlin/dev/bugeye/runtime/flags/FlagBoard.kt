@@ -90,9 +90,14 @@ internal class FlagBoard(
     /** Listeners run on the main thread, after the change. */
     fun set(flag: Flag, isEnabled: Boolean) = set(flag.key, isEnabled)
 
-    fun set(key: String, isEnabled: Boolean) {
+    fun set(key: String, isEnabled: Boolean) = update(key, isEnabled)
+
+    /** Drops the hand-set value, so the flag follows its default again. Listeners run as for [set]. */
+    fun reset(key: String) = update(key, null)
+
+    private fun update(key: String, isEnabled: Boolean?) {
         val enabledKeys = synchronized(lock) {
-            val updated = _overrides.value + (key to isEnabled)
+            val updated = if (isEnabled == null) _overrides.value - key else _overrides.value + (key to isEnabled)
             _overrides.value = updated
             _registered.value.filter { isEnabled(it, updated) }.mapTo(mutableSetOf()) { it.key }
         }

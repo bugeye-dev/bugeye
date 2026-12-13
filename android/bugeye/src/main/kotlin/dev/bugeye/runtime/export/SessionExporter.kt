@@ -5,6 +5,9 @@ import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.mocking.masked
 import dev.bugeye.runtime.persist.SpecFile
+import dev.bugeye.runtime.persist.SpecJson
+import dev.bugeye.runtime.privacy.FreeText
+import dev.bugeye.runtime.privacy.Redactor
 import dev.bugeye.runtime.startup.LaunchStats
 import dev.bugeye.runtime.tools.AppData
 import dev.bugeye.runtime.webview.WebTrail
@@ -15,11 +18,15 @@ import java.io.OutputStreamWriter
 import java.util.concurrent.CancellationException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import org.json.JSONException
+import org.json.JSONObject
 
 internal data class SessionExportOptions(
     val notes: String? = null,
     val screenshotPng: ByteArray? = null,
     val includeSecrets: Boolean = false,
+    /** Also masks crash text and HAR error text by the free-text rule, which the Share screen leaves as written. */
+    val maskFreeText: Boolean = false,
 )
 
 internal class SessionExporter(
@@ -66,7 +73,7 @@ internal class SessionExporter(
                         ) {
                             out.write(options.screenshotPng!!)
                         } else {
-                            writeDocument(name, snapshot, masked, out, isCancelled)
+                            writeDocument(name, snapshot, masked, out, isCancelled, options.maskFreeText)
                         }
                     }
                 }
@@ -93,11 +100,12 @@ internal class SessionExporter(
         isCancelled: () -> Boolean = {
             false
         },
+        freeText: Boolean = false,
     ) {
         if (name == "network.har") {
             // The HAR can be the biggest document by far: it goes out entry by entry.
             val writer = OutputStreamWriter(out, Charsets.UTF_8).buffered()
-            HarExporter(masked).write(snapshot.exchanges, writer, isCancelled)
+            HarExporter(masked, freeText = freeText).write(snapshot.exchanges, writer, isCancelled)
             writer.flush()
             return
         }
@@ -105,7 +113,10 @@ internal class SessionExporter(
             "events.json" -> EventJson.document(snapshot.events.asReversed(), masked)
 
             // Raw stored lines. Crash messages and stack traces are the host's own text, so never masked.
-            "crashes.jsonl" -> SpecFile.encodeLines("bugeye/crash-log", snapshot.crashLines)
+            "crashes.jsonl" -> SpecFile.encodeLines(
+                "bugeye/crash-log",
+                if (freeText) snapshot.crashLines.map(::maskCrashLine) else snapshot.crashLines,
+            )
 
             // The web trail is always written the way it is stored: masked, without the auth token and payload.
             "web-trail.json" -> SpecFile.encodeDocument(
@@ -135,6 +146,25 @@ internal class SessionExporter(
             else -> throw IllegalArgumentException("unknown document $name")
         }
         out.write(text.toByteArray(Charsets.UTF_8))
+    }
+
+    /** A line that cannot be read is kept out rather than passed on unmasked. */
+    private fun maskCrashLine(line: String): String = try {
+        val json = JSONObject(line)
+        for (key in listOf("message", "stackTrace")) {
+            if (json.has(key)) json.put(key, FreeText.mask(json.getString(key)))
+        }
+        json.optJSONObject("details")?.let { details ->
+            for (key in details.keys().asSequence().toList()) {
+                details.put(
+                    key,
+                    if (Redactor.isSensitiveName(key)) Redactor.MASK else FreeText.mask(details.getString(key)),
+                )
+            }
+        }
+        SpecJson.text(json)
+    } catch (_: JSONException) {
+        "{}"
     }
 
     companion object {

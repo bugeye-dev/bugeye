@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import dev.bugeye.runtime.bridge.AiConnectedChip
 import dev.bugeye.runtime.crashes.CrashRecord
 import dev.bugeye.runtime.launcher.Failures
 import dev.bugeye.runtime.launcher.LauncherNotification
@@ -140,6 +142,7 @@ internal fun HomeScreen(
     onOpenSection: (ToolSection) -> Unit = {},
     layout: HomeLayout = HomeLayout(),
     onLayoutChange: (HomeLayout) -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     // The ranked tiles lead, then the rest in default order; the saved layout reorders that list.
     val defaults = remember(tiles) { tiles + ToolRanking.more(tiles) }
@@ -165,7 +168,7 @@ internal fun HomeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         val facts = rememberToolFacts()
         Column(modifier = Modifier.fillMaxSize()) {
-            HomeTopBar(onEditLayout = { editing = true })
+            HomeTopBar(onEditLayout = { editing = true }, onSettings = onSettings)
             HomeBody(
                 identity,
                 shown.take(ToolRanking.TILES),
@@ -180,13 +183,26 @@ internal fun HomeScreen(
     }
 }
 
-/** The menu and the appearance toggle, at the trailing end; the glyphs line up with the cards below. */
+/** The "AI connected" chip while an agent is on, then Settings, the menu and the appearance toggle at the trailing end. */
 @Composable
-private fun HomeTopBar(onEditLayout: () -> Unit) {
+private fun HomeTopBar(onEditLayout: () -> Unit, onSettings: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp).testTag(HOME_TOP_BAR_TAG),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 6.dp).testTag(HOME_TOP_BAR_TAG),
         horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        AiConnectedChip()
+        Spacer(Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .size(BugeyeSpace.touch)
+                .clickable(role = Role.Button, onClick = onSettings)
+                .semantics { contentDescription = "Settings" }
+                .testTag(SETTINGS_TAG),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Symbol.Settings, BugeyeTheme.colors.textPrimary, size = 24.dp)
+        }
         HomeMenu(onEditLayout)
         AppearanceToggle()
     }
@@ -226,6 +242,8 @@ private fun HomeMenu(onEditLayout: () -> Unit) {
         }
     }
 }
+
+internal const val SETTINGS_TAG = "bugeye.settings"
 
 internal const val HOME_TOP_BAR_TAG = "bugeye.homeTopBar"
 internal const val HOME_MENU_TAG = "bugeye.homeMenu"

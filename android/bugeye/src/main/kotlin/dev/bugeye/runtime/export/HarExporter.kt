@@ -5,6 +5,7 @@ import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.mocking.MockRule
 import dev.bugeye.runtime.network.reasonPhrase
 import dev.bugeye.runtime.persist.SpecJson
+import dev.bugeye.runtime.privacy.FreeText
 import dev.bugeye.runtime.privacy.Redactor
 import java.io.StringWriter
 import java.io.Writer
@@ -20,6 +21,8 @@ import org.json.JSONObject
 internal class HarExporter(
     private val masked: Boolean = true,
     private val creatorVersion: String = BugeyeBuild.VERSION,
+    /** Runs error text through the free-text rule too. */
+    private val freeText: Boolean = false,
 ) {
 
     fun text(exchanges: List<HttpExchange>): String = StringWriter().also { write(exchanges, it) }.toString()
@@ -177,7 +180,11 @@ internal class HarExporter(
             .put("redirectURL", "")
             .put("headersSize", -1)
             .put("bodySize", -1)
-        if (state == State.FAILED) response.put("_error", exchange.error ?: "Failed")
+        if (state ==
+            State.FAILED
+        ) {
+            response.put("_error", (exchange.error ?: "Failed").let { if (freeText) FreeText.mask(it) else it })
+        }
         return response
     }
 

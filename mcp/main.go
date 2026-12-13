@@ -3,14 +3,19 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strings"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/term"
 
+	"github.com/bugeye-dev/bugeye/mcp/internal/discover"
 	"github.com/bugeye-dev/bugeye/mcp/internal/token"
+	"github.com/bugeye-dev/bugeye/mcp/internal/tools"
 )
 
 var version = "dev"
@@ -27,8 +32,7 @@ func run(args []string, in *os.File, out, errw io.Writer) int {
 	}
 	switch {
 	case len(args) == 0:
-		fmt.Fprintln(errw, "bugeye-mcp: the server is not wired up yet")
-		return 1
+		return serve(store, errw)
 	case args[0] == "version":
 		fmt.Fprintln(out, version)
 		return 0
@@ -44,6 +48,22 @@ func run(args []string, in *os.File, out, errw io.Writer) int {
 	}
 	fmt.Fprintln(errw, "usage: bugeye-mcp [token set|token clear|version]")
 	return 2
+}
+
+// serve speaks MCP on stdin/stdout. Logs would corrupt the stream, so errors go to stderr only.
+func serve(store token.Store, errw io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	srv := tools.New(tools.Config{
+		Finder:  discover.NewDefault(),
+		Token:   tools.TokenFromStore(store),
+		Version: version,
+	})
+	if err := srv.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
+		fmt.Fprintln(errw, "bugeye-mcp:", err)
+		return 1
+	}
+	return 0
 }
 
 // The token is read from stdin, never argv, so it stays out of shell history.

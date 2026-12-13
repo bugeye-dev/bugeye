@@ -1,17 +1,28 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct RootView: View {
     /// A failure to open straight away, picked from the bubble's peek.
     var opening: BugeyeFailure.Source?
+    /// Opens straight in edit mode; snapshot tests use it.
+    var startsEditing = false
     let onClose: () -> Void
     @State private var sharingSession = false
     @State private var showingTarget: Bool
     @StateObject private var rankings = ToolRankingStore.openingPanel()
+    @StateObject private var layoutStore = HomeLayoutStore.openingPanel()
+    @State private var editing = false
+    @State private var draft = HomeLayout()
+    @State private var saved = HomeLayout()
+    @State private var dragging: String?
+    @State private var confirmingReset = false
     @ObservedObject private var tools = ToolRegistry.shared
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(opening: BugeyeFailure.Source? = nil, onClose: @escaping () -> Void) {
+    init(opening: BugeyeFailure.Source? = nil, startsEditing: Bool = false, onClose: @escaping () -> Void) {
         self.opening = opening
+        self.startsEditing = startsEditing
         self.onClose = onClose
         _showingTarget = State(initialValue: opening != nil)
     }
@@ -20,41 +31,238 @@ struct RootView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s24) {
-                    AppHeader(
-                        name: appName, version: appVersion, bundleId: app.id, icon: appIcon,
-                        facts: [
-                            ("Build", buildType), ("Device", DeviceNames.name(for: device.model)),
-                            ("System", "iOS \(device.osVersion)")
-                        ]
-                    )
-                    .padding(.top, Space.s8)
-                    VStack(spacing: Space.s12) {
-                        ForEach(rows(of: rankings.ranking.top, size: stacked ? 1 : 2), id: \.first) { row in
-                            HStack(spacing: Space.s12) {
-                                ForEach(row, id: \.self) { tool in tile(tool) }
-                                if row.count == 1 && !stacked { Color.clear.frame(maxWidth: .infinity) }
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    if !tools.sections.isEmpty { YourToolsGroup(sections: tools.sections) }
-                    VStack(alignment: .leading, spacing: Space.s12) {
-                        SectionLabel("More tools")
-                        if stacked { moreToolsList } else { moreToolsGrid }
-                    }
+                    if editing { editingContent } else { homeContent }
                 }
                 .padding(.horizontal, Space.gutter).padding(.bottom, Space.s32)
             }
             .safeAreaInset(edge: .top, spacing: 0) { topRow }
-            .safeAreaInset(edge: .bottom, spacing: 0) { shareBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !editing { shareBar } }
             .background(BugeyeTheme.canvas.ignoresSafeArea())
             .bugeyeChrome()
+            .onAppear { if startsEditing && !editing { startEditing(animated: false) } }
+            .onDrop(of: [UTType.text], delegate: DropAnywhere(dragging: $dragging))
+            .confirmationDialog("Reset the layout?", isPresented: $confirmingReset, titleVisibility: .visible) {
+                Button("Reset", role: .destructive, action: resetLayout)
+            } message: {
+                Text("Boxes go back to their default order and hidden boxes return.")
+            }
             .sheet(isPresented: $sharingSession) {
                 ShareSessionView { sharingSession = false }
             }
             .navigationDestination(isPresented: $showingTarget) { target }
         }
         .tint(BugeyeTheme.accentText)
+    }
+
+    @ViewBuilder
+    private var homeContent: some View {
+        AppHeader(
+            name: appName, version: appVersion, bundleId: app.id, icon: appIcon,
+            facts: [
+                ("Build", buildType), ("Device", DeviceNames.name(for: device.model)),
+                ("System", "iOS \(device.osVersion)")
+            ]
+        )
+        .padding(.top, Space.s8)
+        VStack(spacing: Space.s12) {
+            ForEach(rows(of: mainTools, size: stacked ? 1 : 2), id: \.first) { row in
+                HStack(spacing: Space.s12) {
+                    ForEach(row, id: \.self) { tool in tile(tool) }
+                    if row.count == 1 && !stacked { Color.clear.frame(maxWidth: .infinity) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if !shownSections.isEmpty { YourToolsGroup(sections: shownSections) }
+        if !otherTools.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SectionLabel("More tools")
+                if stacked { moreToolsList } else { moreToolsGrid }
+            }
+        }
+    }
+
+    // MARK: Layout
+
+    private var defaultIds: [String] {
+        (rankings.ranking.top + rankings.ranking.others).map(\.rawValue)
+            + tools.sections.map { HomeLayout.sectionId($0.title) }
+    }
+
+    private var activeLayout: HomeLayout { editing ? draft : layoutStore.layout }
+
+    private var shownTools: [HubTool] {
+        activeLayout.shown(defaultIds).compactMap(HubTool.init(rawValue:))
+    }
+
+    private var mainTools: [HubTool] { Array(shownTools.prefix(ToolRanking.tileCount)) }
+    private var otherTools: [HubTool] { Array(shownTools.dropFirst(ToolRanking.tileCount)) }
+
+    private func sections(_ ids: [String]) -> [ToolSection] {
+        ids.compactMap { id in tools.sections.first { HomeLayout.sectionId($0.title) == id } }
+    }
+
+    private var shownSections: [ToolSection] { sections(activeLayout.shown(defaultIds)) }
+
+    private func animated(_ change: () -> Void) {
+        withAnimation(reduceMotion ? nil : Motion.spatial, change)
+    }
+
+    private func startEditing(animated: Bool = true) {
+        saved = layoutStore.layout
+        draft = saved.resolved(defaultIds)
+        if animated { self.animated { editing = true } } else { editing = true }
+    }
+
+    private func finishEditing() {
+        let next = draft.resolved(defaultIds)
+        if next != saved.resolved(defaultIds) { layoutStore.save(next) }
+        dragging = nil
+        Haptics.confirm()
+        animated { editing = false }
+    }
+
+    private func resetLayout() {
+        layoutStore.reset()
+        animated {
+            saved = HomeLayout()
+            draft = saved.resolved(defaultIds)
+        }
+        Haptics.confirm()
+    }
+
+    private func dropBox(_ id: String, onto target: String) {
+        let next = draft.moving(id, onto: target, in: defaultIds)
+        guard next != draft else { return }
+        animated { draft = next }
+    }
+
+    private func hideBox(_ id: String, announcing title: String? = nil) {
+        Haptics.confirm()
+        animated { draft = draft.hiding(id, in: defaultIds) }
+        if let title { announce("\(title) hidden") }
+    }
+
+    private func restoreBox(_ id: String, announcing title: String? = nil) {
+        Haptics.confirm()
+        animated { draft = draft.restoring(id, in: defaultIds) }
+        if let title { announce("\(title) restored") }
+    }
+
+    private func stepBox(_ id: String, by step: Int, title: String) {
+        guard let next = draft.moving(id, by: step, in: defaultIds) else {
+            announce(step < 0 ? "\(title) is already first" : "\(title) is already last")
+            return
+        }
+        Haptics.tick()
+        animated { draft = next }
+        announce("Position \(positionText(of: id))")
+    }
+
+    /// "2 of 5" among the shown boxes of the same group.
+    private func positionText(of id: String) -> String {
+        let group = draft.shown(defaultIds).filter { HomeLayout.isSection($0) == HomeLayout.isSection(id) }
+        return "\((group.firstIndex(of: id) ?? 0) + 1) of \(group.count)"
+    }
+
+    private func announce(_ text: String) {
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
+    // MARK: Edit mode
+
+    @ViewBuilder
+    private var editingContent: some View {
+        VStack(alignment: .leading, spacing: Space.s4) {
+            Text("Edit layout").font(.bugeye(.pageTitle)).foregroundColor(BugeyeTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text("Drag a box to move it. Tap the minus to hide it.").font(.bugeye(.supporting))
+                .foregroundColor(BugeyeTheme.textSecondary)
+        }
+        .padding(.top, Space.s8)
+        ReadOnlyNotice(reason: layoutStore.readOnlyReason)
+        VStack(spacing: Space.s12) {
+            ForEach(rows(of: mainTools, size: stacked ? 1 : 2), id: \.first) { row in
+                HStack(spacing: Space.s12) {
+                    ForEach(row, id: \.self) { tool in
+                        editable(tool.rawValue, title: tool.title, handle: .bottomTrailing) { tileLabel(tool) }
+                    }
+                    if row.count == 1 && !stacked { Color.clear.frame(maxWidth: .infinity) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if !shownSections.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SectionLabel("Your tools")
+                SquareGrid(items: Array(shownSections.enumerated()), id: \.element.id, columns: stacked ? 1 : 3) {
+                    index, section in
+                    editable(HomeLayout.sectionId(section.title), title: section.title) {
+                        sectionSquare(section, at: index)
+                    }
+                }
+            }
+        }
+        if !otherTools.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SectionLabel("More tools")
+                SquareGrid(items: otherTools, id: \.self, columns: stacked ? 1 : 3) { tool in
+                    editable(tool.rawValue, title: tool.title) { ToolSquare(symbol: tool.symbol, title: tool.title) }
+                }
+            }
+        }
+        if !hiddenIds.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                SectionLabel("Hidden")
+                SquareGrid(items: hiddenIds, id: \.self, columns: stacked ? 1 : 3) { id in
+                    hiddenBox(id)
+                }
+            }
+            .accessibilityIdentifier("bugeye.hiddenTray")
+        }
+    }
+
+    private var hiddenIds: [String] { draft.hiddenIds(defaultIds) }
+
+    private func editable<Content: View>(
+        _ id: String, title: String, handle: Alignment = .topTrailing, @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        EditableBox(
+            lifted: dragging == id, handleAlignment: handle, badgeLabel: "Hide \(title)", onBadge: { hideBox(id) },
+            content: content
+        )
+        .draggableBox(id, dragging: $dragging, move: dropBox, onDrop: Haptics.confirm)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue("Position \(positionText(of: id))")
+        .accessibilityHint("Drag, or use the actions to move or hide")
+        .accessibilityAction(named: "Move up") { stepBox(id, by: -1, title: title) }
+        .accessibilityAction(named: "Move down") { stepBox(id, by: 1, title: title) }
+        .accessibilityAction(named: "Hide") { hideBox(id, announcing: title) }
+        .accessibilityIdentifier("bugeye.edit.\(id)")
+    }
+
+    @ViewBuilder
+    private func hiddenBox(_ id: String) -> some View {
+        if let tool = HubTool(rawValue: id) {
+            EditableBox(restores: true, badgeLabel: "Restore \(tool.title)", onBadge: { restoreBox(id) }) {
+                ToolSquare(symbol: tool.symbol, title: tool.title)
+            }
+            .restorable("\(tool.title), hidden") { restoreBox(id, announcing: tool.title) }
+            .accessibilityIdentifier("bugeye.hidden.\(id)")
+        } else if let section = sections([id]).first {
+            EditableBox(restores: true, badgeLabel: "Restore \(section.title)", onBadge: { restoreBox(id) }) {
+                sectionSquare(section, at: 0)
+            }
+            .restorable("\(section.title), hidden") { restoreBox(id, announcing: section.title) }
+            .accessibilityIdentifier("bugeye.hidden.\(id)")
+        }
+    }
+
+    private func sectionSquare(_ section: ToolSection, at index: Int) -> some View {
+        ToolSquare(
+            symbol: section.icon?.symbol ?? "", title: section.title, tone: YourToolsGroup.tone(at: index),
+            letter: section.icon == nil ? YourToolsGroup.letter(of: section.title) : nil)
     }
 
     @ViewBuilder
@@ -67,14 +275,41 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder
     private var topRow: some View {
         HStack(spacing: Space.s12) {
-            IconButton(symbol: "xmark", label: "Close Bugeye", action: onClose)
-            Spacer()
-            AppearanceButton()
+            if editing {
+                BugeyeButton(title: "Reset", kind: .outline, small: true, identifier: "bugeye.resetLayout") {
+                    confirmingReset = true
+                }
+                .disabled(draft.isDefault && layoutStore.layout.isDefault)
+                Spacer()
+                BugeyeButton(title: "Done", small: true, identifier: "bugeye.doneLayout", action: finishEditing)
+            } else {
+                IconButton(symbol: "xmark", label: "Close Bugeye", action: onClose)
+                Spacer()
+                homeMenu
+                AppearanceButton()
+            }
         }
         .padding(.horizontal, Space.gutter).padding(.vertical, Space.s8)
         .background(BugeyeTheme.canvas)
+    }
+
+    private var homeMenu: some View {
+        Menu {
+            Button {
+                startEditing()
+            } label: {
+                Label("Edit layout", systemImage: "square.grid.2x2")
+            }
+        } label: {
+            IconFace(symbol: "ellipsis")
+        }
+        .menuStyle(.button)
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Home options")
+        .accessibilityIdentifier("bugeye.homeMenu")
     }
 
     /// Home's one primary action; the tiles scroll under a short fade into it.
@@ -133,20 +368,23 @@ struct RootView: View {
     }
 
     private func tile(_ tool: HubTool) -> some View {
-        link(tool) {
-            switch tool {
-            case .network: NetworkTile()
-            case .mocks: MocksTile()
-            case .activity: ActivityTile()
-            case .preferences: PlainTile(tool: tool, subtitle: "View and edit")
-            case .links: PlainTile(tool: tool, subtitle: counted(LinkBook.links.count, "link"))
-            case .flags: FlagsTile()
-            case .performance: PerformanceTile()
-            case .webviews: WebViewsTile()
-            case .launch: PlainTile(tool: tool, subtitle: "Cold and hot start")
-            case .connectivity: PlainTile(tool: tool, subtitle: "TLS probes")
-            case .liveEvents: LiveEventsTile()
-            }
+        link(tool) { tileLabel(tool) }
+    }
+
+    @ViewBuilder
+    private func tileLabel(_ tool: HubTool) -> some View {
+        switch tool {
+        case .network: NetworkTile()
+        case .mocks: MocksTile()
+        case .activity: ActivityTile()
+        case .preferences: PlainTile(tool: tool, subtitle: "View and edit")
+        case .links: PlainTile(tool: tool, subtitle: counted(LinkBook.links.count, "link"))
+        case .flags: FlagsTile()
+        case .performance: PerformanceTile()
+        case .webviews: WebViewsTile()
+        case .launch: PlainTile(tool: tool, subtitle: "Cold and hot start")
+        case .connectivity: PlainTile(tool: tool, subtitle: "TLS probes")
+        case .liveEvents: LiveEventsTile()
         }
     }
 
@@ -158,12 +396,12 @@ struct RootView: View {
     private var stacked: Bool { typeSize.isAccessibilitySize }
 
     private var moreToolsGrid: some View {
-        SquareGrid(items: rankings.ranking.others, id: \.self) { square($0) }
+        SquareGrid(items: otherTools, id: \.self) { square($0) }
     }
 
     private var moreToolsList: some View {
         ListCard {
-            ForEach(Array(rankings.ranking.others.enumerated()), id: \.element) { index, tool in
+            ForEach(Array(otherTools.enumerated()), id: \.element) { index, tool in
                 if index > 0 { HairlineDivider(inset: Space.s16) }
                 link(tool) { ToolListRow(symbol: tool.symbol, title: tool.title) }
             }

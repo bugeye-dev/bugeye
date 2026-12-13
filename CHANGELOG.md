@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- iOS: Home's ... menu has **Edit layout**. Drag boxes to reorder them, hide them into a Hidden tray and bring them back; Done saves to `home-layout.json` and Reset goes back to the default order. It covers the tiles, More tools and the Your tools boxes. VoiceOver gets Move up, Move down, Hide and Restore actions.
+
 ## [0.1.0] - 2026-12-11
 
 First release outside the alpha series. It contains everything in 0.1.0-alpha01 to 0.1.0-alpha06 below; no code changes since alpha06.

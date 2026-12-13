@@ -55,6 +55,7 @@ internal class BridgeService(
         if (request.header("origin") != null) {
             return BridgeResponse.error(403, "forbidden_origin", "Requests from a browser origin are refused.")
         }
+        if (request.method == "GET" && request.segments == listOf("v1", "hello")) return hello(request)
         if (!token.accepts(bearerOf(request.header("authorization")))) {
             return BridgeResponse.error(
                 401,
@@ -68,6 +69,15 @@ internal class BridgeService(
             return BridgeResponse.error(429, "too_many_clients", "Five clients are already connected.")
         }
         return route(request, client) ?: notFound()
+    }
+
+    /** Answers before any token: the caller proves nothing, the bridge proves it holds the token. */
+    private fun hello(request: BridgeRequest): BridgeResponse {
+        val nonce = request.query["nonce"].orEmpty()
+        if (!NONCE.matches(nonce)) {
+            return BridgeResponse.error(400, "bad_request", "Send nonce as 32 to 128 hex characters.")
+        }
+        return BridgeResponse.json(200, JSONObject().put("bridge", 1).put("proof", token.proof(nonce)))
     }
 
     private fun route(request: BridgeRequest, client: String): BridgeResponse? {
@@ -161,5 +171,6 @@ internal class BridgeService(
 
     private companion object {
         const val BEARER = "Bearer "
+        val NONCE = Regex("^[0-9a-fA-F]{32,128}$")
     }
 }

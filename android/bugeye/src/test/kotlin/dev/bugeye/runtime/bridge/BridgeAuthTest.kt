@@ -119,6 +119,44 @@ class BridgeAuthTest {
     }
 
     @Test
+    fun helloProvesTheBridgeHoldsTheTokenWithoutAskingForIt() {
+        val fixture = bridge()
+        val nonce = "00112233445566778899aabbccddeeff"
+        val reply = fixture.get("/v1/hello?nonce=$nonce", bearer = null)
+        assertEquals(200, reply.status)
+        assertEquals(1, reply.json().getInt("bridge"))
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(fixture.goodToken.toByteArray(), "HmacSHA256"))
+        val expected = mac.doFinal(nonce.toByteArray()).joinToString("") { "%02x".format(it) }
+        assertEquals(expected, reply.json().getString("proof"))
+        // A different token would give a different proof, and the nonce is part of it.
+        assertNotEquals(
+            reply.json().getString("proof"),
+            fixture.get("/v1/hello?nonce=${nonce.reversed()}", bearer = null).json().getString("proof"),
+        )
+        assertTrue(fixture.clients.active().isEmpty())
+    }
+
+    @Test
+    fun helloRefusesABadNonceAndABrowserOriginAndWhenOff() {
+        val fixture = bridge()
+        for (bad in listOf("", "abc", "zz".repeat(20), "a".repeat(129))) {
+            assertEquals(bad, 400, fixture.get("/v1/hello?nonce=$bad", bearer = null).status)
+        }
+        assertEquals(400, fixture.get("/v1/hello", bearer = null).status)
+        assertEquals(
+            403,
+            fixture.get(
+                "/v1/hello?nonce=${"a".repeat(32)}",
+                bearer = null,
+                headers = mapOf("Origin" to "http://x"),
+            ).status,
+        )
+        fixture.on = false
+        assertEquals(503, fixture.get("/v1/hello?nonce=${"a".repeat(32)}", bearer = null).status)
+    }
+
+    @Test
     fun constantTimeCompareMatchesOnlyEqualText() {
         assertTrue(ConstantTime.equals("abc", "abc"))
         assertFalse(ConstantTime.equals("abc", "abd"))

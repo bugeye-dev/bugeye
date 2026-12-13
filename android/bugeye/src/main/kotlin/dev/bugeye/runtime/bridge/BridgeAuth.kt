@@ -5,6 +5,8 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +31,13 @@ internal class BridgeToken(private val file: File, private val random: SecureRan
 
     /** Compares in constant time, whatever the length of [presented]. */
     fun accepts(presented: String): Boolean = ConstantTime.equals(presented, current())
+
+    /** Lower-case hex HMAC-SHA256 of the nonce text, keyed with the token, which proves the token is held. */
+    fun proof(nonce: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(current().toByteArray(Charsets.UTF_8), "HmacSHA256"))
+        return mac.doFinal(nonce.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
 
     private fun make(): String {
         val bytes = ByteArray(BYTES).also(random::nextBytes)

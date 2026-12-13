@@ -457,7 +457,7 @@ A small local server inside the app so an AI agent can read what Bugeye captured
 Turn it on under the gear on Bugeye's Home, **Settings, AI bridge**. Settings shows the token (Copy, Regenerate) and **AI changes** with **Revert all**. The agent sends the token as `Authorization: Bearer <token>`.
 
 - **Simulator.** The bridge listens on `127.0.0.1`, on the first free port from 47831 to 47840. Nothing to add to the app.
-- **Device.** It listens on the local network and advertises `_bugeye._tcp` over Bonjour. iOS asks the tester once for local network access, and needs these two keys in the **host app's** Info.plist (Bugeye's package cannot add them):
+- **Device.** It listens on Wi-Fi only and advertises `_bugeye._tcp` over Bonjour. The token would cross the network unencrypted, so on a device the bridge is **read-only**: writes answer `403 writes_disabled` and Settings says so. Use the Simulator to change flags and mock rules. iOS asks the tester once for local network access, and needs these two keys in the **host app's** Info.plist (Bugeye's package cannot add them):
 
 ```xml
 <key>NSLocalNetworkUsageDescription</key>
@@ -472,9 +472,9 @@ Add them to the debug configuration only if you can (for example through a separ
 
 What the agent can do:
 
-- **Read** network calls, events, crashes, flags, mock rules and the session bundle. Everything is masked with the same rule as an export, and there is no option to include secrets.
-- **Write**, after the tester taps Allow on the first write: switch a flag, add, turn on or off, or delete a mock rule. Approval covers every agent for an hour and ends when the bridge goes off, the token is regenerated or the app restarts. Rules it adds carry `source: "bridge"`.
-- Every write is listed under **AI changes**, kept across restarts, and **Revert all** puts flags and rules back as they were.
+- **Read** network calls, events, crashes, flags, mock rules and the session bundle. Everything is masked with the same rule as an export (free text such as crash messages included), and there is no option to include secrets. The session bundle leaves out `app-data.json`.
+- **Write**, after the tester taps Allow on the first write: switch a flag, add, turn on or off, or delete a mock rule. Approval covers every agent for an hour and ends when the bridge goes off, the token is regenerated or the app restarts. Rules it adds carry `source: "bridge"`, match only the masked URL and headers, and cannot name a sensitive header or query.
+- Every write is listed under **AI changes**, kept across restarts (up to 1000, then writes answer `429 audit_full`), and **Revert all** puts flags and rules back as they were. Both stay in Settings while the bridge is off.
 
 An "AI connected" chip shows on Home while an agent has called in the last 30 seconds.
 

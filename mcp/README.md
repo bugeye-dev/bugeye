@@ -52,7 +52,7 @@ Leave `env` out if you used `bugeye-mcp token set`.
 
 ## Finding the device
 
-- **Android devices and emulators:** needs `adb` on your `PATH`. For each attached device the server runs `adb forward tcp:0 tcp:47831` (a free local port per device, so two devices do not clash) and reuses a forward that already exists.
+- **Android devices and emulators:** needs `adb` on your `PATH`. For each attached device the server forwards each bridge port 47831 to 47840 with `adb forward tcp:0 tcp:<port>` (a free local port each, so two devices do not clash), keeps the ones that answer, removes the rest, and reuses forwards that already exist.
 - **iOS Simulator:** the bridge listens on `127.0.0.1`, ports 47831 to 47840. Nothing to set up.
 - **iOS device:** found through Bonjour (`_bugeye._tcp`) on the local network. The Mac and the phone must be on the same network.
 

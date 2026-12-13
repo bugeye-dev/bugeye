@@ -21,13 +21,21 @@ func TestFindAllSources(t *testing.T) {
 	d := &Default{
 		Adb: func(_ context.Context, args ...string) ([]byte, error) {
 			calls = append(calls, strings.Join(args, " "))
-			if args[0] == "devices" {
+			switch {
+			case args[0] == "devices":
 				return []byte("List of devices attached\nemu-1\tdevice\n"), nil
-			}
-			if args[0] == "forward" {
+			case args[0] == "forward":
 				return nil, nil
+			case args[len(args)-1] == "tcp:47831":
+				return []byte("41231\n"), nil
+			case args[len(args)-1] == "tcp:47833":
+				return []byte("41233\n"), nil
 			}
-			return []byte("41234\n"), nil
+			return []byte("49999\n"), nil
+		},
+		// Only the first two bridge ports answer.
+		Alive: func(_ context.Context, base string) bool {
+			return base == "http://127.0.0.1:41231" || base == "http://127.0.0.1:41233"
 		},
 		Open: func(_ context.Context, p int) bool { return p == 47832 },
 		Bonjr: func(context.Context) ([]Candidate, error) {
@@ -42,15 +50,19 @@ func TestFindAllSources(t *testing.T) {
 	for _, c := range got {
 		ids = append(ids, c.ID)
 	}
-	want := []string{"android:emu-1", "sim:47832", "bonjour:10.0.0.5:47831"}
+	want := []string{"android:emu-1", "android:emu-1:47833", "sim:47832", "bonjour:10.0.0.5:47831"}
 	if !reflect.DeepEqual(ids, want) {
 		t.Fatalf("got %v", ids)
 	}
-	if got[0].BaseURL != "http://127.0.0.1:41234" {
+	if got[0].BaseURL != "http://127.0.0.1:41231" {
 		t.Fatal(got[0].BaseURL)
 	}
-	if calls[2] != "-s emu-1 forward tcp:0 tcp:47831" {
-		t.Fatal(calls)
+	joined := strings.Join(calls, "|")
+	if !strings.Contains(joined, "-s emu-1 forward tcp:0 tcp:47840") {
+		t.Fatalf("did not probe the whole range: %s", joined)
+	}
+	if !strings.Contains(joined, "-s emu-1 forward --remove tcp:49999") {
+		t.Fatalf("dead forwards not removed: %s", joined)
 	}
 }
 
@@ -75,10 +87,10 @@ func TestReusesExistingForward(t *testing.T) {
 			case "forward":
 				return []byte("emu-1 tcp:5555 tcp:47831\nemu-2 tcp:6000 tcp:8080\n"), nil
 			}
-			t.Fatalf("unexpected adb %v", args)
-			return nil, nil
+			return nil, errors.New("no more forwards")
 		},
-		Open: func(context.Context, int) bool { return false },
+		Alive: func(_ context.Context, base string) bool { return base == "http://127.0.0.1:5555" },
+		Open:  func(context.Context, int) bool { return false },
 	}
 	got, _ := d.Find(context.Background())
 	if len(got) != 1 || got[0].BaseURL != "http://127.0.0.1:5555" {

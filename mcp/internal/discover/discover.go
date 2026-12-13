@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -36,13 +37,14 @@ type Finder interface {
 // Default finds devices on this machine. Its hooks exist so tests need no adb or network.
 type Default struct {
 	Adb   func(ctx context.Context, args ...string) ([]byte, error)
-	Open  func(ctx context.Context, port int) bool // is something listening on loopback:port
+	Open  func(ctx context.Context, port int) bool       // is something listening on loopback:port
+	Alive func(ctx context.Context, baseURL string) bool // does it answer HTTP
 	Bonjr func(ctx context.Context) ([]Candidate, error)
 }
 
 // NewDefault wires the real adb, loopback dial and Bonjour browse.
 func NewDefault() *Default {
-	return &Default{Adb: runAdb, Open: dialLoopback, Bonjr: browse}
+	return &Default{Adb: runAdb, Open: dialLoopback, Alive: httpAlive, Bonjr: browse}
 }
 
 func runAdb(ctx context.Context, args ...string) ([]byte, error) {
@@ -58,6 +60,23 @@ func dialLoopback(ctx context.Context, port int) bool {
 		return false
 	}
 	c.Close()
+	return true
+}
+
+// httpAlive sends a tokenless request: a live bridge answers 401, a dead
+// forward drops the connection.
+func httpAlive(ctx context.Context, base string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/info", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
 	return true
 }
 
@@ -117,33 +136,49 @@ func (d *Default) Find(ctx context.Context) ([]Candidate, []string) {
 	return out, notes
 }
 
-// android forwards the bridge port of every attached device to a free local port.
-// A fixed local port would clash as soon as two devices are plugged in.
+// android forwards every bridge port (47831-47840) of each attached device to
+// a free local port and keeps the ones that answer HTTP. A fixed local port
+// would clash as soon as two devices are plugged in.
 func (d *Default) android(ctx context.Context) ([]Candidate, error) {
 	b, err := d.Adb(ctx, "devices")
 	if err != nil {
 		return nil, fmt.Errorf("adb not available (%v)", firstLine(err.Error()))
 	}
-	// Reuse a forward from an earlier run instead of piling up new ones.
-	existing := map[string]int{}
+	// Reuse forwards from an earlier run instead of piling up new ones.
+	existing := map[string]map[int]int{}
 	if l, err := d.Adb(ctx, "forward", "--list"); err == nil {
 		existing = ParseForwards(string(l))
 	}
 	var out []Candidate
 	for _, serial := range ParseDevices(string(b)) {
-		if port, ok := existing[serial]; ok {
-			out = append(out, Candidate{ID: "android:" + serial, Kind: "android", BaseURL: "http://127.0.0.1:" + strconv.Itoa(port)})
-			continue
+		first := true
+		for remote := BasePort; remote <= LastPort; remote++ {
+			local, reused := existing[serial][remote]
+			if !reused {
+				fw, err := d.Adb(ctx, "-s", serial, "forward", "tcp:0", "tcp:"+strconv.Itoa(remote))
+				if err != nil {
+					continue
+				}
+				local, err = strconv.Atoi(strings.TrimSpace(string(fw)))
+				if err != nil || local <= 0 {
+					continue
+				}
+			}
+			base := "http://127.0.0.1:" + strconv.Itoa(local)
+			if !d.Alive(ctx, base) {
+				// adb forwards happily to a closed port; drop the ones we made for nothing.
+				if !reused {
+					d.Adb(ctx, "-s", serial, "forward", "--remove", "tcp:"+strconv.Itoa(local))
+				}
+				continue
+			}
+			id := "android:" + serial
+			if !first {
+				id += ":" + strconv.Itoa(remote)
+			}
+			first = false
+			out = append(out, Candidate{ID: id, Kind: "android", BaseURL: base})
 		}
-		fw, err := d.Adb(ctx, "-s", serial, "forward", "tcp:0", "tcp:"+strconv.Itoa(BasePort))
-		if err != nil {
-			continue
-		}
-		port, err := strconv.Atoi(strings.TrimSpace(string(fw)))
-		if err != nil || port <= 0 {
-			continue
-		}
-		out = append(out, Candidate{ID: "android:" + serial, Kind: "android", BaseURL: "http://127.0.0.1:" + strconv.Itoa(port)})
 	}
 	return out, nil
 }
@@ -160,18 +195,24 @@ func ParseDevices(s string) []string {
 	return out
 }
 
-// ParseForwards maps serial to local port for forwards to the bridge port,
-// from `adb forward --list` lines like "emu-1 tcp:41234 tcp:47831".
-func ParseForwards(s string) map[string]int {
-	out := map[string]int{}
+// ParseForwards maps serial to remote bridge port to local port, from
+// `adb forward --list` lines like "emu-1 tcp:41234 tcp:47831".
+func ParseForwards(s string) map[string]map[int]int {
+	out := map[string]map[int]int{}
 	for _, line := range strings.Split(s, "\n") {
 		f := strings.Fields(line)
-		if len(f) != 3 || f[2] != "tcp:"+strconv.Itoa(BasePort) || !strings.HasPrefix(f[1], "tcp:") {
+		if len(f) != 3 || !strings.HasPrefix(f[1], "tcp:") || !strings.HasPrefix(f[2], "tcp:") {
 			continue
 		}
-		if p, err := strconv.Atoi(strings.TrimPrefix(f[1], "tcp:")); err == nil && p > 0 {
-			out[f[0]] = p
+		local, err1 := strconv.Atoi(strings.TrimPrefix(f[1], "tcp:"))
+		remote, err2 := strconv.Atoi(strings.TrimPrefix(f[2], "tcp:"))
+		if err1 != nil || err2 != nil || local <= 0 || remote < BasePort || remote > LastPort {
+			continue
 		}
+		if out[f[0]] == nil {
+			out[f[0]] = map[int]int{}
+		}
+		out[f[0]][remote] = local
 	}
 	return out
 }

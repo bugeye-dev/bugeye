@@ -69,7 +69,7 @@ internal class BugeyeHub(private val application: Application, private val state
     val config: BugeyeConfig get() = state.config
     val tools: ToolRegistry get() = state.tools
     val toolRunner = ToolRunner()
-    val homeLayout by lazy { HomeLayoutStore(application) }
+    val homeLayout = HomeLayoutStore(application)
 
     private val entryPoints = EntryPoints(application, onBackground = ::flushStores)
     private val appearance = AppearanceStore(BugeyeStorage.uiPreferences(application))

@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +20,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -34,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -44,11 +52,14 @@ import dev.bugeye.runtime.launcher.LauncherNotification
 import dev.bugeye.runtime.perf.rememberPerfUnseen
 import dev.bugeye.runtime.theme.BadgeTone
 import dev.bugeye.runtime.theme.BugeyeButton
+import dev.bugeye.runtime.theme.BugeyeRadius
+import dev.bugeye.runtime.theme.BugeyeSpace
 import dev.bugeye.runtime.theme.BugeyeText
 import dev.bugeye.runtime.theme.BugeyeTheme
 import dev.bugeye.runtime.theme.BugeyeType
 import dev.bugeye.runtime.theme.ButtonSize
 import dev.bugeye.runtime.theme.Callout
+import dev.bugeye.runtime.theme.Icon
 import dev.bugeye.runtime.theme.Symbol
 import dev.bugeye.runtime.theme.Tile
 import dev.bugeye.runtime.theme.ToneKind
@@ -127,45 +138,104 @@ internal fun HomeScreen(
     onShare: () -> Unit,
     toolSections: List<ToolSection> = emptyList(),
     onOpenSection: (ToolSection) -> Unit = {},
+    layout: HomeLayout = HomeLayout(),
+    onLayoutChange: (HomeLayout) -> Unit = {},
 ) {
+    // The ranked tiles lead, then the rest in default order; the saved layout reorders that list.
+    val defaults = remember(tiles) { tiles + ToolRanking.more(tiles) }
+    val shown = layout.arrange(defaults.map { it.id }).shown.mapNotNull(Tool::byId)
+    val sections = layout.arrange(toolSections.map { HomeLayout.sectionId(it.title) }).shown
+        .mapNotNull { id -> toolSections.firstOrNull { HomeLayout.sectionId(it.title) == id } }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (editing) {
+        HomeEditScreen(
+            tools = defaults,
+            sections = toolSections,
+            layout = layout,
+            facts = rememberToolFacts(),
+            onDone = {
+                editing = false
+                onLayoutChange(it)
+            },
+            onReset = { onLayoutChange(HomeLayout()) },
+            onCancel = { editing = false },
+        )
+        return
+    }
     Box(modifier = Modifier.fillMaxSize()) {
-        HomeContent(identity, tiles, onOpen, toolSections, onOpenSection)
+        val facts = rememberToolFacts()
+        Column(modifier = Modifier.fillMaxSize()) {
+            HomeTopBar(onEditLayout = { editing = true })
+            HomeBody(
+                identity,
+                shown.take(ToolRanking.TILES),
+                shown.drop(ToolRanking.TILES),
+                facts,
+                onOpen,
+                sections,
+                onOpenSection,
+            )
+        }
         ShareBar(onShare, Modifier.align(Alignment.BottomCenter))
     }
 }
 
+/** The menu and the appearance toggle, at the trailing end; the glyphs line up with the cards below. */
 @Composable
-private fun HomeContent(
-    identity: AppIdentity,
-    tiles: List<Tool>,
-    onOpen: (Tool) -> Unit,
-    toolSections: List<ToolSection>,
-    onOpenSection: (ToolSection) -> Unit,
-) {
-    val facts = rememberToolFacts()
-    Column(modifier = Modifier.fillMaxSize()) {
-        HomeTopBar()
-        HomeBody(identity, tiles, facts, onOpen, toolSections, onOpenSection)
-    }
-}
-
-/** Only the appearance toggle, at the trailing end; its glyph lines up with the cards below. */
-@Composable
-private fun HomeTopBar() {
+private fun HomeTopBar(onEditLayout: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp).testTag(HOME_TOP_BAR_TAG),
         horizontalArrangement = Arrangement.End,
     ) {
+        HomeMenu(onEditLayout)
         AppearanceToggle()
     }
 }
 
+@Composable
+private fun HomeMenu(onEditLayout: () -> Unit) {
+    val colors = BugeyeTheme.colors
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            modifier = Modifier
+                .size(BugeyeSpace.touch)
+                .clickable(role = Role.Button) { open = true }
+                .semantics { contentDescription = "More options" }
+                .testTag(HOME_MENU_TAG),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Symbol.MoreVert, colors.textPrimary, size = 24.dp)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = colors.surface,
+            shape = RoundedCornerShape(BugeyeRadius.md),
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+        ) {
+            DropdownMenuItem(
+                text = { BugeyeText("Edit layout", BugeyeType.bodyStrong, color = colors.textPrimary, maxLines = 1) },
+                modifier = Modifier.testTag(EDIT_LAYOUT_TAG),
+                onClick = {
+                    open = false
+                    onEditLayout()
+                },
+            )
+        }
+    }
+}
+
 internal const val HOME_TOP_BAR_TAG = "bugeye.homeTopBar"
+internal const val HOME_MENU_TAG = "bugeye.homeMenu"
+internal const val EDIT_LAYOUT_TAG = "bugeye.homeEditLayout"
 
 @Composable
 private fun HomeBody(
     identity: AppIdentity,
     tiles: List<Tool>,
+    more: List<Tool>,
     facts: ToolFacts,
     onOpen: (Tool) -> Unit,
     toolSections: List<ToolSection>,
@@ -204,19 +274,21 @@ private fun HomeBody(
             }
         }
         if (toolSections.isNotEmpty()) YourTools(toolSections, onOpenSection)
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BugeyeText("More tools", BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary)
-            ToolRanking.more(tiles).chunked(3).forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    row.forEach { tool ->
-                        ToolSquare(tool.symbol, tool.tone, tool.title, modifier = Modifier.weight(1f), onClick = {
-                            onOpen(tool)
-                        })
+        if (more.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BugeyeText("More tools", BugeyeType.supportingStrong, color = BugeyeTheme.colors.textSecondary)
+                more.chunked(3).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        row.forEach { tool ->
+                            ToolSquare(tool.symbol, tool.tone, tool.title, modifier = Modifier.weight(1f), onClick = {
+                                onOpen(tool)
+                            })
+                        }
+                        repeat(3 - row.size) { Column(modifier = Modifier.weight(1f)) {} }
                     }
-                    repeat(3 - row.size) { Column(modifier = Modifier.weight(1f)) {} }
                 }
             }
         }

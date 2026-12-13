@@ -342,8 +342,20 @@ struct MockRule: Identifiable, Equatable {
 
     // MARK: - Matching
 
-    func matches(method requestMethod: String, url: String, headers requestHeaders: [HeaderPair] = []) -> Bool {
+    /// A rule an agent added matches only what the agent could read: the masked URL and headers.
+    /// Otherwise a regex over a hidden token would let it guess the token one character at a time.
+    var matchesMaskedData: Bool { source == "bridge" }
+
+    /// A bridge passthrough leaves no mark on the call, so it cannot be used to see which guess matched.
+    var marksTheCall: Bool {
+        if matchesMaskedData, case .passthrough = action { return false }
+        return true
+    }
+
+    func matches(method requestMethod: String, url rawURL: String, headers rawHeaders: [HeaderPair] = []) -> Bool {
         guard enabled else { return false }
+        let url = matchesMaskedData ? Redactor.maskURL(rawURL) : rawURL
+        let requestHeaders = matchesMaskedData ? Redactor.maskHeaders(rawHeaders) : rawHeaders
         if let method = match.method, !method.isEmpty, method.uppercased() != requestMethod.uppercased() {
             return false
         }

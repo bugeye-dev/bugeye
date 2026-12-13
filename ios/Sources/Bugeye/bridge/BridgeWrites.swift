@@ -133,6 +133,10 @@ extension BridgeService {
                 (try? NSRegularExpression(pattern: rule.match.url.value, options: options)) != nil
             else { return .failure(RuleProblem(message: "match.url.value is not a usable regex.")) }
         }
+        let named = rule.match.query.map(\.name) + rule.match.headers.map(\.name)
+        if named.contains(where: Redactor.isSensitiveName) {
+            return .failure(RuleProblem(message: "A rule may not match on a sensitive header or query name."))
+        }
         switch rule.action {
         case .respond(let status, _, let text, let encoding):
             guard (100...599).contains(status) else {
@@ -144,7 +148,8 @@ extension BridgeService {
                 return .failure(RuleProblem(message: "A custom failure needs a message."))
             }
         case .passthrough:
-            break
+            // A delay would show which rule matched through the call's duration.
+            if rule.delayMs != 0 { return .failure(RuleProblem(message: "A passthrough rule cannot add a delay.")) }
         }
         return .success(rule)
     }

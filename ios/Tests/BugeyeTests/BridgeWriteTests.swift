@@ -321,4 +321,83 @@ final class BridgeWriteTests: XCTestCase {
         XCTAssertEqual(rules(), [original])
         XCTAssertEqual(BridgeAudit(fileURL: file).revertableCount, 0, "reverted marks are saved too")
     }
+
+    // MARK: rules match what the agent could read
+
+    private func bridgeRule(_ type: String, _ value: String, action: [String: Any]? = nil) -> MockRule {
+        var body = rule
+        body["match"] = ["url": ["type": type, "value": value]]
+        if let action { body["action"] = action }
+        guard
+            case .success(var parsed) = BridgeService.parseRule(
+                try! JSONSerialization.data(withJSONObject: body), taken: [])
+        else { fatalError("rule should parse") }
+        parsed.source = "bridge"
+        return parsed
+    }
+
+    func testABridgeRuleNeverMatchesAMaskedValue() {
+        let url = "https://api.example.test/me?access_token=SECRET123&page=2"
+        for guess in [
+            ("regex", "access_token=SECRET"), ("contains", "SECRET123"),
+            ("prefix", "https://api.example.test/me?access_token=S"), ("exact", url)
+        ] {
+            XCTAssertFalse(
+                bridgeRule(guess.0, guess.1).matches(method: "GET", url: url), "\(guess.0) \(guess.1) must not match")
+        }
+        XCTAssertTrue(bridgeRule("contains", "access_token=••••").matches(method: "GET", url: url))
+        XCTAssertTrue(bridgeRule("contains", "page=2").matches(method: "GET", url: url))
+    }
+
+    func testTheTestersOwnRuleStillMatchesTheRealUrl() {
+        let url = "https://api.example.test/me?access_token=SECRET123"
+        let own = MockRule(
+            name: "mine", url: .init(value: "access_token=SECRET123"),
+            action: .respond(status: 200, headers: [], body: ""))
+        XCTAssertTrue(own.matches(method: "GET", url: url))
+    }
+
+    func testABridgeRuleNeverMatchesAMaskedHeader() {
+        var body = rule
+        body["match"] = ["url": ["type": "contains", "value": "/"], "headers": [["name": "X-Trace", "value": "abc"]]]
+        guard
+            case .success(var parsed) = BridgeService.parseRule(
+                try! JSONSerialization.data(withJSONObject: body), taken: [])
+        else { return XCTFail("a plain header name is allowed") }
+        parsed.source = "bridge"
+        XCTAssertTrue(
+            parsed.matches(method: "GET", url: "https://x.test/", headers: [HeaderPair(name: "X-Trace", value: "abc")]))
+    }
+
+    func testBridgeRulesMayNotNameASensitiveHeaderOrQuery() {
+        approve()
+        for match in [
+            ["url": ["type": "contains", "value": "/"], "headers": [["name": "Authorization", "value": "Bearer x"]]],
+            ["url": ["type": "contains", "value": "/"], "headers": [["name": "X-Api-Key"]]],
+            ["url": ["type": "contains", "value": "/"], "query": [["name": "access_token", "value": "a"]]]
+        ] as [[String: Any]] {
+            var body = rule
+            body["match"] = match
+            XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: body).status, 400, "\(match)")
+        }
+        var fine = rule
+        fine["match"] = ["url": ["type": "contains", "value": "/"], "query": [["name": "page", "value": "2"]]]
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: fine).status, 201)
+    }
+
+    func testABridgePassthroughLeavesNoMarkAndAddsNoDelay() {
+        approve()
+        let pass = bridgeRule("contains", "/", action: ["type": "passthrough"])
+        XCTAssertFalse(pass.marksTheCall)
+        XCTAssertTrue(bridgeRule("contains", "/").marksTheCall, "a bridge respond rule is still shown as mocked")
+        var own = pass
+        own.source = nil
+        XCTAssertTrue(own.marksTheCall, "the tester's passthrough keeps its mark")
+        var body = rule
+        body["action"] = ["type": "passthrough"]
+        body["delayMs"] = 500
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: body).status, 400)
+        body["delayMs"] = 0
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: body).status, 201)
+    }
 }

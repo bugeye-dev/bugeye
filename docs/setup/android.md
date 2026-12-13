@@ -601,8 +601,13 @@ What an agent can do:
 - **Write**, after you tap **Allow** on the prompt that the first write opens: switch a flag, and add,
   turn on or off, or delete a mock rule. Nothing else. Approval ends after an hour, when the bridge is
   switched off, when the token is regenerated, and when the app restarts.
-- Every write is listed under Settings, **AI changes**, and **Revert all** puts flags and rules back.
-  Rules an agent adds are marked `source: "bridge"`.
+- Every write is listed under Settings, **AI changes**, and **Revert all** puts flags and rules back, even
+  with the bridge switched off. The list keeps 1000 changes and is never trimmed; after that writes get
+  `429 audit_full`. Rules an agent adds are marked `source: "bridge"`; they match on masked values only, so
+  a rule cannot test for a secret.
+- `GET /v1/hello?nonce=<hex>` needs no token and answers with an HMAC of the nonce, so a client can check it
+  reached a bridge that holds its token. Requests whose `Host` is not loopback, an IP address or `*.local`
+  are refused.
 
 Everything is masked the way a masked export is, and there is no option to include secrets. Bodies and
 event values come from the network, so treat them as untrusted input: results carry `"untrusted": true`.

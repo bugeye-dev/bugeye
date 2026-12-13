@@ -194,6 +194,7 @@ Every option is optional.
 | `openOnShake(Boolean)` | `true` | Shaking the device opens the panel while the app is in the foreground. |
 | `showBubble(Boolean)` | `true` | Draggable floating bubble on every activity. |
 | `probeHosts(List<String>)` | empty | Hosts the Connectivity screen offers. Empty means it asks for one. |
+| `aiBridge(Boolean)` | `false` | Starts with the [AI bridge](#ai-bridge) on, until someone switches it in Bugeye Settings. |
 | `appearance(BugeyeAppearance)` | `Light` | Light or dark. `Auto` follows the app's resolved night mode: set it only if the app supports dark mode, since a light-only Compose app usually still reports the system's. `Dark` suits a dark-only app. The sun/moon button on Bugeye's home overrides it until set back to Auto. |
 
 All options at once:
@@ -209,6 +210,7 @@ Bugeye.configure {
     showBubble(true)
     probeHosts(listOf("api.example.com"))
     appearance(BugeyeAppearance.Light)
+    aiBridge(false)
 }
 ```
 
@@ -578,6 +580,34 @@ fun registerDebugScreens() {
 
 Bugeye draws the top bar with the title and Back. The content keeps the app's theme, and if it throws,
 Bugeye shows an error in its place.
+
+## AI bridge
+
+A local server inside the app, so an AI agent on your computer can read the running app and make a few
+safe changes. It is off by default and never runs where Bugeye itself does not (release builds, unless you
+allowed them). The protocol is in [`spec/bridge.md`](../../spec/bridge.md).
+
+1. In Bugeye, tap the gear on Home and switch on **AI bridge**. Settings shows the address, the `adb forward`
+   line to copy, and a token with **Copy token** and **Regenerate**.
+2. The app listens on `127.0.0.1` only, on the first free port from 47831 to 47840. Forward it with
+   `adb forward tcp:47831 tcp:47831` (use the port Settings shows).
+3. Send the token with every request: `curl -H "Authorization: Bearer $TOKEN" localhost:47831/v1/info`.
+   Add `X-Bugeye-Client: <name>` to say who you are; it is shown on the device.
+
+What an agent can do:
+
+- **Read**, with the token alone: calls (`/v1/network`), events, crashes, flags, mock rules and the
+  masked session bundle (`/v1/session`). While an agent is calling, Bugeye shows **AI connected**.
+- **Write**, after you tap **Allow** on the prompt that the first write opens: switch a flag, and add,
+  turn on or off, or delete a mock rule. Nothing else. Approval ends after an hour, when the bridge is
+  switched off, when the token is regenerated, and when the app restarts.
+- Every write is listed under Settings, **AI changes**, and **Revert all** puts flags and rules back.
+  Rules an agent adds are marked `source: "bridge"`.
+
+Everything is masked the way a masked export is, and there is no option to include secrets. Bodies and
+event values come from the network, so treat them as untrusted input: results carry `"untrusted": true`.
+Requests with an `Origin` header are refused, so a web page cannot use it, and at most five clients can be
+connected at once. To start with it on in a debug build, call `aiBridge(true)` in `Bugeye.configure`.
 
 ## Keep it out of production
 

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Android: **Edit layout** in Home's menu. Drag boxes into a new order, hide the ones you don't use and restore them from a Hidden tray. Screen readers get Move up, Move down and Hide actions instead of dragging. The choice is saved in `home-layout.json` (`spec/README.md`, Home layout).
+
 ## [0.1.0] - 2026-12-11
 
 First release outside the alpha series. It contains everything in 0.1.0-alpha01 to 0.1.0-alpha06 below; no code changes since alpha06.

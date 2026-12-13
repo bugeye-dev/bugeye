@@ -45,6 +45,7 @@ struct BoxDrop: DropDelegate {
     let id: String
     @Binding var dragging: String?
     let move: (String, String) -> Void
+    let onDrop: () -> Void
 
     func validateDrop(info: DropInfo) -> Bool { dragging != nil }
 
@@ -57,6 +58,7 @@ struct BoxDrop: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         dragging = nil
+        onDrop()
         return true
     }
 }
@@ -72,14 +74,16 @@ struct DropAnywhere: DropDelegate {
 }
 
 extension View {
-    func draggableBox(_ id: String, dragging: Binding<String?>, move: @escaping (String, String) -> Void)
-        -> some View
-    {
+    func draggableBox(
+        _ id: String, dragging: Binding<String?>, move: @escaping (String, String) -> Void,
+        onDrop: @escaping () -> Void
+    ) -> some View {
         onDrag {
+            Haptics.confirm()
             dragging.wrappedValue = id
             return NSItemProvider(object: id as NSString)
         }
-        .onDrop(of: [UTType.text], delegate: BoxDrop(id: id, dragging: dragging, move: move))
+        .onDrop(of: [UTType.text], delegate: BoxDrop(id: id, dragging: dragging, move: move, onDrop: onDrop))
     }
 }
 

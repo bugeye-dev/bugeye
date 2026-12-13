@@ -105,7 +105,7 @@ struct RootView: View {
     private var shownSections: [ToolSection] { sections(activeLayout.shown(defaultIds)) }
 
     private func animated(_ change: () -> Void) {
-        withAnimation(Motion.respecting(reduceMotion, Motion.spatial), change)
+        withAnimation(reduceMotion ? nil : Motion.spatial, change)
     }
 
     private func startEditing(animated: Bool = true) {
@@ -134,7 +134,6 @@ struct RootView: View {
     private func dropBox(_ id: String, onto target: String) {
         let next = draft.moving(id, onto: target, in: defaultIds)
         guard next != draft else { return }
-        Haptics.tick()
         animated { draft = next }
     }
 
@@ -157,7 +156,7 @@ struct RootView: View {
         }
         Haptics.tick()
         animated { draft = next }
-        announce("\(title), \(positionText(of: id))")
+        announce("Position \(positionText(of: id))")
     }
 
     /// "2 of 5" among the shown boxes of the same group.
@@ -232,9 +231,10 @@ struct RootView: View {
             lifted: dragging == id, handleAlignment: handle, badgeLabel: "Hide \(title)", onBadge: { hideBox(id) },
             content: content
         )
-        .draggableBox(id, dragging: $dragging, move: dropBox)
+        .draggableBox(id, dragging: $dragging, move: dropBox, onDrop: Haptics.confirm)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(positionText(of: id))")
+        .accessibilityLabel(title)
+        .accessibilityValue("Position \(positionText(of: id))")
         .accessibilityHint("Drag, or use the actions to move or hide")
         .accessibilityAction(named: "Move up") { stepBox(id, by: -1, title: title) }
         .accessibilityAction(named: "Move down") { stepBox(id, by: 1, title: title) }

@@ -229,6 +229,7 @@ final class BridgeServerTests: XCTestCase {
         XCTAssertEqual(info["writesApproved"] as? Bool, false)
         XCTAssertEqual(info["port"] as? Int, Int(port))
         XCTAssertNotNil(info["appId"] as? String)
+        XCTAssertNotNil(info["appName"] as? String)
         XCTAssertNotNil((info["device"] as? [String: Any])?["model"])
     }
 

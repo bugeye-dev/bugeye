@@ -136,10 +136,10 @@ final class BridgeService {
     private func info() -> BridgeResponse {
         let app = context.app()
         var body: [String: Any] = [
-            "bridge": 1, "platform": "ios", "appId": app.id, "bugeyeVersion": Bugeye.version,
+            "bridge": 1, "platform": "ios", "appId": app.id, "appName": app.name ?? app.id,
+            "bugeyeVersion": Bugeye.version,
             "device": deviceObject(), "writesApproved": context.writesAllowed() && context.approvals.isApproved
         ]
-        if let name = app.name { body["appName"] = name }
         if let version = app.version { body["appVersion"] = version }
         if let build = app.build { body["appBuild"] = build }
         if let port = context.port() { body["port"] = Int(port) }

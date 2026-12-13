@@ -5,6 +5,8 @@ struct SessionExportOptions {
     var screenshot: Data?
     /// True writes the network capture and events unmasked, and `masked: false` in the manifest.
     var includeSecrets = false
+    /// For an AI agent: free text is masked too, and the app's own data is left out.
+    var forAgent = false
 }
 
 enum SessionExportError: Error, LocalizedError {
@@ -34,7 +36,7 @@ struct SessionExporter {
     func export(_ snapshot: SessionSnapshot, options: SessionExportOptions) throws -> URL {
         let now = clock()
         let masked = !options.includeSecrets
-        var files: [String: Data] = try documents(for: snapshot, masked: masked)
+        var files: [String: Data] = try documents(for: snapshot, masked: masked, forAgent: options.forAgent)
         if let screenshot = options.screenshot { files["screenshot.png"] = screenshot }
         let manifest = SessionManifest(
             createdAt: now, app: app, device: device,
@@ -66,7 +68,7 @@ struct SessionExporter {
 
     private static let harName = "network.har"
 
-    func documents(for snapshot: SessionSnapshot, masked: Bool) throws -> [String: Data] {
+    func documents(for snapshot: SessionSnapshot, masked: Bool, forAgent: Bool = false) throws -> [String: Data] {
         var files: [String: Data] = [:]
         files["events.json"] = try EventsExporter(masked: masked).data(events: snapshot.events)
         let encoder = SpecJSON.makeEncoder()
@@ -86,7 +88,7 @@ struct SessionExporter {
         files["mock-rules.json"] = SpecFile.encodeDocument(
             format: "bugeye/mock-rules",
             body: MockRulesDocument(rules: masked ? snapshot.mockRules.map { $0.masked() } : snapshot.mockRules))
-        files[AppDataExporter.fileName] = AppDataExporter.data(for: snapshot.tools, masked: masked)
+        if !forAgent { files[AppDataExporter.fileName] = AppDataExporter.data(for: snapshot.tools, masked: masked) }
         return files
     }
 }

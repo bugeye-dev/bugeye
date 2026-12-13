@@ -125,6 +125,24 @@ final class BridgeReadTests: XCTestCase {
         XCTAssertEqual(body["byteCount"] as? Int, 4)
     }
 
+    func testABinaryBodyOver256KiBIsCutAndFlagged() throws {
+        let raw = Data(repeating: 7, count: 300_000)
+        let call = ExportFixtures.completed(
+            ExportFixtures.exchange(url: "https://api.example.test/blob", at: 10),
+            headers: ["Content-Type": "application/octet-stream"],
+            body: .binary(bytes: raw.count, base64: raw.base64EncodedString(), reason: nil))
+        api.stores.traffic.insert(call)
+        settle()
+        let body = try XCTUnwrap(
+            (api.json(api.call("/v1/network/\(SpecJSON.string(call.id))"))["response"] as? [String: Any])?["body"]
+                as? [String: Any])
+        XCTAssertEqual(body["truncated"] as? Bool, true)
+        XCTAssertEqual(body["encoding"] as? String, "base64")
+        let text = try XCTUnwrap(body["text"] as? String)
+        XCTAssertLessThanOrEqual(text.utf8.count, BridgeEncoding.bodyCap)
+        XCTAssertNotNil(Data(base64Encoded: text), "the cut still decodes")
+    }
+
     func testBodiesOver256KiBAreCutAndFlagged() throws {
         let text = #"{"note":""# + String(repeating: "é", count: 200_000) + #""}"#
         let call = ExportFixtures.completed(
@@ -186,7 +204,7 @@ final class BridgeReadTests: XCTestCase {
         XCTAssertTrue(text.contains("••••"))
     }
 
-    func testFlagsListHasCurrentValuesAndNoUntrustedMark() {
+    func testFlagsListHasCurrentValuesAndIsMarkedUntrusted() {
         api.stores.flags.register([
             Flag(key: "new_checkout", title: "New checkout", summary: "Try it", defaultEnabled: false),
             Flag(key: "dark", title: "Dark", defaultEnabled: true, appliesWhen: "After restart")
@@ -194,7 +212,7 @@ final class BridgeReadTests: XCTestCase {
         api.stores.flags.set("new_checkout", enabled: true)
         settle()
         let response = api.call("/v1/flags")
-        XCTAssertNil(api.json(response)["untrusted"])
+        XCTAssertEqual(api.json(response)["untrusted"] as? Bool, true)
         let rows = api.items(response)
         let checkout = rows.first { ($0["key"] as? String) == "new_checkout" }
         XCTAssertEqual(checkout?["enabled"] as? Bool, true)
@@ -203,7 +221,8 @@ final class BridgeReadTests: XCTestCase {
         XCTAssertEqual(checkout?["description"] as? String, "Try it")
         let dark = rows.first { ($0["key"] as? String) == "dark" }
         XCTAssertEqual(dark?["enabled"] as? Bool, true)
-        XCTAssertEqual(dark?["note"] as? String, "After restart")
+        XCTAssertNil(dark?["note"], "only the spec's fields")
+        XCTAssertEqual(Set(dark?.keys ?? [:].keys), ["key", "title", "defaultValue", "enabled"])
     }
 
     func testMocksAreSpecRules() {
@@ -227,6 +246,7 @@ final class BridgeReadTests: XCTestCase {
         let zip = try ZipReader(data: response.body)
         XCTAssertTrue(zip.names.contains("manifest.json"))
         XCTAssertTrue(zip.names.contains("network.har"))
+        XCTAssertFalse(zip.names.contains("app-data.json"), "the app's own data stays on the device")
         let manifest = try jsonObject(try zip.contents(of: "manifest.json"))
         XCTAssertEqual(manifest["masked"] as? Bool, true)
         for name in zip.names {

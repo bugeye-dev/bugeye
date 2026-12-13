@@ -150,6 +150,9 @@ final class AIBridge: ObservableObject {
     func regenerateToken() {
         token.regenerate()
         context.approvals.revokeAll()
+        context.clients.clear()
+        pendingApproval = nil
+        connectedClient = nil
     }
 
     private func stop() {

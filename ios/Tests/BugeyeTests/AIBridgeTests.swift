@@ -106,4 +106,17 @@ final class AIBridgeTests: XCTestCase {
         XCTAssertEqual(rig.get(port, "/v1/info")?.status, 200)
         XCTAssertFalse(rig.bridge.context.approvals.isApproved)
     }
+
+    func testRegeneratingTheTokenCancelsTheOpenQuestion() {
+        let rig = BridgeRig(test: self)
+        defer { rig.bridge.setEnabled(false) }
+        let port = started(rig)
+        rig.bridge.context.stores.flags.register([Flag(key: "dark", title: "Dark")])
+        settle()
+        _ = rig.send(port, "PUT", "/v1/flags/dark", body: Data(#"{"enabled":true}"#.utf8), client: "Claude Code")
+        drainMain()
+        XCTAssertEqual(rig.bridge.pendingApproval, "Claude Code")
+        rig.bridge.regenerateToken()
+        XCTAssertNil(rig.bridge.pendingApproval)
+    }
 }

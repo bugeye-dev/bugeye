@@ -86,11 +86,14 @@ enum BridgeEncoding {
             }
         case .binary(_, let base64, let reason):
             if let shown = har.shownBinary(base64, reason: reason, contentType: contentType) {
+                result["encoding"] = "base64"
                 if shown.utf8.count > bodyCap {
+                    // Whole groups of four, so the cut text still decodes.
+                    result["state"] = "truncated"
                     result["truncated"] = true
+                    result["text"] = String(shown.prefix(bodyCap / 4 * 4))
                 } else {
                     result["text"] = shown
-                    result["encoding"] = "base64"
                 }
             }
         default:
@@ -134,7 +137,6 @@ enum BridgeEncoding {
             "key": flag.key, "title": flag.title, "defaultValue": flag.defaultEnabled, "enabled": enabled
         ]
         if !flag.summary.isEmpty { item["description"] = flag.summary }
-        if let note = flag.appliesWhen { item["note"] = note }
         return item
     }
 }
@@ -234,8 +236,7 @@ extension BridgeService {
 
     func flagList() -> BridgeResponse {
         let board = context.stores.flags
-        // Not untrusted: titles come from the app's code, not from the network.
-        return .json(["items": board.flags.map { BridgeEncoding.flag($0, enabled: board.isEnabled($0.key)) }])
+        return list(board.flags.map { BridgeEncoding.flag($0, enabled: board.isEnabled($0.key)) })
     }
 
     func mockList() -> BridgeResponse {
@@ -246,7 +247,7 @@ extension BridgeService {
         let snapshot = context.snapshot()
         DispatchQueue.global(qos: .utility).async {
             do {
-                let url = try SessionExporter().export(snapshot, options: SessionExportOptions())
+                let url = try SessionExporter().export(snapshot, options: SessionExportOptions(forAgent: true))
                 defer { ExportFiles.discard(url) }
                 let data = try Data(contentsOf: url)
                 var response = BridgeResponse(status: 200, body: data)

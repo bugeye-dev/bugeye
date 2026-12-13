@@ -32,8 +32,10 @@ A debug-only local server inside the app, so an AI agent (through the `mcp/` ser
 | `GET /v1/session` | the masked `.bugeye` bundle, `application/zip` |
 | `GET /v1/audit` | the AI changes list |
 
+**Reply shapes.** Lists return `{"items":[...],"untrusted":true}` (`/network`, `/events`, `/crashes`, `/flags`, `/mocks`, `/audit`). `/network/{id}` returns the spec `exchange` object plus `"untrusted":true`. `/info`, writes and errors return plain objects; a write returns the changed item. `since` is epoch milliseconds. Android listens on the first free port of 47831-47840; the MCP server probes that whole range.
+
 Client name comes from header `X-Bugeye-Client` (shown in the prompt, max 40 chars). Errors: `{"error":{"code","message"}}` with codes `unauthorized`, `forbidden_origin`, `approval_required`, `not_found`, `bad_request`, `too_many_clients`, `bridge_off`. Anything not listed is `404`.
 
 ## MCP server (`mcp/`, Go, stdio)
 
-Finds the app: `adb forward` for Android devices/emulators, loopback for iOS simulators, Bonjour for iOS devices. The token comes from `BUGEYE_TOKEN` or `bugeye-mcp token set` (kept in the user config dir, mode 0600). Tools: `bugeye_devices`, `bugeye_network` (list/filter), `bugeye_call`, `bugeye_events`, `bugeye_crashes`, `bugeye_flags`, `bugeye_set_flag`, `bugeye_mocks`, `bugeye_add_mock`, `bugeye_remove_mock`, `bugeye_session`. Write tools say in their description that the user must approve on the device. One static binary, no runtime.
+Finds the app: `adb forward` for Android devices/emulators, loopback for iOS simulators, Bonjour for iOS devices. The token comes from `BUGEYE_TOKEN` or `bugeye-mcp token set` (kept in the user config dir, mode 0600). Tools: `bugeye_devices`, `bugeye_network` (list/filter), `bugeye_call`, `bugeye_events`, `bugeye_crashes`, `bugeye_flags`, `bugeye_set_flag`, `bugeye_mocks`, `bugeye_add_mock`, `bugeye_set_mock_enabled`, `bugeye_remove_mock`, `bugeye_audit`, `bugeye_session` (saves the zip to a file and returns its path). Write tools say in their description that the user must approve on the device. One static binary, no runtime.

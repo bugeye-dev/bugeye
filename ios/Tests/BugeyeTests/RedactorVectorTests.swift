@@ -22,6 +22,16 @@ final class RedactorVectorTests: XCTestCase {
         try? JSONSerialization.jsonObject(with: Data(text.utf8))
     }
 
+    private struct FreeTextCase: Decodable { let input: String; let expected: String }
+
+    func testFreeTextVectors() throws {
+        let cases = try load("free-text.json", as: [FreeTextCase].self)
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            XCTAssertEqual(BridgeFreeText.mask(item.input), item.expected, item.input)
+        }
+    }
+
     func testNameVectors() throws {
         let cases = try load("names.json", as: [NameCase].self)
         XCTAssertFalse(cases.isEmpty)

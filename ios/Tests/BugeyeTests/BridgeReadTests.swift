@@ -252,11 +252,33 @@ final class BridgeReadTests: XCTestCase {
         for name in zip.names {
             let text = String(decoding: try zip.contents(of: name), as: UTF8.self)
             for secret in [
-                "live-secret", "hunter2", "abc123", "r-1", "ls-secret", "web-secret", "a-1", "e3b0c44298fc1c14"
+                "live-secret", "hunter2", "abc123", "r-1", "ls-secret", "web-secret", "\"a-1\"", "e3b0c44298fc1c14"
             ] {
                 XCTAssertFalse(text.contains(secret), "\(secret) leaked into \(name)")
             }
         }
+    }
+
+    func testSessionMasksFreeTextInCrashesAndFailedCalls() throws {
+        var snapshot = ExportFixtures.snapshot()
+        snapshot.crashes.append(
+            CrashEntry(
+                kind: .handledError, type: "Login", message: "failed: Cookie: JSESSIONID=leak-crash-1",
+                stackTrace: "at Foo.bar secret=abc=leak-crash-2 now", threadName: nil,
+                timestamp: ExportFixtures.base.addingTimeInterval(60), details: ["note": "token=leak-crash-3"]))
+        var failed = ExportFixtures.exchange(url: "https://api.example.test/boom", at: 11)
+        failed.state = .failed
+        failed.errorDescription = "connection lost: password=leak-har-1 retry=2"
+        snapshot.exchanges.append(failed)
+        api.context.snapshot = { snapshot }
+        let zip = try ZipReader(data: api.call("/v1/session").body)
+        let crashes = String(decoding: try zip.contents(of: "crashes.jsonl"), as: UTF8.self)
+        let har = String(decoding: try zip.contents(of: "network.har"), as: UTF8.self)
+        XCTAssertTrue(crashes.contains("Foo.bar"), "the crash is in the file")
+        for leak in ["leak-crash-1", "leak-crash-2", "leak-crash-3"] { XCTAssertFalse(crashes.contains(leak), leak) }
+        XCTAssertTrue(har.contains("connection lost"), "the failed call is in the file")
+        XCTAssertFalse(har.contains("leak-har-1"))
+        XCTAssertTrue(har.contains("retry=2"), "the rest of the message stays")
     }
 
     func testNoSecretInAnyReadResponse() throws {

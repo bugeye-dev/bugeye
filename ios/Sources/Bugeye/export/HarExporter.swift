@@ -4,6 +4,8 @@ import Foundation
 struct HarExporter {
     var masked = true
     var creatorVersion = Bugeye.version
+    /// Applied to the text of a failed call, which the app's networking stack wrote.
+    var freeText: (String) -> String = { $0 }
 
     private static let jsonOptions: JSONSerialization.WritingOptions = [
         .prettyPrinted, .sortedKeys, .withoutEscapingSlashes
@@ -186,7 +188,7 @@ struct HarExporter {
             "redirectURL": "", "headersSize": -1, "bodySize": -1
         ]
         if exchange.state == .failed {
-            response["_error"] = exchange.errorDescription ?? "Failed"
+            response["_error"] = freeText(exchange.errorDescription ?? "Failed")
         }
         return response
     }

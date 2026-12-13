@@ -53,7 +53,7 @@ enum BridgeEncoding {
             ]
         }
         if call.state == .failed {
-            result["error"] = Redactor.maskBody(call.errorDescription ?? "Failed")
+            result["error"] = BridgeFreeText.mask(call.errorDescription ?? "Failed")
         }
         if call.mockRuleName != nil || call.mockRuleId != nil {
             var mock: [String: Any] = [
@@ -109,18 +109,7 @@ enum BridgeEncoding {
         return String(text.utf8[..<end]) ?? ""
     }
 
-    static func crash(_ entry: CrashEntry) -> [String: Any] {
-        let capped = entry.capped()
-        let safe = CrashEntry(
-            id: capped.id, kind: capped.kind, type: capped.type,
-            message: capped.message.map(BridgeFreeText.mask),
-            stackTrace: capped.stackTrace.map(BridgeFreeText.mask), threadName: capped.threadName,
-            timestamp: capped.timestamp,
-            details: capped.details.reduce(into: [:]) { result, pair in
-                result[pair.key] = Redactor.isSensitiveName(pair.key) ? Redactor.mask : BridgeFreeText.mask(pair.value)
-            })
-        return object(safe)
-    }
+    static func crash(_ entry: CrashEntry) -> [String: Any] { object(BridgeFreeText.masked(entry.capped())) }
 
     /// A mock rule as the spec writes it, masked.
     static func mock(_ rule: MockRule) -> [String: Any] { object(rule.masked()) }

@@ -8,6 +8,8 @@ struct YourToolsGroup: View {
 
     private static let tones: [BugeyeTheme.Tone] = [.violet, .amber, .blue, .green, .accent]
 
+    static func tone(at index: Int) -> BugeyeTheme.Tone { tones[index % tones.count] }
+
     static func letter(of title: String) -> String {
         String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1)).uppercased()
     }
@@ -23,7 +25,7 @@ struct YourToolsGroup: View {
                 } label: {
                     ToolSquare(
                         symbol: section.icon?.symbol ?? "", title: section.title,
-                        tone: Self.tones[index % Self.tones.count],
+                        tone: Self.tone(at: index),
                         letter: section.icon == nil ? Self.letter(of: section.title) : nil)
                 }
                 .buttonStyle(PressableStyle())

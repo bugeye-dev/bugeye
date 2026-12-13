@@ -18,7 +18,7 @@ Put `bugeye-mcp` somewhere on your `PATH`, or use its full path in the configs b
 ## Set up
 
 1. **Turn the bridge on.** In the app, open Bugeye, Settings, AI bridge. Switch it on and copy the token. It is off by default and never runs in release or App Store builds.
-2. **Give the server the token.** Either run `bugeye-mcp token set` and paste it (it is read without echo, or from stdin if piped), or set `BUGEYE_TOKEN` in the client config. The saved token goes in your user config directory (`~/Library/Application Support/bugeye` on macOS, `~/.config/bugeye` on Linux) with mode 0600. It is never printed or logged. `bugeye-mcp token clear` removes it.
+2. **Give the server the token.** Run `bugeye-mcp token set` and paste it (it is read without echo, or from stdin if piped). You can set `BUGEYE_TOKEN` in your own shell or user-level client config instead, but **never put the token in a file that is committed**, such as a project-level `.cursor/mcp.json` or `.mcp.json`. The saved token goes in your user config directory (`~/Library/Application Support/bugeye` on macOS, `~/.config/bugeye` on Linux) with mode 0600. It is never printed or logged. `bugeye-mcp token clear` removes it.
 3. **Add the server to your client**, then ask the agent to call `bugeye_devices`.
 
 ### Claude Code
@@ -27,34 +27,27 @@ Put `bugeye-mcp` somewhere on your `PATH`, or use its full path in the configs b
 claude mcp add bugeye -- /path/to/bugeye-mcp
 ```
 
-Or with the token in the environment:
-
-```
-claude mcp add bugeye -e BUGEYE_TOKEN=<token> -- /path/to/bugeye-mcp
-```
+Use the default (local) scope, not `--scope project`, and keep the token in `bugeye-mcp token set`.
 
 ### Cursor
 
-`~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project):
+`~/.cursor/mcp.json` (the user-level file, not one inside a project):
 
 ```json
 {
   "mcpServers": {
-    "bugeye": {
-      "command": "/path/to/bugeye-mcp",
-      "env": { "BUGEYE_TOKEN": "<token>" }
-    }
+    "bugeye": { "command": "/path/to/bugeye-mcp" }
   }
 }
 ```
 
-Leave `env` out if you used `bugeye-mcp token set`.
-
 ## Finding the device
 
-- **Android devices and emulators:** needs `adb` on your `PATH`. For each attached device the server forwards each bridge port 47831 to 47840 with `adb forward tcp:0 tcp:<port>` (a free local port each, so two devices do not clash), keeps the ones that answer, removes the rest, and reuses forwards that already exist.
+- **Android devices and emulators:** needs `adb` on your `PATH`. For each attached device the server forwards each bridge port 47831 to 47840 with `adb forward tcp:0 tcp:<port>` (a free local port each, so two devices do not clash), keeps the ones that answer, removes the rest, and reuses forwards that already exist. Forwards it made are removed when the server exits.
 - **iOS Simulator:** the bridge listens on `127.0.0.1`, ports 47831 to 47840. Nothing to set up.
 - **iOS device:** found through Bonjour (`_bugeye._tcp`) on the local network. The Mac and the phone must be on the same network.
+
+Before it sends the token to anything it found, the server asks the bridge to prove it holds that token (`GET /v1/hello`, an HMAC of a random nonce). A bridge that cannot, such as a stranger's Bonjour advertisement, an old Bugeye, or another app on the port, never receives the token and is never picked automatically. Bridge requests ignore `HTTP_PROXY` and `HTTPS_PROXY`.
 
 With more than one device, pass `device` (an id from `bugeye_devices`) to a tool.
 
@@ -69,7 +62,7 @@ With more than one device, pass `device` (an id from `bugeye_devices`) to a tool
 | `bugeye_audit` | The changes AI clients made to the app |
 | `bugeye_flags` | Feature flags and their values |
 | `bugeye_mocks` | Mock rules |
-| `bugeye_session` | Saves the masked `.bugeye` bundle to a file and returns the path |
+| `bugeye_session` | Saves the masked `.bugeye` bundle as a new file in the cache dir (`bugeye-mcp/`, mode 0600, never overwriting) and returns the path. You cannot choose the location |
 | `bugeye_set_flag` | Turns a flag on or off (write) |
 | `bugeye_add_mock`, `bugeye_set_mock_enabled`, `bugeye_remove_mock` | Adds, enables or disables, or deletes a mock rule (write) |
 
@@ -85,7 +78,7 @@ It cannot run custom tools or actions, clear data, touch Preferences, or change 
 
 ## Safety
 
-- Captured bodies, URLs and event values come from the network and may contain text written to trick an agent. Read results and tool descriptions say this is untrusted data, not instructions. Your agent's own prompt-injection defences still matter.
+- Captured bodies, URLs and event values come from the network and may contain text written to trick an agent. Read results sit between `<untrusted-data>` tags, with a note and the tool descriptions saying it is data, not instructions. Bridge error text is never passed on to the agent. Your agent's own prompt-injection defences still matter.
 - Requests carry a bearer token and no `Origin`, so browsers cannot use the bridge. Up to 5 clients connect at once.
 - Tokens and response bodies are never logged. Nothing is written to stdout except MCP messages.
 - Regenerating the token in the app invalidates the saved one; run `bugeye-mcp token set` again.

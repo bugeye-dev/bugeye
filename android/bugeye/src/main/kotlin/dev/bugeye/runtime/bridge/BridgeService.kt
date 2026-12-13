@@ -1,0 +1,93 @@
+package dev.bugeye.runtime.bridge
+
+import dev.bugeye.runtime.crashes.CrashLog
+import dev.bugeye.runtime.events.EventLog
+import dev.bugeye.runtime.flags.FlagBoard
+import dev.bugeye.runtime.mocking.MockBook
+import dev.bugeye.runtime.network.TrafficLog
+import org.json.JSONObject
+
+/** What `GET /v1/info` says about the app. */
+internal data class BridgeIdentity(
+    val platform: String,
+    val appId: String,
+    val appVersion: String,
+    val bugeyeVersion: String,
+    val device: String,
+)
+
+/** The stores the bridge reads and changes. They are the app's own, never copies. */
+internal class BridgeSources(
+    val traffic: TrafficLog,
+    val events: EventLog,
+    val crashes: CrashLog,
+    val flags: FlagBoard,
+    val mocks: MockBook,
+    val identity: () -> BridgeIdentity,
+)
+
+/** Checks who is asking, then routes. Runs on a server worker, never on the main thread. */
+internal class BridgeService(
+    private val sources: BridgeSources,
+    private val token: BridgeToken,
+    private val clients: BridgeClients,
+    private val isOn: () -> Boolean,
+) {
+
+    fun handle(request: BridgeRequest): BridgeResponse {
+        if (!isOn()) return BridgeResponse.error(503, "bridge_off", "The AI bridge is turned off on the device.")
+        // Before the token: a browser page must learn nothing, not even whether its guess was close.
+        if (request.header("origin") != null) {
+            return BridgeResponse.error(403, "forbidden_origin", "Requests from a browser origin are refused.")
+        }
+        if (!token.accepts(bearerOf(request.header("authorization")))) {
+            return BridgeResponse.error(
+                401,
+                "unauthorized",
+                "Send the token from Bugeye Settings as Authorization: Bearer <token>.",
+                headers = mapOf("WWW-Authenticate" to "Bearer"),
+            )
+        }
+        val client = BridgeClients.nameOf(request.header(BridgeClients.NAME_HEADER))
+        if (!clients.touch(client)) {
+            return BridgeResponse.error(429, "too_many_clients", "Five clients are already connected.")
+        }
+        return route(request, client) ?: notFound()
+    }
+
+    private fun route(request: BridgeRequest, client: String): BridgeResponse? {
+        val segments = request.segments
+        if (segments.firstOrNull() != "v1") return null
+        val rest = segments.drop(1)
+        return when {
+            request.method == "GET" && rest == listOf("info") -> info()
+            else -> null
+        }
+    }
+
+    private fun info(): BridgeResponse {
+        val identity = sources.identity()
+        return BridgeResponse.json(
+            200,
+            JSONObject()
+                .put("bridge", 1)
+                .put("platform", identity.platform)
+                .put("appId", identity.appId)
+                .put("appVersion", identity.appVersion)
+                .put("bugeyeVersion", identity.bugeyeVersion)
+                .put("device", identity.device)
+                .put("writesApproved", false),
+        )
+    }
+
+    private fun notFound() = BridgeResponse.error(404, "not_found", "There is no such endpoint.")
+
+    private fun bearerOf(header: String?): String {
+        if (header == null || header.length < BEARER.length || !header.startsWith(BEARER, ignoreCase = true)) return ""
+        return header.substring(BEARER.length).trim()
+    }
+
+    private companion object {
+        const val BEARER = "Bearer "
+    }
+}

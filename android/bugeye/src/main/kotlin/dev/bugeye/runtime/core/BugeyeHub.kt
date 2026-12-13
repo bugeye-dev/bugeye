@@ -5,6 +5,7 @@ import android.app.ActivityOptions
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import dev.bugeye.BugeyeAppearance
@@ -12,13 +13,19 @@ import dev.bugeye.BugeyeConfig
 import dev.bugeye.links.DevLink
 import dev.bugeye.network.HttpExchange
 import dev.bugeye.preferences.PreferenceStore
+import dev.bugeye.runtime.bridge.BridgeController
+import dev.bugeye.runtime.bridge.BridgeIdentity
+import dev.bugeye.runtime.bridge.BridgeSources
+import dev.bugeye.runtime.bridge.SharedBridgeSwitch
 import dev.bugeye.runtime.crashes.CrashEntry
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.events.EventEntry
 import dev.bugeye.runtime.events.EventLog
 import dev.bugeye.runtime.events.GlobalProperties
 import dev.bugeye.runtime.events.JsonValue
+import dev.bugeye.runtime.export.BugeyeBuild
 import dev.bugeye.runtime.export.ExportLifecycle
+import dev.bugeye.runtime.export.SessionManifest
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.launcher.BubbleOrigin
 import dev.bugeye.runtime.launcher.BubblePosition
@@ -70,6 +77,28 @@ internal class BugeyeHub(private val application: Application, private val state
     val tools: ToolRegistry get() = state.tools
     val toolRunner = ToolRunner()
 
+    val bridge = BridgeController(
+        directory = BugeyeStorage.directory(application),
+        switch = SharedBridgeSwitch(BugeyeStorage.uiPreferences(application)),
+        configDefault = { config.aiBridge },
+        sources = BridgeSources(
+            traffic = traffic,
+            events = eventLog,
+            crashes = crashLog,
+            flags = flagBoard,
+            mocks = mockBook,
+            identity = {
+                BridgeIdentity(
+                    platform = "android",
+                    appId = application.packageName,
+                    appVersion = SessionManifest.App.current(application).version ?: "unknown",
+                    bugeyeVersion = BugeyeBuild.VERSION,
+                    device = Build.MODEL.orEmpty().ifEmpty { "unknown" },
+                )
+            },
+        ),
+    )
+
     private val entryPoints = EntryPoints(application, onBackground = ::flushStores)
     private val appearance = AppearanceStore(BugeyeStorage.uiPreferences(application))
     private var appearanceChosen = false
@@ -93,6 +122,7 @@ internal class BugeyeHub(private val application: Application, private val state
         ExitRecorder.start(application, crashLog)
         ExportLifecycle.onStart(application)
         PanelWarmup.schedule(application)
+        bridge.refresh()
     }
 
     /** Any thread: the host activity set is main-only, so the work hops. */
@@ -100,6 +130,7 @@ internal class BugeyeHub(private val application: Application, private val state
         val current = config
         refreshAccent(entryPoints.hostActivity)
         entryPoints.apply(current)
+        bridge.refresh()
     }
 
     /** Resolves the accent for the screen about to show; the tools' own activity has no host theme. */

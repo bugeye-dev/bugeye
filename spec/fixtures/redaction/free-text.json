@@ -1,0 +1,86 @@
+[
+ {
+  "input": "failed: token=abc123",
+  "expected": "failed: token=••••"
+ },
+ {
+  "input": "Login failed: password: hunter2",
+  "expected": "Login failed: password: ••••"
+ },
+ {
+  "input": "Cookie: JSESSIONID=ABC",
+  "expected": "Cookie: ••••"
+ },
+ {
+  "input": "Set-Cookie: sid=abc123; Path=/; HttpOnly",
+  "expected": "Set-Cookie: ••••; Path=/; HttpOnly"
+ },
+ {
+  "input": "sent Bearer abcdef123456",
+  "expected": "sent Bearer ••••"
+ },
+ {
+  "input": "sent bearer x",
+  "expected": "sent bearer ••••"
+ },
+ {
+  "input": "Authorization: Bearer abcdef123456",
+  "expected": "Authorization: •••• ••••"
+ },
+ {
+  "input": "Authorization: Basic dXNlcjpwYXNzd29yZA==",
+  "expected": "Authorization: •••• ••••"
+ },
+ {
+  "input": "GET https://api.example.com/v1/me?access_token=abc123&page=2 failed",
+  "expected": "GET https://api.example.com/v1/me?access_token=••••&page=2 failed"
+ },
+ {
+  "input": "failed https://user:hunter2@host.example/x?token=a1 now",
+  "expected": "failed https://user:••••@host.example/x?token=•••• now"
+ },
+ {
+  "input": "refresh failed: refresh_token=r-abc123",
+  "expected": "refresh failed: refresh_token=••••"
+ },
+ {
+  "input": "secret=abc=def",
+  "expected": "secret=••••"
+ },
+ {
+  "input": "auth: sid=abcdef; path=/",
+  "expected": "auth: ••••; path=/"
+ },
+ {
+  "input": "user=ann, token=abc, next=1",
+  "expected": "user=ann, token=••••, next=1"
+ },
+ {
+  "input": "password=\"hunter two\" user=ann",
+  "expected": "password=\"••••\" user=ann"
+ },
+ {
+  "input": "call(api_key=zzz)",
+  "expected": "call(api_key=••••"
+ },
+ {
+  "input": "failed with {\"password\":\"hunter2\",\"user\":\"ann\"}",
+  "expected": "failed with {\"password\":\"••••\",\"user\":\"ann\"}"
+ },
+ {
+  "input": "NullPointerException at com.example.Foo.bar(Foo.kt:12) user=ann count=3",
+  "expected": "NullPointerException at com.example.Foo.bar(Foo.kt:12) user=ann count=3"
+ },
+ {
+  "input": "The page loaded in 3 seconds",
+  "expected": "The page loaded in 3 seconds"
+ },
+ {
+  "input": "password=",
+  "expected": "password="
+ },
+ {
+  "input": "",
+  "expected": ""
+ }
+]

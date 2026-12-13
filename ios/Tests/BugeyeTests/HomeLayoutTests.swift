@@ -26,10 +26,16 @@ final class HomeLayoutTests: XCTestCase {
             ["links", "network", "mocks", "activity", "section:Account", "section:Orders", "flags"])
     }
 
-    func testHiddenBoxesLeaveTheShownListAndKeepTheirSlot() {
-        let layout = HomeLayout(order: ["links", "network", "mocks"], hidden: ["network", "section:Orders"])
-        XCTAssertEqual(layout.shown(defaults), ["links", "mocks", "activity", "section:Account"])
-        XCTAssertEqual(layout.hiddenIds(defaults), ["network", "section:Orders"])
+    func testHiddenWinsAndTheTrayFollowsTheOrder() {
+        let layout = HomeLayout(order: ["links", "network", "mocks"], hidden: ["network", "section:Orders", "links"])
+        XCTAssertEqual(layout.shown(defaults), ["mocks", "activity", "section:Account"])
+        XCTAssertEqual(layout.hiddenIds(defaults), ["links", "network", "section:Orders"])
+    }
+
+    func testAnEmptyOrderIsTheDefaultEvenWithHiddenIds() {
+        let layout = HomeLayout(order: [], hidden: ["network"])
+        XCTAssertTrue(layout.isDefault)
+        XCTAssertEqual(layout.shown(defaults), defaults)
     }
 
     func testMovingStaysInsideTheGroup() {
@@ -58,15 +64,23 @@ final class HomeLayoutTests: XCTestCase {
         XCTAssertEqual(off.shown(defaults), ["mocks", "activity", "links", "section:Account", "section:Orders"])
         let back = off.restoring("network", in: defaults)
         XCTAssertEqual(back.hiddenIds(defaults), [])
-        XCTAssertEqual(back.arranged(defaults).last, "network")
+        XCTAssertEqual(back.resolved(defaults).order.prefix(4).last, "network")
         XCTAssertEqual(
             back.shown(defaults).filter { !HomeLayout.isSection($0) }, ["mocks", "activity", "links", "network"])
     }
 
-    func testResolvedWritesEveryKnownIdOnce() {
-        let layout = HomeLayout(order: ["links", "gone"], hidden: ["mocks", "gone"]).resolved(defaults)
-        XCTAssertEqual(layout.order.count, defaults.count)
-        XCTAssertEqual(layout.hidden, ["mocks"])
+    func testResolvedWritesToolsThenSectionsEachShownThenHidden() {
+        let layout = HomeLayout(
+            order: ["section:Orders", "links", "gone", "mocks"], hidden: ["mocks", "section:Orders"])
+        let resolved = layout.resolved(defaults)
+        XCTAssertEqual(
+            resolved.order, ["links", "network", "activity", "mocks", "section:Account", "section:Orders"])
+        XCTAssertEqual(resolved.hidden, ["mocks", "section:Orders"])
+    }
+
+    func testHidingAMainTilePromotesTheNextOne() {
+        let hidden = HomeLayout().hiding("network", in: defaults)
+        XCTAssertEqual(hidden.shown(defaults).prefix(4), ["mocks", "activity", "links", "section:Account"])
     }
 }
 
@@ -99,11 +113,27 @@ final class HomeLayoutStoreTests: XCTestCase {
         XCTAssertEqual(HomeLayoutStore(fileURL: url).layout, layout)
     }
 
-    func testAFileWithoutTheEnvelopeFormatIsSetAside() throws {
-        try Data(#"{"version":1,"order":["links"],"hidden":[]}"#.utf8).write(to: url)
-        let store = HomeLayoutStore(fileURL: url)
-        XCTAssertTrue(store.layout.isDefault)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    func testTheFileHasNoFormatKey() throws {
+        HomeLayoutStore(fileURL: url).save(HomeLayout(order: ["links"], hidden: []))
+        settle()
+        XCTAssertEqual(Set(try json().keys), ["version", "order", "hidden"])
+    }
+
+    func testTheExactDocumentIsRead() throws {
+        try Data(#"{"version":1,"order":["links","network"],"hidden":["network"]}"#.utf8).write(to: url)
+        XCTAssertEqual(
+            HomeLayoutStore(fileURL: url).layout, HomeLayout(order: ["links", "network"], hidden: ["network"]))
+    }
+
+    func testSchemaFailuresAreSetAside() throws {
+        for text in [
+            #"{"version":1,"order":["links"]}"#, #"{"version":1,"order":"links","hidden":[]}"#,
+            #"{"version":1,"order":[""],"hidden":[]}"#, #"{"version":1,"order":["links",3],"hidden":[]}"#
+        ] {
+            try Data(text.utf8).write(to: url)
+            XCTAssertTrue(HomeLayoutStore(fileURL: url).layout.isDefault, text)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), text)
+        }
     }
 
     func testCorruptFileFallsBackAndIsKeptAside() throws {
@@ -117,25 +147,26 @@ final class HomeLayoutStoreTests: XCTestCase {
         XCTAssertEqual(try json()["order"] as? [String], ["links"])
     }
 
-    func testNewerVersionFallsBackAndIsNeverOverwritten() throws {
-        let text = #"{"format":"bugeye/home-layout","version":2,"order":["links"],"hidden":[],"columns":4}"#
+    func testNewerVersionFallsBackAndIsKeptUntilTheNextSave() throws {
+        let text = #"{"version":2,"order":["links"],"hidden":[]}"#
         try Data(text.utf8).write(to: url)
         let store = HomeLayoutStore(fileURL: url)
         XCTAssertTrue(store.layout.isDefault)
-        XCTAssertEqual(store.readOnlyReason, .newerVersion)
-        store.save(HomeLayout(order: ["network"]))
         settle()
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+        store.save(HomeLayout(order: ["network"], hidden: []))
+        settle()
+        XCTAssertEqual(try json()["version"] as? Int, 1)
+        XCTAssertEqual(try json()["order"] as? [String], ["network"])
     }
 
-    func testUnknownKeyKeepsTheFileUntouched() throws {
-        let text = #"{"format":"bugeye/home-layout","version":1,"order":["links"],"hidden":[],"density":"tight"}"#
-        try Data(text.utf8).write(to: url)
+    func testUnknownKeysAreIgnoredAndTheFileStaysWritable() throws {
+        try Data(#"{"version":1,"order":["links"],"hidden":[],"density":"tight"}"#.utf8).write(to: url)
         let store = HomeLayoutStore(fileURL: url)
         XCTAssertEqual(store.layout.order, ["links"])
-        store.save(HomeLayout(order: ["network"]))
+        store.save(HomeLayout(order: ["network"], hidden: []))
         settle()
-        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+        XCTAssertEqual(try json()["order"] as? [String], ["network"])
     }
 
     func testResetRemovesTheFile() {
@@ -148,11 +179,5 @@ final class HomeLayoutStoreTests: XCTestCase {
         XCTAssertTrue(store.layout.isDefault)
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
         XCTAssertTrue(HomeLayoutStore(fileURL: url).layout.isDefault)
-    }
-
-    func testNonStringIdsAreDropped() throws {
-        let text = #"{"format":"bugeye/home-layout","version":1,"order":["links",3,null,"network"],"hidden":[true]}"#
-        try Data(text.utf8).write(to: url)
-        XCTAssertEqual(HomeLayoutStore(fileURL: url).layout, HomeLayout(order: ["links", "network"], hidden: []))
     }
 }

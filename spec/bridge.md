@@ -1,0 +1,39 @@
+# AI bridge v1
+
+A debug-only local server inside the app, so an AI agent (through the `mcp/` server) can read the running app and make a few safe changes. Off by default.
+
+## Rules
+
+- **Off by default.** A switch in Bugeye Settings, "AI bridge", turns it on. Optional config default `aiBridge = false`. Never runs where Bugeye itself is refused (release builds, App Store builds).
+- **Transport.** HTTP/1.1, JSON, UTF-8, under `/v1`. Android and the iOS Simulator bind `127.0.0.1` only; Android is reached with `adb forward`. An iOS device listens on the local network and advertises Bonjour `_bugeye._tcp`. Default port 47831; if busy try up to 47840. `GET /v1/info` says which.
+- **Auth.** Every request carries `Authorization: Bearer <token>`. The token is 32 random bytes, base64url, made when the bridge is first turned on, stored in the Bugeye directory, shown in Settings with Copy and Regenerate. Constant-time compare. Requests with an `Origin` header are refused (no browser access). Max 5 clients.
+- **Always masked.** Responses use the spec's masking rule. There is no option to include secrets.
+- **Reads need only the token.** While a client is connected, Bugeye shows an "AI connected" chip.
+- **Writes need approval.** The first write in a connection shows an on-device prompt, "Allow <client> to change mock rules and flags?". Until approved a write returns `403 approval_required`. Approval ends when the app restarts, the bridge is turned off, or after 1 hour.
+- **Safe writes only:** switch a flag, add, enable/disable or delete a mock rule. Nothing else: no custom tools or actions, no clearing data, no Preferences, no settings. Mock rules added over the bridge are marked `source: "bridge"`.
+- **Audit.** Every write is recorded (time, client name, action, target) and listed in Settings → AI bridge → "AI changes", with **Revert all** (restores the flags and removes/restores the rules it touched).
+- **Untrusted data.** Bodies and event values come from the network; every list/get result carries `"untrusted": true` for fields holding captured text, and the MCP server says so in its tool descriptions.
+
+## Endpoints
+
+| | |
+|---|---|
+| `GET /v1/info` | `{bridge:1, platform, appId, appVersion, bugeyeVersion, device, writesApproved}` |
+| `GET /v1/network?limit&q&status=failed\|slow\|mocked&since` | newest first, summaries `{id, method, url, status, durationMs, mocked, timestamp}`; `limit` default 50, max 200 |
+| `GET /v1/network/{id}` | one call as a spec `exchange` (masked bodies, 256 KiB cap per body, `truncated` flag) |
+| `GET /v1/events?limit&q&since` | spec `event` records |
+| `GET /v1/crashes?limit` | spec crash-log records |
+| `GET /v1/flags` | spec flag list with current values |
+| `PUT /v1/flags/{key}` | body `{enabled}` (write) |
+| `GET /v1/mocks` | spec mock rules |
+| `POST /v1/mocks` | body is one spec mock rule (write); returns it with its id |
+| `PATCH /v1/mocks/{id}` | body `{enabled}` (write) |
+| `DELETE /v1/mocks/{id}` | (write) |
+| `GET /v1/session` | the masked `.bugeye` bundle, `application/zip` |
+| `GET /v1/audit` | the AI changes list |
+
+Client name comes from header `X-Bugeye-Client` (shown in the prompt, max 40 chars). Errors: `{"error":{"code","message"}}` with codes `unauthorized`, `forbidden_origin`, `approval_required`, `not_found`, `bad_request`, `too_many_clients`, `bridge_off`. Anything not listed is `404`.
+
+## MCP server (`mcp/`, Go, stdio)
+
+Finds the app: `adb forward` for Android devices/emulators, loopback for iOS simulators, Bonjour for iOS devices. The token comes from `BUGEYE_TOKEN` or `bugeye-mcp token set` (kept in the user config dir, mode 0600). Tools: `bugeye_devices`, `bugeye_network` (list/filter), `bugeye_call`, `bugeye_events`, `bugeye_crashes`, `bugeye_flags`, `bugeye_set_flag`, `bugeye_mocks`, `bugeye_add_mock`, `bugeye_remove_mock`, `bugeye_session`. Write tools say in their description that the user must approve on the device. One static binary, no runtime.

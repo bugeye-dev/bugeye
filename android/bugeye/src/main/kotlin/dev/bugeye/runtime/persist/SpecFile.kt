@@ -54,6 +54,8 @@ internal class SpecFile(
     val format: String,
     private val ops: FileOps = LiveFileOps,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** False for a file with no `format` key, which spec/README.md allows for the home layout only. */
+    private val enveloped: Boolean = true,
 ) {
     sealed interface DocumentRead<out T> {
         data object Missing : DocumentRead<Nothing>
@@ -117,7 +119,9 @@ internal class SpecFile(
         versionChecked = true
         val root = parseObject(text)
         val version = root?.let { versionOf(it) }
-        if (root == null || root.opt("format") != format || version == null) return setAside()
+        if (root == null || (enveloped && root.opt("format") != format) || version == null) {
+            return setAside()
+        }
         if (version > SUPPORTED_VERSION) {
             markReadOnly(ReadOnlyReason.NEWER_VERSION)
             return DocumentRead.NewerVersion
@@ -133,8 +137,24 @@ internal class SpecFile(
         return DocumentRead.Loaded(value)
     }
 
-    fun writeDocument(body: JSONObject): Boolean =
-        replaceContents(encodeDocument(format, body).toByteArray(Charsets.UTF_8))
+    fun writeDocument(body: JSONObject): Boolean {
+        val text = if (enveloped) {
+            encodeDocument(format, body)
+        } else {
+            SpecJson.text(
+                JSONObject().put("version", SUPPORTED_VERSION).also { out ->
+                    body.keys().forEach { out.put(it, body.get(it)) }
+                },
+            )
+        }
+        return replaceContents(text.toByteArray(Charsets.UTF_8))
+    }
+
+    /** The user chose to replace a file this build only skipped: a newer version or unknown content. */
+    fun allowOverwrite() {
+        versionChecked = true
+        readOnlyReason = null
+    }
 
     fun readLines(): LinesRead {
         val result = readLinesOnce()

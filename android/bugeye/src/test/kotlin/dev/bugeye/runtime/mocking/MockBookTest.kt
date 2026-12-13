@@ -56,6 +56,18 @@ class MockBookTest {
     }
 
     @Test
+    fun aRulesSourceIsKeptAndDoesNotMakeTheFileReadOnly() {
+        writeRules(ruleJson(1, extra = ""","source":"bridge""""))
+        val book = book()
+        waitUntil { book.isLoaded.value }
+        assertEquals("bridge", book.rules.value.single().source)
+        assertNull(book.readOnlyReason.value)
+        book.setEnabled(id(1), false)
+        settle()
+        assertEquals("bridge", JSONObject(file.readText()).getJSONArray("rules").getJSONObject(0).getString("source"))
+    }
+
+    @Test
     fun anEditMadeWhileTheExecutorIsBlockedKeepsBothTheOldAndTheNewRules() {
         writeRules(ruleJson(1), ruleJson(2))
         val release = blockStorage(blockers)

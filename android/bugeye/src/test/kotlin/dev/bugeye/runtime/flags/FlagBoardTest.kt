@@ -40,6 +40,21 @@ class FlagBoardTest {
         FlagBoard(StorageDir { folder.root }, runOnMain = runOnMain)
 
     @Test
+    fun resetDropsTheOverrideAndTellsListeners() {
+        val flags = board()
+        flags.register(listOf(checkout, banner))
+        val seen = mutableListOf<Set<String>>()
+        flags.addListener { seen += it }
+        flags.set(banner, false)
+        flags.reset("banner")
+        assertTrue(flags.isEnabled("banner"))
+        assertFalse(flags.overrides.value.containsKey("banner"))
+        assertEquals(setOf("banner"), seen.last())
+        settle()
+        assertTrue(JSONObject(File(folder.root, "flags.json").readText()).getJSONObject("overrides").length() == 0)
+    }
+
+    @Test
     fun overridesPersistAcrossARelaunch() {
         val first = board()
         first.register(listOf(checkout, banner))

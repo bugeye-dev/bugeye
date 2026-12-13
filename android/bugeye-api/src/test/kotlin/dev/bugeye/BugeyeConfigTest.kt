@@ -1,6 +1,7 @@
 package dev.bugeye
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -20,6 +21,15 @@ class BugeyeConfigTest {
         assertTrue(config.showBubble)
         assertTrue(config.probeHosts.isEmpty())
         assertEquals(BugeyeAppearance.Light, config.appearance)
+        assertFalse(config.aiBridge)
+    }
+
+    @Test
+    fun aiBridgeIsPartOfEquality() {
+        val on = BugeyeConfig.Builder().aiBridge(true).build()
+        assertTrue(on.aiBridge)
+        assertNotEquals(on, BugeyeConfig.Builder().build())
+        assertTrue("aiBridge=true" in on.toString())
     }
 
     @Test

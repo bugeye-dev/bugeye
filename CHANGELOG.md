@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Android: **Edit layout** in Home's menu. Drag boxes into a new order, hide the ones you don't use and restore them from a Hidden tray. Screen readers get Move up, Move down and Hide actions instead of dragging. The choice is saved in `home-layout.json` (`spec/README.md`, Home layout).
+- Android: AI bridge (`spec/bridge.md`). A local server on `127.0.0.1` (first free port from 47831 to 47840) lets an AI agent read calls, events, crashes, flags, mock rules and a masked session bundle, and, after an on-device **Allow**, switch flags and add, enable, disable or delete mock rules. Off by default; switch it on under Settings (gear on Home), or start with it on through `BugeyeConfig.aiBridge(true)`. Settings has the token with Copy and Regenerate, the changes the agent made and **Revert all**; Home shows **AI connected** while an agent is calling. Mock rules gain an optional `source` field, set to `bridge` for rules added this way.
+- Android: `BugeyeConfig.aiBridge` and `Builder.aiBridge(Boolean)`, default `false`.
+- MCP server (`mcp/`, Go, stdio): `bugeye-mcp` lets an AI agent read network calls, events, crashes, flags and mock rules through the AI bridge (`spec/bridge.md`), and switch a flag or add and remove a mock rule once the user approves on the device. Finds Android through `adb forward`, iOS Simulators on loopback and iOS devices through Bonjour. It ships together with the Android and iOS bridge.
+
 ## [0.1.0] - 2026-12-11
 
 First release outside the alpha series. It contains everything in 0.1.0-alpha01 to 0.1.0-alpha06 below; no code changes since alpha06.

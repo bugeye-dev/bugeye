@@ -22,6 +22,8 @@ public class BugeyeConfig private constructor(
     public val probeHosts: List<String>,
     /** Light or dark; light by default. [BugeyeAppearance.Auto] follows the app's resolved night mode. */
     public val appearance: BugeyeAppearance,
+    /** Starts with the AI bridge on, until someone picks otherwise in Bugeye Settings. Off by default. */
+    public val aiBridge: Boolean,
 ) {
 
     /** Collects the settings for a [BugeyeConfig]. Every setting is optional. */
@@ -35,6 +37,7 @@ public class BugeyeConfig private constructor(
         private var showBubble: Boolean = true
         private var probeHosts: List<String> = emptyList()
         private var appearance: BugeyeAppearance = BugeyeAppearance.Light
+        private var aiBridge: Boolean = false
 
         /** Sets [BugeyeConfig.accent]; pass null to follow the host app, then cyan. */
         public fun accent(@ColorInt accent: Int?): Builder = apply { this.accent = accent }
@@ -63,6 +66,9 @@ public class BugeyeConfig private constructor(
         /** Sets [BugeyeConfig.appearance]. */
         public fun appearance(appearance: BugeyeAppearance): Builder = apply { this.appearance = appearance }
 
+        /** Sets [BugeyeConfig.aiBridge]. */
+        public fun aiBridge(enabled: Boolean): Builder = apply { aiBridge = enabled }
+
         /** The settings collected so far, as an immutable [BugeyeConfig]. */
         public fun build(): BugeyeConfig = BugeyeConfig(
             accent = accent,
@@ -74,6 +80,7 @@ public class BugeyeConfig private constructor(
             showBubble = showBubble,
             probeHosts = probeHosts,
             appearance = appearance,
+            aiBridge = aiBridge,
         )
     }
 
@@ -88,7 +95,8 @@ public class BugeyeConfig private constructor(
             openOnShake == other.openOnShake &&
             showBubble == other.showBubble &&
             probeHosts == other.probeHosts &&
-            appearance == other.appearance
+            appearance == other.appearance &&
+            aiBridge == other.aiBridge
     }
 
     override fun hashCode(): Int {
@@ -101,11 +109,12 @@ public class BugeyeConfig private constructor(
         result = 31 * result + showBubble.hashCode()
         result = 31 * result + probeHosts.hashCode()
         result = 31 * result + appearance.hashCode()
+        result = 31 * result + aiBridge.hashCode()
         return result
     }
 
     override fun toString(): String = "BugeyeConfig(accent=$accent, badgeText=$badgeText, " +
         "captureUncaughtExceptions=$captureUncaughtExceptions, showNotification=$showNotification, " +
         "addAppShortcut=$addAppShortcut, openOnShake=$openOnShake, showBubble=$showBubble, " +
-        "probeHosts=$probeHosts, appearance=$appearance)"
+        "probeHosts=$probeHosts, appearance=$appearance, aiBridge=$aiBridge)"
 }

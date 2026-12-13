@@ -24,8 +24,10 @@ import dev.bugeye.runtime.events.EventLog
 import dev.bugeye.runtime.events.GlobalProperties
 import dev.bugeye.runtime.events.JsonValue
 import dev.bugeye.runtime.export.BugeyeBuild
+import dev.bugeye.runtime.export.ExportFiles
 import dev.bugeye.runtime.export.ExportLifecycle
 import dev.bugeye.runtime.export.SessionManifest
+import dev.bugeye.runtime.export.SessionSnapshot
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.launcher.BubbleOrigin
 import dev.bugeye.runtime.launcher.BubblePosition
@@ -87,6 +89,10 @@ internal class BugeyeHub(private val application: Application, private val state
             crashes = crashLog,
             flags = flagBoard,
             mocks = mockBook,
+            snapshot = { SessionSnapshot.current(this) },
+            app = { SessionManifest.App.current(application) },
+            device = { SessionManifest.Device.current() },
+            exportDir = { ExportFiles.directory(application) },
             identity = {
                 BridgeIdentity(
                     platform = "android",

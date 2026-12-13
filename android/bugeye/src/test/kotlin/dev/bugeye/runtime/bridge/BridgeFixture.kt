@@ -2,6 +2,8 @@ package dev.bugeye.runtime.bridge
 
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.events.EventLog
+import dev.bugeye.runtime.export.SessionManifest
+import dev.bugeye.runtime.export.SessionSnapshot
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
@@ -77,6 +79,18 @@ internal class BridgeFixture(root: File, clock: () -> Long = System::currentTime
         flags,
         mocks,
         identity = { BridgeIdentity("android", "dev.example", "1.2.3", "0.1.0", "Pixel Test") },
+        snapshot = {
+            SessionSnapshot(
+                exchanges = traffic.exchanges.value,
+                events = events.events.value,
+                crashLines = crashes.storedLines(),
+                flagOverrides = flags.overrides.value,
+                mockRules = mocks.rules.value,
+            )
+        },
+        app = { SessionManifest.App("dev.example", "Example", "1.2.3", "7") },
+        device = { SessionManifest.Device("14", "Pixel Test") },
+        exportDir = { File(root, "exports") },
     )
     val service = BridgeService(sources, token, clients, isOn = { on })
     val server = BridgeServer(service::handle, ports = 0..0)
@@ -103,6 +117,10 @@ internal class BridgeFixture(root: File, clock: () -> Long = System::currentTime
 
     fun get(path: String, bearer: String? = goodToken, headers: Map<String, String> = emptyMap()) =
         call("GET", path, null, bearer, headers)
+
+    private val exports = File(root, "exports")
+
+    fun exportFolder(): File = exports.also { it.mkdirs() }
 
     fun close() = server.stop()
 }

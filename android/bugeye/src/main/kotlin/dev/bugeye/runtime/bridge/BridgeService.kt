@@ -2,9 +2,12 @@ package dev.bugeye.runtime.bridge
 
 import dev.bugeye.runtime.crashes.CrashLog
 import dev.bugeye.runtime.events.EventLog
+import dev.bugeye.runtime.export.SessionManifest
+import dev.bugeye.runtime.export.SessionSnapshot
 import dev.bugeye.runtime.flags.FlagBoard
 import dev.bugeye.runtime.mocking.MockBook
 import dev.bugeye.runtime.network.TrafficLog
+import java.io.File
 import org.json.JSONObject
 
 /** What `GET /v1/info` says about the app. */
@@ -24,6 +27,12 @@ internal class BridgeSources(
     val flags: FlagBoard,
     val mocks: MockBook,
     val identity: () -> BridgeIdentity,
+    /** For the session bundle: the same snapshot the Share screen takes. */
+    val snapshot: () -> SessionSnapshot,
+    val app: () -> SessionManifest.App,
+    val device: () -> SessionManifest.Device,
+    /** Where session files are built, until they are sent. */
+    val exportDir: () -> File,
 )
 
 /** Checks who is asking, then routes. Runs on a server worker, never on the main thread. */
@@ -33,6 +42,8 @@ internal class BridgeService(
     private val clients: BridgeClients,
     private val isOn: () -> Boolean,
 ) {
+
+    private val reads = BridgeReads(sources)
 
     fun handle(request: BridgeRequest): BridgeResponse {
         if (!isOn()) return BridgeResponse.error(503, "bridge_off", "The AI bridge is turned off on the device.")
@@ -60,9 +71,21 @@ internal class BridgeService(
         if (segments.firstOrNull() != "v1") return null
         val rest = segments.drop(1)
         return when {
-            request.method == "GET" && rest == listOf("info") -> info()
+            request.method == "GET" -> get(rest, request)
             else -> null
         }
+    }
+
+    private fun get(rest: List<String>, request: BridgeRequest): BridgeResponse? = when {
+        rest == listOf("info") -> info()
+        rest == listOf("network") -> reads.network(request.query)
+        rest.size == 2 && rest[0] == "network" -> reads.call(rest[1])
+        rest == listOf("events") -> reads.events(request.query)
+        rest == listOf("crashes") -> reads.crashes(request.query)
+        rest == listOf("flags") -> reads.flags()
+        rest == listOf("mocks") -> reads.mocks()
+        rest == listOf("session") -> reads.session()
+        else -> null
     }
 
     private fun info(): BridgeResponse {

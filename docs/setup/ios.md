@@ -195,6 +195,7 @@ Bugeye.install { $0.accent = Color("BrandPrimary") }
 | `autoOpenArgument` | `"-bugeyeOpen"` | Launch argument that opens the tools at startup. |
 | `addQuickAction` | `true` | Adds the "Open Bugeye" Home Screen quick action. Off removes it. |
 | `quickActionType` | `"dev.bugeye.open"` | The quick action's type string. |
+| `aiBridge` | `false` | Starts the [AI bridge](#ai-bridge) at launch until the tester flips the switch in Settings. A saved switch wins over this. |
 
 All options at once:
 
@@ -211,6 +212,7 @@ Bugeye.install {
     $0.autoOpenArgument = "-bugeyeOpen"
     $0.addQuickAction = true
     $0.quickActionType = "dev.bugeye.open"
+    $0.aiBridge = false
 }
 ```
 
@@ -447,6 +449,38 @@ An app without scenes calls `Bugeye.handleQuickAction` from
 `launchOptions?[.shortcutItem] as? UIApplicationShortcutItem`.
 
 If you'd rather not forward it, set `addQuickAction = false`.
+
+### AI bridge
+
+A small local server inside the app so an AI agent can read what Bugeye captured and make a few safe changes. It is **off by default** and never runs where Bugeye is refused, such as an App Store build. The protocol is in `spec/bridge.md`.
+
+Turn it on under the gear on Bugeye's Home, **Settings, AI bridge**. Settings shows the token (Copy, Regenerate) and **AI changes** with **Revert all**. The agent sends the token as `Authorization: Bearer <token>`.
+
+- **Simulator.** The bridge listens on `127.0.0.1`, on the first free port from 47831 to 47840. Nothing to add to the app.
+- **Device.** It listens on the local network and advertises `_bugeye._tcp` over Bonjour. iOS asks the tester once for local network access, and needs these two keys in the **host app's** Info.plist (Bugeye's package cannot add them):
+
+```xml
+<key>NSLocalNetworkUsageDescription</key>
+<string>Lets your AI coding assistant read this debug build.</string>
+<key>NSBonjourServices</key>
+<array>
+    <string>_bugeye._tcp</string>
+</array>
+```
+
+Add them to the debug configuration only if you can (for example through a separate Info.plist for debug builds), so a release build does not ask for local network access.
+
+What the agent can do:
+
+- **Read** network calls, events, crashes, flags, mock rules and the session bundle. Everything is masked with the same rule as an export, and there is no option to include secrets.
+- **Write**, after the tester taps Allow on the first write: switch a flag, add, turn on or off, or delete a mock rule. Approval covers every agent for an hour and ends when the bridge goes off, the token is regenerated or the app restarts. Rules it adds carry `source: "bridge"`.
+- Every write is listed under **AI changes**, kept across restarts, and **Revert all** puts flags and rules back as they were.
+
+An "AI connected" chip shows on Home while an agent has called in the last 30 seconds.
+
+```swift
+Bugeye.install { $0.aiBridge = true }   // optional: start it at launch
+```
 
 ### Accent and theme
 

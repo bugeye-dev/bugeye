@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- iOS: the AI bridge (`spec/bridge.md`), a local server that lets an AI agent read the running app and make a few safe changes. It is off by default, refused wherever Bugeye is refused, and switched on under the new Settings screen (the gear on Home). The agent reads network calls, events, crashes, flags, mock rules and the masked session bundle with a bearer token, and can switch flags and add, turn on or off, or delete mock rules once the tester taps Allow. Settings shows the token (Copy, Regenerate) and **AI changes** with **Revert all**, and Home shows an "AI connected" chip. On a device the bridge needs `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_bugeye._tcp`) in the host app's Info.plist, see the iOS setup guide.
+- iOS: `BugeyeConfig.aiBridge` starts the bridge at launch until the tester changes the switch. Default `false`.
+- iOS: mock rules can carry an optional `source` string; rules an agent adds are marked `"bridge"`.
+
 ## [0.1.0] - 2026-12-11
 
 First release outside the alpha series. It contains everything in 0.1.0-alpha01 to 0.1.0-alpha06 below; no code changes since alpha06.

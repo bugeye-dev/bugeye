@@ -240,4 +240,35 @@ class BridgeAuthTest {
         val PermissionOwnerRead = PosixFilePermission.OWNER_READ
         val PermissionOwnerWrite = PosixFilePermission.OWNER_WRITE
     }
+
+    private fun withHost(fixture: BridgeFixture, host: String?): Int {
+        val head = "GET /v1/info HTTP/1.1\r\n" + (host?.let { "Host: $it\r\n" } ?: "") +
+            "Authorization: Bearer ${fixture.goodToken}\r\n\r\n"
+        return rawExchange(fixture.port, head.toByteArray())!!.status
+    }
+
+    @Test
+    fun aHostThatIsNotLoopbackAnIpOrLocalIsRefused() {
+        val fixture = bridge()
+        for (host in listOf(
+            "127.0.0.1:47831",
+            "localhost:47831",
+            "localhost",
+            "192.168.1.5:47831",
+            "[::1]:47831",
+            "pixel.local",
+            "Pixel.LOCAL:47831",
+        )) {
+            assertEquals(host, 200, withHost(fixture, host))
+        }
+        for (host in listOf(
+            "evil.example",
+            "evil.example:47831",
+            "rebind.attacker.com",
+            "localhost.evil.example",
+            "",
+        )) {
+            assertEquals(host, 400, withHost(fixture, host))
+        }
+    }
 }

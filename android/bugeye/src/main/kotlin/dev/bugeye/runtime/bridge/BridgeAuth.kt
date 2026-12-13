@@ -1,5 +1,6 @@
 package dev.bugeye.runtime.bridge
 
+import android.os.SystemClock
 import dev.bugeye.runtime.persist.Base64Codec
 import java.io.File
 import java.io.IOException
@@ -76,8 +77,13 @@ internal object ConstantTime {
     }
 }
 
+/** Time that only moves forward, so changing the phone's date cannot stretch or end a timer. */
+internal object Monotonic {
+    fun now(): Long = SystemClock.elapsedRealtime()
+}
+
 /** Who has called lately. A client counts as connected for [IDLE_MS] after its last request. */
-internal class BridgeClients(private val clock: () -> Long = System::currentTimeMillis) {
+internal class BridgeClients(private val clock: () -> Long = Monotonic::now) {
 
     private val lock = Any()
     private val lastSeen = LinkedHashMap<String, Long>()

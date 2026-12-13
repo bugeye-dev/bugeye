@@ -6,10 +6,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * One approval covers every write until the app restarts, the bridge is turned off, the token is replaced,
- * or [TTL_MS] passes. It lives in memory only, so a restart always asks again.
+ * or [TTL_MS] passes on a monotonic clock. It lives in memory only, so a restart always asks again.
  */
 internal class BridgeApproval(
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = Monotonic::now,
     /** Asked to show the prompt; called once per request for approval, on a server worker. */
     private val onPrompt: (client: String) -> Unit = {},
 ) {

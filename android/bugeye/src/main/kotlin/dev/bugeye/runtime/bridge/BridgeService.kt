@@ -51,6 +51,16 @@ internal class BridgeService(
 
     fun handle(request: BridgeRequest): BridgeResponse {
         if (!isOn()) return BridgeResponse.error(503, "bridge_off", "The AI bridge is turned off on the device.")
+        // A page that rebound its own name to 127.0.0.1 still sends that name as Host.
+        request.header("host")?.let {
+            if (!BridgeHosts.allowed(it)) {
+                return BridgeResponse.error(
+                    400,
+                    "bad_request",
+                    "The Host header must be loopback, an IP address or a .local name.",
+                )
+            }
+        }
         // Before the token: a browser page must learn nothing, not even whether its guess was close.
         if (request.header("origin") != null) {
             return BridgeResponse.error(403, "forbidden_origin", "Requests from a browser origin are refused.")
@@ -172,5 +182,18 @@ internal class BridgeService(
     private companion object {
         const val BEARER = "Bearer "
         val NONCE = Regex("^[0-9a-fA-F]{32,128}$")
+    }
+}
+
+internal object BridgeHosts {
+    private val IPV4 = Regex("^\\d{1,3}(\\.\\d{1,3}){3}$")
+    private val IPV6 = Regex("^\\[[0-9a-f:.]+]$")
+
+    fun allowed(header: String): Boolean {
+        val host = header.trim().lowercase().let {
+            if (it.startsWith("[")) it.substringBefore("]") + "]" else it.substringBefore(":")
+        }
+        return host == "localhost" || (host.endsWith(".local") && host.length > ".local".length) ||
+            IPV4.matches(host) || IPV6.matches(host)
     }
 }

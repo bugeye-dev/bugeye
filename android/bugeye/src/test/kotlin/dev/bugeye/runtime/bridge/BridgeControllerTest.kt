@@ -31,7 +31,12 @@ class BridgeControllerTest {
         fixture?.close()
     }
 
-    private fun make(switch: BridgeSwitch = Memory(), default: () -> Boolean = { false }): BridgeController {
+    private fun make(
+        switch: BridgeSwitch = Memory(),
+        default: () -> Boolean = { false },
+        wall: () -> Long = System::currentTimeMillis,
+        monotonic: () -> Long = System::currentTimeMillis,
+    ): BridgeController {
         val parts = BridgeFixture(folder.root).also { fixture = it }
         parts.close()
         return BridgeController(
@@ -39,6 +44,8 @@ class BridgeControllerTest {
             switch = switch,
             configDefault = default,
             sources = parts.sources,
+            clock = wall,
+            monotonic = monotonic,
             serverFactory = { BridgeServer(it, ports = 0..0) },
         ).also { controller = it }
     }
@@ -145,5 +152,31 @@ class BridgeControllerTest {
         assertTrue(bridge.clients.active().isEmpty())
         val refused = rawExchange(port, "GET /v1/info HTTP/1.1\r\nAuthorization: Bearer $old\r\n\r\n".toByteArray())!!
         assertEquals(401, refused.status)
+    }
+
+    @Test
+    fun theApprovalHourFollowsTheMonotonicClockNotTheWallClock() {
+        var wall = 1_000L
+        var tick = 0L
+        val bridge = make(wall = { wall }, monotonic = { tick })
+        bridge.approval.check("agent")
+        bridge.approval.approve()
+        // Setting the phone's date forward must not end the approval.
+        wall += 2 * BridgeApproval.TTL_MS
+        assertTrue(bridge.approval.isApproved())
+        tick += BridgeApproval.TTL_MS
+        assertFalse(bridge.approval.isApproved())
+    }
+
+    @Test
+    fun regeneratingTheTokenClosesAnOpenPrompt() {
+        val bridge = make(switch = Memory(true))
+        bridge.refresh()
+        settle()
+        bridge.approval.check("agent")
+        assertEquals("agent", bridge.approval.pending.value)
+        bridge.regenerateToken()
+        settle()
+        assertNull(bridge.approval.pending.value)
     }
 }

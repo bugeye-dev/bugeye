@@ -33,13 +33,14 @@ internal class BridgeController(
     private val configDefault: () -> Boolean,
     private val sources: BridgeSources,
     clock: () -> Long = System::currentTimeMillis,
+    monotonic: () -> Long = Monotonic::now,
     onApprovalNeeded: (client: String) -> Unit = {},
     private val serverFactory: (handler: (BridgeRequest) -> BridgeResponse) -> BridgeServer = { BridgeServer(it) },
 ) {
     val token = BridgeToken(File(directory, BridgeToken.FILE_NAME))
-    val clients = BridgeClients(clock)
+    val clients = BridgeClients(monotonic)
 
-    val approval = BridgeApproval(clock, onApprovalNeeded)
+    val approval = BridgeApproval(monotonic, onApprovalNeeded)
     val audit = BridgeAudit(File(directory, AUDIT_FILE), clock)
 
     private val service = BridgeService(sources, token, clients, approval, audit, isOn = { _enabled.value })

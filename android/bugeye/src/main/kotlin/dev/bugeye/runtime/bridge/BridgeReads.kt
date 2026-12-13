@@ -12,6 +12,7 @@ import dev.bugeye.runtime.network.CallFilter
 import dev.bugeye.runtime.network.matches
 import dev.bugeye.runtime.network.matchesQuery
 import dev.bugeye.runtime.persist.SpecJson
+import dev.bugeye.runtime.privacy.FreeText
 import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
@@ -74,7 +75,7 @@ internal class BridgeReads(private val sources: BridgeSources) {
         val exporter = SessionExporter(sources.app(), sources.device(), directory)
         // Never with secrets: the option does not exist on this path.
         val file = try {
-            exporter.export(sources.snapshot(), SessionExportOptions(includeSecrets = false))
+            exporter.export(sources.snapshot(), SessionExportOptions(includeSecrets = false, maskFreeText = true))
         } catch (_: java.io.IOException) {
             return BridgeResponse.error(500, "internal", "The session file could not be built.")
         }
@@ -89,14 +90,14 @@ internal class BridgeReads(private val sources: BridgeSources) {
 
     private fun crash(record: CrashRecord): JSONObject {
         val json = record.toJson()
-        json.optString("message").takeIf { json.has("message") }?.let { json.put("message", BridgeFreeText.mask(it)) }
+        json.optString("message").takeIf { json.has("message") }?.let { json.put("message", FreeText.mask(it)) }
         json.optString("stackTrace").takeIf { json.has("stackTrace") }
-            ?.let { json.put("stackTrace", BridgeFreeText.mask(it)) }
+            ?.let { json.put("stackTrace", FreeText.mask(it)) }
         json.optJSONObject("details")?.let { details ->
             for (key in details.keys().asSequence().toList()) {
                 details.put(
                     key,
-                    if (Redactor.isSensitiveName(key)) Redactor.MASK else BridgeFreeText.mask(details.getString(key)),
+                    if (Redactor.isSensitiveName(key)) Redactor.MASK else FreeText.mask(details.getString(key)),
                 )
             }
         }

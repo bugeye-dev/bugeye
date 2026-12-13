@@ -11,6 +11,7 @@ import dev.bugeye.runtime.export.ExportFixtures
 import dev.bugeye.runtime.mocking.MockRule
 import dev.bugeye.runtime.persist.settle
 import dev.bugeye.runtime.persist.waitUntil
+import dev.bugeye.runtime.privacy.Redactor
 import java.io.ByteArrayInputStream
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
@@ -329,6 +330,29 @@ class BridgeReadsTest {
         assertFalse(everything.contains(secret))
         // The file is removed once sent.
         waitUntil { bridge.exportFolder().listFiles().orEmpty().isEmpty() }
+    }
+
+    @Test
+    fun theSessionMasksCrashTextAndFailedCallErrors() {
+        bridge.crashes.add(entry("Boom", "refresh failed: refresh_token=$secret"))
+        call(1) { it.copy(error = "failed: token=$secret", state = HttpExchange.State.FAILED, responseCode = null) }
+        settle()
+        val reply = bridge.get("/v1/session")
+        val files = mutableMapOf<String, String>()
+        ZipInputStream(ByteArrayInputStream(reply.body)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                files[entry.name] = String(zip.readBytes())
+            }
+        }
+        assertFalse(files.getValue("crashes.jsonl").contains(secret))
+        assertTrue(
+            files.getValue("crashes.jsonl").lines().filter { it.contains("refresh_token") }.all {
+                Redactor.MASK in org.json.JSONObject(it).getString("message")
+            },
+        )
+        assertFalse(files.getValue("network.har").contains(secret))
+        assertTrue(files.getValue("network.har").contains("_error"))
     }
 
     @Test

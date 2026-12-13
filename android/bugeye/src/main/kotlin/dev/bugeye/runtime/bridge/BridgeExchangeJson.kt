@@ -5,6 +5,7 @@ import dev.bugeye.network.HttpExchange.BodyCapture
 import dev.bugeye.runtime.export.HarExporter
 import dev.bugeye.runtime.network.reasonPhrase
 import dev.bugeye.runtime.persist.FieldCap
+import dev.bugeye.runtime.privacy.FreeText
 import dev.bugeye.runtime.privacy.Redactor
 import org.json.JSONArray
 import org.json.JSONObject
@@ -58,7 +59,7 @@ internal object BridgeExchangeJson {
             )
         }
         if (state == HttpExchange.State.FAILED) {
-            json.put("error", BridgeFreeText.mask(masked.error ?: "Failed"))
+            json.put("error", FreeText.mask(masked.error ?: "Failed"))
         }
         masked.mock?.let { mock ->
             json.put(

@@ -21,6 +21,13 @@ struct SettingsView: View {
                     "Lets an AI agent on your computer read this app's network calls, events, crashes, flags and mock rules, and change flags and mock rules once you allow it. Secrets stay masked. Off by default."
                 )
                 .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                if bridge.isEnabled, !bridge.isLoopbackOnly {
+                    Text(
+                        "On a device the bridge is read-only and reaches only your Wi-Fi: the token travels unencrypted, so changing flags and mock rules is switched off. Use the Simulator for that."
+                    )
+                    .font(.bugeye(.supporting)).foregroundColor(BugeyeTheme.textSecondary)
+                    .accessibilityIdentifier("bugeye.settings.readOnly")
+                }
                 if bridge.isEnabled {
                     Text(statusText).font(.bugeye(.supporting)).foregroundColor(statusTone)
                         .accessibilityIdentifier("bugeye.settings.status")

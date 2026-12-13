@@ -17,6 +17,8 @@ final class BridgeContext {
     var snapshot: () -> SessionSnapshot = { SessionSnapshot.current() }
     var port: () -> UInt16? = { nil }
     var isRunning: () -> Bool = { true }
+    /// False over the local network, where the token travels in clear and so nothing may be changed.
+    var writesAllowed: () -> Bool = { true }
     /// Called off the main thread for each authorised request.
     var clientSeen: (String) -> Void = { _ in }
 
@@ -135,7 +137,7 @@ final class BridgeService {
         let app = context.app()
         var body: [String: Any] = [
             "bridge": 1, "platform": "ios", "appId": app.id, "bugeyeVersion": Bugeye.version,
-            "device": deviceObject(), "writesApproved": context.approvals.isApproved
+            "device": deviceObject(), "writesApproved": context.writesAllowed() && context.approvals.isApproved
         ]
         if let name = app.name { body["appName"] = name }
         if let version = app.version { body["appVersion"] = version }

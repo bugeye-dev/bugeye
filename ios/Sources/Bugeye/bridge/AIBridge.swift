@@ -65,6 +65,7 @@ final class AIBridge: ObservableObject {
         context.clientSeen = { [weak self] client in
             DispatchQueue.main.async { self?.noteClient(client) }
         }
+        context.writesAllowed = { loopbackOnly }
         context.requestApproval = { [weak self] client in
             guard let self, self.pendingApproval == nil else { return }
             self.pendingApproval = client

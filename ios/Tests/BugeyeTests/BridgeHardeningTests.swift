@@ -63,4 +63,43 @@ final class BridgeHardeningTests: XCTestCase {
             "/v1/hello", query: ["nonce": nonce], client: nil, token: nil, headers: ["host": "evil.example"])
         XCTAssertEqual(hello.status, 400)
     }
+
+    // MARK: device is read-only
+
+    func testOnTheLocalNetworkEveryWriteIsRefusedWithoutAPrompt() {
+        var prompts: [String] = []
+        api.context.requestApproval = { prompts.append($0) }
+        api.stores.flags.register([Flag(key: "dark", title: "Dark", defaultEnabled: true)])
+        api.context.writesAllowed = { false }
+        api.context.approvals.approve()
+        let flagKey = "dark"
+        let rule: [String: Any] = [
+            "name": "r", "match": ["url": ["type": "contains", "value": "/"]],
+            "action": ["type": "respond", "status": 200]
+        ]
+        for response in [
+            api.call("/v1/flags/\(flagKey)", method: "PUT", body: ["enabled": true]),
+            api.call("/v1/mocks", method: "POST", body: rule),
+            api.call("/v1/mocks/\(UUID().uuidString)", method: "PATCH", body: ["enabled": false]),
+            api.call("/v1/mocks/\(UUID().uuidString)", method: "DELETE")
+        ] {
+            XCTAssertEqual(response.status, 403)
+            XCTAssertEqual(response.errorCode, "writes_disabled")
+        }
+        XCTAssertEqual(prompts, [])
+        XCTAssertEqual(api.call("/v1/flags").status, 200, "reads still work")
+        XCTAssertEqual(api.json(api.call("/v1/info"))["writesApproved"] as? Bool, false)
+    }
+
+    func testOnlyTheSimulatorBridgeMayWrite() {
+        let make = { (loopback: Bool) in
+            AIBridge(
+                preferences: self.makeDefaults(),
+                tokenFile: self.makeTempDirectory().appendingPathComponent("t"),
+                auditFile: self.makeTempDirectory().appendingPathComponent("a.json"),
+                loopbackOnly: loopback, ports: [0], isAllowed: { true })
+        }
+        XCTAssertTrue(make(true).context.writesAllowed())
+        XCTAssertFalse(make(false).context.writesAllowed())
+    }
 }

@@ -6,6 +6,12 @@ extension BridgeService {
 
     /// Writes wait for the tester. The first one raises the prompt and is refused until it is answered.
     private func refusal(for client: String) -> BridgeResponse? {
+        if !context.writesAllowed() {
+            return .error(
+                403, "writes_disabled",
+                "This device is reached over the local network, which is not private, so it is read-only. Use the Simulator to change flags and mock rules."
+            )
+        }
         if context.approvals.isApproved {
             if context.audit.isFull {
                 return .error(

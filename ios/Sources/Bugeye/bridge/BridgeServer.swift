@@ -75,6 +75,8 @@ final class BridgeServer {
                 parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: endpointPort)
                 candidate = try NWListener(using: parameters)
             } else {
+                // Wi-Fi only: not over USB, a VPN or a cellular hotspot.
+                parameters.requiredInterfaceType = .wifi
                 candidate = try NWListener(using: parameters, on: endpointPort)
                 candidate.service = NWListener.Service(
                     type: Self.serviceType, txtRecord: NWTXTRecord(txt))

@@ -29,7 +29,8 @@ struct BridgeChange: Identifiable {
 
 /// The AI changes list, kept in `bridge-audit.json` so a revert still works after a restart. Main thread.
 final class BridgeAudit: ObservableObject {
-    static let capacity = 200
+    /// Entries that can still be undone are never dropped; at this many, writes stop until some are reverted.
+    static let capacity = 1000
 
     private let fileURL: URL?
 
@@ -42,6 +43,8 @@ final class BridgeAudit: ObservableObject {
     @Published private(set) var changes: [BridgeChange] = []
     var clock: () -> Date = Date.init
 
+    var isFull: Bool { revertableCount >= Self.capacity }
+
     var revertableCount: Int { changes.filter { !$0.isReverted }.count }
 
     func record(client: String, action: String, target: String, detail: String, undo: BridgeChange.Undo) {
@@ -49,7 +52,14 @@ final class BridgeAudit: ObservableObject {
             BridgeChange(
                 timestamp: clock(), client: client, action: action, target: target, detail: detail, undo: undo),
             at: 0)
-        if changes.count > Self.capacity { changes.removeLast(changes.count - Self.capacity) }
+        // Only entries already undone make room, so nothing a revert could still fix is lost.
+        var spare = changes.count - Self.capacity
+        if spare > 0 {
+            for index in changes.indices.reversed() where spare > 0 && changes[index].isReverted {
+                changes.remove(at: index)
+                spare -= 1
+            }
+        }
         save()
     }
 

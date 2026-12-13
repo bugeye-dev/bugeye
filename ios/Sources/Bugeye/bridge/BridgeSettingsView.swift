@@ -28,8 +28,9 @@ struct SettingsView: View {
             }
             .bugeyeCard()
 
-            if bridge.isEnabled {
-                tokenCard
+            if bridge.isEnabled { tokenCard }
+            // Still reachable with the bridge off, so a change an agent made can always be undone.
+            if bridge.isEnabled || !bridge.audit.changes.isEmpty {
                 NavigationLink(destination: AIChangesView(bridge: bridge)) {
                     HStack {
                         Text("AI changes").font(.bugeye(.bodyStrong)).foregroundColor(BugeyeTheme.textPrimary)

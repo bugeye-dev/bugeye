@@ -289,13 +289,29 @@ final class BridgeWriteTests: XCTestCase {
         XCTAssertEqual(rules().map(\.id), [ids[0]])
     }
 
-    func testAuditKeepsAtMost200() {
-        for index in 0..<(BridgeAudit.capacity + 5) {
+    func testAuditNeverDropsAnEntryAndRefusesWritesWhenFull() {
+        approve()
+        XCTAssertEqual(BridgeAudit.capacity, 1000)
+        for index in 0..<BridgeAudit.capacity {
             api.context.audit.record(
                 client: "c", action: "setFlag", target: "k\(index)", detail: "", undo: .flag(key: "k", previous: nil))
         }
         XCTAssertEqual(api.context.audit.changes.count, BridgeAudit.capacity)
-        XCTAssertEqual(api.context.audit.changes.first?.target, "k\(BridgeAudit.capacity + 4)")
+        XCTAssertEqual(api.context.audit.changes.last?.target, "k0")
+        let flagKey = api.stores.flags.flags[0].key
+        for response in [
+            api.call("/v1/flags/\(flagKey)", method: "PUT", body: ["enabled": true]),
+            api.call("/v1/mocks", method: "POST", body: rule)
+        ] {
+            XCTAssertEqual(response.status, 429)
+            XCTAssertEqual(response.errorCode, "audit_full")
+        }
+        XCTAssertEqual(api.context.audit.changes.count, BridgeAudit.capacity)
+        XCTAssertEqual(api.call("/v1/flags").status, 200, "reads keep working")
+        api.context.audit.revertAll(in: api.stores)
+        XCTAssertEqual(api.call("/v1/mocks", method: "POST", body: rule).status, 201, "room again after a revert")
+        XCTAssertEqual(api.context.audit.changes.count, BridgeAudit.capacity, "only a reverted entry made room")
+        XCTAssertEqual(api.context.audit.revertableCount, 1)
     }
 
     func testAuditSurvivesARestartAndStillReverts() throws {

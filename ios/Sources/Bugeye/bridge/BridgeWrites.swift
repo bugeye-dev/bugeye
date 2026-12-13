@@ -6,7 +6,13 @@ extension BridgeService {
 
     /// Writes wait for the tester. The first one raises the prompt and is refused until it is answered.
     private func refusal(for client: String) -> BridgeResponse? {
-        if context.approvals.isApproved { return nil }
+        if context.approvals.isApproved {
+            if context.audit.isFull {
+                return .error(
+                    429, "audit_full", "The list of AI changes is full. Revert all in Settings, then try again.")
+            }
+            return nil
+        }
         if context.approvals.wasDeniedRecently {
             return .error(403, "approval_required", "The user declined. Try again in a few seconds.")
         }
